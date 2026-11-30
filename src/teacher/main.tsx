@@ -1,13 +1,11 @@
 import { render } from 'preact';
-import { APP_NAME, NOTICE } from '../config';
+import { Layout } from '../ui/Layout';
 
 function Page() {
   return (
-    <main>
-      <h1>{APP_NAME}</h1>
-      <p>Teacher</p>
-      <p>{NOTICE}</p>
-    </main>
+    <Layout area="plain" title="Teacher">
+      <section class="panel"><p>Teacher</p></section>
+    </Layout>
   );
 }
 

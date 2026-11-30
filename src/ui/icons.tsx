@@ -1,0 +1,42 @@
+/** Our own line icons, drawn on a 24 x 24 grid. */
+const PATHS = {
+  start: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.4v7.2l5.6-3.6z',
+  results: 'M3 21h18M6 17v-5M12 17V4M18 17V9',
+  quizzes: 'M6 5h12v16H6zM9 3h6v4H9zM9 12h6M9 16h4',
+  questions: 'M4 4h16v13h-8l-5 4v-4H4zM12 7.5v6M9 10.5h6',
+  courses: 'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  check: 'M4.5 12.5l5 5 10-11',
+  cross: 'M6 6l12 12M18 6L6 18',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  grip: 'M5 8h14M5 12h14M5 16h14',
+  refresh: 'M20 5v5h-5M4 19v-5h5M19 10a7.5 7.5 0 0 0-13-3M5 14a7.5 7.5 0 0 0 13 3',
+  alert: 'M12 4L2.5 20h19zM12 10v4.5M12 17.4v.1',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+/** A decoration. Always put text or an accessible name next to it. */
+export function Icon({ name, class: extra = '' }: { name: IconName; class?: string }) {
+  return (
+    <svg class={`icon ${extra}`.trim()} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** The ringed planet, used for the site mark and the profile picture. */
+export function Planet({ background }: { background?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      {background && <rect width="48" height="48" fill={background} />}
+      <circle cx="24" cy="24" r="11" fill="#ffcb52" />
+      <path d="M14 20c6 2.5 14 2.5 20 0M14 28c6 2.5 14 2.5 20 0" fill="none" stroke="#e79a26" stroke-width="2" />
+      <path
+        d="M14 25.5C4 31 2 36 8 36c8 0 24-8 31-16 4-5 1-8-6-6"
+        fill="none" stroke="#9fd2ff" stroke-width="3" stroke-linecap="round"
+      />
+    </svg>
+  );
+}

@@ -1,0 +1,230 @@
+/* Page frames: side menu (student, teacher) and plain. On phones the menu is at the top. */
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: #2a1d00;
+  font-weight: 600;
+}
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.brand svg {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.layout {
+  min-height: 100vh;
+}
+.with-menu {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 22px 16px;
+  border-inline-end: 1px solid #223467;
+  background: var(--deep);
+}
+.profile {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.profile svg {
+  width: 92px;
+  height: 92px;
+  margin-bottom: 10px;
+  border-radius: 22px;
+}
+.profile-name {
+  color: var(--sky);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.profile-detail {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.side nav {
+  display: grid;
+  gap: 6px;
+}
+.side-link,
+.tab {
+  border: 0;
+  background: none;
+  color: var(--sky);
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+}
+.side-link {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 15px;
+}
+.side-link:hover:not(:disabled) {
+  background: #1a2f69;
+}
+.side-link[aria-current] {
+  background: var(--raised);
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 0 12px #6bb5ff;
+}
+.side-link:disabled,
+.tab:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.side-link .lock {
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-start: auto;
+}
+.page-head {
+  padding: 18px clamp(16px, 3vw, 40px) 0;
+  border-bottom: 1px solid #2b4a88;
+  background: var(--deep);
+}
+.page-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 18px;
+}
+.page-title h1 {
+  font-size: 1.25rem;
+}
+.page-title .icon {
+  color: var(--sky);
+}
+.page-head .chip {
+  margin-bottom: 18px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tab {
+  min-height: 46px;
+  padding: 10px 12px;
+  border-bottom: 4px solid transparent;
+  border-radius: 4px 4px 0 0;
+}
+.tab:hover:not(:disabled) {
+  color: #fff;
+}
+.tab[aria-current] {
+  border-color: #4d95ff;
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 0 12px #6bb5ff;
+}
+.plain-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px clamp(16px, 4vw, 40px);
+  border-bottom: 1px solid #223467;
+  background: var(--deep);
+}
+.content {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  align-content: start;
+  width: 100%;
+  max-width: 1240px;
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px);
+}
+.content:focus {
+  outline: none;
+}
+.plain .content {
+  margin-inline: auto;
+}
+.plain .content > h1 {
+  font-size: clamp(1.5rem, 2.6vw, 1.95rem);
+}
+.notice {
+  padding: 18px 16px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .with-menu {
+    display: block;
+  }
+  .page {
+    min-height: 0;
+  }
+  .side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: 12px;
+    align-items: center;
+    padding: 14px 16px;
+    border-inline-end: 0;
+    border-bottom: 1px solid #223467;
+  }
+  .profile {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    text-align: start;
+  }
+  .profile svg {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    margin: 0;
+    border-radius: 10px;
+  }
+  .profile-name {
+    font-size: 0.9375rem;
+  }
+  .profile-detail {
+    display: none;
+  }
+  .side nav {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+  }
+  .side-link {
+    width: auto;
+    gap: 10px;
+  }
+}

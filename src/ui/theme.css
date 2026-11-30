@@ -1,0 +1,232 @@
+/* The shared look. Layout.tsx loads this file, so every page gets it. */
+@import './fonts.css';
+@import './layout.css';
+@import './question.css';
+@import './code.css';
+
+:root {
+  color-scheme: dark;
+  --space: #0f1030;
+  --deep: #12204a;
+  --panel: #1b1c57;
+  --raised: #1d3a7c;
+  --line: #2d3478;
+  --edge: #6f82d6; /* borders of things you can use: at least 3:1 on every surface */
+  --text: #e6f2ff;
+  --soft: #b3c5ee;
+  --sky: #9fd2ff;
+  --blue: #2563d9;
+  --gold: #ffcb52;
+  --good: #4fe0a0;
+  --bad: #ff9aa5;
+  --ink: #080b20;
+  --radius: 18px;
+  /* Poppins has no Arabic letters, so Arabic uses the fonts after it. */
+  --font: 'Poppins', 'Segoe UI', 'Geeza Pro', 'Noto Sans Arabic', Tahoma, system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--space);
+  scroll-padding-top: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+body {
+  margin: 0;
+  color: var(--text);
+  background-color: var(--space);
+  background-image:
+    radial-gradient(#8fc7ff66 1px, transparent 1.5px),
+    radial-gradient(#ffffff3d 1px, transparent 1.5px),
+    linear-gradient(160deg, #11173f, #0f1030 45%, #14245a);
+  background-position: 20px 30px, 90px 110px, 0 0;
+  background-size: 150px 150px, 230px 230px, 100% 100%;
+  font: 400 1rem/1.55 var(--font);
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  color: var(--sky);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.4rem;
+}
+h3 {
+  font-size: 1.15rem;
+}
+a {
+  color: var(--sky);
+  text-underline-offset: 3px;
+}
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.icon {
+  width: 1.45em;
+  height: 1.45em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.panel {
+  min-width: 0;
+  padding: clamp(16px, 2.5vw, 26px);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 4px 18px #05071e66;
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.between {
+  justify-content: space-between;
+}
+.soft {
+  color: var(--soft);
+}
+.small {
+  font-size: 0.875rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: var(--raised);
+  color: #cfe8ff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+
+.btn {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: var(--blue) linear-gradient(#2c68e2, #2159cc) border-box;
+  box-shadow: 0 3px 16px #2f6fed80;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.btn:hover {
+  box-shadow: 0 3px 24px #2f6fedcc;
+}
+.btn.alt {
+  border-color: var(--sky);
+  background: transparent;
+  box-shadow: none;
+  color: var(--sky);
+}
+.btn.alt:hover {
+  background: var(--raised);
+  color: #fff;
+}
+.btn:disabled {
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+input[type='text'],
+select,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--deep);
+}
+input[type='radio'],
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 12px 48px #000a;
+  color: var(--text);
+}
+.dialog::backdrop {
+  background: #060818cc;
+}
+.dialog .row {
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .choice,
+  .side-link,
+  .tab {
+    transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
+  }
+}

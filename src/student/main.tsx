@@ -1,13 +1,16 @@
 import { render } from 'preact';
-import { APP_NAME, NOTICE } from '../config';
+import { Layout, type MenuItem } from '../ui/Layout';
+
+const MENU: MenuItem[] = [
+  { id: 'start', label: 'Start', icon: 'start', current: true, href: './' },
+  { id: 'results', label: 'Results', icon: 'results', disabled: true },
+];
 
 function Page() {
   return (
-    <main>
-      <h1>{APP_NAME}</h1>
-      <p>Quiz</p>
-      <p>{NOTICE}</p>
-    </main>
+    <Layout area="student" title="Start" user={{ name: 'Welcome', detail: 'Student' }} menu={MENU}>
+      <section class="panel"><p>Quiz</p></section>
+    </Layout>
   );
 }
 
