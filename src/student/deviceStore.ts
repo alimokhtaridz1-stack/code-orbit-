@@ -1,11 +1,14 @@
 import type { Answer, Attempt } from '../data/schema';
 
+/** startedAt, plannedEnd and seenAt are all device-clock milliseconds. */
 export type SavedTry = {
   tryId: string;
   nicknameKey: string;
   contentVersion: string;
   startedAt: number;
   plannedEnd: number;
+  /** Latest clock reading ever seen for this try; only moves forward (clock-rollback guard). */
+  seenAt: number;
   attempt: Attempt;
   answers: Record<string, Answer>;
 };
@@ -14,7 +17,10 @@ export type DeviceRecord = {
   nickname: string;
   triesStarted: Record<string, number>; // by nickname key
   current: SavedTry | null;
+  /** The attempt of the last finished try (retry rules use it). Damaged or for another content version: null. */
+  previous: Attempt | null;
 };
+type Stored = DeviceRecord & { previousVersion: string | null };
 export type Resumable =
   | { state: 'none' }
   | { state: 'running'; saved: SavedTry }
@@ -22,22 +28,25 @@ export type Resumable =
 
 const PROBE_KEY = 'code-orbit:probe';
 const MAX_DEPTH = 40;
-const empty = (): DeviceRecord => ({ v: 1, nickname: '', triesStarted: {}, current: null });
+const MAX_PEN_ROUNDS = 50; // templates use 2-10 rounds
+const emptyStored = (): Stored => ({ v: 1, nickname: '', triesStarted: Object.create(null), current: null, previous: null, previousVersion: null });
+const publicRecord = (r: Stored): DeviceRecord => ({ v: 1, nickname: r.nickname, triesStarted: r.triesStarted, current: r.current, previous: r.previous });
 
 // ---- shape checks: nothing from storage is trusted ----
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isIntIn = (x: unknown, lo: number, hi: number): boolean => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isStrArr = (x: unknown): x is string[] => Array.isArray(x) && x.every(isStr);
 const isArrOf = <T>(x: unknown, ok: (e: unknown) => e is T): x is T[] => Array.isArray(x) && x.every(ok);
 
-// Reject any object key that could poison prototypes, at any depth.
+// Reject a `__proto__` key at any depth. Maps are rebuilt without a prototype, so other names are safe keys.
 function clean(x: unknown, depth = 0): boolean {
   if (depth > MAX_DEPTH) return false;
   if (Array.isArray(x)) return x.every((e) => clean(e, depth + 1));
   if (isObj(x)) {
-    return Object.keys(x).every((k) => k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && clean(x[k], depth + 1));
+    return Object.keys(x).every((k) => k !== '__proto__' && clean(x[k], depth + 1));
   }
   return true;
 }
@@ -68,7 +77,7 @@ function isKey(x: unknown): boolean {
     case 'order': {
       if (!isStrArr(x.itemIds)) return false;
       if (x.pen === undefined) return true;
-      return isObj(x.pen) && isNum(x.pen.rounds) && isObj(x.pen.commands) &&
+      return isObj(x.pen) && isIntIn(x.pen.rounds, 1, MAX_PEN_ROUNDS) && isObj(x.pen.commands) &&
         Object.values(x.pen.commands).every(isPenCommand);
     }
     default: return false;
@@ -103,26 +112,44 @@ function isAnswer(x: unknown): boolean {
 function isAnswers(x: unknown): x is Record<string, Answer> {
   return isObj(x) && Object.values(x).every(isAnswer);
 }
-function isSavedTry(x: unknown): x is SavedTry {
-  return isObj(x) && isStr(x.tryId) && isStr(x.nicknameKey) && isStr(x.contentVersion) &&
+const isAttempt = (x: unknown): x is Attempt =>
+  isObj(x) && Array.isArray(x.questions) && x.questions.every(isQuestion);
+function toSavedTry(x: unknown): SavedTry | null {
+  if (!(isObj(x) && isStr(x.tryId) && isStr(x.nicknameKey) && isStr(x.contentVersion) &&
     isNum(x.startedAt) && isNum(x.plannedEnd) && x.plannedEnd > x.startedAt &&
-    isObj(x.attempt) && Array.isArray(x.attempt.questions) && x.attempt.questions.every(isQuestion) &&
-    isAnswers(x.answers);
+    isNum(x.seenAt) && x.seenAt >= x.startedAt &&
+    isAttempt(x.attempt) && isAnswers(x.answers))) return null;
+  const answers: Record<string, Answer> = Object.create(null);
+  for (const [k, a] of Object.entries(x.answers)) answers[k] = a as Answer;
+  return {
+    tryId: x.tryId, nicknameKey: x.nicknameKey, contentVersion: x.contentVersion,
+    startedAt: x.startedAt, plannedEnd: x.plannedEnd, seenAt: x.seenAt,
+    attempt: x.attempt, answers,
+  };
 }
 
-/** Returns a validated record, or null when anything is off. */
-function parse(raw: string): DeviceRecord | null {
+/** Returns a validated record, or null when anything is off. A bad `previous` alone only resets previous. */
+function parse(raw: string): Stored | null {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return null; }
   if (!isObj(data) || data.v !== 1 || !isStr(data.nickname) || !isObj(data.triesStarted)) return null;
   if (!clean(data)) return null;
-  const tries: Record<string, number> = {};
+  const tries: Record<string, number> = Object.create(null);
   for (const [k, n] of Object.entries(data.triesStarted)) {
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return null;
     tries[k] = n;
   }
-  if (data.current !== null && !isSavedTry(data.current)) return null;
-  return { v: 1, nickname: data.nickname, triesStarted: tries, current: data.current };
+  let current: SavedTry | null = null;
+  if (data.current !== null) {
+    current = toSavedTry(data.current);
+    if (!current) return null;
+  }
+  const goodPrev = isAttempt(data.previous) && isStr(data.previousVersion);
+  return {
+    v: 1, nickname: data.nickname, triesStarted: tries, current,
+    previous: goodPrev ? (data.previous as Attempt) : null,
+    previousVersion: goodPrev ? (data.previousVersion as string) : null,
+  };
 }
 
 export class DeviceStore {
@@ -146,29 +173,32 @@ export class DeviceStore {
 
   get available(): boolean { return this.ok; }
 
-  private read(): DeviceRecord {
-    if (!this.ok || !this.storage) return empty();
+  private read(): Stored {
+    if (!this.ok || !this.storage) return emptyStored();
+    let rec: Stored;
     try {
       const raw = this.storage.getItem(this.key);
-      if (raw === null) return empty();
-      return parse(raw) ?? empty();
+      rec = (raw === null ? null : parse(raw)) ?? emptyStored();
     } catch {
       this.ok = false;
-      return empty();
+      return emptyStored();
     }
+    // Once the content version is known, data for another version is dropped here, so it is never written back.
+    if (this.version !== null) {
+      if (rec.current && rec.current.contentVersion !== this.version) rec.current = null;
+      if (rec.previousVersion !== this.version) { rec.previous = null; rec.previousVersion = null; }
+    }
+    return rec;
   }
 
-  private write(rec: DeviceRecord): void {
+  private write(rec: Stored): void {
     if (!this.ok || !this.storage) return;
     try { this.storage.setItem(this.key, JSON.stringify(rec)); } catch { this.ok = false; }
   }
 
-  /** Reads the record. A try saved for another content version is dropped (not trusted). */
   load(contentVersion: string): DeviceRecord {
     this.version = contentVersion;
-    const rec = this.read();
-    if (rec.current && rec.current.contentVersion !== contentVersion) rec.current = null;
-    return rec;
+    return publicRecord(this.read());
   }
 
   saveNickname(n: string): void {
@@ -180,19 +210,24 @@ export class DeviceStore {
   startTry(t: SavedTry): void {
     const rec = this.read();
     rec.triesStarted[t.nicknameKey] = (rec.triesStarted[t.nicknameKey] ?? 0) + 1;
-    rec.current = t;
+    rec.current = { ...t, seenAt: Math.max(t.seenAt, t.startedAt) };
     this.write(rec);
   }
 
-  saveAnswers(answers: Record<string, Answer>): void {
+  saveAnswers(answers: Record<string, Answer>, now?: number): void {
     const rec = this.read();
     if (!rec.current) return;
-    rec.current = { ...rec.current, answers };
+    rec.current = { ...rec.current, answers, seenAt: Math.max(rec.current.seenAt, now ?? 0) };
     this.write(rec);
   }
 
+  /** Removes the running try; its attempt becomes `previous`. Nickname and counts stay. */
   finishTry(): void {
     const rec = this.read();
+    if (rec.current) {
+      rec.previous = rec.current.attempt;
+      rec.previousVersion = rec.current.contentVersion;
+    }
     rec.current = null;
     this.write(rec);
   }
@@ -202,12 +237,24 @@ export class DeviceStore {
     try { this.storage.removeItem(this.key); } catch { this.ok = false; }
   }
 
-  /** Never gives a resumed try more time: at or after the planned end, or with a clock set back before the start, it is expired. */
-  resumable(nicknameKey: string, now: number): Resumable {
+  /**
+   * Never gives a resumed try more time. The clock only counts forward: the latest reading seen
+   * (`seenAt`) is kept, so setting the clock back gains nothing, while a small correction is harmless.
+   * `maxDurationMs` caps a hand-edited plannedEnd at startedAt + maxDurationMs.
+   */
+  resumable(nicknameKey: string, now: number, maxDurationMs?: number): Resumable {
     if (this.version === null) return { state: 'none' };
-    const saved = this.read().current;
-    if (!saved || saved.contentVersion !== this.version || saved.nicknameKey !== nicknameKey) return { state: 'none' };
-    if (!Number.isFinite(now) || now >= saved.plannedEnd || now < saved.startedAt) return { state: 'expired', saved };
-    return { state: 'running', saved };
+    const rec = this.read();
+    const saved = rec.current;
+    if (!saved || saved.nicknameKey !== nicknameKey) return { state: 'none' };
+    if (!Number.isFinite(now)) return { state: 'expired', saved };
+    const effectiveNow = Math.max(now, saved.seenAt);
+    let end = saved.plannedEnd;
+    if (maxDurationMs !== undefined && Number.isFinite(maxDurationMs)) end = Math.min(end, saved.startedAt + maxDurationMs);
+    if (effectiveNow > saved.seenAt) {
+      rec.current = { ...saved, seenAt: effectiveNow };
+      this.write(rec);
+    }
+    return effectiveNow >= end ? { state: 'expired', saved } : { state: 'running', saved };
   }
 }
