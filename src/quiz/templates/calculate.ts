@@ -1,39 +1,8 @@
 import { makeChoices } from '../choices';
-import type { CodeNode, Parameters, QuestionBody, RangeRule, Template, Values } from '../types';
-import { steps } from '../values';
-
-const COURSES = ['221', '212'];
-
-const rule = (min: number, max: number, step: number, label: string): RangeRule => ({ min, max, step, label });
-const num = (v: Values, name: string): number => Number(v[name]);
-
-/** The numbers a template can use. The teacher's range replaces the default. */
-function numberFields(rules: Record<string, RangeRule>, p: Parameters): Record<string, number[]> {
-  const out: Record<string, number[]> = {};
-  for (const [name, r] of Object.entries(rules)) out[name] = steps(p.ranges[name] ?? r, r.step);
-  return out;
-}
-
-const block = (role: 'event' | 'motion' | 'variable' | 'clone', text: string): CodeNode => ({ kind: 'block', role, text });
-const loopNode = (text: string, body: CodeNode[]): CodeNode => ({ kind: 'loop', text, body });
-
-/** Wrong whole numbers near the answer: +1, -1, +2, -2 ... Only those that pass `allowed`. */
-function nearbyNumbers(correct: number, allowed: (n: number) => boolean): number[] {
-  const out: number[] = [];
-  for (let d = 1; d <= 8; d++) {
-    for (const n of [correct + d, correct - d]) if (allowed(n)) out.push(n);
-  }
-  return out;
-}
-
-/** Choices that are numbers. Mistakes and nearby values that fail `allowed` are skipped. */
-function numberChoices(correct: number, mistakes: number[], allowed: (n: number) => boolean) {
-  return makeChoices(
-    String(correct),
-    mistakes.filter(allowed).map(String),
-    nearbyNumbers(correct, allowed).map(String),
-  );
-}
+import type { CodeNode, QuestionBody, Template, Values } from '../types';
+import {
+  block, COURSES, loopNode, nearbyNumbers, num, numberChoices, numberFields, rule,
+} from './shared';
 
 // ---------- Section 3: variables and nested loops ----------
 
@@ -43,8 +12,8 @@ type Action = { add: number } | { inner: number; add: number };
 const innerAdd = (times: number, add: number): Action => ({ inner: times, add });
 
 function actionNode(a: Action): CodeNode {
-  const add = block('variable', `increment total by ${a.add}`);
-  return 'inner' in a ? loopNode(`repeat ${a.inner}`, [add]) : add;
+  const add = block('variable', `increment total by: ${a.add}`);
+  return 'inner' in a ? loopNode(`repeat ${a.inner} times`, [add]) : add;
 }
 
 function actionText(a: Action): string {
@@ -75,7 +44,7 @@ function nestedQuestion(
       scripts: [[
         block('event', 'When Started'),
         block('variable', `set total to ${start}`),
-        loopNode(`repeat ${outer}`, actions.map(actionNode)),
+        loopNode(`repeat ${outer} times`, actions.map(actionNode)),
       ]],
     },
     choices,
@@ -155,7 +124,7 @@ type Spot = { x: number; y: number };
 function cloneActionNode(a: CloneAction): CodeNode {
   return a === 'clone'
     ? block('clone', 'create clone of self')
-    : block('motion', `increment ${a.axis} by ${a.by}`);
+    : block('motion', `increment ${a.axis.toUpperCase()} position by: ${a.by}`);
 }
 
 /** Runs the loop. Gives the position of each clone and the lines that tell what happened in each round. */
@@ -213,8 +182,8 @@ function cloneQuestion(
       style: 'blox',
       scripts: [[
         block('event', 'When Started'),
-        block('motion', `go to x: ${start.x} y: ${start.y}`),
-        loopNode(`repeat ${rounds}`, actions.map(cloneActionNode)),
+        block('motion', `go to X: ${start.x} Y: ${start.y}`),
+        loopNode(`repeat ${rounds} times`, actions.map(cloneActionNode)),
       ]],
     },
     choices,
@@ -307,12 +276,12 @@ function counterQuestion(S: number, compare: '<' | '>', E: number, change: numbe
   const positive = (n: number): boolean => n > 0;
   const { choices, correctId } = numberChoices(clones, [clones - 1, clones + 1, extra], positive);
   return {
-    prompt: 'How many clones are created when the green flag is clicked?',
+    prompt: 'How many clones are created when the flag is clicked?',
     notes: ['Only the original actor runs this code. Repeat until checks first and runs while the condition is false.'],
     code: {
       style: 'scratch',
       scripts: [[
-        block('event', 'when green flag clicked'),
+        block('event', 'when flag clicked'),
         block('variable', `set counter to ${S}`),
         loopNode(`repeat until counter ${compare} ${E}`, [
           block('clone', 'create clone of myself'),

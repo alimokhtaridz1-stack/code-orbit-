@@ -198,7 +198,7 @@ describe('section 1', () => {
     for (let seed = 1; seed <= 50; seed++) {
       const v = valuesFor(byId('1B'), seed);
       const q = byId('1B').build(v, seeded(1));
-      expect(q.choices.some((c) => c.text === `turn ${String(v['turn'])} 120`)).toBe(true);
+      expect(q.choices.some((c) => c.text === `turn ${String(v['turn'])} 120 degrees`)).toBe(true);
       expect(q.target).toHaveLength(3);
     }
   });
@@ -232,6 +232,54 @@ function expected2B(N: number, S: number, t: 'left' | 'right'): Segment[] {
 function expected2C(N: number, S: number, G: number): Segment[] {
   return Array.from({ length: N }, (_, i) => seg(0, i * (S + G), 0, i * (S + G) + S));
 }
+
+const pb = (role: 'pen' | 'motion', text: string) => ({ kind: 'block' as const, role, text });
+const start = { kind: 'block' as const, role: 'event' as const, text: 'When Started' };
+
+describe('exact block wording', () => {
+  const texts = (id: string, v: Values) => byId(id).build(v, seeded(1)).choices.map((c) => c.text);
+  it('section 1 items', () => {
+    expect(texts('1A', { L: 30, G: 10 })).toEqual([
+      'pen down', 'move 30 steps', 'pen up', 'move 10 steps', 'turn right 90 degrees',
+    ]);
+    expect(texts('1B', { L: 40, G: 20, turn: 'left' })).toEqual([
+      'pen down', 'move 40 steps', 'pen up', 'move 20 steps', 'turn left 120 degrees',
+    ]);
+    expect(texts('1C', { N: 3, A: 20, B: 30 })).toEqual([
+      'pen down', 'move 20 steps', 'turn right 90 degrees', 'move 30 steps', 'turn left 90 degrees',
+    ]);
+  });
+  it('2A code', () => {
+    expect(byId('2A').build({ N: 2, S: 30, first: 'right' }, seeded(1)).code).toEqual({
+      style: 'blox',
+      scripts: [[start, pb('pen', 'pen down'), {
+        kind: 'loop', text: 'repeat 2 times',
+        body: [
+          pb('motion', 'turn right 90 degrees'), pb('motion', 'move 30 steps'),
+          pb('motion', 'turn left 90 degrees'), pb('motion', 'move 30 steps'),
+        ],
+      }]],
+    });
+  });
+  it('2B code', () => {
+    expect(byId('2B').build({ N: 3, S: 50, turn: 'left' }, seeded(1)).code).toEqual({
+      style: 'blox',
+      scripts: [[start, pb('pen', 'pen down'), {
+        kind: 'loop', text: 'repeat 3 times',
+        body: [pb('motion', 'move 50 steps'), pb('motion', 'turn left 90 degrees')],
+      }]],
+    });
+  });
+  it('2C code', () => {
+    expect(byId('2C').build({ N: 4, S: 20, G: 10 }, seeded(1)).code).toEqual({
+      style: 'blox',
+      scripts: [[start, {
+        kind: 'loop', text: 'repeat 4 times',
+        body: [pb('pen', 'pen down'), pb('motion', 'move 20 steps'), pb('pen', 'pen up'), pb('motion', 'move 10 steps')],
+      }]],
+    });
+  });
+});
 
 describe('section 2', () => {
   const ranges: Record<string, Record<string, [number, number, number]>> = {

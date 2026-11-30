@@ -73,7 +73,7 @@ const walk = (nodes: CodeNode[], visit: (text: string) => void): void => {
   for (const n of nodes) {
     if (n.kind === 'block') visit(n.text);
     else {
-      const times = Number(/^repeat (\d+)$/.exec(n.text)![1]);
+      const times = Number(/^repeat (\d+) times$/.exec(n.text)![1]);
       for (let i = 0; i < times; i++) walk(n.body, visit);
     }
   }
@@ -83,7 +83,7 @@ function readShownTotal(q: QuestionBody): number {
   let total = NaN;
   walk(q.code!.scripts[0]!.slice(1), (text) => {
     const set = /^set total to (-?\d+)$/.exec(text);
-    const inc = /^increment total by (-?\d+)$/.exec(text);
+    const inc = /^increment total by: (-?\d+)$/.exec(text);
     if (set) total = Number(set[1]);
     else if (inc) total += Number(inc[1]);
     else throw new Error(`unknown block: ${text}`);
@@ -96,9 +96,9 @@ function readShownClones(q: QuestionBody): { x: number; y: number }[] {
   let y = NaN;
   const clones: { x: number; y: number }[] = [];
   walk(q.code!.scripts[0]!.slice(1), (text) => {
-    const go = /^go to x: (-?\d+) y: (-?\d+)$/.exec(text);
-    const ix = /^increment x by (-?\d+)$/.exec(text);
-    const iy = /^increment y by (-?\d+)$/.exec(text);
+    const go = /^go to X: (-?\d+) Y: (-?\d+)$/.exec(text);
+    const ix = /^increment X position by: (-?\d+)$/.exec(text);
+    const iy = /^increment Y position by: (-?\d+)$/.exec(text);
     if (go) [x, y] = [Number(go[1]), Number(go[2])];
     else if (ix) x += Number(ix[1]);
     else if (iy) y += Number(iy[1]);
@@ -237,7 +237,7 @@ describe('section 3: variables and nested loops', () => {
       scripts: [[
         blk('event', 'When Started'),
         blk('variable', 'set total to 7'),
-        loop('repeat 3', [loop('repeat 4', [blk('variable', 'increment total by 4')])]),
+        loop('repeat 3 times', [loop('repeat 4 times', [blk('variable', 'increment total by: 4')])]),
       ]],
     });
     expect(q.prompt).toContain('total');
@@ -250,9 +250,9 @@ describe('section 3: variables and nested loops', () => {
       scripts: [[
         blk('event', 'When Started'),
         blk('variable', 'set total to 9'),
-        loop('repeat 2', [
-          blk('variable', 'increment total by 5'),
-          loop('repeat 3', [blk('variable', 'increment total by 2')]),
+        loop('repeat 2 times', [
+          blk('variable', 'increment total by: 5'),
+          loop('repeat 3 times', [blk('variable', 'increment total by: 2')]),
         ]),
       ]],
     });
@@ -265,9 +265,9 @@ describe('section 3: variables and nested loops', () => {
       scripts: [[
         blk('event', 'When Started'),
         blk('variable', 'set total to 0'),
-        loop('repeat 4', [
-          loop('repeat 2', [blk('variable', 'increment total by 5')]),
-          blk('variable', 'increment total by -3'),
+        loop('repeat 4 times', [
+          loop('repeat 2 times', [blk('variable', 'increment total by: 5')]),
+          blk('variable', 'increment total by: -3'),
         ]),
       ]],
     });
@@ -341,27 +341,27 @@ describe('section 4: clones and coordinates', () => {
       style: 'blox',
       scripts: [[
         blk('event', 'When Started'),
-        blk('motion', 'go to x: -120 y: -40'),
-        loop('repeat 4', [blk('clone', 'create clone of self'), blk('motion', 'increment y by 30')]),
+        blk('motion', 'go to X: -120 Y: -40'),
+        loop('repeat 4 times', [blk('clone', 'create clone of self'), blk('motion', 'increment Y position by: 30')]),
       ]],
     });
     expect(build('4B', { N: 5, K: 2, X: -60, Y: 0, DX: 20 }).code).toEqual({
       style: 'blox',
       scripts: [[
         blk('event', 'When Started'),
-        blk('motion', 'go to x: -60 y: 0'),
-        loop('repeat 5', [blk('motion', 'increment x by 20'), blk('clone', 'create clone of self')]),
+        blk('motion', 'go to X: -60 Y: 0'),
+        loop('repeat 5 times', [blk('motion', 'increment X position by: 20'), blk('clone', 'create clone of self')]),
       ]],
     });
     expect(build('4C', { N: 3, K: 3, X: -150, Y: -60, DX: 40, DY: 20 }).code).toEqual({
       style: 'blox',
       scripts: [[
         blk('event', 'When Started'),
-        blk('motion', 'go to x: -150 y: -60'),
-        loop('repeat 3', [
+        blk('motion', 'go to X: -150 Y: -60'),
+        loop('repeat 3 times', [
           blk('clone', 'create clone of self'),
-          blk('motion', 'increment x by 40'),
-          blk('motion', 'increment y by 20'),
+          blk('motion', 'increment X position by: 40'),
+          blk('motion', 'increment Y position by: 20'),
         ]),
       ]],
     });
@@ -440,7 +440,7 @@ describe('section 8: loops and clones (Scratch-style)', () => {
     expect(build('8A', { S: 7, E: 1, D: 1 }).code).toEqual({
       style: 'scratch',
       scripts: [[
-        blk('event', 'when green flag clicked'),
+        blk('event', 'when flag clicked'),
         blk('variable', 'set counter to 7'),
         loop('repeat until counter < 1', [
           blk('clone', 'create clone of myself'),
@@ -451,7 +451,7 @@ describe('section 8: loops and clones (Scratch-style)', () => {
     expect(build('8C', { S: 2, E: 9, D: 3 }).code).toEqual({
       style: 'scratch',
       scripts: [[
-        blk('event', 'when green flag clicked'),
+        blk('event', 'when flag clicked'),
         blk('variable', 'set counter to 2'),
         loop('repeat until counter > 9', [
           blk('clone', 'create clone of myself'),

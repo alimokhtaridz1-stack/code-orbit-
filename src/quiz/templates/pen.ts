@@ -1,26 +1,14 @@
 import { makeChoices } from '../choices';
 import { normalDrawing, runPen, runPenState } from '../pen';
-import type {
-  Choice, CodeNode, Parameters, PenCommand, QuestionBody, RangeRule, Segment, Template, Values,
-} from '../types';
-import { steps } from '../values';
+import type { Choice, CodeNode, PenCommand, QuestionBody, Segment, Template, Values } from '../types';
+import { block, COURSES, loopNode, num, numberFields, rule } from './shared';
 
 type Turn = 'left' | 'right';
-const COURSES = ['221', '212'];
 const TURNS: readonly Turn[] = ['right', 'left'];
 
-const rule = (min: number, max: number, step: number, label: string): RangeRule => ({ min, max, step, label });
-const num = (v: Values, name: string): number => Number(v[name]);
 const turnOf = (v: Values, name: string): Turn => (v[name] === 'left' ? 'left' : 'right');
 const other = (t: Turn): Turn => (t === 'left' ? 'right' : 'left');
 const isTurn = (x: unknown): boolean => x === 'left' || x === 'right';
-
-/** The numbers a template can use. The teacher's range replaces the default. */
-function numberFields(rules: Record<string, RangeRule>, p: Parameters): Record<string, number[]> {
-  const out: Record<string, number[]> = {};
-  for (const [name, r] of Object.entries(rules)) out[name] = steps(p.ranges[name] ?? r, r.step);
-  return out;
-}
 
 const down: PenCommand = { op: 'down' };
 const up: PenCommand = { op: 'up' };
@@ -31,8 +19,8 @@ const turn = (t: Turn, amount: number): PenCommand => (t === 'left' ? left(amoun
 
 function commandText(c: PenCommand): string {
   if (!('amount' in c)) return `pen ${c.op}`;
-  if (c.op === 'move') return `move ${c.amount}`;
-  return `turn ${c.op} ${c.amount}`;
+  if (c.op === 'move') return `move ${c.amount} steps`;
+  return `turn ${c.op} ${c.amount} degrees`;
 }
 
 const repeatCommands = (rounds: number, body: readonly PenCommand[]): PenCommand[] =>
@@ -118,9 +106,8 @@ const t1C: Template = {
 
 type Program = { before: PenCommand[]; rounds: number; body: PenCommand[] };
 
-const commandNode = (c: PenCommand): CodeNode => ({
-  kind: 'block', role: c.op === 'down' || c.op === 'up' ? 'pen' : 'motion', text: commandText(c),
-});
+const commandNode = (c: PenCommand): CodeNode =>
+  block(c.op === 'down' || c.op === 'up' ? 'pen' : 'motion', commandText(c));
 
 function drawingQuestion(correct: Program, wrong: Program[], shape: string): QuestionBody {
   const drawingOf = (p: Program): Segment[] => runPen([...p.before, ...repeatCommands(p.rounds, p.body)]);
@@ -145,9 +132,9 @@ function drawingQuestion(correct: Program, wrong: Program[], shape: string): Que
     code: {
       style: 'blox',
       scripts: [[
-        { kind: 'block', role: 'event', text: 'When Started' },
+        block('event', 'When Started'),
         ...correct.before.map(commandNode),
-        { kind: 'loop', text: `repeat ${correct.rounds}`, body: correct.body.map(commandNode) },
+        loopNode(`repeat ${correct.rounds} times`, correct.body.map(commandNode)),
       ]],
     },
     choices: drawingChoices,
