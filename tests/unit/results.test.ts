@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { summarizeResults } from '../../src/data/results';
+import type { AttemptRecord } from '../../src/data/schema';
+
+const SECTIONS = ['s1', 's2', 's3'];
+const MIN = 60_000;
+const T0 = Date.UTC(2026, 0, 1, 10, 0, 0);
+const at = (min: number) => new Date(T0 + min * MIN);
+const counts = { s1: 2, s2: 2, s3: 2 };
+let n = 0;
+function rec(over: Partial<AttemptRecord> & { nickname?: string; start?: number }): AttemptRecord {
+  const nickname = over.nickname ?? 'Star';
+  n++;
+  const { start, ...rest } = over;
+  return {
+    id: `r${String(n).padStart(3, '0')}`, nickname, nicknameKey: nickname.trim().toLowerCase(), status: 'started',
+    startedAt: at(start ?? 0), questionCount: 6, sectionCounts: counts, ...rest,
+  };
+}
+const fin = (start: number, sec: Record<string, number>, over: Partial<AttemptRecord> = {}): Partial<AttemptRecord> & { start: number } => ({
+  start, status: 'finished', finishedAt: at(start + 5), sectionScores: sec,
+  totalScore: Object.values(sec).reduce((a, b) => a + b, 0), secondsUsed: 300, endedBy: 'student', ...over,
+});
+const sum = (records: AttemptRecord[], now = at(1000), limit = 10) => summarizeResults(records, SECTIONS, limit, now);
+
+describe('summarizeResults', () => {
+  it('handles no records', () => {
+    expect(sum([])).toEqual({ nicknames: 0, finishedTries: 0, unfinishedTries: 0, inProgressTries: 0, averageBest: null, groups: [] });
+  });
+
+  it('groups by nickname key and shows the latest spelling, ties broken by id', () => {
+    const a = rec({ nickname: 'star', start: 0 });
+    const b = rec({ nickname: 'STAR', start: 10 });
+    const c = rec({ nickname: 'Star ', start: 5 });
+    const s = sum([b, a, c]);
+    expect(s.nicknames).toBe(1);
+    expect(s.groups[0]!.nickname).toBe('STAR');
+    expect(s.groups[0]!.records.map((r) => r.id)).toEqual([a.id, c.id, b.id]);
+    const x = { ...rec({ nickname: 'Moon', start: 3 }), id: 'a1' };
+    const y = { ...rec({ nickname: 'MOON', start: 3 }), id: 'b1' };
+    expect(sum([x, y]).groups[0]!.nickname).toBe('MOON');
+    expect(sum([y, x]).groups[0]!.records.map((r) => r.id)).toEqual(['a1', 'b1']);
+  });
+
+  it('counts finished, unfinished and in-progress; exactly limit + 5 minutes is still in progress', () => {
+    const limit = 10;
+    const edge = new Date(at(0).getTime() + (limit + 5) * MIN);
+    const r = rec({ start: 0 });
+    expect(sum([r], edge, limit).groups[0]).toMatchObject({ inProgress: 1, unfinished: 0 });
+    expect(sum([r], new Date(edge.getTime() + 1), limit).groups[0]).toMatchObject({ inProgress: 0, unfinished: 1 });
+    expect(sum([r], new Date(edge.getTime() - 1), limit).groups[0]).toMatchObject({ inProgress: 1 });
+    const late = rec(fin(0, { s1: 1, s2: 0, s3: 0 }, { finishedAt: at(300) }));
+    expect(sum([late], at(1000), limit).groups[0]).toMatchObject({ finished: 1, unfinished: 0, inProgress: 0, tries: 1 });
+    const s = sum([r, rec({ start: 0 }), late, rec({ start: -100 })], new Date(edge.getTime() + 1), limit);
+    expect([s.finishedTries, s.unfinishedTries, s.inProgressTries]).toEqual([1, 3, 0]);
+  });
+
+  it('only status finished counts as finished, and missing scores are safe', () => {
+    const noScore = rec({ start: 0, status: 'finished' });
+    const startedWithScore = rec({ start: 1, totalScore: 5, sectionScores: { s1: 2 } });
+    const s = sum([noScore, startedWithScore], at(2));
+    const g = s.groups[0]!;
+    expect(g).toMatchObject({ finished: 1, inProgress: 1, best: 0, latest: 0, needsPractice: 's1' });
+    expect(s.averageBest).toBe(0);
+  });
+
+  it('best, latest (most recently started finished try), and null without finished tries', () => {
+    const records = [
+      rec(fin(0, { s1: 2, s2: 2, s3: 2 })), rec(fin(20, { s1: 1, s2: 1, s3: 0 })),
+      rec({ start: 30 }), rec(fin(10, { s1: 2, s2: 2, s3: 1 }, { finishedAt: at(500) })),
+    ];
+    expect(sum(records).groups[0]).toMatchObject({ best: 6, latest: 2, tries: 4, finished: 3 });
+    const none = sum([rec({ start: 0 })]).groups[0]!;
+    expect([none.best, none.latest, none.needsPractice]).toEqual([null, null, null]);
+    expect(sum([rec({ start: 0 })]).averageBest).toBeNull();
+  });
+
+  it('needs practice: lowest total percentage, ties to the earlier section, none when perfect', () => {
+    const lowS2 = [rec(fin(0, { s1: 2, s2: 1, s3: 2 })), rec(fin(1, { s1: 1, s2: 1, s3: 2 }))];
+    expect(sum(lowS2).groups[0]!.needsPractice).toBe('s2'); // s1 3/4, s2 2/4, s3 4/4
+    expect(sum([rec(fin(0, { s1: 2, s2: 1, s3: 1 }))]).groups[0]!.needsPractice).toBe('s2');
+    expect(sum([rec(fin(0, { s1: 1, s2: 2, s3: 1 }))]).groups[0]!.needsPractice).toBe('s1');
+    expect(sum([rec(fin(0, { s1: 2, s2: 2, s3: 2 }))]).groups[0]!.needsPractice).toBe('none');
+    expect(sum([rec(fin(0, { s1: 0, s2: 0, s3: 0 }))]).groups[0]!.needsPractice).toBe('s1');
+  });
+
+  it('compares exactly, not by rounded decimals', () => {
+    const big = { s1: 3, s2: 1_000_000, s3: 1 };
+    const low = rec({ ...fin(0, { s1: 1, s2: 333_333, s3: 1 }), sectionCounts: big });
+    expect(sum([low]).groups[0]!.needsPractice).toBe('s2'); // 0.333333 < 1/3
+    const high = rec({ ...fin(0, { s1: 1, s2: 333_334, s3: 1 }), sectionCounts: big });
+    expect(sum([high]).groups[0]!.needsPractice).toBe('s1');
+    const equal = rec({ ...fin(0, { s1: 1, s2: 1, s3: 3 }), sectionCounts: { s1: 3, s2: 3, s3: 3 } });
+    expect(sum([equal]).groups[0]!.needsPractice).toBe('s1');
+  });
+
+  it('skips sections with no possible points', () => {
+    const r = rec({ ...fin(0, { s1: 0, s2: 2, s3: 2 }), sectionCounts: { s2: 2, s3: 2 } });
+    expect(sum([r]).groups[0]!.needsPractice).toBe('none');
+    const r2 = rec({ ...fin(0, { s1: 0, s2: 1, s3: 2 }), sectionCounts: { s1: 0, s2: 2, s3: 2 } });
+    expect(sum([r2]).groups[0]!.needsPractice).toBe('s2');
+  });
+
+  it('lastActive uses start and finish times; groups sort newest first, then by key', () => {
+    const a = rec({ nickname: 'amy', ...fin(0, { s1: 1, s2: 1, s3: 1 }, { finishedAt: at(90) }) });
+    const b = rec({ nickname: 'bob', start: 50 });
+    const c = rec({ nickname: 'cat', start: 50 });
+    const s = sum([c, b, a]);
+    expect(s.groups.map((g) => g.key)).toEqual(['amy', 'bob', 'cat']);
+    expect(s.groups[0]!.lastActive.getTime()).toBe(at(90).getTime());
+    expect(s.groups[1]!.lastActive.getTime()).toBe(at(50).getTime());
+  });
+
+  it('averageBest is the unrounded mean over nicknames with a finished try', () => {
+    const records = [
+      rec({ nickname: 'amy', ...fin(0, { s1: 2, s2: 2, s3: 1 }) }),
+      rec({ nickname: 'bob', ...fin(0, { s1: 1, s2: 0, s3: 0 }) }),
+      rec({ nickname: 'cat', ...fin(0, { s1: 0, s2: 1, s3: 1 }) }),
+      rec({ nickname: 'dan', start: 0 }),
+    ];
+    const s = sum(records);
+    expect(s.nicknames).toBe(4);
+    expect(s.averageBest).toBe((5 + 1 + 2) / 3);
+    expect(s.finishedTries).toBe(3);
+  });
+
+  it('regrouping after a merge counts records in the other group', () => {
+    const a = rec({ nickname: 'Amy', ...fin(0, { s1: 2, s2: 2, s3: 2 }) });
+    const b = rec({ nickname: 'Amy2', ...fin(10, { s1: 0, s2: 0, s3: 0 }) });
+    expect(sum([a, b]).nicknames).toBe(2);
+    const merged = { ...b, nickname: 'Amy', nicknameKey: 'amy' };
+    const s = sum([a, merged]);
+    expect(s.nicknames).toBe(1);
+    expect(s.groups[0]).toMatchObject({ tries: 2, finished: 2, best: 6, latest: 0 });
+  });
+
+  it('does not change the records it is given', () => {
+    const records = [rec({ start: 5 }), rec({ start: 1 })];
+    const before = JSON.stringify(records);
+    sum(records);
+    expect(JSON.stringify(records)).toBe(before);
+    expect(records.map((r) => r.startedAt.getTime())).toEqual([at(5).getTime(), at(1).getTime()]);
+  });
+});

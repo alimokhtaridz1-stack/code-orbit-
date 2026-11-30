@@ -1,0 +1,190 @@
+import { describe, expect, it, vi } from 'vitest';
+import { STARTER_COURSES } from '../../src/quiz/courses';
+import { buildContent, builtInQuestions, type QuestionDef, type QuizContent } from '../../src/quiz/content';
+import { createAttempt } from '../../src/quiz/attempt';
+import { isCorrect } from '../../src/quiz/marking';
+import { seeded } from '../../src/quiz/random';
+import { getTemplate } from '../../src/quiz/templates/registry';
+import { hasTwoValueSets } from '../../src/quiz/values';
+import type { Attempt, QuestionInstance } from '../../src/data/schema';
+
+const contentFor = (id: string): QuizContent => buildContent(STARTER_COURSES.find((c) => c.id === id)!, builtInQuestions(id));
+type FixedBody = Extract<QuestionDef, { kind: 'fixed' }>['fixed'];
+const fixed = (id: string, sectionId: string, f: Partial<FixedBody>): QuestionDef => ({
+  kind: 'fixed', id, sectionId, title: id,
+  fixed: { answerType: 'single', prompt: 'P', explanation: 'E', options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correctIds: ['a'], accepted: [], ...f },
+});
+const small = (questions: QuestionDef[]): QuizContent => ({
+  version: 1, courseId: '221', courseName: 'C', sections: [{ id: 's1', title: 'S1', questions }],
+});
+const ids = (a: Attempt, sectionId: string) => a.questions.filter((q) => q.sectionId === sectionId).map((q) => q.questionId);
+const allIds = (c: QuizContent) => c.sections.flatMap((s) => s.questions.map((q) => q.id));
+const objectsIn = (v: unknown, into = new Set<object>()): Set<object> => {
+  if (v && typeof v === 'object') { into.add(v); for (const x of Object.values(v)) objectsIn(x, into); }
+  return into;
+};
+
+describe('createAttempt on both built-in courses', () => {
+  for (const courseId of ['221', '212']) {
+    it(`course ${courseId}: 200 tries in a row follow the retry rules`, () => {
+      const content = contentFor(courseId);
+      const snapshot = JSON.stringify(content);
+      const rng = seeded(7 + Number(courseId));
+      const sectionIds = content.sections.map((s) => s.id);
+      let prev: Attempt | undefined;
+      for (let n = 0; n < 200; n++) {
+        const prevSnapshot = prev ? JSON.stringify(prev) : '';
+        const a = createAttempt(content, rng, prev);
+        expect(a.questions).toHaveLength(28);
+        const order = a.questions.map((q) => q.sectionId);
+        expect([...new Set(order)]).toEqual(sectionIds);
+        expect(order).toEqual([...order].sort((x, y) => sectionIds.indexOf(x) - sectionIds.indexOf(y)));
+        expect([...a.questions.map((q) => q.questionId)].sort()).toEqual([...allIds(content)].sort());
+        for (const q of a.questions) {
+          expect(q.sectionId).toBe(content.sections.find((s) => s.questions.some((d) => d.id === q.questionId))!.id);
+          expect(q.valueKey).toEqual(expect.any(String));
+        }
+        if (prev) {
+          for (const s of sectionIds) {
+            if (ids(a, s).length >= 2) expect(ids(a, s)).not.toEqual(ids(prev, s));
+          }
+          for (const q of a.questions) {
+            expect(q.valueKey).not.toBe(prev.questions.find((p) => p.questionId === q.questionId)!.valueKey);
+          }
+          expect(JSON.stringify(prev)).toBe(prevSnapshot);
+        }
+        for (const q of a.questions) {
+          if (q.key.type === 'order') {
+            expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((c) => c.id) })).toBe(false);
+          }
+          if (q.choices.length) expect(q.choices.map((c) => c.id)).toEqual(q.choices.map((_, i) => `c${i + 1}`));
+        }
+        prev = a;
+      }
+      expect(JSON.stringify(content)).toBe(snapshot);
+    }, 240_000);
+  }
+
+  it('shares no objects with the content or the previous try', () => {
+    const content = contentFor('221');
+    const a = createAttempt(content, seeded(1));
+    const b = createAttempt(content, seeded(2), a);
+    const inA = objectsIn(a);
+    for (const o of objectsIn(b)) expect(inA.has(o)).toBe(false);
+    const inContent = objectsIn(content);
+    for (const o of inA) expect(inContent.has(o)).toBe(false);
+  });
+
+  it('every changing-value question has at least two valid value sets', () => {
+    for (const q of contentFor('221').sections.flatMap((s) => s.questions)) {
+      if (q.kind !== 'generated') continue;
+      expect(hasTwoValueSets(getTemplate(q.templateId, q.templateVersion)!, q.parameters)).toBe(true);
+    }
+  });
+});
+
+describe('createAttempt details', () => {
+  it('uses only the given rng, never Math.random', () => {
+    const spy = vi.spyOn(Math, 'random');
+    const c = contentFor('221');
+    expect(JSON.stringify(createAttempt(c, seeded(5)))).toBe(JSON.stringify(createAttempt(c, seeded(5))));
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('keeps a one-question section as it is, and fixed content the same', () => {
+    const c = small([fixed('q1', 's1', { prompt: 'Same', explanation: 'Why' })]);
+    let prev: Attempt | undefined;
+    for (let i = 0; i < 20; i++) {
+      const a = createAttempt(c, seeded(i), prev);
+      expect(a.questions.map((x) => x.questionId)).toEqual(['q1']);
+      expect(a.questions[0]).toMatchObject({ prompt: 'Same', explanation: ['Why'], sectionId: 's1' });
+      expect(a.questions[0]!.valueKey).toBeUndefined();
+      prev = a;
+    }
+  });
+
+  it('rotates a section by one when the shuffle repeats the previous order', () => {
+    const c = small([fixed('a', 's1', {}), fixed('b', 's1', {}), fixed('c', 's1', {})]);
+    const prev = createAttempt(c, () => 0.999); // this rng never moves anything
+    const next = createAttempt(c, () => 0.999, prev);
+    expect(prev.questions.map((x) => x.questionId)).toEqual(['a', 'b', 'c']);
+    expect(next.questions.map((x) => x.questionId)).toEqual(['b', 'c', 'a']);
+    for (let seed = 0; seed < 200; seed++) {
+      const first = createAttempt(c, seeded(seed));
+      const second = createAttempt(c, seeded(seed + 1000), first);
+      expect(ids(second, 's1')).not.toEqual(ids(first, 's1'));
+    }
+  });
+
+  it('shuffles fixed single, multiple and order choices, with fresh ids and a matching key', () => {
+    const opts = ['A', 'B', 'C', 'D'].map((t) => ({ id: `orig-${t}`, text: t }));
+    const c = small([
+      fixed('s', 's1', { answerType: 'single', options: opts, correctIds: ['orig-C'] }),
+      fixed('m', 's1', { answerType: 'multiple', options: opts, correctIds: ['orig-D', 'orig-A'] }),
+      fixed('o', 's1', { answerType: 'order', options: opts, correctIds: [] }),
+      fixed('t', 's1', { answerType: 'text', options: [], correctIds: [], accepted: ['Yes'] }),
+    ]);
+    const seenOrders = new Set<string>();
+    for (let seed = 0; seed < 100; seed++) {
+      const a = createAttempt(c, seeded(seed));
+      const by = (id: string): QuestionInstance => a.questions.find((q) => q.questionId === id)!;
+      const textOf = (q: QuestionInstance, id: string) => q.choices.find((x) => x.id === id)!.text;
+      const s = by('s'); const m = by('m'); const o = by('o'); const t = by('t');
+      expect(s.choices.every((x) => /^c\d$/.test(x.id))).toBe(true);
+      expect(s.key.type === 'single' && textOf(s, s.key.choiceId)).toBe('C');
+      expect(m.key.type === 'multiple' && m.key.choiceIds.map((i) => textOf(m, i))).toEqual(
+        m.choices.filter((x) => x.text === 'A' || x.text === 'D').map((x) => x.text));
+      expect(o.key.type === 'order' && o.key.itemIds.map((i) => textOf(o, i))).toEqual(['A', 'B', 'C', 'D']);
+      expect(o.choices.map((x) => x.text)).not.toEqual(['A', 'B', 'C', 'D']);
+      expect(t.choices).toEqual([]);
+      expect(t.key).toEqual({ type: 'text', accepted: ['Yes'] });
+      seenOrders.add(s.choices.map((x) => x.text).join(''));
+    }
+    expect(seenOrders.size).toBeGreaterThan(5);
+  });
+
+  it('section 1 keys use the new ids, and section 2 drawings get fresh ids', () => {
+    const a = createAttempt(contentFor('221'), seeded(3));
+    const pen = a.questions.filter((q) => q.sectionId === 's1');
+    expect(pen).toHaveLength(3);
+    for (const q of pen) {
+      if (q.key.type !== 'order') throw new Error('expected order');
+      expect(Object.keys(q.key.pen!.commands).sort()).toEqual(q.choices.map((c) => c.id).sort());
+      expect([...q.key.itemIds].sort()).toEqual(q.choices.map((c) => c.id).sort());
+    }
+    for (const q of a.questions.filter((x) => x.sectionId === 's2')) {
+      expect(q.choices.every((c) => c.drawing)).toBe(true);
+      expect(q.choices.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
+    }
+  });
+
+  it('the correct answer lands in every position (ids give no clue)', () => {
+    const content = contentFor('221');
+    const positions = new Set<number>();
+    for (let seed = 0; seed < 40; seed++) {
+      const q = createAttempt(content, seeded(seed)).questions.find((x) => x.sectionId === 's2')!;
+      if (q.key.type === 'single') positions.add(q.choices.findIndex((c) => c.id === (q.key as { choiceId: string }).choiceId));
+    }
+    expect(positions.size).toBe(4);
+  });
+
+  it('throws a clear error for a template or version that is missing', () => {
+    const c = small([{ kind: 'generated', id: 'g', sectionId: 's1', title: 'g', templateId: '1A', templateVersion: 99, parameters: { ranges: {} } }]);
+    expect(() => createAttempt(c, seeded(1))).toThrow(/1A/);
+  });
+
+  it('throws when an ordering question has no incorrect order', () => {
+    const c = small([fixed('o', 's1', { answerType: 'order', options: [{ id: 'x', text: 'only' }], correctIds: [] })]);
+    expect(() => createAttempt(c, seeded(1))).toThrow(/order/i);
+  });
+
+  it('never starts a pen question in any order that draws the same picture', () => {
+    const content = contentFor('221');
+    for (let seed = 0; seed < 25; seed++) {
+      for (const q of createAttempt(content, seeded(seed)).questions.filter((x) => x.sectionId === 's1')) {
+        expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((c) => c.id) })).toBe(false);
+      }
+    }
+  });
+});
