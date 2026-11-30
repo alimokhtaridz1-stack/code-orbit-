@@ -13,7 +13,6 @@ const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
-const SECTION = Object.fromEntries(STARTER_COURSES[0]!.sections.map((s) => [s.id, s.title]));
 
 type Hooks = { __codeOrbitFinishGate?: Promise<void>; __releaseFinish?: () => void; __codeOrbitFinishFault?: string };
 
@@ -47,13 +46,32 @@ const releaseFinish = (page: Page) => page.evaluate(() => {
 });
 
 type Shown = { id: string; section: string; values: string };
-/** The questions on the results page, in the order shown. */
+/** The questions of the try in try order (the results page groups them by concept, so it sorts by question number). */
 const shownQuestions = (page: Page): Promise<Shown[]> =>
-  page.locator('[data-question]').evaluateAll((els) => els.map((e) => ({
-    id: e.getAttribute('data-question')!,
-    section: e.getAttribute('data-section')!,
-    values: e.getAttribute('data-values') ?? '',
-  })));
+  page.locator('[data-question]').evaluateAll((els) => els
+    .map((e) => ({
+      n: Number(e.getAttribute('data-number')),
+      id: e.getAttribute('data-question')!,
+      section: e.getAttribute('data-section')!,
+      values: e.getAttribute('data-values') ?? '',
+    }))
+    .sort((a, b) => a.n - b.n)
+    .map(({ n: _n, ...q }) => q));
+
+/** No section title of either starter course shows on the results page. */
+async function expectNoSectionTitles(page: Page) {
+  const text = await page.locator('main').innerText();
+  for (const title of new Set(STARTER_COURSES.flatMap((c) => c.sections.map((s) => s.title)))) expect(text).not.toContain(title);
+}
+
+/** Answers every teacher-written question (What is 2 + 2?) right and leaves the built-in ones unanswered. */
+async function answerFixedOnly(page: Page, total: number) {
+  for (let i = 1; i <= total; i++) {
+    await expect(page.getByText(`Question ${i} of ${total}`)).toBeVisible();
+    if (await page.getByText(/What is 2 \+ 2\?/).count()) await page.getByRole('radio', { name: '4', exact: true }).check();
+    if (i < total) await page.getByRole('button', { name: 'Next' }).click();
+  }
+}
 
 test.describe('results', () => {
   test('show the total, the sections and every question with both answers and the explanation', async ({ page }) => {
@@ -65,8 +83,8 @@ test.describe('results', () => {
     await finishQuiz(page);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();
-    const sections = page.locator('.section-scores li');
-    await expect(sections).toHaveText([`${SECTION.s1}: 1 of 2`, `${SECTION.s2}: 0 of 1`]);
+    await expect(page.locator('.concept-name')).toHaveText(['Other questions']);
+    await expect(page.locator('.concept-count')).toHaveText(['1 of 3']);
     await expect(saveState(page)).toHaveText(SAVED);
 
     const questions = page.locator('[data-question]');
@@ -86,7 +104,8 @@ test.describe('results', () => {
     await expect(third.locator('.verdict')).toHaveText('Incorrect');
     await expect(third.locator('.your-answer')).toContainText('No answer');
     await expect(third.locator('.explanation')).toContainText('Add them.');
-    await expect(page.getByRole('heading', { name: SECTION.s1, level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Other questions', level: 3 })).toBeVisible();
+    await expectNoSectionTitles(page);
     await expect(page.getByText(ANSWERS_OFF)).toHaveCount(0);
     // Every aria-labelledby points at something on the page (review mode has no answer help line).
     const missing = await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby]')]
@@ -100,7 +119,8 @@ test.describe('results', () => {
     await page.getByRole('radio', { name: '4' }).check();
     await finishQuiz(page);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
-    await expect(page.locator('.section-scores li')).toHaveText([`${SECTION.s1}: 1 of 2`, `${SECTION.s2}: 0 of 1`]);
+    await expect(page.locator('.concept-count')).toHaveText(['1 of 3']);
+    await expectNoSectionTitles(page);
     await expect(page.getByText(ANSWERS_OFF, { exact: true })).toBeVisible();
     await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
     await expect(page.locator('.correct-answer')).toHaveCount(0);
@@ -123,6 +143,41 @@ test.describe('results', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
     await expect(page.getByRole('button', { name: 'Results' })).toBeDisabled();
+  });
+});
+
+test.describe('concepts', () => {
+  test('rows in concept order with R of T, and Practise names exactly the weak concepts', async ({ page }) => {
+    const id = await seedQuiz({ questions: [fixedQuestion('f1'), ...builtIn('8A', '1A', '3A', '2A'), fixedQuestion('f2', 's9')], shuffle: false });
+    await startQuiz(page, id, 'Weak Wen', 6);
+    await answerFixedOnly(page, 6);
+    await finishQuiz(page);
+    await expect(page.getByText('You scored 2 of 6.')).toBeVisible();
+    const block = page.getByRole('region', { name: 'Your concepts' });
+    await expect(block.locator('.concept-name')).toHaveText(['Loops', 'Nested loops', 'Cloning', 'Other questions']);
+    await expect(block.locator('.concept-count')).toHaveText(['0 of 2', '0 of 1', '0 of 1', '2 of 2']);
+    await expect(block.locator('.concept-row')).toHaveText([/Needs practice/, /Needs practice/, /Needs practice/, /^(?!.*Needs practice)/]);
+    await expect(block.getByText(/^Practise:/)).toHaveText('Practise: Loops, Nested loops, Cloning.');
+    await expect(page.getByText('Great work. No weak concepts in this try.')).toHaveCount(0);
+    // The question list is grouped by the same concepts, in the same order.
+    await expect(page.locator('.result-section h3')).toHaveText(['Loops', 'Nested loops', 'Cloning', 'Other questions']);
+    await expectNoSectionTitles(page);
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(block.locator('.concept-row').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+
+  test('all strong: no Practise line, a well-done message instead', async ({ page }) => {
+    const id = await seedQuiz({ questions: [fixedQuestion('f1'), fixedQuestion('f2')], shuffle: false });
+    await startQuiz(page, id, 'Strong Sam', 2);
+    await answerFixedOnly(page, 2);
+    await finishQuiz(page);
+    const block = page.getByRole('region', { name: 'Your concepts' });
+    await expect(block.getByText('Great work. No weak concepts in this try.')).toBeVisible();
+    await expect(block.getByText(/^Practise:/)).toHaveCount(0);
+    await expect(block.locator('.concept-count')).toHaveText(['2 of 2']);
+    await expect(block.getByText('Needs practice')).toHaveCount(0);
   });
 });
 

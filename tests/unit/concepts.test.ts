@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { CONCEPTS, conceptGroups, conceptScores, TEMPLATE_CONCEPT, weakConcepts, type ConceptScore } from '../../src/quiz/concepts';
+import { buildContent, builtInQuestions, type QuestionDef } from '../../src/quiz/content';
+import { STARTER_COURSES } from '../../src/quiz/courses';
+import { TEMPLATES } from '../../src/quiz/templates/registry';
+import type { Attempt, Score } from '../../src/data/schema';
+
+const COURSE = STARTER_COURSES[0]!;
+const BUILT_IN = builtInQuestions(COURSE.id);
+const builtIn = (...ids: string[]): QuestionDef[] => ids.map((id) => BUILT_IN.find((q) => q.id === `builtin-${id}-v1`)!);
+const fixed = (id: string, sectionId = 's1'): QuestionDef => ({
+  kind: 'fixed', id, sectionId, title: id,
+  fixed: { answerType: 'single', prompt: id, explanation: '', options: [{ id: 'a', text: '1' }], correctIds: ['a'], accepted: [] },
+});
+
+/** A try with the given questions in the given order (bodies are not needed here). */
+function attemptOf(defs: QuestionDef[]): Attempt {
+  return { questions: defs.map((d) => ({ questionId: d.id, sectionId: d.sectionId }) as Attempt['questions'][number]) };
+}
+function scoreOf(right: string[]): Score {
+  return { total: right.length, bySection: {}, correct: Object.fromEntries(right.map((id) => [id, true])) };
+}
+const row = (s: ConceptScore) => `${s.id} ${s.right}/${s.total} ${s.percent}`;
+
+describe('CONCEPTS', () => {
+  it('lists the exam concepts in exam order', () => {
+    expect(CONCEPTS).toEqual([
+      { id: 'start', title: 'Start' },
+      { id: 'coordinates', title: 'Coordinates' },
+      { id: 'loops', title: 'Loops' },
+      { id: 'nested-loops', title: 'Nested loops' },
+      { id: 'signals', title: 'Signals' },
+      { id: 'cloning', title: 'Cloning' },
+      { id: 'signals-cloning', title: 'Signals and cloning' },
+      { id: 'lists', title: 'Lists' },
+      { id: 'mix', title: 'Mix' },
+    ]);
+  });
+
+  it('maps all 28 built-in question types to a concept', () => {
+    const ids = new Set(CONCEPTS.map((c) => c.id));
+    expect(TEMPLATES).toHaveLength(28);
+    for (const t of TEMPLATES) expect(ids.has(TEMPLATE_CONCEPT[t.id]), t.id).toBe(true);
+    expect(Object.keys(TEMPLATE_CONCEPT).sort()).toEqual(TEMPLATES.map((t) => t.id).sort());
+  });
+
+  it('uses the agreed mapping', () => {
+    const by = (c: string) => Object.entries(TEMPLATE_CONCEPT).filter(([, v]) => v === c).map(([k]) => k).sort();
+    expect(by('loops')).toEqual(['1A', '1B', '1C', '2A', '2B', '2C']);
+    expect(by('nested-loops')).toEqual(['3A', '3B', '3C']);
+    expect(by('coordinates')).toEqual(['4A', '4B', '4C']);
+    expect(by('lists')).toEqual(['5A', '5B', '5C', '6A', '6B', '6C']);
+    expect(by('signals')).toEqual(['7A', '7B', '7C']);
+    expect(by('cloning')).toEqual(['8A', '8B', '8C']);
+    expect(by('mix')).toEqual(['9A', '9B', '9C', '9D']);
+  });
+});
+
+describe('conceptScores', () => {
+  it('returns concepts in concept order, whatever the question order', () => {
+    const defs = [...builtIn('9A', '7A', '1A', '4A', '5A', '3A', '8A')];
+    const content = buildContent(COURSE, defs);
+    const scores = conceptScores(content, attemptOf(defs.reverse()), scoreOf([]));
+    expect(scores.map((s) => s.id)).toEqual(['coordinates', 'loops', 'nested-loops', 'signals', 'cloning', 'lists', 'mix']);
+    expect(scores.map((s) => s.title)).toEqual(['Coordinates', 'Loops', 'Nested loops', 'Signals', 'Cloning', 'Lists', 'Mix']);
+  });
+
+  it('counts teacher-written questions under Other questions, last', () => {
+    const defs = [fixed('f1'), ...builtIn('1A'), fixed('f2', 's9')];
+    const content = buildContent(COURSE, defs);
+    const scores = conceptScores(content, attemptOf(defs), scoreOf(['f1', 'builtin-1A-v1']));
+    expect(scores.map(row)).toEqual(['loops 1/1 100', 'other 1/2 50']);
+    expect(scores.at(-1)!.title).toBe('Other questions');
+  });
+
+  it('leaves out concepts with no questions in this try', () => {
+    const defs = builtIn('3A', '3B');
+    const scores = conceptScores(buildContent(COURSE, defs), attemptOf(defs), scoreOf(['builtin-3A-v1']));
+    expect(scores.map(row)).toEqual(['nested-loops 1/2 50']);
+    expect(conceptScores(buildContent(COURSE, []), { questions: [] }, scoreOf([]))).toEqual([]);
+  });
+
+  it('rounds the percent', () => {
+    const defs = builtIn('1A', '1B', '1C', '5A', '5B', '5C', '6A', '6B', '6C');
+    const scores = conceptScores(buildContent(COURSE, defs), attemptOf(defs),
+      scoreOf(['builtin-1A-v1', 'builtin-1B-v1', 'builtin-5A-v1', 'builtin-5B-v1', 'builtin-5C-v1', 'builtin-6A-v1']));
+    // 2 of 3 = 66.67, 4 of 6 = 66.67; and 1 of 3 below
+    expect(scores.map(row)).toEqual(['loops 2/3 67', 'lists 4/6 67']);
+    const one = conceptScores(buildContent(COURSE, builtIn('3A', '3B', '3C')), attemptOf(builtIn('3A', '3B', '3C')), scoreOf(['builtin-3A-v1']));
+    expect(one[0]!.percent).toBe(33);
+  });
+
+  it('counts a question the score does not mention as wrong', () => {
+    const defs = builtIn('7A');
+    const score: Score = { total: 0, bySection: {}, correct: { 'builtin-7A-v1': false } };
+    expect(conceptScores(buildContent(COURSE, defs), attemptOf(defs), score).map(row)).toEqual(['signals 0/1 0']);
+  });
+});
+
+describe('conceptGroups', () => {
+  it('groups the questions of the try by concept, keeping their order inside a group', () => {
+    const defs = [fixed('f1'), ...builtIn('2A', '4A', '1A')];
+    const groups = conceptGroups(buildContent(COURSE, defs), attemptOf(defs));
+    expect(groups.map((g) => [g.id, g.questions.map((q) => q.questionId)])).toEqual([
+      ['coordinates', ['builtin-4A-v1']],
+      ['loops', ['builtin-2A-v1', 'builtin-1A-v1']],
+      ['other', ['f1']],
+    ]);
+  });
+});
+
+describe('weakConcepts', () => {
+  const s = (id: string, percent: number): ConceptScore => ({ id, title: id, right: 0, total: 1, percent } as ConceptScore);
+  it('is the concepts below 70 percent, in order', () => {
+    expect(weakConcepts([s('loops', 69), s('signals', 70), s('lists', 0), s('mix', 100)]).map((c) => c.id)).toEqual(['loops', 'lists']);
+  });
+  it('is empty when nothing is weak', () => {
+    expect(weakConcepts([s('loops', 70), s('mix', 100)])).toEqual([]);
+    expect(weakConcepts([])).toEqual([]);
+  });
+});

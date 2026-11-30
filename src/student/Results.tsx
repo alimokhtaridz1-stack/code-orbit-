@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { Answer, Attempt, Score } from '../data/schema';
 import type { Quiz as QuizData } from '../data/student';
+import { conceptGroups, conceptScores, isWeak, weakConcepts } from '../quiz/concepts';
 import { Dialog } from '../ui/Dialog';
 import { Layout } from '../ui/Layout';
 import { plainText } from '../ui/plainText';
@@ -12,6 +13,8 @@ import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start'
 
 export { SAVE_TEXT, type SaveState } from './saveState';
 export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
+export const ALL_STRONG = 'Great work. No weak concepts in this try.';
+export const WEAK_LABEL = 'Needs practice';
 const SLOW_AFTER_MS = 15_000;
 
 export type ResultsProps = {
@@ -30,7 +33,7 @@ export type ResultsProps = {
   limitReached: boolean;
 };
 
-/** The end of a try: score, section scores, every question, the save message, and Retry. */
+/** The end of a try: score, concept scores and what to practise, every question, the save message, and Retry. */
 export function Results({ quiz, nickname, reason, attempt, answers, score, saveState, onRetry, onSaveAgain, limitReached }: ResultsProps) {
   const id = useId();
   const [confirming, setConfirming] = useState(false);
@@ -78,9 +81,10 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
     }
   };
 
-  const sections = quiz.content.sections
-    .map((s) => ({ id: s.id, title: s.title, questions: attempt.questions.filter((q) => q.sectionId === s.id) }))
-    .filter((s) => s.questions.length > 0);
+  // Students see concepts, never the course's section titles.
+  const groups = conceptGroups(quiz.content, attempt);
+  const concepts = conceptScores(quiz.content, attempt, score);
+  const weak = weakConcepts(concepts);
   const number = new Map(attempt.questions.map((q, i) => [q.questionId, i + 1]));
   const menu = studentMenu(quiz.id, 'results', () => top.current?.focus());
 
@@ -90,11 +94,24 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
         {reason === 'timer' && <p class="message">Time is up.</p>}
         <h2 id={`${id}-name`} dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
         <p class="score">You scored {score.total} of {attempt.questions.length}.</p>
-        <ul class="section-scores">
-          {sections.map((s) => (
-            <li key={s.id}><span dir="auto">{s.title}</span>: {score.bySection[s.id] ?? 0} of {s.questions.length}</li>
-          ))}
-        </ul>
+        {concepts.length > 0 && (
+          <section class="stack tight concepts" aria-labelledby={`${id}-concepts`}>
+            <h3 id={`${id}-concepts`}>Your concepts</h3>
+            <p class="concept-advice">
+              {weak.length > 0 ? `Practise: ${weak.map((c) => c.title).join(', ')}.` : ALL_STRONG}
+            </p>
+            <ul class="concept-list">
+              {concepts.map((c) => (
+                <li key={c.id} class={`concept-row${isWeak(c) ? ' weak' : ''}`} data-concept={c.id}>
+                  <span class="concept-name">{c.title}</span>
+                  <span class="concept-count">{c.right} of {c.total}</span>
+                  {isWeak(c) && <span class="concept-weak">{WEAK_LABEL}</span>}
+                  <span class="concept-bar" aria-hidden="true"><span style={{ width: `${c.percent}%` }} /></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div class="row">
           <p role="status" class={`save-state ${saveState}`}>{SAVE_TEXT[saveState]}</p>
           {saveState === 'failed' && onSaveAgain && (
@@ -120,14 +137,14 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
       <section class="panel stack" aria-labelledby={`${id}-questions`}>
         <h2 id={`${id}-questions`}>Questions</h2>
         {!quiz.showAnswers && <p class="message">{ANSWERS_OFF}</p>}
-        {sections.map((s) => (
+        {groups.map((s) => (
           <div key={s.id} class="stack result-section">
-            <h3 dir="auto">{s.title}</h3>
+            <h3>{s.title}</h3>
             {quiz.showAnswers ? (
               s.questions.map((q) => (
                 <article
                   key={q.questionId} class="result-question stack"
-                  data-question={q.questionId} data-section={q.sectionId} data-values={q.valueKey}
+                  data-question={q.questionId} data-section={q.sectionId} data-values={q.valueKey} data-number={number.get(q.questionId)}
                   aria-labelledby={`${id}-q${number.get(q.questionId)}`}
                 >
                   <h4 id={`${id}-q${number.get(q.questionId)}`}>Question {number.get(q.questionId)}</h4>
@@ -140,7 +157,10 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
             ) : (
               <ol class="result-list">
                 {s.questions.map((q) => (
-                  <li key={q.questionId} data-question={q.questionId} data-section={q.sectionId} data-values={q.valueKey}>
+                  <li
+                    key={q.questionId} data-question={q.questionId} data-section={q.sectionId} data-values={q.valueKey}
+                    data-number={number.get(q.questionId)}
+                  >
                     <span class="result-name">Question {number.get(q.questionId)}</span>
                     <span class="soft" dir="auto">{plainText(q.prompt)}</span>
                     <Verdict correct={score.correct[q.questionId] === true} />
