@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { APP_NAME } from './src/config';
+import { APP_NAME } from './src/config.ts';
 
 // Replaces %APP_NAME% in the HTML pages so the name lives only in src/config.ts.
 function appNameInTitle(): Plugin {
