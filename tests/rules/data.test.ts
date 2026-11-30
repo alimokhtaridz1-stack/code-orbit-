@@ -11,6 +11,7 @@ import {
   type DocumentData, type Firestore,
 } from 'firebase/firestore';
 import { AppError } from '../../src/data/errors';
+import { IdTakenError } from '../../src/data/teacher';
 import { finishTry, loadQuiz, startTry } from '../../src/data/student';
 import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
 import {
@@ -387,10 +388,16 @@ describe('teacher questions and quizzes', () => {
       createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, s),
     ]);
     await createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, s);
-    // Different data under the same ID is not reported as success.
-    await expectKind(createQuiz(id, alice.uid, 'Other name', 'alice-221-week2', COURSE, SMALL, s), 'invalid');
-    await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, BUILT_IN, s), 'invalid');
-    await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, { ...s, tryLimit: 3 }), 'invalid');
+    // Different data under the same ID is not reported as success, and says the ID is taken
+    // (the page makes a new code once and tries again; nothing is overwritten).
+    const taken = [
+      await expectKind(createQuiz(id, alice.uid, 'Other name', 'alice-221-week2', COURSE, SMALL, s), 'invalid'),
+      await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, BUILT_IN, s), 'invalid'),
+      await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, { ...s, tryLimit: 3 }), 'invalid'),
+    ];
+    for (const e of taken) expect(e).toBeInstanceOf(IdTakenError);
+    // Content that is not valid is invalid too, but not a taken ID.
+    expect(await expectKind(createQuiz(newQuizId('alice-x'), alice.uid, 'W', 'alice-x', COURSE, [], s), 'invalid')).not.toBeInstanceOf(IdTakenError);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes'))).size)).toBe(1);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizSummaries'))).size)).toBe(1);
     const quiz = await getQuiz(id);
@@ -482,7 +489,7 @@ describe('tries', () => {
     await asAlice();
     const progress: [number, number][] = [];
     let calls = 0;
-    await expect(deleteQuiz(ID, (done, total) => {
+    await expect(deleteQuiz(ID, alice.uid, (done, total) => {
       progress.push([done, total]);
       if (++calls === 2) throw new Error('Connection lost');
     })).rejects.toThrow();
@@ -493,12 +500,19 @@ describe('tries', () => {
 
     // A late try arrives while deleting; the final check finds it.
     let late = false;
-    await deleteQuiz(ID, async () => {
+    await deleteQuiz(ID, alice.uid, async () => {
       if (!late) { late = true; await seedTries(ID, 1, () => ({}), 5000); }
     });
     expect(await countTries(ID)).toBe(0);
     expect(await rawDoc(`quizzes/${ID}`)).toBeUndefined();
     expect(await rawDoc(`quizSummaries/${ID}`)).toBeUndefined();
+
+    // The final reply was lost and the teacher presses Delete again: it is already gone, so that is success.
+    await deleteQuiz(ID, alice.uid, () => {});
+    // But a quiz that exists and cannot be closed still fails.
+    await seedQuiz('bob-keep-abcdefghjkmnpqrs', bob.uid);
+    await expectKind(deleteQuiz('bob-keep-abcdefghjkmnpqrs', alice.uid, () => {}), 'denied');
+    expect(await rawDoc('quizzes/bob-keep-abcdefghjkmnpqrs')).toMatchObject({ status: 'open' });
   });
 
   it('an interrupted merge of 1,001 tries can continue and checks nothing is left', async () => {
@@ -557,12 +571,21 @@ describe('tries', () => {
     expect(open.questionTitles.sort()).toEqual(titles.sort());
     expect(open.name).toBe('Seeded');
 
-    await seedTries(OPEN2, 2001);
+    // 3 tries in the newer quiz, then 2,001 in the older one: exactly 2,000 are read in total.
+    await seedTries(OPEN2, 3);
+    await seedTries(OPEN, 2001, () => ({}), 10_000);
     board = await loadDashboard(alice.uid);
     const [, second, third] = board;
-    expect([second!.tries.length, second!.complete]).toEqual([2000, false]);
-    // Nothing more is read after the stop.
-    expect([third!.tries.length, third!.complete]).toEqual([0, false]);
+    expect([second!.tries.length, second!.complete]).toEqual([3, true]);
+    expect([third!.tries.length, third!.complete]).toEqual([1997, false]);
+
+    // One open quiz whose saved data is not valid does not break the page.
+    const BROKEN = 'alice-broken-abcdefghjkmnpqrs';
+    await seedQuiz(BROKEN, alice.uid, { timeLimitMinutes: 7, createdAt: Timestamp.now() });
+    await seedTries(BROKEN, 2);
+    board = await loadDashboard(alice.uid);
+    expect(board[0]).toMatchObject({ id: BROKEN, open: true, tries: [], questionTitles: [], complete: false });
+    expect(board.slice(1).map((q) => q.tries.length)).toEqual([0, 3, 1997]);
   });
 });
 

@@ -32,6 +32,19 @@ type Ts = FieldValue | Timestamp;
 const db = () => firestore();
 const invalid = (message: string) => new AppError('invalid', message);
 
+/**
+ * createQuiz found a different quiz of this teacher already saved under the ID. Nothing was overwritten.
+ * The page makes a new code once (newQuizId) and tries again.
+ * A clash with another teacher's quiz cannot be told apart from missing access: it gives `denied`.
+ * That needs the same label and one of 31^16 codes, so it is not expected to happen.
+ */
+export class IdTakenError extends AppError {
+  constructor() {
+    super('invalid', 'A different quiz already uses this link ID. Create the link again.');
+    this.name = 'IdTakenError';
+  }
+}
+
 /** Courses, in ID order. Pages offer only active ones for new quizzes and questions. */
 export async function listCourses(): Promise<Course[]> {
   const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()))));
@@ -161,7 +174,7 @@ export async function createQuiz(
       && d.timeLimitMinutes === settings.timeLimitMinutes && d.tryLimit === settings.tryLimit
       && d.shuffle === settings.shuffle && d.showAnswers === settings.showAnswers
       && (d.opensAt?.toMillis?.() ?? null) === settings.opensAt && (d.closesAt?.toMillis?.() ?? null) === settings.closesAt;
-    if (!same) throw invalid('A different quiz already uses this link ID. Create the link again.');
+    if (!same) throw new IdTakenError();
   }
 }
 
@@ -216,9 +229,28 @@ const attempts = (quizId: string) => collection(db(), 'quizzes', quizId, 'attemp
  * Deletes a quiz with all its tries. Closes it first, deletes tries in groups of 200, then deletes the quiz
  * and summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
  * calling it again continues. `onProgress(deleted, total)` runs after each group.
+ * If the quiz is already gone (for example the reply to the final delete was lost), it reports success.
+ * `uid` is the signed-in teacher: it is needed to check that, because a teacher cannot read a missing quiz.
  */
-export async function deleteQuiz(id: string, onProgress: Progress): Promise<void> {
-  await setQuizStatus(id, 'closed');
+export async function deleteQuiz(id: string, uid: string, onProgress: Progress): Promise<void> {
+  try {
+    await setQuizStatus(id, 'closed');
+  } catch (e) {
+    const err = toAppError(e);
+    if (err.kind !== 'denied' && err.kind !== 'unavailable') throw err;
+    // An open quiz can be read by anyone: if it is there, it was not ours to delete.
+    const there = await getDocFromServer(doc(db(), 'quizzes', id)).then((d) => d.exists(), () => false);
+    if (there) throw err;
+    // The quiz and its summary are always deleted together, so no summary of this teacher means it is gone.
+    // (Another teacher's closed quiz also has neither; the page only offers the teacher's own quizzes.)
+    // (The rules refuse a query that also filters on the document ID, so this reads the teacher's summaries.)
+    const mine = await guard(getDocsFromServer(query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid))));
+    if (!mine.docs.some((d) => d.id === id)) {
+      await onProgress(0, 0);
+      return;
+    }
+    throw err;
+  }
   await changeAll(query(attempts(id)), onProgress, (b, s) => b.delete(s.ref));
   const b = writeBatch(db());
   b.delete(doc(db(), 'quizzes', id));
@@ -248,21 +280,22 @@ async function changeAll(
 }
 
 /**
- * One group of up to 500 tries, ordered by start time then ID. Pass the returned `next` to get the following
+ * One group of up to `size` (at most 500) tries, ordered by start time then ID. Pass the returned `next` to get the following
  * group; `next` is undefined when there are no more.
  */
-export async function loadTries(quizId: string, after?: unknown): Promise<{ records: AttemptRecord[]; next?: unknown }> {
+export async function loadTries(quizId: string, after?: unknown, size: number = TRY_GROUP): Promise<{ records: AttemptRecord[]; next?: unknown }> {
+  if (!Number.isInteger(size) || size < 1 || size > TRY_GROUP) throw invalid(`A group has 1-${TRY_GROUP} tries.`);
   const parts: QueryConstraint[] = [orderBy('startedAt'), orderBy(documentId())];
   if (after !== undefined) {
     const a = after as { startedAt: Timestamp; id: string };
     if (!(a.startedAt instanceof Timestamp) || typeof a.id !== 'string') throw invalid('The results position is not valid.');
     parts.push(startAfter(a.startedAt, a.id));
   }
-  parts.push(limit(TRY_GROUP));
+  parts.push(limit(size));
   const snap = await guard(getDocsFromServer(query(attempts(quizId), ...parts)));
   const records = snap.docs.map((s) => parseAttempt(s.id, s.data()));
   const last = snap.docs.at(-1);
-  if (snap.size < TRY_GROUP || !last) return { records };
+  if (snap.size < size || !last) return { records };
   return { records, next: { startedAt: last.get('startedAt') as Timestamp, id: last.id } };
 }
 
@@ -286,8 +319,9 @@ export async function deleteNickname(quizId: string, key: string, onProgress: Pr
 
 /**
  * The teacher's quizzes for the Home page, newest first. Open quizzes include their question titles (in saved
- * order) and tries, loaded in groups of 500. After 2,000 tries in total, nothing more is read and the rest are
- * marked incomplete. Closed quizzes have no tries here.
+ * order) and tries, loaded in groups of 500. Exactly 2,000 tries in total are read at most; then nothing more
+ * is read and the rest are marked incomplete. An open quiz whose saved data is not valid is marked incomplete
+ * and skipped. Closed quizzes have no tries here.
  */
 export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]> {
   const summaries = await listQuizzes(teacherUid);
@@ -299,12 +333,19 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
     out.push(item);
     if (!open) continue;
     if (loaded >= TRY_STOP) { item.complete = false; continue; }
-    const quiz = await getQuiz(s.id);
+    let quiz: Quiz;
+    try {
+      quiz = await getQuiz(s.id);
+    } catch (e) {
+      // One quiz with saved data that is not valid does not stop the page; it is shown as incomplete.
+      if (e instanceof AppError && e.kind === 'invalid') { item.complete = false; continue; }
+      throw e;
+    }
     item.questionTitles = quiz.content.sections.flatMap((sec) => sec.questions.map((q) => q.title));
     let after: unknown;
     for (;;) {
       if (loaded >= TRY_STOP) { item.complete = false; break; }
-      const page = await loadTries(s.id, after);
+      const page = await loadTries(s.id, after, Math.min(TRY_GROUP, TRY_STOP - loaded));
       item.tries.push(...page.records);
       loaded += page.records.length;
       if (page.next === undefined) break;
