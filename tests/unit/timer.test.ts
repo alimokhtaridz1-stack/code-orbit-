@@ -68,4 +68,16 @@ describe('QuizTimer', () => {
     expect(timer.used()).toBe(60);
     expect([timer.finishOnce('timer'), timer.finishOnce('student')]).toEqual([true, false]);
   });
+  it('a resumed try counts the time used before the page was opened', () => {
+    const { c, wallNow, steadyNow } = clocks();
+    const t = new QuizTimer(600, wallNow, steadyNow, 120_500);
+    expect([t.used(), t.remaining()]).toEqual([120, 480]);
+    c.wall += 1000; c.steady += 1000;
+    expect(t.used()).toBe(121);
+    c.wall += 10_000_000; c.steady += 10_000_000;
+    expect([t.used(), t.remaining()]).toEqual([600, 0]);
+    expect(new QuizTimer(600, wallNow, steadyNow, -5000).used()).toBe(0);
+    expect(new QuizTimer(600, wallNow, steadyNow, Number.NaN).used()).toBe(0);
+    expect(new QuizTimer(600, wallNow, steadyNow, 900_000).remaining()).toBe(0);
+  });
 });

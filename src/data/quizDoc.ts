@@ -26,6 +26,12 @@ export type Quiz = {
 };
 export type QuizSummary = Pick<Quiz, 'id' | 'teacherId' | 'name' | 'status' | 'createdAt' | 'opensAt' | 'closesAt'>;
 
+/** For a quiz saved by a newer version of the site, with a question type or copy version this site does not have. */
+export const UNSUPPORTED_MESSAGE = 'This quiz uses a question type that this site does not support. Ask your teacher for a new link.';
+const unsupported = (): AppError => new AppError('invalid', UNSUPPORTED_MESSAGE);
+const isVersionError = (e: InvalidContentError): boolean =>
+  e.errors.some((x) => x.path === 'version' || x.path.endsWith('templateVersion') || x.path.endsWith('templateId'));
+
 const invalid = (what: string): AppError => new AppError('invalid', `This quiz's saved data is not valid (${what}). Ask the teacher to create a new link.`);
 
 export const toDate = (v: unknown): Date | undefined => (v instanceof Timestamp ? v.toDate() : undefined);
@@ -55,12 +61,13 @@ export function parseQuiz(id: string, d: DocumentData): Quiz {
   if (!isStatus(d.status)) throw invalid('status');
   const createdAt = toDate(d.createdAt);
   if (!createdAt) throw invalid('created time');
+  if (typeof d.contentVersion === 'number' && d.contentVersion > 1) throw unsupported();
   if (d.contentVersion !== 1 || typeof d.contentJson !== 'string') throw invalid('version');
   let content: QuizContent;
   try {
     content = decodeContent(d.contentJson);
   } catch (e) {
-    if (e instanceof InvalidContentError) throw invalid('questions');
+    if (e instanceof InvalidContentError) throw isVersionError(e) ? unsupported() : invalid('questions');
     throw e;
   }
   const s = contentSummary(content);

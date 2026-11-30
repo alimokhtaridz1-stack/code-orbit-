@@ -232,6 +232,14 @@ export class DeviceStore {
     this.write(rec);
   }
 
+  /** Removes the running try without keeping it as previous, for a try that does not fit the quiz. */
+  discardTry(): void {
+    const rec = this.read();
+    if (!rec.current) return;
+    rec.current = null;
+    this.write(rec);
+  }
+
   forget(): void {
     if (!this.storage) return;
     try { this.storage.removeItem(this.key); } catch { this.ok = false; }

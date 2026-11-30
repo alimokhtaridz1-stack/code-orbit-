@@ -1,0 +1,134 @@
+/* Student pages. Uses the shared look in src/ui (theme.css); only adds the parts these pages need. */
+.stack.tight {
+  gap: 6px;
+}
+.quiz-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.quiz-details div {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--deep);
+}
+.quiz-details dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.quiz-details dd {
+  color: var(--text);
+  font-weight: 600;
+}
+.message {
+  padding: 10px 14px;
+  border-inline-start: 4px solid var(--gold);
+  border-radius: 10px;
+  background: var(--deep);
+}
+.message.error {
+  border-color: var(--bad);
+}
+.message .icon {
+  color: var(--gold);
+}
+.small-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}
+
+.timer {
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.page-head .chip.timer,
+.plain-head .chip.timer {
+  margin-bottom: 0;
+}
+.timer.low {
+  background: #5a4310;
+  color: var(--gold);
+}
+.timer.low::before {
+  content: '!';
+  font-weight: 700;
+}
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.section-link {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--sky);
+  font-weight: 500;
+  text-align: start;
+}
+.section-link .small {
+  white-space: nowrap;
+}
+.section-link:hover {
+  border-color: var(--edge);
+}
+.section-link[aria-current] {
+  border-color: var(--sky);
+  background: var(--raised);
+  color: #fff;
+  font-weight: 600;
+}
+.quiz-panel h2:focus {
+  outline: none;
+}
+.quiz-panel h2:focus-visible {
+  outline: 3px solid var(--gold);
+}
+.progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.progress-row progress {
+  flex: 1 1 160px;
+  height: 10px;
+  accent-color: var(--sky);
+}
+.quiz-actions {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.guide {
+  padding: 16px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--deep);
+}
+.guide ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.score {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.section-scores {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.save-state.failed,
+.save-state.unconfirmed {
+  color: var(--gold);
+  font-weight: 600;
+}

@@ -235,4 +235,10 @@ describe('deviceStore', () => {
     b.saveNickname('A'); b.startTry(mkTry()); b.saveAnswers({}); b.finishTry(); b.forget();
     expect(b.resumable('ann', NOW)).toEqual({ state: 'none' });
   });
+  it('discardTry removes the running try without keeping it as previous', () => {
+    const mem = new MemStorage(); const b = fresh(mem); b.load(V); b.saveNickname('Ann');
+    b.startTry(mkTry()); b.finishTry(); b.startTry(mkTry({ tryId: 't2', attempt: { questions: [question('q9')] } }));
+    b.discardTry();
+    expect(fresh(mem).load(V)).toEqual({ v: 1, nickname: 'Ann', triesStarted: { ann: 2 }, current: null, previous: mkTry().attempt });
+  });
 });

@@ -13,10 +13,16 @@ export class QuizTimer {
   private readonly limit: number;
   private readonly wallStart: number;
   private readonly steadyStart: number;
+  private readonly usedBefore: number;
   private frozenUsed: number | undefined;
 
-  constructor(limitSeconds: number, private readonly wallNow: () => number, private readonly steadyNow: () => number) {
+  /**
+   * `usedBeforeMs`: time already used when the timer is made, for a try that continues after the page was
+   * reopened. The page works it out from the saved start time (see DeviceStore.resumable).
+   */
+  constructor(limitSeconds: number, private readonly wallNow: () => number, private readonly steadyNow: () => number, usedBeforeMs = 0) {
     this.limit = Math.max(0, Math.floor(finite(limitSeconds)));
+    this.usedBefore = Math.max(0, finite(usedBeforeMs));
     this.wallStart = wallNow();
     this.steadyStart = steadyNow();
   }
@@ -25,7 +31,7 @@ export class QuizTimer {
   used(): number {
     if (this.frozenUsed !== undefined) return this.frozenUsed;
     const ms = Math.max(0, finite(this.wallNow() - this.wallStart), finite(this.steadyNow() - this.steadyStart));
-    return Math.min(this.limit, Math.floor(ms / 1000));
+    return Math.min(this.limit, Math.floor((this.usedBefore + ms) / 1000));
   }
 
   /** Whole seconds left, from 0 to the limit. */
