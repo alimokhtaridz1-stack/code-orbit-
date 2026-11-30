@@ -1,0 +1,73 @@
+// The teacher's Home page (dashboard) against the emulator build (npm run test:e2e -- home).
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { fixedQuestion, seedFinishedTry, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
+
+const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
+const stat = (page: Page, label: string) => page.locator('.stats div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+
+async function signInTeacher(page: Page, info: TestInfo): Promise<TestTeacher> {
+  const p = await signInAs(page, { email: mail(info, 'home'), name: 'Hana Home' });
+  await seedTeacher({ ...p, name: 'Hana Home' });
+  await page.reload();
+  await expect(menu(page).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  return p;
+}
+
+test('a new teacher sees the menu, the empty message and the quick actions', async ({ page }, info) => {
+  await signInTeacher(page, info);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
+  await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+  await expect(page.getByText('You have no quiz links yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create link' })).toHaveAttribute('href', '#create');
+  await expect(page.getByRole('link', { name: 'Add question' })).toHaveAttribute('href', '#add');
+  await page.getByRole('link', { name: 'Create link' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
+});
+
+test('shows counts, recent tries and hardest questions with a preview; Refresh loads new tries', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const questions = [fixedQuestion('h1'), fixedQuestion('h2', 's1', { prompt: 'Hardest prompt here' }), fixedQuestion('h3', 's2'), fixedQuestion('h4', 's2')];
+  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Week 3 quiz', questions });
+  await seedQuiz({ teacherId: t.uid, name: 'Other open quiz' });
+  await seedQuiz({ teacherId: t.uid, name: 'Old quiz', status: 'closed' });
+  for (let i = 0; i < 5; i++) {
+    await seedFinishedTry(quiz, { nickname: `Kid${i}`, total: 3, questionResults: [1, 0, i < 2 ? 0 : 1, 1], finishedAt: new Date(Date.now() - (5 - i) * 60_000) });
+  }
+  await page.reload();
+  await expect(stat(page, 'Open quizzes')).toHaveText('2');
+  await expect(stat(page, 'Closed quizzes')).toHaveText('1');
+  await expect(stat(page, 'Finished tries')).toHaveText('5');
+  await expect(stat(page, 'Tries in the last 7 days')).toHaveText('5');
+  await expect(page.getByText('Results are incomplete.', { exact: false })).toHaveCount(0);
+
+  const recent = page.getByRole('region', { name: 'Recent tries' });
+  await expect(recent.getByRole('row').nth(1)).toContainText('Kid4');
+  await expect(recent.getByRole('row').nth(1)).toContainText('Week 3 quiz');
+  await expect(recent.getByRole('row').nth(1)).toContainText('3 / 4');
+
+  const hardest = page.getByRole('region', { name: 'Hardest questions' });
+  await expect(hardest.getByRole('listitem')).toHaveCount(3);
+  await expect(hardest.getByRole('listitem').first()).toContainText('Fixed h2');
+  await expect(hardest.getByRole('listitem').first()).toContainText('0% correct');
+  await expect(hardest.getByRole('listitem').nth(1)).toContainText('60% correct');
+  await hardest.getByRole('button', { name: 'Preview question 2: Fixed h2' }).click();
+  await expect(hardest.getByText('Hardest prompt here')).toBeVisible();
+  await expect(hardest.getByText('Correct answer')).toBeVisible();
+
+  await seedFinishedTry(quiz, { nickname: 'Late1', total: 4, questionResults: [1, 1, 1, 1] });
+  await expect(stat(page, 'Finished tries')).toHaveText('5');
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(stat(page, 'Finished tries')).toHaveText('6');
+  await expect(recent.getByRole('row').nth(1)).toContainText('Late1');
+});
+
+test('says the numbers are incomplete when a quiz cannot be read', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  await seedQuiz({ teacherId: t.uid, name: 'Damaged quiz', contentJson: () => '{"version":1' });
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByText('Results are incomplete. Some quizzes or tries could not be loaded, so these numbers are not final.')).toBeVisible();
+  await expect(page.locator('.stats')).toContainText('Not final');
+});

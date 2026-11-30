@@ -73,7 +73,12 @@ export async function addStarterCourses(): Promise<void> {
       name: c.name, sections: c.sections.map((s) => ({ ...s })), active: c.active, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     };
     // A create: if another run made it meanwhile, the rules refuse this instead of replacing it.
-    await guard(setDoc(ref, data));
+    try {
+      await guard(setDoc(ref, data));
+    } catch (e) {
+      // Another tab or owner added it at the same time: then it is there, which is all this needs.
+      if (!(e instanceof AppError) || e.kind !== 'denied' || !(await guard(getDocFromServer(ref))).exists()) throw e;
+    }
   }
 }
 

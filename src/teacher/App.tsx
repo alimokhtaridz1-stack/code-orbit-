@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { getAccess, watchUser, type Person } from '../data/auth';
+import { toAppError, type AppError } from '../data/errors';
+import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
+import { AccessCheck, type TeacherPageProps } from './access';
+import { Courses } from './Courses';
+import { Home } from './Home';
+import { AccessRequest, SignIn, SignOutButton } from './SignIn';
+import { Teachers } from './Teachers';
+import './teacher.css';
+
+export const PAGES = ['home', 'create', 'results', 'questions', 'add', 'teachers', 'courses'] as const;
+export type PageId = (typeof PAGES)[number];
+export const OWNER_ONLY = 'Only the owner can open Settings.';
+
+/** The page in the part of the address after #. Anything else is Home. */
+export function pageFromHash(hash: string): PageId {
+  const id = hash.replace(/^#/, '');
+  return (PAGES as readonly string[]).includes(id) ? (id as PageId) : 'home';
+}
+
+type Gate =
+  | { kind: 'loading' }
+  | { kind: 'signedOut' }
+  | { kind: 'broken'; message: string }
+  | { kind: 'failed'; person: Person; error: AppError }
+  | { kind: 'waiting'; person: Person; requested: boolean; ended: boolean }
+  | { kind: 'in'; person: Person; access: 'teacher' | 'owner' };
+
+/** Sign-in, the access check, and the teacher pages. Access is checked again often, because the owner can remove it. */
+export function App() {
+  const [gate, setGate] = useState<Gate>({ kind: 'loading' });
+  const [page, setPage] = useState<PageId>(() => pageFromHash(window.location.hash));
+  const person = useRef<Person | null>(null);
+  const run = useRef(0);
+  const hadAccess = useRef(false); // had teacher access, so losing it shows a message
+  const ended = useRef(false);
+
+  /** `quiet` keeps the current page on screen while checking, and ignores a failed check. */
+  const check = async (p: Person | null, quiet: boolean) => {
+    const n = ++run.current;
+    if (!quiet) setGate({ kind: 'loading' });
+    try {
+      const access = await getAccess(p);
+      if (n !== run.current) return;
+      if (!p || access === 'signed-out') {
+        setGate({ kind: 'signedOut' });
+      } else if (access === 'teacher' || access === 'owner') {
+        hadAccess.current = true;
+        ended.current = false;
+        setGate({ kind: 'in', person: p, access });
+      } else {
+        if (hadAccess.current) ended.current = true;
+        hadAccess.current = false;
+        setGate({ kind: 'waiting', person: p, requested: access === 'requested', ended: ended.current && access === 'none' });
+      }
+    } catch (e) {
+      if (n !== run.current || quiet || !p) return;
+      setGate({ kind: 'failed', person: p, error: toAppError(e) });
+    }
+  };
+  const recheck = () => {
+    if (person.current) void check(person.current, true);
+  };
+
+  useEffect(() => {
+    let stop = () => undefined as void;
+    try {
+      stop = watchUser((p) => {
+        if (p?.uid !== person.current?.uid) {
+          hadAccess.current = false;
+          ended.current = false;
+        }
+        person.current = p;
+        void check(p, false);
+      });
+    } catch (e) {
+      // For example a site built without its Firebase settings.
+      setGate({ kind: 'broken', message: e instanceof Error ? e.message : String(e) });
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') recheck();
+    };
+    const onHash = () => setPage(pageFromHash(window.location.hash));
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, []);
+
+  if (gate.kind === 'loading') {
+    return (
+      <Layout area="plain" title="Teacher sign-in">
+        <section class="panel"><p role="status">Checking your access...</p></section>
+      </Layout>
+    );
+  }
+  if (gate.kind === 'signedOut') return <SignIn />;
+  if (gate.kind === 'broken') {
+    return (
+      <Layout area="plain" title="Teacher sign-in">
+        <section class="panel stack">
+          <p role="alert">Sign-in is not available on this copy of the site.</p>
+          <p class="soft small">{gate.message}</p>
+        </section>
+      </Layout>
+    );
+  }
+  if (gate.kind === 'failed') {
+    return (
+      <Layout area="plain" title="Could not check your access" user={{ name: gate.person.name || gate.person.email }} extra={<SignOutButton />}>
+        <section class="panel stack">
+          <p role="alert">{gate.error.message}</p>
+          <div class="row">
+            <button type="button" class="btn" onClick={() => void check(gate.person, false)}>Try again</button>
+          </div>
+        </section>
+      </Layout>
+    );
+  }
+  if (gate.kind === 'waiting') {
+    return <AccessRequest person={gate.person} requested={gate.requested} ended={gate.ended} onChanged={() => check(gate.person, true)} />;
+  }
+  return (
+    <AccessCheck.Provider value={recheck}>
+      <TeacherPages person={gate.person} access={gate.access} page={page} />
+    </AccessCheck.Provider>
+  );
+}
+
+const GROUPS: { id: string; label: string; icon: MenuItem['icon']; pages: { id: PageId; label: string }[]; owner?: boolean }[] = [
+  { id: 'home', label: 'Home', icon: 'home', pages: [{ id: 'home', label: 'Home' }] },
+  { id: 'quizzes', label: 'Quizzes', icon: 'quizzes', pages: [{ id: 'create', label: 'Create link' }, { id: 'results', label: 'Student results' }] },
+  { id: 'questions', label: 'Questions', icon: 'questions', pages: [{ id: 'questions', label: 'My questions' }, { id: 'add', label: 'Add question' }] },
+  { id: 'settings', label: 'Settings', icon: 'settings', pages: [{ id: 'teachers', label: 'Teachers' }, { id: 'courses', label: 'Courses' }], owner: true },
+];
+
+function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageId }) {
+  const owner = access === 'owner';
+  const group = GROUPS.find((g) => g.pages.some((p) => p.id === page))!;
+  const allowed = !group.owner || owner;
+  const menu: MenuItem[] = GROUPS.filter((g) => !g.owner || owner).map((g) => ({
+    id: g.id, label: g.label, icon: g.icon, href: `#${g.pages[0]!.id}`, current: g === group,
+  }));
+  const tabs: TabItem[] = allowed && group.pages.length > 1
+    ? group.pages.map((p) => ({ id: p.id, label: p.label, href: `#${p.id}`, current: p.id === page }))
+    : [];
+  const props = { person, access };
+  let body;
+  if (!allowed) body = <section class="panel"><p role="alert">{OWNER_ONLY}</p></section>;
+  else if (page === 'home') body = <Home {...props} />;
+  else if (page === 'teachers') body = <Teachers {...props} />;
+  else if (page === 'courses') body = <Courses {...props} />;
+  else body = <section class="panel"><p class="soft">This page is not ready yet.</p></section>;
+  return (
+    <Layout
+      area="teacher"
+      title={group.label}
+      user={{ name: person.name || person.email, detail: owner ? 'Owner' : 'Teacher' }}
+      menu={menu}
+      tabs={tabs}
+      extra={<SignOutButton />}
+    >
+      {body}
+    </Layout>
+  );
+}

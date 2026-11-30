@@ -1,0 +1,213 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AppError } from '../data/errors';
+import {
+  approveTeacher, closeQuiz, listAllQuizzes, listRequests, listTeachers, rejectRequest, removeTeacher,
+  type Teacher, type TeacherRequest,
+} from '../data/owner';
+import type { QuizSummary } from '../data/quizDoc';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/icons';
+import { useErrorCheck, when, type TeacherPageProps } from './access';
+
+export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their data.';
+export const CLOSE_NOTE = 'Students cannot start this quiz after it is closed. Tries that already started can still finish.';
+
+type Data = { requests: TeacherRequest[]; teachers: Teacher[]; quizzes: QuizSummary[] };
+type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };
+type Confirm =
+  | { kind: 'reject'; request: TeacherRequest }
+  | { kind: 'remove'; teacher: Teacher; quizzes: QuizSummary[] }
+  | { kind: 'close'; quiz: QuizSummary };
+type Note = { text: string; error: boolean };
+
+/** Settings > Teachers (owner only): access requests, teachers, and closing their links. No questions or results. */
+export function Teachers({ person }: TeacherPageProps) {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [note, setNote] = useState<Note | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = useRef(0);
+  const checkError = useErrorCheck();
+
+  /** `quiet` keeps the lists on screen while loading (after a change). */
+  const load = async (quiet = false) => {
+    const n = ++run.current;
+    if (!quiet) setState({ kind: 'loading' });
+    try {
+      const [requests, teachers, quizzes] = await Promise.all([listRequests(), listTeachers(), listAllQuizzes()]);
+      if (n === run.current) setState({ kind: 'ready', data: { requests, teachers, quizzes } });
+    } catch (e) {
+      if (n === run.current) setState({ kind: 'error', error: checkError(e) });
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, []);
+
+  /** Runs a change; the message shows only after Firebase confirms it. */
+  const change = async (fn: () => Promise<void>, done: string) => {
+    setConfirm(null);
+    setBusy(true);
+    setNote(null);
+    try {
+      await fn();
+      setNote({ text: done, error: false });
+      await load(true);
+    } catch (e) {
+      setNote({ text: checkError(e).message, error: true });
+      await load(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const top = (
+    <div class="row between">
+      <p class="soft small">You can see quiz names and status here, but not questions or results.</p>
+      <button type="button" class="btn alt small-btn" onClick={() => { setNote(null); void load(); }}>
+        <Icon name="refresh" /> Refresh
+      </button>
+    </div>
+  );
+  const message = (
+    <p role={note?.error ? 'alert' : 'status'} class={note ? `message${note.error ? ' error' : ''}` : ''}>{note?.text ?? ''}</p>
+  );
+
+  if (state.kind !== 'ready') {
+    return (
+      <div class="stack">
+        {top}
+        {message}
+        <section class="panel stack">
+          {state.kind === 'loading' ? <p class="soft">Loading teachers...</p> : (
+            <>
+              <p role="alert" class="message error">{state.error.message}</p>
+              <div class="row"><button type="button" class="btn" onClick={() => void load()}>Try again</button></div>
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  const { requests, teachers, quizzes } = state.data;
+  const teacherIds = new Set(teachers.map((t) => t.uid));
+  const quizzesOf = (uid: string) => quizzes.filter((q) => q.teacherId === uid);
+  const others = new Map<string, QuizSummary[]>();
+  for (const q of quizzes) {
+    if (teacherIds.has(q.teacherId) || q.teacherId === person.uid) continue;
+    others.set(q.teacherId, [...(others.get(q.teacherId) ?? []), q]);
+  }
+  const quizList = (list: QuizSummary[]) => list.length === 0 ? <p class="soft small">No quizzes.</p> : (
+    <ul class="item-list">
+      {list.map((q) => (
+        <li key={q.id}>
+          <span class="grow" dir="auto">{q.name}</span>
+          <span class={`chip ${q.status}`}>{q.status === 'open' ? 'Open' : 'Closed'}</span>
+          {q.status === 'open' && (
+            <button type="button" class="btn alt small-btn" disabled={busy} aria-label={`Close link: ${q.name}`}
+              onClick={() => setConfirm({ kind: 'close', quiz: q })}>
+              Close link
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div class="stack">
+      {top}
+      {message}
+      <section class="panel stack" aria-labelledby="requests-title">
+        <h2 id="requests-title">Access requests</h2>
+        {requests.length === 0 ? <p class="soft">No access requests.</p> : (
+          <ul class="card-list">
+            {requests.map((r) => (
+              <li key={r.uid} class="stack tight">
+                <strong dir="auto">{r.name}</strong>
+                <span class="soft" dir="auto">{r.email}</span>
+                <span class="small soft">Asked {when(r.createdAt)}</span>
+                <div class="row">
+                  <button type="button" class="btn small-btn" disabled={busy}
+                    onClick={() => void change(() => approveTeacher(r.uid, person.uid), `${r.name} can now use the teacher pages.`)}>
+                    Approve
+                  </button>
+                  <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'reject', request: r })}>
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section class="panel stack" aria-labelledby="teachers-title">
+        <h2 id="teachers-title">Teachers</h2>
+        {teachers.length === 0 ? <p class="soft">No teachers yet. Approve an access request to add one.</p> : (
+          <ul class="card-list">
+            {teachers.map((t) => (
+              <li key={t.uid} class="stack tight">
+                <strong dir="auto">{t.name}</strong>
+                <span class="soft" dir="auto">{t.email}</span>
+                <span class="small soft">Approved {when(t.approvedAt)}</span>
+                <h3 class="small-title">Quizzes</h3>
+                {quizList(quizzesOf(t.uid))}
+                <div class="row">
+                  <button type="button" class="btn alt small-btn" disabled={busy}
+                    onClick={() => setConfirm({ kind: 'remove', teacher: t, quizzes: quizzesOf(t.uid) })}>
+                    Remove teacher
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {others.size > 0 && (
+        <section class="panel stack" aria-labelledby="others-title">
+          <h2 id="others-title">Quizzes of removed teachers</h2>
+          <p class="soft small">Quizzes of people who are not teachers now. Their links stay open until you close them.</p>
+          <ul class="card-list">
+            {[...others].map(([uid, list]) => (
+              <li key={uid} class="stack tight">
+                <span class="small soft">User ID: <code>{uid}</code></span>
+                {quizList(list)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {confirm?.kind === 'reject' && (
+        <Dialog title="Reject this request?" confirmLabel="Reject request" onCancel={() => setConfirm(null)}
+          onConfirm={() => void change(() => rejectRequest(confirm.request.uid), 'The request was rejected.')}>
+          <p><span dir="auto">{confirm.request.name}</span> (<span dir="auto">{confirm.request.email}</span>) will not get access. They can ask again.</p>
+        </Dialog>
+      )}
+      {confirm?.kind === 'remove' && (
+        <Dialog title={`Remove ${confirm.teacher.name}?`} confirmLabel="Remove teacher" onCancel={() => setConfirm(null)}
+          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid), `${confirm.teacher.name} was removed. Their data was not deleted.`)}>
+          <p class="message">{REMOVE_WARNING}</p>
+          <h3 class="small-title">Their quizzes</h3>
+          {confirm.quizzes.length === 0 ? <p class="soft">They have no quizzes.</p> : (
+            <ul class="plain-list">
+              {confirm.quizzes.map((q) => (
+                <li key={q.id}><span dir="auto">{q.name}</span>: {q.status === 'open' ? 'Open' : 'Closed'}</li>
+              ))}
+            </ul>
+          )}
+        </Dialog>
+      )}
+      {confirm?.kind === 'close' && (
+        <Dialog title="Close this link?" confirmLabel="Close link" onCancel={() => setConfirm(null)}
+          onConfirm={() => void change(() => closeQuiz(confirm.quiz.id), 'The link was closed.')}>
+          <p dir="auto"><strong>{confirm.quiz.name}</strong></p>
+          <p>{CLOSE_NOTE}</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}

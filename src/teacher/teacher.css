@@ -1,0 +1,195 @@
+/* Teacher pages. Uses the shared look in src/ui (theme.css); only adds the parts these pages need. */
+.stack.tight {
+  gap: 6px;
+}
+.grow {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.message {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  border-inline-start: 4px solid var(--gold);
+  border-radius: 10px;
+  background: var(--deep);
+}
+.message.error {
+  border-color: var(--bad);
+}
+.message .icon {
+  color: var(--gold);
+}
+.small-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}
+.icon-btn {
+  min-width: 46px;
+  padding: 6px 10px;
+}
+.user-id {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--deep);
+  direction: ltr;
+  unicode-bidi: isolate;
+  user-select: all;
+}
+.small-title {
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+/* Home */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.stats div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--deep);
+}
+.stats dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.stats dd {
+  color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data-table th,
+.data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+.data-table th {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.data-table .num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.hardest + .hardest {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.answer-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  border-inline-start: 4px solid var(--good);
+  border-radius: 12px;
+  background: var(--deep);
+}
+.preview {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+/* Lists of people, quizzes and courses */
+.card-list,
+.item-list,
+.plain-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-list > li {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--deep);
+}
+.item-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.card-list .chip {
+  justify-self: start;
+}
+.chip.closed {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--soft);
+}
+.course-sections {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+
+/* Course form */
+.course-form {
+  border: 1px solid var(--edge);
+}
+.card-list .course-form {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.course-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.course-form legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.section-edit {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-edit .row {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.section-edit input {
+  min-width: 0;
+}
+.check {
+  gap: 10px;
+  cursor: pointer;
+}
+.field-error {
+  color: var(--bad);
+  font-weight: 600;
+}
+.field-error::before {
+  content: '! ';
+}
+input[aria-invalid='true'] {
+  border-color: var(--bad);
+}

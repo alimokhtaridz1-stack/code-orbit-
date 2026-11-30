@@ -2,7 +2,7 @@
 // with made-up people and data. Seeding and reading use an admin connection with the rules turned off;
 // the pages themselves always go through the rules.
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDocs, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
 import type { Page } from '@playwright/test';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
@@ -147,9 +147,36 @@ export async function closeQuiz(quizId: string): Promise<void> {
  * Signs a made-up Google account in on a teacher page (Auth emulator only). It uses the emulator build's
  * window.__testSignIn, so it works once the teacher page loads the sign-in code.
  */
-export async function signInAs(page: Page, person: TestTeacher): Promise<void> {
-  await page.goto('teacher.html');
-  type WithSignIn = { __testSignIn?: (p: TestTeacher) => Promise<unknown> };
+export async function signInAs(page: Page, person: Pick<TestTeacher, 'email'> & Partial<TestTeacher>, path = 'teacher.html'): Promise<TestTeacher> {
+  await page.goto(path);
+  type WithSignIn = { __testSignIn?: (p: Partial<TestTeacher>) => Promise<TestTeacher> };
   await page.waitForFunction(() => typeof (window as WithSignIn).__testSignIn === 'function');
-  await page.evaluate((p) => (window as WithSignIn).__testSignIn!(p), person);
+  // The Auth emulator chooses the user ID, so the real one is returned for seeding records.
+  return page.evaluate((p) => (window as WithSignIn).__testSignIn!(p), person);
+}
+
+/** Makes this user ID an owner, as the trainer does in the Firebase console. */
+export async function seedOwner(uid: string): Promise<void> {
+  await admin((d) => setDoc(doc(d, 'owners', uid), { createdAt: Timestamp.now() }));
+}
+
+/** One saved document, read with the rules off (undefined if missing). */
+export async function readDoc(path: string): Promise<DocumentData | undefined> {
+  return admin(async (d) => (await getDoc(doc(d, path))).data());
+}
+
+/** A finished try with question results, saved with the rules off. */
+export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; finishedAt?: Date }): Promise<void> {
+  const finishedAt = o.finishedAt ?? new Date();
+  const key = o.nickname.toLowerCase();
+  await admin(async (d) => {
+    const q = (await getDoc(doc(d, 'quizzes', quizId))).data();
+    if (!q) throw new Error(`No quiz ${quizId}`);
+    const ref = doc(collection(d, 'quizzes', quizId, 'attempts'));
+    await setDoc(ref, {
+      nickname: o.nickname, nicknameKey: key, status: 'finished', startedAt: Timestamp.fromMillis(finishedAt.getTime() - 60_000),
+      questionCount: q.questionCount, sectionCounts: q.sectionCounts, finishedAt: Timestamp.fromDate(finishedAt),
+      totalScore: o.total, sectionScores: {}, secondsUsed: 60, endedBy: 'student', questionResults: o.questionResults,
+    });
+  });
 }
