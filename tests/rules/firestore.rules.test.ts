@@ -138,7 +138,7 @@ function finishData(o: Record<string, unknown> = {}): DocumentData {
 
 /** A started try saved with the rules off. */
 async function seedTry(quizId: string, tryId = TRY, o: Record<string, unknown> = {}): Promise<void> {
-  await seed((d) => setDoc(tryRef(d, quizId, tryId), start({ startedAt: ago(60_000), ...o })));
+  await seed((d) => setDoc(tryRef(d, quizId, tryId), start({ startedAt: ago(3 * 3_600_000), ...o })));
 }
 
 beforeAll(async () => {
@@ -302,6 +302,25 @@ describe('students', () => {
     await assertSucceeds(updateDoc(r, finishData({ secondsUsed: 600, endedBy: 'timer' })));
   });
 
+  it('secondsUsed cannot be more than the time since the start, plus 5 seconds', async () => {
+    await seedTry(ALICE_QUIZ, TRY, { startedAt: ago(60_000) });
+    const r = tryRef(db('student'), ALICE_QUIZ);
+    await assertFails(updateDoc(r, finishData({ secondsUsed: 70 })));
+    await assertFails(updateDoc(r, finishData({ secondsUsed: 300 })));
+    await assertSucceeds(updateDoc(r, finishData({ secondsUsed: 64 })));
+    // A try saved by the rules and finished straight away.
+    const s = db('student');
+    await assertSucceeds(setDoc(tryRef(s, ALICE_QUIZ, TRY2), start()));
+    await assertFails(updateDoc(tryRef(s, ALICE_QUIZ, TRY2), finishData({ secondsUsed: 30 })));
+    await assertSucceeds(updateDoc(tryRef(s, ALICE_QUIZ, TRY2), finishData({ secondsUsed: 0 })));
+  });
+
+  it('a late finish still works: the time limit caps secondsUsed, not the elapsed time', async () => {
+    const r = tryRef(db('student'), ALICE_QUIZ); // started 3 hours ago, limit 10 minutes
+    await assertFails(updateDoc(r, finishData({ secondsUsed: 601, endedBy: 'timer' })));
+    await assertSucceeds(updateDoc(r, finishData({ secondsUsed: 600, endedBy: 'timer' })));
+  });
+
   it('finish allows 0 seconds and all-zero results', async () => {
     await assertSucceeds(updateDoc(tryRef(db('student'), ALICE_QUIZ), finishData({
       totalScore: 0, sectionScores: { s1: 0, s2: 0 }, secondsUsed: 0, questionResults: [0, 0, 0, 0],
@@ -326,13 +345,16 @@ describe('students', () => {
     await assertFails(updateDoc(r, finishData({ questionResults: [1, 0.5, 0, 1] })));
     await assertFails(updateDoc(r, finishData({ questionResults: [1, '1', 0, 1] })));
     await assertFails(updateDoc(r, finishData({ questionResults: [1, null, 0, 1] })));
+    // The JS SDK sends -0 as a double (doubleValue -0.0): a double entry is refused.
+    await assertFails(updateDoc(r, finishData({ questionResults: [1, -0, 0, 1] })));
+    await assertSucceeds(updateDoc(r, finishData({ questionResults: [1, 0, 0, 1] })));
   });
 
   it('checks totals for 1 and 20 sections', async () => {
     for (const n of [1, 20]) {
       const sections = sectionSet(n, 3);
       await seedQuiz(ALICE_QUIZ, 'alice', { ...sections, timeLimitMinutes: 120 });
-      await seed((d) => setDoc(tryRef(d, ALICE_QUIZ), start({ startedAt: ago(60_000), questionCount: sections.questionCount, sectionCounts: sections.sectionCounts })));
+      await seed((d) => setDoc(tryRef(d, ALICE_QUIZ), start({ startedAt: ago(3 * 3_600_000), questionCount: sections.questionCount, sectionCounts: sections.sectionCounts })));
       // Scores 0,1,2,3,0,1,... so the last section (position 19) counts too.
       const scores = Object.fromEntries(sections.sectionIds.map((s, i) => [s, i % 4]));
       const total = Object.values(scores).reduce((a, b) => a + b, 0);
@@ -409,6 +431,9 @@ describe('quiz links', () => {
       opensAt: later(1000), closesAt: later(DAY), tryLimit: 5, shuffle: false, showAnswers: false, timeLimitMinutes: 120,
       ...sectionSet(20, 3),
     })));
+    const id64 = 'A_b-' + 'z'.repeat(60);
+    const NEW2 = 'alice-new-two-mnpqrstuvwxyz234';
+    await assertSucceeds(createQuiz(a, NEW2, quizData(NEW2, 'alice', { sectionIds: [id64], sectionCounts: { [id64]: 4 }, questionCount: 4 })));
     await assertSucceeds(getDoc(doc(a, 'quizzes', NEW)));
     await assertSucceeds(getDoc(doc(a, 'quizSummaries', NEW)));
   });
@@ -431,6 +456,12 @@ describe('quiz links', () => {
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 2, s3: 2 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 4, s2: 0 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 1.5, s2: 2.5 }, questionCount: 4 });
+    // Section IDs: 1-64 letters, numbers, _ or -.
+    await bad({ sectionIds: ['s1', 'a.b'], sectionCounts: { s1: 2, 'a.b': 2 }, questionCount: 4 });
+    await bad({ sectionIds: ['s1', 'a b'], sectionCounts: { s1: 2, 'a b': 2 }, questionCount: 4 });
+    const long = 'x'.repeat(65);
+    await bad({ sectionIds: ['s1', long], sectionCounts: { s1: 2, [long]: 2 }, questionCount: 4 });
+    await bad({ ...sectionSet(19, 1), sectionIds: [...sectionSet(19, 1).sectionIds, 'x/y'], sectionCounts: { ...sectionSet(19, 1).sectionCounts, 'x/y': 1 }, questionCount: 20 });
     for (const t of [0, 4, 7, 125, 130, 10.5, '10']) await bad({ timeLimitMinutes: t });
     for (const t of [4, 6, -1, 1.5, '1', null]) await bad({ tryLimit: t });
     await bad({ shuffle: 'yes' });

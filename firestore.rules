@@ -167,34 +167,40 @@ service cloud.firestore {
         && quizId.matches(label + '-[23456789abcdefghjkmnpqrstuvwxyz]{16}');
     }
 
+    // One section's question count, or -10000 if its ID has the wrong format.
+    function countFor(id, c) {
+      return id.matches('[A-Za-z0-9_-]{1,64}') ? c[id] : -10000;
+    }
+
     // The sum of the section question counts. Positions 0-19 are written out because rules have no loops.
     function countsTotal(ids, c) {
       let n = ids.size();
-      return c[ids[0]]
-        + (n < 2 ? 0 : c[ids[1]]
-        + (n < 3 ? 0 : c[ids[2]]
-        + (n < 4 ? 0 : c[ids[3]]
-        + (n < 5 ? 0 : c[ids[4]]
-        + (n < 6 ? 0 : c[ids[5]]
-        + (n < 7 ? 0 : c[ids[6]]
-        + (n < 8 ? 0 : c[ids[7]]
-        + (n < 9 ? 0 : c[ids[8]]
-        + (n < 10 ? 0 : c[ids[9]]
-        + (n < 11 ? 0 : c[ids[10]]
-        + (n < 12 ? 0 : c[ids[11]]
-        + (n < 13 ? 0 : c[ids[12]]
-        + (n < 14 ? 0 : c[ids[13]]
-        + (n < 15 ? 0 : c[ids[14]]
-        + (n < 16 ? 0 : c[ids[15]]
-        + (n < 17 ? 0 : c[ids[16]]
-        + (n < 18 ? 0 : c[ids[17]]
-        + (n < 19 ? 0 : c[ids[18]]
-        + (n < 20 ? 0 : c[ids[19]])))))))))))))))))));
+      return countFor(ids[0], c)
+        + (n < 2 ? 0 : countFor(ids[1], c)
+        + (n < 3 ? 0 : countFor(ids[2], c)
+        + (n < 4 ? 0 : countFor(ids[3], c)
+        + (n < 5 ? 0 : countFor(ids[4], c)
+        + (n < 6 ? 0 : countFor(ids[5], c)
+        + (n < 7 ? 0 : countFor(ids[6], c)
+        + (n < 8 ? 0 : countFor(ids[7], c)
+        + (n < 9 ? 0 : countFor(ids[8], c)
+        + (n < 10 ? 0 : countFor(ids[9], c)
+        + (n < 11 ? 0 : countFor(ids[10], c)
+        + (n < 12 ? 0 : countFor(ids[11], c)
+        + (n < 13 ? 0 : countFor(ids[12], c)
+        + (n < 14 ? 0 : countFor(ids[13], c)
+        + (n < 15 ? 0 : countFor(ids[14], c)
+        + (n < 16 ? 0 : countFor(ids[15], c)
+        + (n < 17 ? 0 : countFor(ids[16], c)
+        + (n < 18 ? 0 : countFor(ids[17], c)
+        + (n < 19 ? 0 : countFor(ids[18], c)
+        + (n < 20 ? 0 : countFor(ids[19], c))))))))))))))))))));
     }
 
-    // The section IDs are unique and match the count map exactly. Each count is a whole number 1-60
-    // (a decimal such as 2.0 passes hasOnly but makes the total a decimal, which fails `is int`),
-    // and the counts add up to the question count.
+    // The section IDs are unique, 1-64 letters, numbers, _ or - (a bad ID makes the total impossible),
+    // and match the count map exactly. Each count is a whole number 1-60: hasOnly refuses doubles such
+    // as 2.0 (checked on the emulator); the `is int` total is a second safeguard. The counts add up to
+    // the question count.
     function validSections(d) {
       let ids = d.sectionIds;
       let c = d.sectionCounts;
@@ -319,8 +325,9 @@ service cloud.firestore {
 
       // One section's score. The design's scoreOk and scoreAt are merged to stay well under the
       // 1,000 expression limit with 20 sections: a score above its section's question count becomes
-      // -10000, so the total (0-60) cannot match. Scores are also limited to whole numbers 0-60 below
-      // (a decimal such as 2.0 passes hasOnly but makes the total a decimal, which fails `is int`).
+      // -10000, so the total (0-60) cannot match. Scores are also limited to whole numbers 0-60 below:
+      // hasOnly refuses doubles such as 2.0, 0.0 and -0.0 (checked on the emulator); the `is int`
+      // total is a second safeguard.
       function scoreAt(v, max) {
         return v <= max ? v : -10000;
       }
@@ -362,6 +369,9 @@ service cloud.firestore {
           && d.finishedAt == request.time
           && d.endedBy in ['student', 'timer']
           && d.secondsUsed is int && d.secondsUsed >= 0 && d.secondsUsed <= q.timeLimitMinutes * 60
+          // No more than the whole seconds since the start, plus 5 for clocks and latency. A late finish
+          // still works because the time limit above is the smaller bound then.
+          && d.secondsUsed <= (request.time - old.startedAt).seconds() + 5
           && d.questionResults is list
           && d.questionResults.size() == q.questionCount
           && d.questionResults.hasOnly([0, 1])
