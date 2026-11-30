@@ -6,7 +6,7 @@ import {
   buildContent, builtInQuestions, contentSummary, decodeContent, encodeContent, InvalidContentError,
 } from '../../src/quiz/content';
 import {
-  LIMITS, validateContent, validateCourse, validateQuestion,
+  LIMITS, compareKey, isSafeId, validateContent, validateCourse, validateQuestion,
   type FixedContent, type QuestionDef, type QuizContent,
 } from '../../src/quiz/validate';
 
@@ -450,7 +450,7 @@ describe('validateContent', () => {
     expect(paths(validateContent(c))).toContain('sections.0.extra');
   });
   it('rejects an unsupported template version', () => {
-    const c = clone(good());
+    const c = clone(buildContent(course221, builtInQuestions("221")));
     (c.sections[0]!.questions[0] as GeneratedQ & { templateVersion: number }).templateVersion = 2;
     expect(paths(validateContent(c))).toContain('sections.0.questions.0.templateVersion');
   });
@@ -572,5 +572,38 @@ describe('range values stay exactly on the template step grid', () => {
     const q2 = { ...q9A({ min: 3, max: 6 }), id: 'y' } as unknown as QuestionDef;
     const p2 = (decodeContent(encodeContent(buildContent(course221, [q2]))).sections[0]!.questions[0] as GeneratedQ).parameters;
     for (const v of listValueSets(t9A, p2)) expect(Number.isInteger(Number(v.I))).toBe(true);
+  });
+});
+
+describe('reserved and unsafe IDs', () => {
+  it('isSafeId refuses __proto__ and every __name__ form (Firestore reserves them)', () => {
+    for (const bad of ['__proto__', '__a__', '____', '__constructor__', '__x__']) expect(isSafeId(bad)).toBe(false);
+    for (const ok of ['constructor', 'toString', 'hasOwnProperty', '__a', 'a__', '_a_', 'a__b__c']) expect(isSafeId(ok)).toBe(true);
+  });
+  it('refuses them for course, section, question and option IDs with a clear message', () => {
+    const bad = '__proto__';
+    const course = clone(course221) as unknown as { id: string };
+    course.id = bad;
+    expect(validateCourse(course).find((e) => e.path === 'id')?.message).toMatch(/two underscores|__/);
+    const q = fixedQ({}, { id: bad });
+    expect(validateQuestion(q).find((e) => e.path === 'id')?.message).toMatch(/__/);
+    expect(paths(validateQuestion(fixedQ({}, { sectionId: '__s__' })))).toContain('sectionId');
+    const opt = fixedQ({ options: [{ id: '__a__', text: 'Yes' }, { id: 'b', text: 'No' }], correctIds: ['b'] });
+    expect(validateQuestion(opt).find((e) => e.path === 'fixed.options')?.message).toMatch(/__/);
+    const c = clone(buildContent(course221, builtInQuestions("221")));
+    c.sections[0]!.id = '__proto__';
+    expect(paths(validateContent(c))).toContain('sections.0.id');
+    const c2 = clone(buildContent(course221, builtInQuestions("221")));
+    c2.courseId = '__x__';
+    expect(paths(validateContent(c2))).toContain('courseId');
+  });
+  it('compareKey is NFC, trim and lowercase, so look-alike forms are duplicates', () => {
+    expect(compareKey(' é ')).toBe(compareKey('é'));
+    expect(compareKey('أ')).toBe(compareKey('أ'));
+    expect(compareKey(' ABC ')).toBe('abc');
+    const optionsErr = validateQuestion(fixedQ({ options: [{ id: 'a', text: 'é' }, { id: 'b', text: 'é' }], correctIds: ['a'] }));
+    expect(paths(optionsErr)).toContain('fixed.options');
+    const acceptedErr = validateQuestion(fixedQ({ answerType: 'text', options: [], correctIds: [], accepted: ['أ', 'أ'] }));
+    expect(paths(acceptedErr)).toContain('fixed.accepted');
   });
 });

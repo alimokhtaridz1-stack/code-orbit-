@@ -5,7 +5,8 @@ import { createAttempt } from '../../src/quiz/attempt';
 import { isCorrect } from '../../src/quiz/marking';
 import { seeded } from '../../src/quiz/random';
 import { getTemplate } from '../../src/quiz/templates/registry';
-import { hasTwoValueSets } from '../../src/quiz/values';
+import { hasTwoValueSets, listValueSets } from '../../src/quiz/values';
+import { validateContent, validateQuestion } from '../../src/quiz/validate';
 import type { Attempt, QuestionInstance } from '../../src/data/schema';
 
 const contentFor = (id: string): QuizContent => buildContent(STARTER_COURSES.find((c) => c.id === id)!, builtInQuestions(id));
@@ -186,5 +187,26 @@ describe('createAttempt details', () => {
         expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((c) => c.id) })).toBe(false);
       }
     }
+  });
+});
+
+describe('a changing-value question with exactly two value sets', () => {
+  it('9D with N from 3 to 4 validates, has exactly two sets, and alternates on every try', () => {
+    const parameters = { ranges: { N: { min: 3, max: 4 } } };
+    const def: QuestionDef = { kind: 'generated', id: 'two', sectionId: 's9', title: 'Two', templateId: '9D', templateVersion: 1, parameters };
+    expect(validateQuestion(def)).toEqual([]);
+    const t = getTemplate('9D', 1)!;
+    expect(listValueSets(t, parameters)).toHaveLength(2);
+    const content: QuizContent = { version: 1, courseId: '221', courseName: 'C', sections: [{ id: 's9', title: 'S9', questions: [def] }] };
+    expect(validateContent(content)).toEqual([]);
+    let prev: Attempt | undefined;
+    const keys: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const a = createAttempt(content, seeded(i), prev);
+      keys.push(a.questions[0]!.valueKey!);
+      if (prev) expect(a.questions[0]!.valueKey).not.toBe(prev.questions[0]!.valueKey);
+      prev = a;
+    }
+    expect(new Set(keys).size).toBe(2);
   });
 });

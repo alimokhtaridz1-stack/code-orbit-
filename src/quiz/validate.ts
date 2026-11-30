@@ -56,10 +56,17 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const isStr = (v: unknown): v is string => typeof v === 'string';
 /** Text length in Unicode characters after trimming. */
 export const textLength = (s: string): number => [...s.trim()].length;
-/** The form used to compare answers: trimmed and without capital letters. */
-export const compareKey = (s: string): string => s.trim().toLowerCase();
+/**
+ * The form used to compare answers and options: Unicode NFC, trimmed, lowercase.
+ * Look-alike forms (for example e + accent and a single accented e) become the same text.
+ */
+export const compareKey = (s: string): string => s.normalize('NFC').trim().toLowerCase().normalize('NFC');
+/** Firestore reserves names that start and end with two underscores, such as __proto__. */
+const RESERVED_ID = /^__.*__$/;
 export const isSafeId = (v: unknown): v is string =>
-  isStr(v) && v.length > 0 && v.length <= LIMITS.idLength && ID_PATTERN.test(v);
+  isStr(v) && v.length > 0 && v.length <= LIMITS.idLength && ID_PATTERN.test(v) && !RESERVED_ID.test(v);
+const idMessage = (what: string): string =>
+  `${what} must have 1-${LIMITS.idLength} letters, numbers, hyphens or underscores, and cannot start and end with two underscores (__).`;
 export const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length;
 const noDot = (prefix: string) => prefix.replace(/\.$/, '');
 
@@ -71,7 +78,7 @@ function checkText(errs: FieldError[], path: string, v: unknown, max: number, wh
 
 function checkId(errs: FieldError[], path: string, v: unknown, what: string): void {
   if (!isSafeId(v)) {
-    errs.push({ path, message: `${what} must have 1-${LIMITS.idLength} letters, numbers, hyphens or underscores.` });
+    errs.push({ path, message: idMessage(what) });
   }
 }
 
@@ -116,7 +123,7 @@ function checkOptions(errs: FieldError[], path: string, type: unknown, options: 
   for (const o of options) {
     if (!isObj(o)) { report('Each choice needs an ID and text.'); continue; }
     if (Object.keys(o).some((k) => k !== 'id' && k !== 'text')) report('A choice can only have an ID and text.');
-    if (!isSafeId(o.id)) report(`Each choice needs an ID of 1-${LIMITS.idLength} letters, numbers, hyphens or underscores.`);
+    if (!isSafeId(o.id)) report(idMessage('Each choice ID'));
     else {
       if (seenId.has(o.id)) report('Choice IDs must be different.');
       seenId.add(o.id);

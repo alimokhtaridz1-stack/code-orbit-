@@ -4,6 +4,9 @@ export type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
 
 const MINUTE = 60_000;
 const num = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
+/** A number stored under this ID, or 0. Names such as constructor are not read from the prototype. */
+const own = (o: Record<string, number> | undefined, id: string): number =>
+  o && Object.hasOwn(o, id) ? num(o[id]) : 0;
 const byStartThenId = (a: AttemptRecord, b: AttemptRecord): number =>
   a.startedAt.getTime() - b.startedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -18,8 +21,8 @@ function needsPractice(finished: AttemptRecord[], sectionIds: string[]): string 
     let earned = 0;
     let possible = 0;
     for (const r of finished) {
-      possible += num(r.sectionCounts?.[id]);
-      earned += num(r.sectionScores?.[id]);
+      possible += own(r.sectionCounts, id);
+      earned += own(r.sectionScores, id);
     }
     if (possible <= 0) continue;
     if (!worst || earned * worst.possible < worst.earned * possible) worst = { id, earned, possible };

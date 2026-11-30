@@ -1,11 +1,11 @@
 import { runPen, sameDrawing } from './pen';
+import { compareKey } from './validate';
 import type { Answer, Attempt, QuestionInstance, Score } from '../data/schema';
 import type { PenCommand } from './types';
 
 export type { Answer, Score } from '../data/schema';
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
-const norm = (s: string): string => s.trim().toLowerCase();
 
 /** Are these exactly the same ids as the key, with none missing, repeated or unknown? */
 function samePermutation(given: readonly string[], expected: readonly string[]): boolean {
@@ -44,8 +44,8 @@ export function isCorrect(q: QuestionInstance, a?: Answer): boolean {
     }
     if (key.type === 'text') {
       if (a.type !== 'text' || typeof a.value !== 'string') return false;
-      const given = norm(a.value);
-      return given !== '' && key.accepted.some((x) => norm(x) === given);
+      const given = compareKey(a.value);
+      return given !== '' && key.accepted.some((x) => compareKey(x) === given);
     }
     return a.type === 'order' && isStrings(a.itemIds) && isCorrectOrder(key, a.itemIds);
   } catch {
@@ -57,7 +57,7 @@ export function isCorrect(q: QuestionInstance, a?: Answer): boolean {
 export function scoreAttempt(a: Attempt, answers: Record<string, Answer>): Score {
   const score: Score = { total: 0, bySection: {}, correct: {} };
   for (const q of a.questions) {
-    score.bySection[q.sectionId] ??= 0;
+    if (!Object.hasOwn(score.bySection, q.sectionId)) score.bySection[q.sectionId] = 0;
     const given = Object.hasOwn(answers, q.questionId) ? answers[q.questionId] : undefined;
     const ok = isCorrect(q, given);
     score.correct[q.questionId] = ok;

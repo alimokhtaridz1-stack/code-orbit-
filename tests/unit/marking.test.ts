@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_COURSES } from '../../src/quiz/courses';
-import { buildContent, builtInQuestions } from '../../src/quiz/content';
+import { buildContent, builtInQuestions, contentSummary, type QuestionDef, type QuizContent } from '../../src/quiz/content';
+import { validateContent } from '../../src/quiz/validate';
+import { summarizeResults } from '../../src/data/results';
 import { createAttempt } from '../../src/quiz/attempt';
 import { isCorrect, scoreAttempt } from '../../src/quiz/marking';
 import { seeded } from '../../src/quiz/random';
@@ -142,5 +144,65 @@ describe('scoreAttempt', () => {
   });
   it('an empty attempt scores 0', () => {
     expect(scoreAttempt({ questions: [] }, {})).toEqual({ total: 0, bySection: {}, correct: {} });
+  });
+});
+
+describe('typed answers that look the same', () => {
+  const q = (accepted: string[]): QuestionInstance => ({ ...base, choices: [], key: { type: 'text', accepted } });
+  const forms: [string, string][] = [['é', 'é'], ['أ', 'أ']];
+  for (const [a, b] of forms) {
+    it(`${JSON.stringify(a)} and ${JSON.stringify(b)} match in both directions`, () => {
+      expect(isCorrect(q([a]), { type: 'text', value: ` ${b} ` })).toBe(true);
+      expect(isCorrect(q([b]), { type: 'text', value: a })).toBe(true);
+      expect(isCorrect(q([`  ${a.toUpperCase()}`]), { type: 'text', value: b })).toBe(true);
+    });
+  }
+});
+
+describe('IDs that are also object property names', () => {
+  const names = ['constructor', 'toString', 'hasOwnProperty'];
+  const mk = (id: string, sectionId: string, optionId: string): QuestionDef => ({
+    kind: 'fixed', id, sectionId, title: id,
+    fixed: {
+      answerType: 'single', prompt: 'P', explanation: 'E', accepted: [], correctIds: [optionId],
+      options: [{ id: optionId, text: 'Right' }, { id: 'other', text: 'Wrong' }],
+    },
+  });
+  const content: QuizContent = {
+    version: 1, courseId: 'constructor', courseName: 'C',
+    sections: names.map((n) => ({ id: n, title: n, questions: [mk(n, n, n), mk(`${n}2`, n, n)] })),
+  };
+  it('work from validation through a try, scoring and the teacher summary', () => {
+    expect(validateContent(content)).toEqual([]);
+    const summary = contentSummary(content);
+    expect(summary.sectionCounts).toEqual({ constructor: 2, toString: 2, hasOwnProperty: 2 });
+    const attempt = createAttempt(content, seeded(4));
+    expect(attempt.questions).toHaveLength(6);
+    const answers: Record<string, Answer> = {};
+    for (const x of attempt.questions) {
+      if (x.key.type !== 'single') throw new Error('expected single');
+      answers[x.questionId] = { type: 'single', choiceId: x.key.choiceId };
+    }
+    delete answers.toString2;
+    const score = scoreAttempt(attempt, answers);
+    expect(score.total).toBe(5);
+    expect(Object.hasOwn(score.bySection, 'constructor') && score.bySection.constructor).toBe(2);
+    expect(score.bySection.toString).toBe(1);
+    expect(score.bySection.hasOwnProperty).toBe(2);
+    expect(Object.keys(score.correct).sort()).toEqual(attempt.questions.map((x) => x.questionId).sort());
+    expect(score.correct.constructor).toBe(true);
+    expect(score.correct.toString2).toBe(false);
+    // a section with no answers still has its own 0 entry
+    expect(scoreAttempt(attempt, {}).bySection).toEqual({ constructor: 0, toString: 0, hasOwnProperty: 0 });
+    const record = {
+      id: 'r1', nickname: 'Amy', nicknameKey: 'constructor', status: 'finished' as const,
+      startedAt: new Date(1000), finishedAt: new Date(2000), questionCount: 6, sectionCounts: summary.sectionCounts,
+      totalScore: score.total, sectionScores: score.bySection,
+    };
+    const r = summarizeResults([record], summary.sectionIds, 10, new Date(5000));
+    expect(r.groups[0]).toMatchObject({ key: 'constructor', best: 5, needsPractice: 'toString' });
+    // a record that lacks a section score treats it as 0, never NaN or an inherited function
+    const sparse = { ...record, sectionScores: { constructor: 2 } };
+    expect(summarizeResults([sparse], summary.sectionIds, 10, new Date(5000)).groups[0]!.needsPractice).toBe('toString');
   });
 });
