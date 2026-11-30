@@ -1,0 +1,609 @@
+// Data access tests. They run against the Auth and Firestore emulators with `npm run test:data`.
+// Project demo-code-orbit only, with made-up people and data. The data modules talk to the emulators
+// exactly as the website does; the rules are on. Seeding and checking use a separate admin app with the
+// rules turned off.
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import {
+  collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, setDoc, Timestamp, updateDoc, writeBatch,
+  type DocumentData, type Firestore,
+} from 'firebase/firestore';
+import { AppError } from '../../src/data/errors';
+import { finishTry, loadQuiz, startTry } from '../../src/data/student';
+import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
+import {
+  createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getQuiz, listCourses, listQuestions, listQuizzes,
+  loadDashboard, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
+} from '../../src/data/teacher';
+import {
+  addStarterCourses, approveTeacher, closeQuiz, listAllQuizzes, listRequests, listTeachers, rejectRequest, removeTeacher, saveCourse,
+} from '../../src/data/owner';
+import type { Person } from '../../src/data/auth';
+import type { Quiz } from '../../src/data/quizDoc';
+import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
+import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
+import { defaultSettings, type QuizSettings } from '../../src/quiz/settings';
+import { createAttempt, type Attempt } from '../../src/quiz/attempt';
+import { questionResults, scoreAttempt } from '../../src/quiz/marking';
+import { seeded } from '../../src/quiz/random';
+import type { AttemptRecord } from '../../src/data/schema';
+
+const PROJECT = 'demo-code-orbit';
+let env: RulesTestEnvironment;
+
+/** Writes or reads with the rules turned off. */
+async function admin<T>(fn: (d: Firestore) => Promise<T>): Promise<T> {
+  let out!: T;
+  await env.withSecurityRulesDisabled(async (c) => { out = await fn(c.firestore() as unknown as Firestore); });
+  return out;
+}
+
+const COURSE: Course = STARTER_COURSES[0]!;
+const BUILT_IN = builtInQuestions(COURSE.id);
+const SMALL = BUILT_IN.filter((q) => q.sectionId === 's1' || q.sectionId === 's2').slice(0, 4);
+const settings = (o: Partial<QuizSettings> = {}): QuizSettings => ({ ...defaultSettings(SMALL.length, Date.now()), timeLimitMinutes: 10, ...o });
+
+function fixedQuestion(id: string, sectionId = 's1', prompt = 'What is 2 + 2?'): QuestionDef {
+  return {
+    kind: 'fixed', id, sectionId, title: `Fixed ${id}`,
+    fixed: {
+      answerType: 'single', prompt, explanation: 'Add them.',
+      options: [{ id: 'a', text: '4' }, { id: 'b', text: '5' }], correctIds: ['a'], accepted: [],
+    },
+  };
+}
+
+// People. The Auth emulator gives each one a user ID; owners/{uid} is made "in the console" (rules off).
+let owner: Person;
+let alice: Person;
+let bob: Person;
+const asOwner = async () => { owner = await testSignIn({ uid: 'owner', name: 'Olivia Owner', email: 'owner@example.com' }); return owner; };
+const asAlice = async () => { alice = await testSignIn({ uid: 'alice', name: 'Alice', email: 'alice@example.com' }); return alice; };
+const asBob = async () => { bob = await testSignIn({ uid: 'bob', name: 'Bob', email: 'bob@example.com' }); return bob; };
+const asStudent = () => signOut();
+
+async function expectKind(p: Promise<unknown>, kind: AppError['kind']): Promise<AppError> {
+  const e = await p.then(() => undefined, (x: unknown) => x);
+  expect(e, `expected an AppError of kind ${kind}`).toBeInstanceOf(AppError);
+  expect((e as AppError).kind).toBe(kind);
+  return e as AppError;
+}
+
+/** Saves a quiz for a teacher with the rules off, from real content. */
+async function seedQuiz(id: string, teacherId: string, o: Record<string, unknown> = {}): Promise<DocumentData> {
+  const content = buildContent(COURSE, SMALL);
+  const q = {
+    teacherId, label: id.slice(0, -17), name: 'Seeded', status: 'open', createdAt: Timestamp.fromMillis(Date.now() - 86_400_000),
+    contentVersion: 1, contentJson: encodeContent(content), ...contentSummary(content), timeLimitMinutes: 10,
+    opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true, ...o,
+  };
+  await admin(async (d) => {
+    await setDoc(doc(d, 'quizzes', id), q);
+    await setDoc(doc(d, 'quizSummaries', id), {
+      teacherId, name: q.name, status: q.status, createdAt: q.createdAt, opensAt: q.opensAt, closesAt: q.closesAt,
+    });
+  });
+  return q;
+}
+
+const hex = (n: number) => n.toString(16).padStart(32, '0');
+
+/** Many started or finished tries, written in batches of 500 with the rules off. `startedAt(i)` in ms. */
+async function seedTries(quizId: string, count: number, o: (i: number) => Record<string, unknown> = () => ({}), first = 0): Promise<string[]> {
+  const ids: string[] = [];
+  await admin(async (d) => {
+    for (let at = 0; at < count; at += 500) {
+      const b = writeBatch(d);
+      for (let i = at; i < Math.min(count, at + 500); i++) {
+        const id = hex(first + i);
+        ids.push(id);
+        b.set(doc(d, 'quizzes', quizId, 'attempts', id), {
+          nickname: 'Star7', nicknameKey: 'star7', status: 'started',
+          startedAt: Timestamp.fromMillis(Date.UTC(2026, 10, 1) + Math.floor(i / 10) * 1000),
+          questionCount: 4, sectionCounts: { s1: 3, s2: 1 }, ...o(i),
+        });
+      }
+      await b.commit();
+    }
+  });
+  return ids;
+}
+
+const countTries = (quizId: string) =>
+  admin(async (d) => (await getCountFromServer(collection(d, 'quizzes', quizId, 'attempts'))).data().count);
+const rawDoc = (path: string) => admin(async (d) => { const s = await getDoc(doc(d, path)); return s.exists() ? s.data() : undefined; });
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: PROJECT,
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  });
+  // Sign everybody in once so their user IDs are known, then make the owner record.
+  await asAlice();
+  await asBob();
+  await asOwner();
+});
+afterAll(async () => { await signOut(); await env?.cleanup(); });
+
+beforeEach(async () => {
+  await signOut();
+  await env.clearFirestore();
+  const t = Timestamp.fromMillis(Date.now() - 86_400_000);
+  await admin(async (d) => {
+    await setDoc(doc(d, 'owners', owner.uid), { createdAt: t });
+    await setDoc(doc(d, 'teachers', alice.uid), { name: 'Alice', email: 'alice@example.com', approvedAt: t, approvedBy: owner.uid });
+    await setDoc(doc(d, 'teachers', bob.uid), { name: 'Bob', email: 'bob@example.com', approvedAt: t, approvedBy: owner.uid });
+    await setDoc(doc(d, 'courses', COURSE.id), { name: COURSE.name, sections: COURSE.sections, active: true, createdAt: t, updatedAt: t });
+  });
+});
+
+describe('full flow', () => {
+  it('goes from owner approval to a saved result', async () => {
+    const rita = await testSignIn({ uid: 'rita', name: 'Rita', email: 'rita@example.com' });
+    expect(await getAccess(null)).toBe('signed-out');
+    expect(await getAccess(rita)).toBe('none');
+    await requestAccess(rita);
+    expect(await getAccess(rita)).toBe('requested');
+
+    await asOwner();
+    expect(await getAccess(owner)).toBe('owner');
+    const requests = await listRequests();
+    expect(requests.map((r) => [r.uid, r.name, r.email])).toEqual([[rita.uid, 'Rita', 'rita@example.com']]);
+    await approveTeacher(rita.uid, owner.uid);
+    expect(await listRequests()).toEqual([]);
+    expect((await listTeachers()).map((t) => t.uid).sort()).toEqual([alice.uid, bob.uid, rita.uid].sort());
+
+    await testSignIn({ uid: 'rita', name: 'Rita', email: 'rita@example.com' });
+    expect(await getAccess(rita)).toBe('teacher');
+    const [course] = await listCourses();
+    expect(course).toEqual(COURSE);
+    const mine = fixedQuestion('rita-q1');
+    await saveQuestion({ id: mine.id, teacherId: rita.uid, courseId: course!.id, question: mine });
+    const saved = await listQuestions(rita.uid);
+    expect(saved.map((q) => q.question)).toEqual([mine]);
+
+    const id = newQuizId('rita-221-week1');
+    await createQuiz(id, rita.uid, 'Week 1', 'rita-221-week1', course!, [...SMALL, mine], settings());
+    expect((await listQuizzes(rita.uid)).map((q) => [q.id, q.name, q.status])).toEqual([[id, 'Week 1', 'open']]);
+
+    await asStudent();
+    const quiz = await loadQuiz(id);
+    expect(quiz.questionCount).toBe(5);
+    const t = startTry(quiz, { nickname: 'Star7', key: 'star7' });
+    expect(t.id).toMatch(/^[0-9a-f]{32}$/);
+    await t.saved;
+    const attempt = createAttempt(quiz.content, seeded(1), undefined, { shuffle: quiz.shuffle });
+    const score = scoreAttempt(attempt, {});
+    await finishTry(quiz, t.id, { score, secondsUsed: 1, endedBy: 'student', questionResults: questionResults(quiz.content, attempt, score) });
+
+    await testSignIn({ uid: 'rita', name: 'Rita', email: 'rita@example.com' });
+    const { records, next } = await loadTries(id);
+    expect(next).toBeUndefined();
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      id: t.id, nickname: 'Star7', nicknameKey: 'star7', status: 'finished', totalScore: 0, secondsUsed: 1,
+      endedBy: 'student', questionResults: [0, 0, 0, 0, 0], questionCount: 5,
+    });
+    expect(records[0]!.startedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('student', () => {
+  const ID = 'alice-221-week3-abcdefghjkmnpqrs';
+
+  it('a missing quiz and a closed quiz give the same unavailable error', async () => {
+    await seedQuiz(ID, alice.uid, { status: 'closed' });
+    const closed = await expectKind(loadQuiz(ID), 'unavailable');
+    const missing = await expectKind(loadQuiz('alice-gone-abcdefghjkmnpqrs'), 'unavailable');
+    const badId = await expectKind(loadQuiz('../owners/x'), 'unavailable');
+    expect(closed.message).toBe(missing.message);
+    expect(badId.message).toBe(missing.message);
+  });
+
+  it('loads an open quiz with its settings', async () => {
+    const opensAt = Date.now() + 86_400_000;
+    await seedQuiz(ID, alice.uid, { opensAt: Timestamp.fromMillis(opensAt), tryLimit: 3, shuffle: false, showAnswers: false });
+    const q = await loadQuiz(ID);
+    expect(q).toMatchObject({
+      id: ID, teacherId: alice.uid, label: 'alice-221-week3', name: 'Seeded', status: 'open', questionCount: 4,
+      sectionIds: ['s1', 's2'], sectionCounts: { s1: 3, s2: 1 }, timeLimitMinutes: 10, tryLimit: 3, shuffle: false, showAnswers: false,
+      closesAt: null,
+    });
+    expect(q.opensAt?.getTime()).toBe(opensAt);
+    expect(q.content).toEqual(buildContent(COURSE, SMALL));
+  });
+
+  it('refuses quiz data whose saved counts or time limit do not match its content', async () => {
+    const bad: Record<string, unknown>[] = [
+      { questionCount: 5, sectionCounts: { s1: 4, s2: 1 } },
+      { sectionCounts: { s1: 2, s2: 2 } },
+      { sectionIds: ['s2', 's1'] },
+      { sectionIds: ['s1', 's3'], sectionCounts: { s1: 3, s3: 1 } },
+      { timeLimitMinutes: 7 },
+      { timeLimitMinutes: 0 },
+      { timeLimitMinutes: 125 },
+      { contentJson: '{"version":1}' },
+      { contentVersion: 2 },
+      { tryLimit: 4 },
+    ];
+    for (const o of bad) {
+      await seedQuiz(ID, alice.uid, o);
+      await expectKind(loadQuiz(ID), 'invalid');
+    }
+  });
+
+  it('starts and finishes a try once, with secondsUsed measured from the saved start', async () => {
+    await seedQuiz(ID, alice.uid);
+    const quiz = await loadQuiz(ID);
+    const a = startTry(quiz, { nickname: 'نجمة', key: 'نجمة' });
+    await a.saved;
+    const finish = (secondsUsed: number) => {
+      const attempt: Attempt = createAttempt(quiz.content, seeded(2));
+      const score = scoreAttempt(attempt, {});
+      return finishTry(quiz, a.id, { score, secondsUsed, endedBy: 'timer', questionResults: questionResults(quiz.content, attempt, score) });
+    };
+    // More time than has passed since the start was saved is refused by the rules.
+    await expectKind(finish(300), 'denied');
+    await finish(2.7);
+    expect(await rawDoc(`quizzes/${ID}/attempts/${a.id}`)).toMatchObject({ status: 'finished', secondsUsed: 2, endedBy: 'timer', totalScore: 0, sectionScores: { s1: 0, s2: 0 } });
+    // Only once.
+    await expectKind(finish(2), 'denied');
+  });
+
+  it('caps seconds used at the time limit for a late finish', async () => {
+    await seedQuiz(ID, alice.uid);
+    const quiz = await loadQuiz(ID);
+    const [tryId] = await seedTries(ID, 1, () => ({ startedAt: Timestamp.fromMillis(Date.now() - 3 * 3_600_000), questionCount: 4, sectionCounts: { s1: 3, s2: 1 } }));
+    const attempt = createAttempt(quiz.content, seeded(3));
+    const score = scoreAttempt(attempt, {});
+    await finishTry(quiz, tryId!, { score, secondsUsed: 99_999, endedBy: 'timer', questionResults: questionResults(quiz.content, attempt, score) });
+    expect((await rawDoc(`quizzes/${ID}/attempts/${tryId}`))?.secondsUsed).toBe(600);
+  });
+
+  it('refuses a finish whose question results do not fit the quiz before sending it', async () => {
+    await seedQuiz(ID, alice.uid);
+    const quiz = await loadQuiz(ID);
+    const a = startTry(quiz, { nickname: 'Star7', key: 'star7' });
+    await a.saved;
+    const score = { total: 1, bySection: { s1: 1, s2: 0 }, correct: {} };
+    await expectKind(finishTry(quiz, a.id, { score, secondsUsed: 0, endedBy: 'student', questionResults: [1, 0, 0] }), 'invalid');
+    await expectKind(finishTry(quiz, a.id, { score, secondsUsed: 0, endedBy: 'student', questionResults: [0, 0, 0, 0] }), 'invalid');
+  });
+
+  it('a start on a closed quiz or with a bad nickname is refused', async () => {
+    await seedQuiz(ID, alice.uid);
+    const quiz = await loadQuiz(ID);
+    await expectKind(startTry(quiz, { nickname: 'Star 😀', key: 'star 😀' }).saved, 'invalid');
+    await admin((d) => updateDoc(doc(d, 'quizzes', ID), { status: 'closed' }));
+    await expectKind(startTry(quiz, { nickname: 'Star7', key: 'star7' }).saved, 'denied');
+  });
+
+  it('the student module does not load Firebase Auth', () => {
+    // Follows every relative import from src/data/student.ts and checks the packages each file loads.
+    const seen = new Set<string>();
+    const packages = new Set<string>();
+    const visit = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g)) {
+        const spec = m[1] ?? m[2] ?? m[3]!;
+        if (!spec.startsWith('.')) { packages.add(spec); continue; }
+        const base = resolve(dirname(file), spec);
+        const candidates = [base, `${base}.ts`, `${base}.tsx`, resolve(base, 'index.ts')];
+        const found = candidates.find((c) => { try { readFileSync(c); return true; } catch { return false; } });
+        if (found) visit(found);
+      }
+    };
+    visit(resolve('src/data/student.ts'));
+    expect([...seen].some((f) => f.endsWith('src/data/auth.ts'))).toBe(false);
+    expect([...packages].filter((p) => /auth/.test(p))).toEqual([]);
+    expect(packages.has('firebase/firestore')).toBe(true);
+  });
+});
+
+describe('access', () => {
+  it('watches the user and can cancel a request', async () => {
+    const seen: (Person | null)[] = [];
+    const stop = watchUser((p) => seen.push(p));
+    const rex = await testSignIn({ uid: 'rex', name: 'Rex', email: 'rex@example.com' });
+    await requestAccess(rex);
+    expect(await getAccess(rex)).toBe('requested');
+    await cancelRequest(rex.uid);
+    expect(await getAccess(rex)).toBe('none');
+    await signOut();
+    stop();
+    expect(seen.at(0)).toBeNull();
+    expect(seen).toContainEqual(rex);
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it('an owner can reject a request and remove a teacher', async () => {
+    const rex = await testSignIn({ uid: 'rex', name: 'Rex', email: 'rex@example.com' });
+    await requestAccess(rex);
+    await asOwner();
+    await rejectRequest(rex.uid);
+    expect(await listRequests()).toEqual([]);
+    await removeTeacher(bob.uid);
+    expect((await listTeachers()).map((t) => t.uid)).not.toContain(bob.uid);
+    await asBob();
+    expect(await getAccess(bob)).toBe('none');
+    await expectKind(listCourses(), 'denied');
+  });
+
+  it('a teacher cannot use owner functions', async () => {
+    await asAlice();
+    await expectKind(listRequests(), 'denied');
+    await expectKind(listAllQuizzes(), 'denied');
+    await expectKind(addStarterCourses(), 'denied');
+  });
+});
+
+describe('teacher questions and quizzes', () => {
+  it('saves, edits, lists and deletes only their own questions', async () => {
+    await asAlice();
+    const q = fixedQuestion('qa1');
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: q });
+    const created = await rawDoc('questions/qa1');
+    const edited = fixedQuestion('qa1', 's2', 'What is 3 + 3?');
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: edited });
+    const after = await rawDoc('questions/qa1');
+    expect(after?.createdAt).toEqual(created?.createdAt);
+    expect(after?.sectionId).toBe('s2');
+    expect((await listQuestions(alice.uid)).map((s) => s.question)).toEqual([edited]);
+    await expectKind(saveQuestion({ id: 'qa2', teacherId: alice.uid, courseId: COURSE.id, question: { ...q, id: 'qa2', title: '' } }), 'invalid');
+
+    await asBob();
+    expect(await listQuestions(bob.uid)).toEqual([]);
+    await expectKind(listQuestions(alice.uid), 'denied');
+    await expectKind(deleteQuestion('qa1'), 'denied');
+
+    await asAlice();
+    await deleteQuestion('qa1');
+    expect(await listQuestions(alice.uid)).toEqual([]);
+  });
+
+  it('question changes do not change an existing quiz', async () => {
+    await asAlice();
+    const q = fixedQuestion('qa1');
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: q });
+    const id = newQuizId('alice-week1');
+    await createQuiz(id, alice.uid, 'Week 1', 'alice-week1', COURSE, [q], settings());
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: fixedQuestion('qa1', 's1', 'Changed?') });
+    await deleteQuestion('qa1');
+    const quiz = await getQuiz(id);
+    expect(quiz.content.sections[0]!.questions[0]).toEqual(q);
+  });
+
+  it('calling createQuiz twice with the same ID makes one quiz and one summary', async () => {
+    await asAlice();
+    const id = newQuizId('alice-221-week2');
+    expect(id).toMatch(/^alice-221-week2-[23456789abcdefghjkmnpqrstuvwxyz]{16}$/);
+    const s = settings({ tryLimit: 2, shuffle: false });
+    await Promise.all([
+      createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, s),
+      createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, s),
+    ]);
+    await createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, s);
+    // Different data under the same ID is not reported as success.
+    await expectKind(createQuiz(id, alice.uid, 'Other name', 'alice-221-week2', COURSE, SMALL, s), 'invalid');
+    await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, BUILT_IN, s), 'invalid');
+    await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, { ...s, tryLimit: 3 }), 'invalid');
+    expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes'))).size)).toBe(1);
+    expect(await admin(async (d) => (await getDocs(collection(d, 'quizSummaries'))).size)).toBe(1);
+    const quiz = await getQuiz(id);
+    expect(quiz).toMatchObject({ name: 'Week 2', status: 'open', tryLimit: 2, shuffle: false, showAnswers: true, timeLimitMinutes: 10 });
+  });
+
+  it('checks the quiz before saving', async () => {
+    await asAlice();
+    const id = newQuizId('alice-week1');
+    await expectKind(createQuiz(id, alice.uid, '', 'alice-week1', COURSE, SMALL, settings()), 'invalid');
+    await expectKind(createQuiz(id, alice.uid, 'W', 'alice-week1', COURSE, [], settings()), 'invalid');
+    await expectKind(createQuiz(id, alice.uid, 'W', 'alice-week1', COURSE, SMALL, settings({ timeLimitMinutes: 7 })), 'invalid');
+    await expectKind(createQuiz(id, alice.uid, 'W', 'alice-week1', COURSE, SMALL, settings({ closesAt: Date.now() - 1000 })), 'invalid');
+    await expectKind(createQuiz(id, alice.uid, 'W', 'bob-week1', COURSE, SMALL, settings()), 'invalid');
+    await expectKind(createQuiz('alice-week1-0000000000000000', alice.uid, 'W', 'alice-week1', COURSE, SMALL, settings()), 'invalid');
+    // Another teacher's user ID is refused by the rules.
+    await expectKind(createQuiz(id, bob.uid, 'W', 'alice-week1', COURSE, SMALL, settings()), 'denied');
+  });
+
+  it('saves dates and changes settings, name and status with the summary', async () => {
+    await asAlice();
+    const opensAt = Date.now() + 3_600_000;
+    const closesAt = Date.now() + 7_200_000;
+    const id = newQuizId('alice-week1');
+    await createQuiz(id, alice.uid, 'Week 1', 'alice-week1', COURSE, SMALL, settings({ opensAt, closesAt, timeLimitMinutes: 45 }));
+    let quiz = await getQuiz(id);
+    expect([quiz.opensAt?.getTime(), quiz.closesAt?.getTime(), quiz.timeLimitMinutes]).toEqual([opensAt, closesAt, 45]);
+    const [summary] = await listQuizzes(alice.uid);
+    expect(summary?.opensAt?.getTime()).toBe(opensAt);
+
+    await renameQuiz(id, '  Week one  ');
+    await setQuizStatus(id, 'closed');
+    await updateQuizSettings(id, { tryLimit: 5, shuffle: false, showAnswers: false });
+    quiz = await getQuiz(id);
+    expect(quiz).toMatchObject({ name: 'Week one', status: 'closed', tryLimit: 5, shuffle: false, showAnswers: false });
+    expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Week one', status: 'closed' });
+    await updateQuizSettings(id, { status: 'open', name: 'Week 1' });
+    expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Week 1', status: 'open' });
+
+    await expectKind(updateQuizSettings(id, { tryLimit: 4 as 3 }), 'invalid');
+    await expectKind(updateQuizSettings(id, { timeLimitMinutes: 20 } as never), 'invalid');
+    await expectKind(renameQuiz(id, ''), 'invalid');
+    await asBob();
+    await expectKind(renameQuiz(id, 'Mine'), 'denied');
+    await expectKind(setQuizStatus(id, 'closed'), 'denied');
+  });
+
+  it('lists only their own quizzes, newest first', async () => {
+    await seedQuiz('alice-old-abcdefghjkmnpqrs', 'x', {});
+    await asAlice();
+    const a = newQuizId('alice-a');
+    await createQuiz(a, alice.uid, 'A', 'alice-a', COURSE, SMALL, settings());
+    const b = newQuizId('alice-b');
+    await createQuiz(b, alice.uid, 'B', 'alice-b', COURSE, SMALL, settings());
+    expect((await listQuizzes(alice.uid)).map((q) => q.id)).toEqual([b, a]);
+    await asOwner();
+    expect((await listAllQuizzes()).map((q) => q.id)).toEqual([b, a, 'alice-old-abcdefghjkmnpqrs']);
+  });
+});
+
+// Each test uses its own quiz ID. The SDK's memory cache can still hold documents that clearFirestore
+// removed behind its back, and reusing their paths can stall a later query; real pages never see that.
+describe('tries', () => {
+  const ID = 'alice-221-big-abcdefghjkmnpqrs';
+
+  it('2,001 tries load in groups of 500 by start time and ID, none missed or repeated', async () => {
+    await seedQuiz(ID, alice.uid);
+    // Ten tries share each start time, so the ID must break ties at the group edges.
+    const ids = await seedTries(ID, 2001);
+    await asAlice();
+    const all: AttemptRecord[] = [];
+    const sizes: number[] = [];
+    let after: unknown;
+    do {
+      const page = await loadTries(ID, after);
+      sizes.push(page.records.length);
+      all.push(...page.records);
+      after = page.next;
+    } while (after !== undefined);
+    expect(sizes).toEqual([500, 500, 500, 500, 1]);
+    expect(all.map((r) => r.id)).toEqual(ids);
+    expect(new Set(all.map((r) => r.id)).size).toBe(2001);
+  });
+
+  it('an interrupted delete of 1,001 tries can continue, leaves the quiz closed and checks nothing is left', async () => {
+    const ID = 'alice-221-del-abcdefghjkmnpqrs';
+    await seedQuiz(ID, alice.uid);
+    await seedTries(ID, 1001);
+    await asAlice();
+    const progress: [number, number][] = [];
+    let calls = 0;
+    await expect(deleteQuiz(ID, (done, total) => {
+      progress.push([done, total]);
+      if (++calls === 2) throw new Error('Connection lost');
+    })).rejects.toThrow();
+    expect(await rawDoc(`quizzes/${ID}`)).toMatchObject({ status: 'closed' });
+    expect(await rawDoc(`quizSummaries/${ID}`)).toMatchObject({ status: 'closed' });
+    expect(await countTries(ID)).toBe(601);
+    expect(progress[0]).toEqual([200, 1001]);
+
+    // A late try arrives while deleting; the final check finds it.
+    let late = false;
+    await deleteQuiz(ID, async () => {
+      if (!late) { late = true; await seedTries(ID, 1, () => ({}), 5000); }
+    });
+    expect(await countTries(ID)).toBe(0);
+    expect(await rawDoc(`quizzes/${ID}`)).toBeUndefined();
+    expect(await rawDoc(`quizSummaries/${ID}`)).toBeUndefined();
+  });
+
+  it('an interrupted merge of 1,001 tries can continue and checks nothing is left', async () => {
+    const ID = 'alice-221-merge-abcdefghjkmnpqrs';
+    await seedQuiz(ID, alice.uid);
+    await seedTries(ID, 1001, (i) => (i === 0 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}));
+    await asAlice();
+    let calls = 0;
+    await expect(mergeNickname(ID, 'star7', { nickname: 'Moon', key: 'moon' }, () => {
+      if (++calls === 3) throw new Error('Connection lost');
+    })).rejects.toThrow();
+    const left = await admin(async (d) => (await getDocs(collection(d, 'quizzes', ID, 'attempts'))).docs.filter((s) => s.data().nicknameKey === 'star7').length);
+    expect(left).toBe(400);
+    await mergeNickname(ID, 'star7', { nickname: 'Moon', key: 'moon' }, () => {});
+    const keys = await admin(async (d) => (await getDocs(collection(d, 'quizzes', ID, 'attempts'))).docs.map((s) => `${s.data().nickname}/${s.data().nicknameKey}`));
+    expect(new Set(keys)).toEqual(new Set(['Moon/moon']));
+    expect(keys).toHaveLength(1001);
+    await expectKind(mergeNickname(ID, 'moon', { nickname: 'Moon', key: 'moon' }, () => {}), 'invalid');
+    await expectKind(mergeNickname(ID, 'moon', { nickname: 'Sun 😀', key: 'sun 😀' }, () => {}), 'invalid');
+  });
+
+  it('deletes one try and one nickname', async () => {
+    const ID = 'alice-221-small-abcdefghjkmnpqrs';
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 6, (i) => (i < 3 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}));
+    await asAlice();
+    await deleteTry(ID, ids[5]!);
+    expect(await countTries(ID)).toBe(5);
+    const progress: number[] = [];
+    await deleteNickname(ID, 'moon', (done) => { progress.push(done); });
+    expect(progress.at(-1)).toBe(3);
+    expect((await loadTries(ID)).records.map((r) => r.nicknameKey)).toEqual(['star7', 'star7']);
+    await asBob();
+    await expectKind(loadTries(ID), 'denied');
+    await expectKind(deleteTry(ID, ids[3]!), 'denied');
+  });
+
+  it('loads the dashboard: open and closed quizzes, tries only for open ones, stopping at 2,000', async () => {
+    const OPEN = 'alice-open-abcdefghjkmnpqrs';
+    const OPEN2 = 'alice-open2-abcdefghjkmnpqrs';
+    const CLOSED = 'alice-closed-abcdefghjkmnpqrs';
+    await seedQuiz(OPEN, alice.uid, { createdAt: Timestamp.fromMillis(Date.now() - 3000) });
+    await seedQuiz(OPEN2, alice.uid, { createdAt: Timestamp.fromMillis(Date.now() - 2000) });
+    await seedQuiz(CLOSED, alice.uid, { status: 'closed', createdAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await seedQuiz('bob-open-abcdefghjkmnpqrs', bob.uid);
+    await seedTries(OPEN, 3, () => ({ status: 'finished', finishedAt: Timestamp.now(), totalScore: 2, sectionScores: { s1: 1, s2: 1 }, secondsUsed: 60, endedBy: 'student', questionResults: [1, 0, 0, 1] }));
+    await seedTries(CLOSED, 4);
+    await asAlice();
+    let board = await loadDashboard(alice.uid);
+    expect(board.map((q) => [q.id, q.open, q.tries.length, q.complete])).toEqual([
+      [CLOSED, false, 0, true], [OPEN2, true, 0, true], [OPEN, true, 3, true],
+    ]);
+    const open = board[2]!;
+    const titles = SMALL.map((q) => q.title);
+    expect(open.questionTitles).toEqual(buildContent(COURSE, SMALL).sections.flatMap((s) => s.questions.map((q) => q.title)));
+    expect(open.questionTitles.sort()).toEqual(titles.sort());
+    expect(open.name).toBe('Seeded');
+
+    await seedTries(OPEN2, 2001);
+    board = await loadDashboard(alice.uid);
+    const [, second, third] = board;
+    expect([second!.tries.length, second!.complete]).toEqual([2000, false]);
+    // Nothing more is read after the stop.
+    expect([third!.tries.length, third!.complete]).toEqual([0, false]);
+  });
+});
+
+describe('owner', () => {
+  it('closes another teacher\'s quiz without reading it', async () => {
+    const ID = 'bob-212-abcdefghjkmnpqrs';
+    await seedQuiz(ID, bob.uid);
+    await asOwner();
+    await closeQuiz(ID);
+    // Again, now that the owner cannot read it.
+    await closeQuiz(ID);
+    expect(await rawDoc(`quizzes/${ID}`)).toMatchObject({ status: 'closed' });
+    expect(await rawDoc(`quizSummaries/${ID}`)).toMatchObject({ status: 'closed' });
+    expect((await listAllQuizzes()).map((q) => q.status)).toEqual(['closed']);
+  });
+
+  it('running addStarterCourses again does not replace the owner\'s edits', async () => {
+    await admin((d) => deleteDoc(doc(d, 'courses', COURSE.id)));
+    await asOwner();
+    await addStarterCourses();
+    const listed = await listCourses();
+    expect(listed.map((c) => c.id).sort()).toEqual(STARTER_COURSES.map((c) => c.id).sort());
+    expect(listed.find((c) => c.id === '212')).toEqual(STARTER_COURSES[1]);
+    const edited: Course = { ...COURSE, name: 'My 221', sections: [...COURSE.sections, { id: 's10', title: 'Extra' }] };
+    await saveCourse(edited);
+    await addStarterCourses();
+    expect((await listCourses()).find((c) => c.id === COURSE.id)).toEqual(edited);
+  });
+
+  it('saves a new course and refuses removing a section', async () => {
+    await asOwner();
+    const course: Course = { id: 'c300', name: '300 - New', active: true, sections: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] };
+    await saveCourse(course);
+    await saveCourse({ ...course, active: false, sections: [{ id: 'b', title: 'Bee' }, { id: 'a', title: 'A' }] });
+    expect((await listCourses()).find((c) => c.id === 'c300')).toEqual({ ...course, active: false, sections: [{ id: 'b', title: 'Bee' }, { id: 'a', title: 'A' }] });
+    await expectKind(saveCourse({ ...course, sections: [{ id: 'a', title: 'A' }, { id: 'c', title: 'C' }] }), 'invalid');
+    await expectKind(saveCourse({ ...course, name: '' }), 'invalid');
+    await asAlice();
+    await expectKind(saveCourse(course), 'denied');
+  });
+});
+
+// Quiz type check: the fields a page needs.
+export type _QuizFields = Pick<Quiz, 'label' | 'opensAt' | 'closesAt' | 'tryLimit' | 'shuffle' | 'showAnswers'>;

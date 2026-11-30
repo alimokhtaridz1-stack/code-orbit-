@@ -9,7 +9,14 @@ export type Answer =
 export type QuestionInstance = QuestionBody & { questionId: string; sectionId: string; valueKey?: string };
 export type Attempt = { questions: QuestionInstance[] };
 export type Score = { total: number; bySection: Record<string, number>; correct: Record<string, boolean> };
-export type FinishData = { score: Score; secondsUsed: number; endedBy: 'student' | 'timer' };
+/**
+ * What a student's page sends when a try ends.
+ * `secondsUsed`: seconds since the start was saved (startTry's `saved` resolved), from a clock the student
+ * cannot move. It is rounded down and capped at the time limit before saving. The rules refuse more than the
+ * server time since the start plus 5 seconds.
+ * `questionResults`: 1 right, 0 wrong, in the quiz's saved question order (see questionResults in marking.ts).
+ */
+export type FinishData = { score: Score; secondsUsed: number; endedBy: 'student' | 'timer'; questionResults: (0 | 1)[] };
 
 export type AttemptRecord = {
   id: string;

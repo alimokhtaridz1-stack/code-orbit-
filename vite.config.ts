@@ -1,7 +1,7 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { APP_NAME } from './src/config.ts';
+import { APP_NAME, missingFirebaseSettings, usesEmulators } from './src/config.ts';
 
 // Replaces %APP_NAME% in the HTML pages so the name lives only in src/config.ts.
 function appNameInTitle(): Plugin {
@@ -11,9 +11,25 @@ function appNameInTitle(): Plugin {
   };
 }
 
+// A production build stops if a public Firebase setting is missing (emulator builds need none).
+function requireFirebaseSettings(): Plugin {
+  return {
+    name: 'require-firebase-settings',
+    apply: 'build',
+    configResolved(config) {
+      const env = { ...loadEnv(config.mode, config.envDir || process.cwd(), 'VITE_'), ...config.env };
+      if (usesEmulators(env)) return;
+      const missing = missingFirebaseSettings(env);
+      if (missing.length > 0) {
+        throw new Error(`Firebase settings are missing: ${missing.join(', ')}. Add them (for example in .env.production.local) before building, or build with VITE_USE_EMULATORS=true for the local emulators.`);
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [preact(), appNameInTitle()],
+  plugins: [preact(), appNameInTitle(), requireFirebaseSettings()],
   build: {
     rollupOptions: {
       // review.html is served by the dev server only.

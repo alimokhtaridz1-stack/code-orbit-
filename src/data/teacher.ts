@@ -1,0 +1,315 @@
+// What teacher pages save and load. Every function works only for an approved teacher (the rules check it).
+import {
+  collection, deleteDoc, doc, documentId, getCountFromServer, getDocFromServer, getDocsFromServer, limit, orderBy, query,
+  serverTimestamp, setDoc, startAfter, Timestamp, updateDoc, where, writeBatch, type DocumentData, type DocumentSnapshot,
+  type FieldValue, type Query, type QueryConstraint,
+} from 'firebase/firestore';
+import { buildContent, contentSummary, encodeContent, type QuestionDef } from '../quiz/content';
+import type { Course } from '../quiz/courses';
+import { cleanNickname } from '../quiz/nickname';
+import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
+import { TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
+import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, validateQuestion } from '../quiz/validate';
+import type { DashboardQuiz } from './dashboard';
+import { AppError, guard, toAppError } from './errors';
+import { firestore, randomHexId } from './firebase';
+import { parseAttempt, parseQuiz, parseSummary, type Quiz, type QuizSummary } from './quizDoc';
+import type { AttemptRecord, QuestionDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
+
+export type { Quiz, QuizSummary } from './quizDoc';
+export type SavedQuestion = { id: string; teacherId: string; courseId: string; question: QuestionDef };
+/** The settings a teacher can change after creating a quiz. */
+export type QuizPatch = Partial<{ name: string; status: QuizStatus } & Pick<QuizSettings, 'tryLimit' | 'shuffle' | 'showAnswers'>>;
+export type Progress = (done: number, total: number) => void | Promise<void>;
+
+/** Tries per loaded group, and the most a dashboard reads before it stops. */
+export const TRY_GROUP = 500;
+export const TRY_STOP = 2000;
+/** Writes per batch for large deletes and merges. */
+export const CHANGE_GROUP = 200;
+
+type Ts = FieldValue | Timestamp;
+const db = () => firestore();
+const invalid = (message: string) => new AppError('invalid', message);
+
+/** Courses, in ID order. Pages offer only active ones for new quizzes and questions. */
+export async function listCourses(): Promise<Course[]> {
+  const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()))));
+  const out: Course[] = [];
+  for (const s of snap.docs) {
+    const d = s.data();
+    const course: Course = { id: s.id, name: d.name, active: d.active, sections: Array.isArray(d.sections) ? d.sections.map((x: DocumentData) => ({ id: x.id, title: x.title })) : [] };
+    if (validateCourse(course).length === 0) out.push(course);
+  }
+  return out;
+}
+
+/** The teacher's own questions, last changed first. A saved question that is no longer valid is left out. */
+export async function listQuestions(uid: string): Promise<SavedQuestion[]> {
+  const q = query(collection(db(), 'questions'), where('teacherId', '==', uid), orderBy('updatedAt', 'desc'));
+  const snap = await guard(getDocsFromServer(q));
+  const out: SavedQuestion[] = [];
+  for (const s of snap.docs) {
+    const d = s.data();
+    let question: unknown;
+    try { question = JSON.parse(d.contentJson); } catch { continue; }
+    if (validateQuestion(question).length > 0) continue;
+    const def = normalizeQuestion(question as QuestionDef);
+    if (def.id !== s.id || def.sectionId !== d.sectionId) continue;
+    out.push({ id: s.id, teacherId: d.teacherId, courseId: d.courseId, question: def });
+  }
+  return out;
+}
+
+/**
+ * Saves a new or changed question. A change keeps the created time. The change is sent only after the
+ * create was refused (never because the first save is slow).
+ */
+export async function saveQuestion(q: SavedQuestion): Promise<void> {
+  const errors = validateQuestion(q.question);
+  if (errors.length > 0) throw invalid(`The question is not valid. ${errors[0]!.message}`);
+  if (!isSafeId(q.id) || q.question.id !== q.id) throw invalid('The question ID is not valid.');
+  if (!isSafeId(q.courseId)) throw invalid('The course ID is not valid.');
+  const def = normalizeQuestion(q.question);
+  const json = JSON.stringify(def);
+  if (json.length > 50_000) throw invalid('The question is too long to save.');
+  const ref = doc(db(), 'questions', q.id);
+  const fields = { teacherId: q.teacherId, courseId: q.courseId, sectionId: def.sectionId, contentVersion: 1 as const, contentJson: json, updatedAt: serverTimestamp() };
+  const created: QuestionDoc<Ts> = { ...fields, createdAt: serverTimestamp() };
+  try {
+    // A new question. The rules refuse this for a question that already exists (its created time cannot change),
+    // and a teacher cannot read a question ID that does not exist yet, so the create is tried first.
+    await setDoc(ref, created);
+  } catch (e) {
+    const err = toAppError(e);
+    if (err.kind !== 'denied') throw err;
+    // An existing question: change it and keep its created time.
+    await guard(updateDoc(ref, fields));
+  }
+}
+
+/** A new random question ID: 32 lowercase hexadecimal characters. */
+export const newQuestionId = (): string => randomHexId();
+
+export function deleteQuestion(id: string): Promise<void> {
+  return guard(deleteDoc(doc(db(), 'questions', id)));
+}
+
+/** A new random quiz ID for this label. Make it once, before the first Create click, so a repeat makes no second quiz. */
+export function newQuizId(label: string): string {
+  try {
+    return makeQuizId(label);
+  } catch {
+    throw invalid('The link label is not valid.');
+  }
+}
+
+const tsOrNull = (ms: number | null): Timestamp | null => (ms === null ? null : Timestamp.fromMillis(ms));
+const cleanName = (name: string): string => {
+  const n = typeof name === 'string' ? name.trim() : '';
+  if (textLength(n) < 1 || textLength(n) > LIMITS.titleLength) throw invalid(`The quiz name must have 1-${LIMITS.titleLength} characters.`);
+  return n;
+};
+
+/**
+ * Saves a fixed copy of the questions as a new quiz link, with its summary, in one batch.
+ * Calling it again with the same ID makes no second quiz: it succeeds only if the saved quiz matches.
+ */
+export async function createQuiz(
+  id: string, uid: string, name: string, label: string, course: Course, questions: QuestionDef[], settings: QuizSettings,
+): Promise<void> {
+  const cleanedName = cleanName(name);
+  if (!QUIZ_ID_PATTERN.test(id) || id.slice(0, -17) !== label || id[label.length] !== '-') throw invalid('The link ID does not match its label.');
+  const settingErrors = validateSettings(settings, Date.now());
+  if (settingErrors.length > 0) throw invalid(settingErrors[0]!.message);
+  let contentJson: string;
+  let summary: ReturnType<typeof contentSummary>;
+  try {
+    const content = buildContent(course, questions);
+    contentJson = encodeContent(content);
+    summary = contentSummary(content);
+  } catch (e) {
+    throw new AppError('invalid', e instanceof Error ? e.message : 'The quiz is not valid.', { cause: e });
+  }
+  const opensAt = tsOrNull(settings.opensAt);
+  const closesAt = tsOrNull(settings.closesAt);
+  const quiz: QuizDoc<Ts> = {
+    teacherId: uid, label, name: cleanedName, status: 'open', createdAt: serverTimestamp(), contentVersion: 1, contentJson,
+    ...summary, timeLimitMinutes: settings.timeLimitMinutes, opensAt, closesAt,
+    tryLimit: settings.tryLimit, shuffle: settings.shuffle, showAnswers: settings.showAnswers,
+  };
+  const sum: QuizSummaryDoc<Ts> = { teacherId: uid, name: cleanedName, status: 'open', createdAt: serverTimestamp(), opensAt, closesAt };
+  const b = writeBatch(db());
+  b.set(doc(db(), 'quizzes', id), quiz);
+  b.set(doc(db(), 'quizSummaries', id), sum);
+  try {
+    await b.commit();
+    return;
+  } catch (e) {
+    const first = toAppError(e);
+    if (first.kind !== 'denied') throw first;
+    // Already saved (a repeated click or a lost reply)? Then it must match exactly.
+    let saved: DocumentSnapshot;
+    try {
+      saved = await getDocFromServer(doc(db(), 'quizzes', id));
+    } catch {
+      throw first;
+    }
+    const d = saved.data();
+    if (!d) throw first;
+    const same = d.teacherId === uid && d.label === label && d.name === cleanedName && d.contentJson === contentJson
+      && d.timeLimitMinutes === settings.timeLimitMinutes && d.tryLimit === settings.tryLimit
+      && d.shuffle === settings.shuffle && d.showAnswers === settings.showAnswers
+      && (d.opensAt?.toMillis?.() ?? null) === settings.opensAt && (d.closesAt?.toMillis?.() ?? null) === settings.closesAt;
+    if (!same) throw invalid('A different quiz already uses this link ID. Create the link again.');
+  }
+}
+
+export async function listQuizzes(uid: string): Promise<QuizSummary[]> {
+  const q = query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid), orderBy('createdAt', 'desc'));
+  const snap = await guard(getDocsFromServer(q));
+  return snap.docs.map((s) => parseSummary(s.id, s.data()));
+}
+
+/** One of the teacher's quizzes, open or closed, checked like the student page checks it. */
+export async function getQuiz(id: string): Promise<Quiz> {
+  const snap = await guard(getDocFromServer(doc(db(), 'quizzes', id)));
+  if (!snap.exists()) throw new AppError('unavailable');
+  return parseQuiz(id, snap.data());
+}
+
+/** Changes name, status, try limit, shuffle or show answers, and the summary, in one batch. */
+export async function updateQuizSettings(id: string, patch: QuizPatch): Promise<void> {
+  const allowed = ['name', 'status', 'tryLimit', 'shuffle', 'showAnswers'];
+  const keys = Object.keys(patch);
+  if (keys.length === 0) return;
+  if (keys.some((k) => !allowed.includes(k))) throw invalid('Only the name, status, try limit, shuffle and show answers can change.');
+  const quiz: Record<string, unknown> = {};
+  const summary: Record<string, unknown> = {};
+  if ('name' in patch) quiz.name = summary.name = cleanName(patch.name!);
+  if ('status' in patch) {
+    if (patch.status !== 'open' && patch.status !== 'closed') throw invalid('The status must be open or closed.');
+    quiz.status = summary.status = patch.status;
+  }
+  if ('tryLimit' in patch) {
+    if (!TRY_LIMITS.includes(patch.tryLimit!)) throw invalid('Try limit must be unlimited, 1, 2, 3 or 5.');
+    quiz.tryLimit = patch.tryLimit;
+  }
+  for (const k of ['shuffle', 'showAnswers'] as const) {
+    if (k in patch) {
+      if (typeof patch[k] !== 'boolean') throw invalid(`${k} must be on or off.`);
+      quiz[k] = patch[k];
+    }
+  }
+  const b = writeBatch(db());
+  b.update(doc(db(), 'quizzes', id), quiz);
+  if (Object.keys(summary).length > 0) b.update(doc(db(), 'quizSummaries', id), summary);
+  await guard(b.commit());
+}
+
+export const renameQuiz = (id: string, name: string): Promise<void> => updateQuizSettings(id, { name });
+export const setQuizStatus = (id: string, status: QuizStatus): Promise<void> => updateQuizSettings(id, { status });
+
+const attempts = (quizId: string) => collection(db(), 'quizzes', quizId, 'attempts');
+
+/**
+ * Deletes a quiz with all its tries. Closes it first, deletes tries in groups of 200, then deletes the quiz
+ * and summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
+ * calling it again continues. `onProgress(deleted, total)` runs after each group.
+ */
+export async function deleteQuiz(id: string, onProgress: Progress): Promise<void> {
+  await setQuizStatus(id, 'closed');
+  await changeAll(query(attempts(id)), onProgress, (b, s) => b.delete(s.ref));
+  const b = writeBatch(db());
+  b.delete(doc(db(), 'quizzes', id));
+  b.delete(doc(db(), 'quizSummaries', id));
+  await guard(b.commit());
+}
+
+/**
+ * Applies `change` to every try `q` finds, in groups of 200, loading the remaining tries again for each group,
+ * until a final load finds nothing.
+ */
+async function changeAll(
+  q: Query, onProgress: Progress,
+  change: (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => void,
+): Promise<number> {
+  const total = (await guard(getCountFromServer(q))).data().count;
+  let done = 0;
+  for (;;) {
+    const snap = await guard(getDocsFromServer(query(q, limit(CHANGE_GROUP))));
+    if (snap.empty) return done;
+    const b = writeBatch(db());
+    for (const s of snap.docs) change(b, s);
+    await guard(b.commit());
+    done += snap.size;
+    await onProgress(done, Math.max(total, done));
+  }
+}
+
+/**
+ * One group of up to 500 tries, ordered by start time then ID. Pass the returned `next` to get the following
+ * group; `next` is undefined when there are no more.
+ */
+export async function loadTries(quizId: string, after?: unknown): Promise<{ records: AttemptRecord[]; next?: unknown }> {
+  const parts: QueryConstraint[] = [orderBy('startedAt'), orderBy(documentId())];
+  if (after !== undefined) {
+    const a = after as { startedAt: Timestamp; id: string };
+    if (!(a.startedAt instanceof Timestamp) || typeof a.id !== 'string') throw invalid('The results position is not valid.');
+    parts.push(startAfter(a.startedAt, a.id));
+  }
+  parts.push(limit(TRY_GROUP));
+  const snap = await guard(getDocsFromServer(query(attempts(quizId), ...parts)));
+  const records = snap.docs.map((s) => parseAttempt(s.id, s.data()));
+  const last = snap.docs.at(-1);
+  if (snap.size < TRY_GROUP || !last) return { records };
+  return { records, next: { startedAt: last.get('startedAt') as Timestamp, id: last.id } };
+}
+
+export function deleteTry(quizId: string, id: string): Promise<void> {
+  return guard(deleteDoc(doc(db(), 'quizzes', quizId, 'attempts', id)));
+}
+
+/** Moves every try of one nickname key in this quiz to another nickname. Cannot be undone. */
+export async function mergeNickname(quizId: string, fromKey: string, to: { nickname: string; key: string }, onProgress: Progress): Promise<void> {
+  const clean = cleanNickname(to.nickname);
+  if (!clean.ok || clean.nickname !== to.nickname || clean.key !== to.key) throw invalid(clean.ok ? 'The nickname is not valid.' : clean.message);
+  if (fromKey === to.key) throw invalid('Choose a different nickname to merge into.');
+  await changeAll(query(attempts(quizId), where('nicknameKey', '==', fromKey)), onProgress,
+    (b, s) => b.update(s.ref, { nickname: clean.nickname, nicknameKey: clean.key }));
+}
+
+/** Deletes every try of one nickname key in this quiz. */
+export async function deleteNickname(quizId: string, key: string, onProgress: Progress): Promise<void> {
+  await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, (b, s) => b.delete(s.ref));
+}
+
+/**
+ * The teacher's quizzes for the Home page, newest first. Open quizzes include their question titles (in saved
+ * order) and tries, loaded in groups of 500. After 2,000 tries in total, nothing more is read and the rest are
+ * marked incomplete. Closed quizzes have no tries here.
+ */
+export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]> {
+  const summaries = await listQuizzes(teacherUid);
+  const out: DashboardQuiz[] = [];
+  let loaded = 0;
+  for (const s of summaries) {
+    const open = s.status === 'open';
+    const item: DashboardQuiz = { id: s.id, name: s.name, open, questionTitles: [], tries: [], complete: true };
+    out.push(item);
+    if (!open) continue;
+    if (loaded >= TRY_STOP) { item.complete = false; continue; }
+    const quiz = await getQuiz(s.id);
+    item.questionTitles = quiz.content.sections.flatMap((sec) => sec.questions.map((q) => q.title));
+    let after: unknown;
+    for (;;) {
+      if (loaded >= TRY_STOP) { item.complete = false; break; }
+      const page = await loadTries(s.id, after);
+      item.tries.push(...page.records);
+      loaded += page.records.length;
+      if (page.next === undefined) break;
+      after = page.next;
+    }
+  }
+  return out;
+}
