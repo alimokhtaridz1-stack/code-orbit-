@@ -4,8 +4,9 @@
   min-width: 0;
   padding: 18px;
   overflow-x: auto;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--ink);
+  color: var(--ink-text);
   overflow-wrap: normal;
 }
 .code-visual {
@@ -96,6 +97,7 @@
 .code-scratch {
   border: 2px solid #b9c6e4;
   background: #f3f6fd;
+  color: var(--text);
 }
 .code-scratch .script,
 .code-scratch .wrap-block {
@@ -226,9 +228,10 @@
 
 /* steps: a numbered list of sentences, not blocks. */
 .code-steps {
-  border-left: 4px solid var(--sky);
-  border-radius: 4px 14px 14px 4px;
+  border-left: 5px solid var(--sky);
+  border-radius: 4px 16px 16px 4px;
   background: var(--deep);
+  color: var(--text);
 }
 .code-steps .code-visual {
   width: auto;
@@ -248,7 +251,7 @@
   padding: 1px 7px;
   border-radius: 8px;
   background: var(--raised);
-  color: #cfe8ff;
+  color: var(--chip-text);
   font-size: 0.875rem;
   font-weight: 600;
   text-align: center;
@@ -256,7 +259,7 @@
 .step > .steps {
   grid-column: 1 / -1;
   padding-left: 16px;
-  border-left: 2px solid #5f73bd;
+  border-left: 2px solid var(--edge);
   margin-left: 14px;
 }
 

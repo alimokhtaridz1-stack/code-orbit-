@@ -5,13 +5,13 @@
   gap: 12px;
   align-items: flex-start;
   padding: 14px 16px;
-  border: 2px solid var(--gold);
-  border-radius: 14px;
-  background: #2b2a52;
+  border: 2px solid var(--warn);
+  border-radius: 16px;
+  background: var(--warn-bg);
 }
 .trainer-note .icon,
 .check-note .icon {
-  color: var(--gold);
+  color: var(--warn);
 }
 .review-columns {
   display: grid;
@@ -53,7 +53,19 @@
 }
 .section-nav a:hover {
   background: var(--raised);
-  color: #fff;
+  color: var(--heading);
+}
+.section-nav li:nth-child(4n + 2) .order-number {
+  background: #ffe1ef;
+  color: var(--pink-text);
+}
+.section-nav li:nth-child(4n + 3) .order-number {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.section-nav li:nth-child(4n) .order-number {
+  background: var(--warn-bg);
+  color: var(--warn-text);
 }
 .details {
   display: grid;
@@ -65,7 +77,7 @@
   font-size: 0.875rem;
 }
 .details dt {
-  color: var(--sky);
+  color: var(--heading);
   font-weight: 600;
 }
 .details ul {
@@ -81,9 +93,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 16px;
-  border-inline-start: 4px solid var(--good);
+  border-inline-start: 5px solid var(--good);
   border-radius: 12px;
-  background: var(--deep);
+  background: var(--good-bg);
 }
 
 @media (max-width: 900px) {

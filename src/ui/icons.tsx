@@ -1,5 +1,7 @@
 /** Our own line icons, drawn on a 24 x 24 grid. */
 const PATHS = {
+  home: 'M3.5 11.5L12 4l8.5 7.5M6 10v10h4.5v-6h3v6H18V10',
+  settings: 'M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h11M19 17h1M17 15v4',
   start: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.4v7.2l5.6-3.6z',
   results: 'M3 21h18M6 17v-5M12 17V4M18 17V9',
   quizzes: 'M6 5h12v16H6zM9 3h6v4H9zM9 12h6M9 16h4',
@@ -31,12 +33,14 @@ export function Planet({ background }: { background?: string }) {
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       {background && <rect width="48" height="48" fill={background} />}
-      <circle cx="24" cy="24" r="11" fill="#ffcb52" />
-      <path d="M14 20c6 2.5 14 2.5 20 0M14 28c6 2.5 14 2.5 20 0" fill="none" stroke="#e79a26" stroke-width="2" />
+      <circle cx="24" cy="24" r="11.5" fill="#ffc21a" stroke="#1b2142" stroke-width="1.5" />
+      <path d="M14 20c6 2.5 14 2.5 20 0M14 28c6 2.5 14 2.5 20 0" fill="none" stroke="#ff7a1a" stroke-width="2.5" />
       <path
         d="M14 25.5C4 31 2 36 8 36c8 0 24-8 31-16 4-5 1-8-6-6"
-        fill="none" stroke="#9fd2ff" stroke-width="3" stroke-linecap="round"
+        fill="none" stroke="#e6247f" stroke-width="3.5" stroke-linecap="round"
       />
+      <circle cx="40" cy="9" r="3.5" fill="#10b4e0" />
+      <circle cx="9" cy="13" r="1.8" fill="#1fb867" />
     </svg>
   );
 }

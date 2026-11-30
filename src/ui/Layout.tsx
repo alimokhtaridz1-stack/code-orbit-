@@ -85,7 +85,7 @@ export function Layout({ area, user, menu = [], tabs = [], title, extra, childre
         <Brand />
         {user && (
           <div class="profile">
-            <Planet background={area === 'teacher' ? '#5448c8' : '#1f6f8f'} />
+            <Planet background={area === 'teacher' ? '#e1d9ff' : '#d6f1ff'} />
             <span class="profile-name" dir="auto">{user.name}</span>
             {user.detail && <span class="profile-detail" dir="auto">{user.detail}</span>}
           </div>
