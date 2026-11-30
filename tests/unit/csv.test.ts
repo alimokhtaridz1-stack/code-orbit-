@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { csvCell, csvFileName, nicknamesCsv, triesCsv } from '../../src/data/csv';
+import { summarizeResults } from '../../src/data/results';
+import type { AttemptRecord } from '../../src/data/schema';
+
+const BOM = '﻿';
+const sections = [{ id: 's1', name: 'Loops' }, { id: 's2', name: 'Variables' }];
+const rec = (o: Partial<AttemptRecord>): AttemptRecord => ({
+  id: 'a', nickname: 'Ali', nicknameKey: 'ali', status: 'started',
+  startedAt: new Date('2026-11-30T08:00:00.123Z'), questionCount: 2, sectionCounts: { s1: 1, s2: 1 }, ...o,
+});
+
+describe('csvCell', () => {
+  it('quotes every cell and doubles quotes', () => {
+    expect(csvCell('a"b')).toBe('"a""b"');
+    expect(csvCell('plain')).toBe('"plain"');
+    expect(csvCell(5)).toBe('"5"');
+    expect(csvCell(null)).toBe('""');
+  });
+  it('neutralises formulas', () => {
+    for (const c of ['=', '+', '-', '@', '\t', '\r']) expect(csvCell(`${c}1+1`)).toBe(`"'${c}1+1"`);
+    expect(csvCell('a=1')).toBe('"a=1"');
+  });
+  it('negative numbers from the app stay numbers', () => {
+    expect(csvCell(-3)).toBe('"-3"');
+  });
+});
+
+describe('triesCsv', () => {
+  const finished = rec({
+    id: 'b', status: 'finished', finishedAt: new Date('2026-11-30T08:10:05.900Z'), totalScore: 1,
+    sectionScores: { s1: 1, s2: 0 }, secondsUsed: 605, endedBy: 'timer', questionResults: [1, 0],
+  });
+  const open = rec({ id: 'c', startedAt: new Date('2026-11-30T09:00:00Z') });
+  const csv = triesCsv('Quiz', sections, ['Q "one"', '=Q2'], [finished, open], 'Asia/Dubai');
+  const lines = csv.slice(1).split('\r\n');
+
+  it('keeps Arabic with a BOM and ends lines with CRLF', () => {
+    expect(csv.startsWith(BOM)).toBe(true);
+    expect(csv.endsWith('\r\n')).toBe(true);
+    const ar = triesCsv('Q', sections, [], [rec({ nickname: 'علي', startedAt: new Date(0) })], 'UTC');
+    expect(ar).toContain('"علي"');
+  });
+  it('has one column per section and per question, blanks for unfinished', () => {
+    expect(lines[0]).toBe(
+      '"Nickname","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Loops","Variables","Q ""one""","\'=Q2"',
+    );
+    expect(lines[1]).toContain('"Ali","1","finished"');
+    expect(lines[1]!.endsWith('"1","0"')).toBe(true);
+    expect(lines[2]).toBe('"Ali","2","started","2026-11-30T13:00:00","","","","","","","","",""');
+  });
+  it('dates are local ISO without milliseconds', () => {
+    expect(lines[1]).toContain('"2026-11-30T12:00:00","2026-11-30T12:10:05"');
+    expect(triesCsv('Q', [], [], [finished], 'UTC')).toContain('"2026-11-30T08:00:00"');
+  });
+  it('gives time, reason and percentage', () => {
+    expect(lines[1]).toContain('"10.1","timer","1","50"');
+  });
+  it('neutralises hostile nicknames', () => {
+    const t = triesCsv('Q', [], [], [rec({ nickname: '=HYPERLINK("x")' })], 'UTC');
+    expect(t).toContain('"\'=HYPERLINK(""x"")"');
+  });
+});
+
+describe('nicknamesCsv', () => {
+  it('has one row per nickname', () => {
+    const f = rec({ status: 'finished', totalScore: 2, sectionScores: { s1: 1, s2: 1 }, finishedAt: new Date(1000) });
+    const g = rec({ id: 'z', nickname: 'Sam', nicknameKey: 'sam', status: 'finished', totalScore: 1, sectionScores: { s1: 0, s2: 1 }, finishedAt: new Date(2000) });
+    const s = summarizeResults([f, g], ['s1', 's2'], 30, new Date('2030-01-01'));
+    const lines = nicknamesCsv(s, sections).slice(1).split('\r\n');
+    expect(lines[0]).toBe('"Nickname","Tries","Finished","Unfinished","In progress","Best","Latest","Needs practice","Last active"');
+    expect(lines).toHaveLength(4);
+    expect(lines.some((l) => l.startsWith('"Sam","1","1","0","0","1","1","Loops"'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('"Ali","1","1","0","0","2","2","none"'))).toBe(true);
+  });
+});
+
+describe('csvFileName', () => {
+  it('is safe', () => {
+    const now = new Date(2026, 10, 30, 12);
+    expect(csvFileName('Week 3/ali?', 'tries', now)).toBe('week-3-ali-tries-2026-11-30.csv');
+    expect(csvFileName('???', 'nicknames', now)).toBe('quiz-nicknames-2026-11-30.csv');
+  });
+});

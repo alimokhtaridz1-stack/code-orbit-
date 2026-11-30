@@ -24,6 +24,8 @@ export type AttemptRecord = {
   sectionScores?: Record<string, number>;
   secondsUsed?: number;
   endedBy?: 'student' | 'timer';
+  /** 1 right, 0 wrong, one per question in the order shown. Saved on finish. */
+  questionResults?: (0 | 1)[];
 };
 
 export type NicknameGroup = {

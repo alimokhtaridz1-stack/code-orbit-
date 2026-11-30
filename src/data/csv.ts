@@ -1,0 +1,94 @@
+import type { AttemptRecord, ResultsSummary } from './schema';
+
+type Section = { id: string; name: string };
+
+const BOM = '﻿';
+const EOL = '\r\n';
+const DANGEROUS_START = /^[=+\-@\t\r]/;
+
+/** One quoted cell. Strings that could run as a formula get a leading '. Numbers are never changed. */
+export function csvCell(v: string | number | null): string {
+  let s: string;
+  if (v === null) s = '';
+  else if (typeof v === 'number') s = Number.isFinite(v) ? String(v) : '';
+  else s = DANGEROUS_START.test(v) ? `'${v}` : v;
+  return `"${s.replaceAll('"', '""')}"`;
+}
+
+const line = (cells: (string | number | null)[]): string => cells.map(csvCell).join(',') + EOL;
+
+/** Local time as YYYY-MM-DDTHH:mm:ss in the given time zone (default: this device's). */
+function localIso(d: Date | undefined, timeZone?: string): string {
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(d);
+  const p = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
+  return `${p('year')}-${p('month')}-${p('day')}T${p('hour')}:${p('minute')}:${p('second')}`;
+}
+
+const own = (o: Record<string, number> | undefined, id: string): number | null =>
+  o && Object.hasOwn(o, id) && typeof o[id] === 'number' ? o[id]! : null;
+
+/** One row per try, with one column per section and per question. Unfinished tries leave scores blank. */
+export function triesCsv(
+  _quizName: string, sectionNames: Section[], questionTitles: string[], tries: AttemptRecord[], timeZone?: string,
+): string {
+  const header = [
+    'Nickname', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage',
+    ...sectionNames.map((s) => s.name), ...questionTitles,
+  ];
+  // Try number counts the nickname's tries by start time.
+  const tryNo = new Map<string, number>();
+  const byKey = new Map<string, AttemptRecord[]>();
+  for (const r of tries) {
+    const l = byKey.get(r.nicknameKey);
+    if (l) l.push(r); else byKey.set(r.nicknameKey, [r]);
+  }
+  for (const l of byKey.values()) {
+    [...l]
+      .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .forEach((r, i) => tryNo.set(r.id, i + 1));
+  }
+
+  let out = BOM + line(header);
+  for (const r of tries) {
+    const done = r.status === 'finished';
+    const total = done && typeof r.totalScore === 'number' ? r.totalScore : null;
+    out += line([
+      r.nickname, tryNo.get(r.id) ?? 1, r.status, localIso(r.startedAt, timeZone),
+      done ? localIso(r.finishedAt, timeZone) : '',
+      done && typeof r.secondsUsed === 'number' ? Math.round(r.secondsUsed / 6) / 10 : null,
+      done ? (r.endedBy ?? '') : '',
+      total,
+      total !== null && r.questionCount > 0 ? Math.round((total / r.questionCount) * 100) : null,
+      ...sectionNames.map((s) => (done ? own(r.sectionScores, s.id) : null)),
+      ...questionTitles.map((_, i) => (done ? (r.questionResults?.[i] ?? null) : null)),
+    ]);
+  }
+  return out;
+}
+
+/** One row per nickname, with the same fields as the results table. */
+export function nicknamesCsv(summary: ResultsSummary, sectionNames: Section[]): string {
+  const sectionName = (id: string) => sectionNames.find((s) => s.id === id)?.name ?? id;
+  let out = BOM + line([
+    'Nickname', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Last active',
+  ]);
+  for (const g of summary.groups) {
+    out += line([
+      g.nickname, g.tries, g.finished, g.unfinished, g.inProgress, g.best, g.latest,
+      g.needsPractice === null ? '' : g.needsPractice === 'none' ? 'none' : sectionName(g.needsPractice),
+      localIso(g.lastActive),
+    ]);
+  }
+  return out;
+}
+
+/** A safe file name such as week-3-ali-tries-2026-11-30.csv. The date is local. */
+export function csvFileName(quizName: string, kind: 'tries' | 'nicknames', now: Date): string {
+  const slug = quizName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'quiz';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${slug}-${kind}-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.csv`;
+}
