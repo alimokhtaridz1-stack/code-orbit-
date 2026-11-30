@@ -207,3 +207,59 @@ input[aria-invalid='true'] {
   font-size: 0.8rem;
   font-weight: 500;
 }
+
+/* Question form */
+.question-form {
+  border: 1px solid var(--edge);
+}
+.card-list .question-form,
+.question-form .preview {
+  box-shadow: none;
+}
+.question-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.question-form legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.question-form textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.question-form select:disabled,
+.question-form input:disabled {
+  opacity: 0.8;
+}
+.form-grid,
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+}
+.option-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.option-row {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.option-row input[type='text'] {
+  min-width: 0;
+}
+.picture-check .picture {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+.built-in-list .full {
+  flex: 1 1 100%;
+  min-width: 0;
+}

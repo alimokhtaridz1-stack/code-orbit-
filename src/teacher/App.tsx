@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { getAccess, watchUser, type Person } from '../data/auth';
 import { toAppError, type AppError } from '../data/errors';
 import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 import { AccessCheck, type TeacherPageProps } from './access';
 import { Courses } from './Courses';
 import { Home } from './Home';
+import { EditorContext, LockedDrafts, type Editors, type EditorStore } from './QuestionForm';
+import { Questions } from './Questions';
 import { AccessRequest, SignIn, SignOutButton } from './SignIn';
 import { Teachers } from './Teachers';
 import './teacher.css';
@@ -35,6 +37,10 @@ export function App() {
   const run = useRef(0);
   const hadAccess = useRef(false); // had teacher access, so losing it shows a message
   const ended = useRef(false);
+  // Open question forms live here, outside the access check, so losing access does not remove what was typed.
+  const [editors, setEditors] = useState<Editors>({ add: null, questions: null });
+  const update = useCallback<EditorStore['update']>((slot, fn) => setEditors((all) => ({ ...all, [slot]: fn(all[slot]) })), []);
+  const store = useMemo(() => ({ editors, update }), [editors, update]);
 
   /** `quiet` keeps the current page on screen while checking, and ignores a failed check. */
   const check = async (p: Person | null, quiet: boolean) => {
@@ -70,6 +76,7 @@ export function App() {
         if (p?.uid !== person.current?.uid) {
           hadAccess.current = false;
           ended.current = false;
+          setEditors({ add: null, questions: null });
         }
         person.current = p;
         void check(p, false);
@@ -122,11 +129,18 @@ export function App() {
     );
   }
   if (gate.kind === 'waiting') {
-    return <AccessRequest person={gate.person} requested={gate.requested} ended={gate.ended} onChanged={() => check(gate.person, true)} />;
+    const unsaved = [editors.questions, editors.add].filter((e) => e !== null && e.dirty);
+    return (
+      <AccessRequest person={gate.person} requested={gate.requested} ended={gate.ended} onChanged={() => check(gate.person, true)}>
+        <LockedDrafts sessions={unsaved.map((e) => e!)} />
+      </AccessRequest>
+    );
   }
   return (
     <AccessCheck.Provider value={recheck}>
-      <TeacherPages person={gate.person} access={gate.access} page={page} />
+      <EditorContext.Provider value={store}>
+        <TeacherPages person={gate.person} access={gate.access} page={page} />
+      </EditorContext.Provider>
     </AccessCheck.Provider>
   );
 }
@@ -154,6 +168,7 @@ function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageI
   else if (page === 'home') body = <Home {...props} />;
   else if (page === 'teachers') body = <Teachers {...props} />;
   else if (page === 'courses') body = <Courses {...props} />;
+  else if (page === 'questions' || page === 'add') body = <Questions {...props} page={page} />;
   else body = <section class="panel"><p class="soft">This page is not ready yet.</p></section>;
   return (
     <Layout

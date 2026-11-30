@@ -1,0 +1,471 @@
+// The teacher's Questions pages (My questions, Add question) against the emulator build (npm run test:e2e -- questions).
+// Every test uses its own made-up Google account, because tests run in parallel. Pictures are served by
+// route interception, so no picture files are needed in the site.
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { deleteDoc, doc, setDoc, Timestamp } from 'firebase/firestore';
+import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
+import { TEMPLATES } from '../../src/quiz/templates/registry';
+import { admin, readDoc, seedTeacher, signInAs, type TestTeacher } from './helpers';
+
+const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
+const SAVED = 'The question was saved.';
+const VALUES_CHANGE = 'Values change for each student.';
+const FUTURE: Course = {
+  id: 'future-e2e', name: 'Future course', active: true,
+  sections: [{ id: 'fa', title: 'Getting started' }, { id: 'fb', title: 'Text and words' }],
+};
+
+const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
+const form = (page: Page) => page.locator('form.question-form');
+const mine = (page: Page) => page.getByRole('region', { name: 'My questions' });
+const builtIns = (page: Page) => page.getByRole('region', { name: 'Built-in questions' });
+const card = (page: Page, title: string) => mine(page).getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+async function seedCourses(): Promise<void> {
+  await admin(async (d) => {
+    for (const c of [...STARTER_COURSES, FUTURE]) {
+      await setDoc(doc(d, 'courses', c.id), {
+        name: c.name, active: c.active, sections: c.sections.map((s) => ({ id: s.id, title: s.title })),
+        createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+      });
+    }
+  });
+}
+
+async function signInTeacher(page: Page, info: TestInfo, who = 'quinn', path = 'teacher.html#add'): Promise<TestTeacher> {
+  await seedCourses();
+  const p = await signInAs(page, { email: mail(info, who), name: 'Quinn Questions' }, path);
+  await seedTeacher({ ...p, name: 'Quinn Questions' });
+  await page.reload();
+  await expect(menu(page).getByRole('link', { name: 'Questions' })).toHaveAttribute('aria-current', 'page');
+  return p;
+}
+
+/** The saved question documents of this teacher, read with the rules off. */
+async function savedQuestions(uid: string): Promise<{ id: string; courseId: string; sectionId: string; q: Record<string, any> }[]> {
+  return admin(async (d) => {
+    const { collection, getDocs, query, where } = await import('firebase/firestore');
+    const snap = await getDocs(query(collection(d, 'questions'), where('teacherId', '==', uid)));
+    return snap.docs.map((s) => ({ id: s.id, courseId: s.get('courseId'), sectionId: s.get('sectionId'), q: JSON.parse(s.get('contentJson')) }));
+  });
+}
+
+async function startFixed(page: Page, type: 'Choose one' | 'Choose all' | 'Type an answer' | 'Put in order', title: string) {
+  const f = form(page);
+  await f.getByLabel('Course').selectOption({ label: '221 - Blox Advanced fast' });
+  await f.getByLabel('Section').selectOption({ label: 'Text handling' });
+  await f.getByLabel('Title', { exact: true }).fill(title);
+  await f.getByRole('radio', { name: 'Fixed question' }).check();
+  await f.getByRole('radio', { name: type }).check();
+  await f.getByLabel('Question', { exact: true }).fill(`Prompt for ${title}`);
+  await f.getByLabel('Explanation').fill(`Because of ${title}.`);
+}
+
+const save = (page: Page) => form(page).getByRole('button', { name: 'Save question' }).click();
+const savedNote = (page: Page) => form(page).getByRole('status').filter({ hasText: SAVED });
+
+async function fillChoices(f: Locator, texts: string[], kind: 'Choice' | 'Item') {
+  for (let i = 0; i < texts.length; i++) {
+    if (await f.getByLabel(`${kind} ${i + 1}`, { exact: true }).count() === 0) {
+      await f.getByRole('button', { name: kind === 'Choice' ? 'Add choice' : 'Add item' }).click();
+    }
+    await f.getByLabel(`${kind} ${i + 1}`, { exact: true }).fill(texts[i]!);
+  }
+}
+
+test.describe('fixed questions', () => {
+  const cases = [
+    {
+      type: 'Choose one' as const, answerType: 'single',
+      fill: async (f: Locator) => {
+        await fillChoices(f, ['Red', 'Green', 'Blue'], 'Choice');
+        await f.getByRole('radio', { name: 'Choice 2 is correct' }).check();
+      },
+      check: async (preview: Locator) => {
+        await expect(preview.getByRole('radio')).toHaveCount(3);
+        await expect(preview.getByRole('region', { name: 'Answer' })).toContainText('Green');
+      },
+    },
+    {
+      type: 'Choose all' as const, answerType: 'multiple',
+      fill: async (f: Locator) => {
+        await fillChoices(f, ['Cat', 'Dog', 'Rock'], 'Choice');
+        await f.getByRole('checkbox', { name: 'Choice 1 is correct' }).check();
+        await f.getByRole('checkbox', { name: 'Choice 2 is correct' }).check();
+      },
+      check: async (preview: Locator) => {
+        await expect(preview.getByRole('checkbox')).toHaveCount(3);
+        await expect(preview.getByRole('region', { name: 'Answer' })).toContainText('Cat');
+        await expect(preview.getByRole('region', { name: 'Answer' })).toContainText('Dog');
+      },
+    },
+    {
+      type: 'Type an answer' as const, answerType: 'text',
+      fill: async (f: Locator) => {
+        await f.getByLabel('Accepted answer 1', { exact: true }).fill('ten');
+        await f.getByRole('button', { name: 'Add accepted answer' }).click();
+        await f.getByLabel('Accepted answer 2', { exact: true }).fill('10');
+      },
+      check: async (preview: Locator) => {
+        await expect(preview.getByRole('textbox')).toBeVisible();
+        await expect(preview.getByRole('region', { name: 'Answer' })).toContainText('ten');
+      },
+    },
+    {
+      type: 'Put in order' as const, answerType: 'order',
+      fill: async (f: Locator) => {
+        await fillChoices(f, ['Third', 'First', 'Second'], 'Item');
+        // Moves "Third" to the end, so the saved order is First, Second, Third.
+        await f.getByRole('button', { name: 'Move item 1 down' }).click();
+        await f.getByRole('button', { name: 'Move item 2 down' }).click();
+        await expect(f.getByLabel('Item 1', { exact: true })).toHaveValue('First');
+        await expect(f.getByLabel('Item 3', { exact: true })).toHaveValue('Third');
+      },
+      check: async (preview: Locator) => {
+        await expect(preview.getByRole('region', { name: 'Answer' })).toContainText(/First.*Second.*Third/s);
+      },
+    },
+  ];
+
+  for (const c of cases) {
+    test(`${c.type}: create, save twice, preview, edit, duplicate and delete`, async ({ page }, info) => {
+      const t = await signInTeacher(page, info);
+      const f = form(page);
+      await expect(f.getByRole('heading', { name: 'New question' })).toBeVisible();
+      await startFixed(page, c.type, `${c.type} question`);
+      await c.fill(f);
+      // No sideways scrolling, also at phone width.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+      await f.getByRole('button', { name: 'Preview' }).click();
+      const preview = f.locator('.preview');
+      await expect(preview.getByText(`Prompt for ${c.type} question`)).toBeVisible();
+      await c.check(preview);
+      await expect(preview.getByText(VALUES_CHANGE)).toHaveCount(0);
+
+      await save(page);
+      await expect(savedNote(page)).toBeVisible();
+      // A second click updates the same question.
+      await f.getByLabel('Title', { exact: true }).fill(`${c.type} question v2`);
+      await save(page);
+      await expect(savedNote(page)).toBeVisible();
+      await expect.poll(async () => (await savedQuestions(t.uid)).map((s) => s.q.title)).toEqual([`${c.type} question v2`]);
+      const [first] = await savedQuestions(t.uid);
+      expect(first!.courseId).toBe('221');
+      expect(first!.sectionId).toBe('s9');
+      expect(first!.q.kind).toBe('fixed');
+      expect(first!.q.fixed.answerType).toBe(c.answerType);
+
+      // My questions: preview, edit, duplicate, delete.
+      await page.getByRole('link', { name: 'My questions' }).click();
+      const item = card(page, `${c.type} question v2`);
+      await expect(item).toBeVisible();
+      await item.getByRole('button', { name: 'Preview' }).click();
+      await expect(item.getByText(`Prompt for ${c.type} question`)).toBeVisible();
+      await c.check(item.locator('.preview'));
+
+      await item.getByRole('button', { name: 'Edit' }).click();
+      await expect(f.getByRole('heading', { name: 'Edit question' })).toBeVisible();
+      await expect(f.getByLabel('Question', { exact: true })).toHaveValue(`Prompt for ${c.type} question`);
+      await f.getByLabel('Title', { exact: true }).fill(`${c.type} edited`);
+      await save(page);
+      await expect(savedNote(page)).toBeVisible();
+      await expect(card(page, `${c.type} edited`)).toBeVisible();
+      const afterEdit = await savedQuestions(t.uid);
+      expect(afterEdit.map((s) => s.id)).toEqual([first!.id]);
+      await f.getByRole('button', { name: 'Close' }).click();
+      await expect(f).toHaveCount(0);
+
+      await card(page, `${c.type} edited`).getByRole('button', { name: 'Duplicate' }).click();
+      await expect(f.getByLabel('Title', { exact: true })).toHaveValue(`Copy of ${c.type} edited`);
+      await save(page);
+      await expect(savedNote(page)).toBeVisible();
+      await expect(card(page, `Copy of ${c.type} edited`)).toBeVisible();
+      const both = await savedQuestions(t.uid);
+      expect(both).toHaveLength(2);
+      const copy = both.find((s) => s.id !== first!.id)!;
+      expect(copy.q.fixed).toEqual(afterEdit[0]!.q.fixed);
+      await f.getByRole('button', { name: 'Close' }).click();
+
+      await card(page, `Copy of ${c.type} edited`).getByRole('button', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText(`Copy of ${c.type} edited`);
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      expect(await savedQuestions(t.uid)).toHaveLength(2);
+      await card(page, `Copy of ${c.type} edited`).getByRole('button', { name: 'Delete' }).click();
+      await dialog.getByRole('button', { name: 'Delete question' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'The question was deleted.' })).toBeVisible();
+      await expect(card(page, `Copy of ${c.type} edited`)).toHaveCount(0);
+      expect((await savedQuestions(t.uid)).map((s) => s.id)).toEqual([first!.id]);
+    });
+  }
+});
+
+test('errors appear next to the fields, focus moves to the first one, and incomplete questions are not saved', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const f = form(page);
+  await f.getByRole('radio', { name: 'Fixed question' }).check();
+  await f.getByRole('radio', { name: 'Choose one' }).check();
+  await save(page);
+  const title = f.getByLabel('Title', { exact: true });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  await expect(title).toHaveAccessibleDescription(/The title cannot be empty\./);
+  await expect(f.getByLabel('Question', { exact: true })).toHaveAccessibleDescription(/The question cannot be empty\./);
+  await expect(f.getByLabel('Explanation')).toHaveAccessibleDescription(/The explanation cannot be empty\./);
+  await expect(f.getByLabel('Choice 1', { exact: true })).toHaveAccessibleDescription(/Choices cannot be empty\./);
+  await expect(f.getByRole('radio', { name: 'Choice 1 is correct' })).toHaveAccessibleDescription(/Choose exactly one correct answer\./);
+  await expect(f.getByRole('status').filter({ hasText: SAVED })).toHaveCount(0);
+
+  await title.fill('Half done');
+  await f.getByLabel('Question', { exact: true }).fill('Which?');
+  await f.getByLabel('Explanation').fill('Because.');
+  await fillChoices(f, ['Same', ' same '], 'Choice');
+  await f.getByRole('radio', { name: 'Choice 1 is correct' }).check();
+  await save(page);
+  await expect(f.getByLabel('Choice 2', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Choice 2', { exact: true })).toHaveAccessibleDescription(/Choices must be different/);
+  await expect(title).not.toHaveAttribute('aria-invalid', 'true');
+
+  // Preview is shown only for a valid question.
+  await f.getByRole('button', { name: 'Preview' }).click();
+  await expect(f.getByLabel('Choice 2', { exact: true })).toBeFocused();
+  await expect(f.locator('.preview')).toHaveCount(0);
+  expect(await savedQuestions(t.uid)).toHaveLength(0);
+
+  // Too long text.
+  await f.getByLabel('Choice 2', { exact: true }).fill('Other');
+  await title.fill('x'.repeat(81));
+  await save(page);
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAccessibleDescription(/at most 80 characters/);
+  expect(await savedQuestions(t.uid)).toHaveLength(0);
+  await title.fill('Now complete');
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  expect(await savedQuestions(t.uid)).toHaveLength(1);
+});
+
+test('every changing-value type works in a future course; ranges, custom words and New values work', async ({ page }, info) => {
+  test.slow();
+  const t = await signInTeacher(page, info);
+  const f = form(page);
+  await f.getByLabel('Course').selectOption({ label: 'Future course' });
+  await f.getByLabel('Section').selectOption({ label: 'Getting started' });
+  await f.getByRole('radio', { name: 'Changing values' }).check();
+  const type = f.getByLabel('Question type');
+  for (const tpl of TEMPLATES) {
+    await type.selectOption({ value: tpl.id });
+    await expect(f.getByLabel('Title', { exact: true })).toHaveValue(tpl.title);
+    for (const r of Object.values(tpl.ranges)) {
+      await expect(f.getByLabel(`${r.label} min`, { exact: true })).toHaveValue(String(r.min));
+      await expect(f.getByLabel(`${r.label} max`, { exact: true })).toHaveValue(String(r.max));
+    }
+    await f.getByRole('button', { name: 'Preview' }).click();
+    const preview = f.locator('.preview');
+    await expect(preview.getByText(VALUES_CHANGE)).toBeVisible();
+    await expect(preview.getByRole('region', { name: 'Answer' })).toBeVisible();
+    const before = await preview.locator('.question').innerText();
+    let changed = false;
+    for (let i = 0; i < 5 && !changed; i++) {
+      await preview.getByRole('button', { name: 'New values' }).click();
+      changed = (await preview.locator('.question').innerText()) !== before;
+    }
+    expect(changed, `New values changes question ${tpl.id}`).toBe(true);
+  }
+
+  // A narrower range saves; a wider one, a min above max, or too few values show errors.
+  await type.selectOption({ value: '2B' });
+  await f.getByLabel('Side length S min', { exact: true }).fill('20');
+  await save(page);
+  await expect(f.getByLabel('Side length S min', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Side length S min', { exact: true })).toHaveAccessibleDescription(/Use values from 30 to 70/);
+  await f.getByLabel('Side length S min', { exact: true }).fill('50');
+  await f.getByLabel('Side length S max', { exact: true }).fill('40');
+  await save(page);
+  await expect(f.getByLabel('Side length S min', { exact: true })).toHaveAccessibleDescription(/Min cannot be more than max/);
+  await f.getByLabel('Side length S max', { exact: true }).fill('abc');
+  await save(page);
+  await expect(f.getByLabel('Side length S max', { exact: true })).toBeFocused();
+  await f.getByLabel('Side length S min', { exact: true }).fill('40');
+  await f.getByLabel('Side length S max', { exact: true }).fill('50');
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  let saved = await savedQuestions(t.uid);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]!.courseId).toBe(FUTURE.id);
+  expect(saved[0]!.sectionId).toBe('fa');
+  expect(saved[0]!.q.templateId).toBe('2B');
+  expect(saved[0]!.q.parameters.ranges.S).toEqual({ min: 40, max: 50 });
+
+  // Custom words for a section 9 type, saved in lowercase.
+  await page.getByRole('button', { name: 'Add another question' }).click();
+  await f.getByLabel('Course').selectOption({ label: 'Future course' });
+  await f.getByLabel('Section').selectOption({ label: 'Text and words' });
+  await f.getByRole('radio', { name: 'Changing values' }).check();
+  await type.selectOption({ value: '9A' });
+  await f.getByRole('checkbox', { name: 'Use my own word list' }).check();
+  await f.getByLabel('Words', { exact: true }).fill('Planet');
+  await save(page);
+  await expect(f.getByLabel('Words', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Words', { exact: true })).toHaveAccessibleDescription(/Use 2-100 words/);
+  await f.getByLabel('Words', { exact: true }).fill('Planet hello');
+  await save(page);
+  await expect(f.getByLabel('Words', { exact: true })).toHaveAccessibleDescription(/uses a letter twice/);
+  await f.getByLabel('Words', { exact: true }).fill('PLANET, Rocket');
+  await f.getByRole('button', { name: 'Preview' }).click();
+  await expect(f.locator('.preview')).toContainText(/planet|rocket/i);
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  saved = await savedQuestions(t.uid);
+  expect(saved.find((s) => s.q.templateId === '9A')!.q.parameters.words).toEqual(['planet', 'rocket']);
+});
+
+test('a built-in question can be previewed and duplicated without changes; the original stays', async ({ page }, info) => {
+  const t = await signInTeacher(page, info, 'quinn', 'teacher.html#questions');
+  await expect(mine(page).getByText('You have no questions yet.')).toBeVisible();
+  const builtIn = builtIns(page).getByRole('listitem').filter({ hasText: 'Square with gaps' });
+  await builtIn.getByRole('button', { name: 'Preview' }).click();
+  await expect(builtIn.getByText(VALUES_CHANGE)).toBeVisible();
+  await expect(builtIn.getByRole('button', { name: 'New values' })).toBeVisible();
+  await expect(builtIn.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await expect(builtIn.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await builtIn.getByRole('button', { name: 'Duplicate' }).click();
+  await expect(form(page).getByLabel('Title', { exact: true })).toHaveValue('Copy of Square with gaps');
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  const saved = await savedQuestions(t.uid);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]!.q).toMatchObject({ kind: 'generated', templateId: '1A', templateVersion: 1, sectionId: 's1' });
+  expect(saved[0]!.q.parameters.ranges).toEqual({ L: { min: 30, max: 60 }, G: { min: 10, max: 20 } });
+  expect(saved[0]!.id).not.toContain('builtin');
+  await expect(builtIns(page).getByRole('listitem').filter({ hasText: 'Square with gaps' })).toHaveCount(1);
+});
+
+test.describe('pictures', () => {
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+
+  test('need an existing file, the correct type, 2 MB or less, a description and a permission tick', async ({ page }, info) => {
+    const t = await signInTeacher(page, info);
+    await page.route('**/images/good-pic.png', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+    await page.route('**/images/fake-pic.png', (r) => r.fulfill({ contentType: 'image/png', body: 'not really a picture' }));
+    await page.route('**/images/photo.jpg', (r) => r.fulfill({ contentType: 'image/jpeg', body: PNG }));
+    await page.route('**/images/big-pic.png', (r) => r.fulfill({
+      contentType: 'image/png', body: Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024 + 1 - PNG.length)]),
+    }));
+    const f = form(page);
+    await startFixed(page, 'Type an answer', 'Picture question');
+    await f.getByLabel('Accepted answer 1', { exact: true }).fill('3');
+    await f.getByRole('checkbox', { name: 'Add a picture' }).check();
+    const file = f.getByLabel('Picture file name');
+    const alt = f.getByLabel('Picture description');
+    const allowed = f.getByRole('checkbox', { name: /I have permission to use this picture/ });
+
+    await save(page);
+    await expect(file).toBeFocused();
+    await expect(alt).toHaveAccessibleDescription(/The picture description cannot be empty/);
+    await expect(allowed).toHaveAccessibleDescription(/Tick this box/);
+
+    await alt.fill('Three stars in a row');
+    await allowed.check();
+    const attempts: [string, RegExp][] = [
+      ['Bad Name.gif', /Use a simple file name/],
+      ['missing-pic.png', /could not be found in the images folder/],
+      ['fake-pic.png', /not a PNG, JPEG or WebP picture/],
+      ['photo.jpg', /not a PNG, JPEG or WebP picture/],
+      ['big-pic.png', /larger than 2 MB/],
+    ];
+    for (const [name, message] of attempts) {
+      await file.fill(name);
+      await save(page);
+      await expect(file).toHaveAccessibleDescription(message);
+      await expect(file).toBeFocused();
+    }
+    expect(await savedQuestions(t.uid)).toHaveLength(0);
+
+    await allowed.uncheck();
+    await file.fill('good-pic.png');
+    await save(page);
+    await expect(allowed).toBeFocused();
+    expect(await savedQuestions(t.uid)).toHaveLength(0);
+
+    await allowed.check();
+    await f.getByRole('button', { name: 'Check picture' }).click();
+    await expect(f.getByRole('img', { name: 'Three stars in a row' })).toBeVisible();
+    await save(page);
+    await expect(savedNote(page)).toBeVisible();
+    const saved = await savedQuestions(t.uid);
+    expect(saved[0]!.q.fixed.picture).toEqual({ file: 'good-pic.png', alt: 'Three stars in a row' });
+    await f.getByRole('button', { name: 'Preview' }).click();
+    await expect(f.locator('.preview').getByRole('img', { name: 'Three stars in a row' })).toBeVisible();
+  });
+});
+
+test('HTML stays text, Arabic text has the right direction, and another teacher cannot see the question', async ({ page, browser }, info) => {
+  const t = await signInTeacher(page, info);
+  const f = form(page);
+  const title = '<b>Bold</b> سؤال';
+  const prompt = 'ما هو ناتج 2 + 3؟';
+  await startFixed(page, 'Choose one', title);
+  await f.getByLabel('Question', { exact: true }).fill(prompt);
+  await fillChoices(f, ['<img src=x onerror=alert(1)>', 'خمسة'], 'Choice');
+  await f.getByRole('radio', { name: 'Choice 2 is correct' }).check();
+  await expect(f.getByLabel('Question', { exact: true })).toHaveAttribute('dir', 'auto');
+  expect(await f.getByLabel('Question', { exact: true }).evaluate((e) => e.matches(':dir(rtl)'))).toBe(true);
+  await f.getByRole('button', { name: 'Preview' }).click();
+  const preview = f.locator('.preview');
+  await expect(preview.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
+  await expect(preview.locator('img')).toHaveCount(0);
+  expect(await preview.getByText(prompt).evaluate((e) => e.matches(':dir(rtl)'))).toBe(true);
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+
+  await page.getByRole('link', { name: 'My questions' }).click();
+  const heading = mine(page).getByRole('heading', { name: title });
+  await expect(heading).toBeVisible();
+  await expect(mine(page).locator('b')).toHaveCount(0);
+  expect(await heading.evaluate((e) => e.matches(':dir(rtl)'))).toBe(false); // starts with Latin "<b>Bold</b>"
+  expect(await savedQuestions(t.uid)).toHaveLength(1);
+
+  const other = await (await browser.newContext()).newPage();
+  await signInTeacher(other, info, 'olga', 'teacher.html#questions');
+  await expect(mine(other).getByText('You have no questions yet.')).toBeVisible();
+  await expect(other.getByText(title)).toHaveCount(0);
+});
+
+test('if access ends while the form is open, saving shows an error and all typed text stays on screen', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const f = form(page);
+  await startFixed(page, 'Choose all', 'Lost access question');
+  await fillChoices(f, ['Alpha', 'Beta'], 'Choice');
+  await f.getByRole('checkbox', { name: 'Choice 1 is correct' }).check();
+  await admin((d) => deleteDoc(doc(d, 'teachers', t.uid)));
+  await save(page);
+  await expect(page.getByText(ACCESS_ENDED)).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'You do not have access to do this.' })).toBeVisible();
+  await expect(menu(page)).toHaveCount(0);
+  const locked = form(page);
+  const kept: [Locator, string][] = [
+    [locked.getByLabel('Title', { exact: true }), 'Lost access question'],
+    [locked.getByLabel('Question', { exact: true }), 'Prompt for Lost access question'],
+    [locked.getByLabel('Explanation'), 'Because of Lost access question.'],
+    [locked.getByLabel('Choice 1', { exact: true }), 'Alpha'],
+    [locked.getByLabel('Choice 2', { exact: true }), 'Beta'],
+  ];
+  for (const [field, value] of kept) {
+    await expect(field).toHaveValue(value);
+    await expect(field).toHaveAttribute('readonly', '');
+  }
+  await expect(locked.getByRole('checkbox', { name: 'Choice 1 is correct' })).toBeChecked();
+  await expect(locked.getByRole('button', { name: 'Save question' })).toHaveCount(0);
+  // The text can be selected for copying.
+  const selected = await locked.getByLabel('Question', { exact: true }).evaluate((e: HTMLTextAreaElement) => {
+    e.focus();
+    e.select();
+    return e.value.slice(e.selectionStart, e.selectionEnd);
+  });
+  expect(selected).toBe('Prompt for Lost access question');
+  expect(await readDoc(`teachers/${t.uid}`)).toBeUndefined();
+  expect(await savedQuestions(t.uid)).toHaveLength(0);
+});

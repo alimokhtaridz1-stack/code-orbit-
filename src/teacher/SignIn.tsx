@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { cancelRequest, requestAccess, signIn, signOut, type Person } from '../data/auth';
 import { toAppError } from '../data/errors';
@@ -55,10 +56,13 @@ export function SignIn() {
   );
 }
 
-type AccessRequestProps = { person: Person; requested: boolean; ended: boolean; onChanged: () => Promise<void> };
+type AccessRequestProps = {
+  person: Person; requested: boolean; ended: boolean; onChanged: () => Promise<void>;
+  children?: ComponentChildren; // shown after the request, such as a form that was open when access ended
+};
 
 /** A signed-in person without teacher access: their user ID, and their access request. */
-export function AccessRequest({ person, requested, ended, onChanged }: AccessRequestProps) {
+export function AccessRequest({ person, requested, ended, onChanged, children }: AccessRequestProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
@@ -110,6 +114,7 @@ export function AccessRequest({ person, requested, ended, onChanged }: AccessReq
         </div>
         {error && <p role="alert" class="message error">{error}</p>}
       </section>
+      {children}
       <section class="panel stack">
         <h2>Your user ID</h2>
         <p><code class="user-id" data-testid="user-id" ref={idText}>{person.uid}</code></p>
