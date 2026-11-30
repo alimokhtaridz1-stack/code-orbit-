@@ -2,7 +2,7 @@
 // with made-up people and data. Seeding and reading use an admin connection with the rules turned off;
 // the pages themselves always go through the rules.
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDocs, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
 import type { Page } from '@playwright/test';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
@@ -76,12 +76,14 @@ export type SeedOptions = {
   /** Replaces the saved question copy, for damaged or unsupported quizzes. */
   contentJson?: (json: string) => string;
   teacherId?: string;
+  /** The course the questions come from (the first starter course if not given). */
+  course?: Course;
 };
 
 /** Saves a quiz link and its summary with the rules off. Returns the quiz ID. */
 export async function seedQuiz(o: SeedOptions = {}): Promise<string> {
   const id = makeQuizId(o.label ?? 'e2e-quiz');
-  const content = buildContent(COURSE, o.questions ?? [fixedQuestion('f1'), fixedQuestion('f2'), fixedQuestion('f3', 's2')]);
+  const content = buildContent(o.course ?? COURSE, o.questions ?? [fixedQuestion('f1'), fixedQuestion('f2'), fixedQuestion('f3', 's2')]);
   const json = encodeContent(content);
   const ts = (d: Date | null | undefined) => (d ? Timestamp.fromDate(d) : null);
   const q: DocumentData = {
@@ -114,6 +116,23 @@ export async function moveTryStart(quizId: string, tryId: string, msBack: number
     if (!row) throw new Error(`No try ${tryId}`);
     const started = (row.data().startedAt as Timestamp).toMillis();
     await updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId), { startedAt: Timestamp.fromMillis(started - msBack) });
+  });
+}
+
+/** Marks a saved try as finished on the server, as if an earlier save of the page had reached it. */
+export async function finishOnServer(quizId: string, tryId: string): Promise<void> {
+  await admin((d) => updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId), {
+    status: 'finished', finishedAt: Timestamp.now(), totalScore: 0, endedBy: 'student', secondsUsed: 1,
+  }));
+}
+
+/** Deletes a quiz with its tries and summary, as a teacher's delete does. */
+export async function deleteQuizAll(quizId: string): Promise<void> {
+  await admin(async (d) => {
+    const rows = await getDocs(collection(d, 'quizzes', quizId, 'attempts'));
+    for (const r of rows.docs) await deleteDoc(r.ref);
+    await deleteDoc(doc(d, 'quizSummaries', quizId));
+    await deleteDoc(doc(d, 'quizzes', quizId));
   });
 }
 

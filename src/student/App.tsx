@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AppError, toAppError } from '../data/errors';
-import type { Answer, Attempt, Score } from '../data/schema';
+import type { Answer, Attempt, FinishData, Score } from '../data/schema';
 import { finishTry, loadQuiz, startTry, type Nickname, type Quiz as QuizData } from '../data/student';
 import { createAttempt } from '../quiz/attempt';
 import { questionResults, scoreAttempt } from '../quiz/marking';
@@ -12,13 +12,20 @@ import { Layout } from '../ui/Layout';
 import { DeviceStore, type SavedTry } from './deviceStore';
 import { Quiz, type FinishReason } from './Quiz';
 import { contentVersion, fitsContent } from './tryCheck';
-import { NOT_AVAILABLE, opensMessage, Start, studentMenu, type RunningTry } from './Start';
+import { Results, type SaveState } from './Results';
+import { NOT_AVAILABLE, opensMessage, Start, TRY_LIMIT_REACHED, type RunningTry } from './Start';
 import './student.css';
 
 type Loaded = { quiz: QuizData; store: DeviceStore; version: string };
 type Running = { tryId: string; nickname: Nickname; attempt: Attempt; timer: QuizTimer; answers: Record<string, Answer> };
-export type SaveState = 'saving' | 'saved' | 'failed' | 'unconfirmed';
-type Finished = { tryId: string; nickname: string; reason: FinishReason; score: Score; questionCount: number };
+export type { SaveState } from './Results';
+/** A try shown on the results page. `data` is kept so the same result can be sent again. */
+type Finished = {
+  tryId: string; nickname: Nickname; reason: FinishReason; attempt: Attempt; answers: Record<string, Answer>;
+  score: Score; data: FinishData;
+};
+/** `again`: the last send was rejected for a connection problem or the limit, so it may be sent again. */
+type Save = { state: SaveState; again: boolean };
 type View =
   | { kind: 'noLink' }
   | { kind: 'loading' }
@@ -27,6 +34,10 @@ type View =
   | { kind: 'start'; loaded: Loaded }
   | { kind: 'quiz'; loaded: Loaded; run: Running }
   | { kind: 'finished'; loaded: Loaded; result: Finished };
+
+/** A save still waiting this long while the browser is offline shows Not saved. Waiting this long at all too. */
+const OFFLINE_FAILED_MS = 5_000;
+const SLOW_FAILED_MS = 15_000;
 
 const limitMs = (quiz: QuizData): number => quiz.timeLimitMinutes * 60_000;
 
@@ -46,6 +57,27 @@ function testLoadFault(): AppError | undefined {
   return kind === 'limit' || kind === 'connection' ? new AppError(kind) : undefined;
 }
 
+type FinishHooks = { __codeOrbitFinishGate?: Promise<void>; __codeOrbitFinishFault?: unknown };
+/** Emulator builds only: lets a browser test hold a finish, or choose an error that Firestore cannot be made to give. */
+async function testFinishHooks(): Promise<void> {
+  if (import.meta.env.VITE_USE_EMULATORS !== 'true') return;
+  const w = window as FinishHooks;
+  if (w.__codeOrbitFinishGate) await w.__codeOrbitFinishGate;
+  const kind = w.__codeOrbitFinishFault;
+  if (kind === 'connection' || kind === 'limit' || kind === 'invalid') throw new AppError(kind);
+}
+
+/**
+ * What a rejected finish means. Only `connection` and `limit` may be sent again. `denied` may be a repeat of a
+ * save that already arrived (its reply was lost), so it is never shown as not saved. `invalid` (checked before
+ * sending, or refused as not fitting) and `unavailable` (the try no longer exists) are certainly not saved.
+ */
+export function rejectedSave(kind: AppError['kind']): Save {
+  if (kind === 'connection' || kind === 'limit') return { state: 'failed', again: true };
+  if (kind === 'invalid' || kind === 'unavailable') return { state: 'refused', again: false };
+  return { state: 'unconfirmed', again: false };
+}
+
 export function quizIdFromAddress(search: string): string | null {
   return new URLSearchParams(search).get('quiz');
 }
@@ -53,40 +85,74 @@ export function quizIdFromAddress(search: string): string | null {
 /** The student page: loads the quiz link, then shows Start, the quiz and the finished try. */
 export function App({ quizId }: { quizId: string | null }) {
   const [view, setView] = useState<View>(quizId === null ? { kind: 'noLink' } : { kind: 'loading' });
-  const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
+  const [saves, setSaves] = useState<Record<string, Save>>({});
   const [startKey, setStartKey] = useState(0);
   const [focusNickname, setFocusNickname] = useState(false);
   const sessionTries = useRef(new Map<string, number>()); // also counts when the device cannot remember
   const lastAttempt = useRef<Attempt | undefined>(undefined); // the previous try when the device cannot remember
+  const sending = useRef(new Set<string>()); // tries with a save waiting for Firebase
 
-  const setSave = (tryId: string, s: SaveState) => setSaveStates((all) => ({ ...all, [tryId]: s }));
+  const setSave = (tryId: string, s: Save) => setSaves((all) => ({ ...all, [tryId]: s }));
 
-  /** Sends the finish once. The device forgets the try only when Firebase confirms it (or refuses it for good). */
-  const finish = (loaded: Loaded, t: { tryId: string; nickname: string; attempt: Attempt; answers: Record<string, Answer> }, reason: FinishReason, secondsUsed: number, show: boolean) => {
-    const { quiz, store } = loaded;
-    const score = scoreAttempt(t.attempt, t.answers);
-    if (show) {
-      setSave(t.tryId, 'saving');
-      setView({ kind: 'finished', loaded, result: { tryId: t.tryId, nickname: t.nickname, reason, score, questionCount: quiz.questionCount } });
-    }
-    finishTry(quiz, t.tryId, { score, secondsUsed, endedBy: reason, questionResults: questionResults(quiz.content, t.attempt, score) })
+  // Start puts the keyboard in the nickname box once after Not you?, not again when it opens later.
+  useEffect(() => {
+    if (focusNickname) setFocusNickname(false);
+  }, [focusNickname]);
+
+  /** The device forgets the try once its finish is settled for good. Never a newer try that replaced it. */
+  const doneOnDevice = (loaded: Loaded, tryId: string) => {
+    if (loaded.store.load(loaded.version).current?.tryId === tryId) loaded.store.finishTry();
+  };
+
+  /** Sends a finish once. While offline it says Not saved but keeps the same save going. */
+  const send = (loaded: Loaded, tryId: string, data: FinishData) => {
+    if (sending.current.has(tryId)) return;
+    sending.current.add(tryId);
+    setSave(tryId, { state: 'saving', again: false });
+    const began = Date.now();
+    let offlineSince: number | null = null;
+    const watch = setInterval(() => {
+      const now = Date.now();
+      offlineSince = navigator.onLine ? null : offlineSince ?? now;
+      if ((offlineSince !== null && now - offlineSince >= OFFLINE_FAILED_MS) || now - began >= SLOW_FAILED_MS) {
+        setSaves((all) => (all[tryId]?.state === 'saving' ? { ...all, [tryId]: { state: 'failed', again: false } } : all));
+      }
+    }, 1000);
+    testFinishHooks()
+      .then(() => finishTry(loaded.quiz, tryId, data))
       .then(() => {
-        if (show) store.finishTry();
-        setSave(t.tryId, 'saved');
+        doneOnDevice(loaded, tryId);
+        setSave(tryId, { state: 'saved', again: false });
       })
       .catch((e: unknown) => {
-        const err = toAppError(e);
-        // A refused finish cannot work later (the try may already be finished, or the quiz deleted).
-        if (show && err.kind === 'denied') store.finishTry();
-        setSave(t.tryId, err.kind === 'denied' ? 'unconfirmed' : 'failed');
+        const result = rejectedSave(toAppError(e).kind);
+        // Only connection problems and the limit can work later; then the device keeps the try for Try again.
+        if (!result.again) doneOnDevice(loaded, tryId);
+        setSave(tryId, result);
+      })
+      .finally(() => {
+        clearInterval(watch);
+        sending.current.delete(tryId);
       });
+  };
+
+  /** Scores a try, shows the results at once (when `show`), and sends the finish. */
+  const finish = (loaded: Loaded, t: { tryId: string; nickname: Nickname; attempt: Attempt; answers: Record<string, Answer> }, reason: FinishReason, secondsUsed: number, show: boolean) => {
+    const { quiz } = loaded;
+    const score = scoreAttempt(t.attempt, t.answers);
+    const data: FinishData = { score, secondsUsed, endedBy: reason, questionResults: questionResults(quiz.content, t.attempt, score) };
+    if (show) {
+      lastAttempt.current = t.attempt;
+      setView({ kind: 'finished', loaded, result: { ...t, reason, score, data } });
+    }
+    send(loaded, t.tryId, data);
   };
 
   /** Finishes a saved try whose time ran out while the page was closed, with its saved answers. */
   const finishLate = (loaded: Loaded, saved: SavedTry, show: boolean) => {
     const used = Math.min(limitMs(loaded.quiz), Math.max(0, saved.seenAt - saved.startedAt, Date.now() - saved.startedAt));
     if (!show) loaded.store.finishTry(); // a new try replaces it on this device straight away
-    const nickname = savedName(loaded.store.load(loaded.version).nickname, saved.nicknameKey).nickname;
+    const nickname = savedName(loaded.store.load(loaded.version).nickname, saved.nicknameKey);
     finish(loaded, { ...saved, nickname }, 'timer', used / 1000, show);
   };
 
@@ -159,27 +225,41 @@ export function App({ quizId }: { quizId: string | null }) {
     setView({ kind: 'quiz', loaded, run: { tryId, nickname, attempt, timer, answers: {} } });
   };
 
-  /** Continues the try saved on this device, with its answers and the time it has left. */
-  const resume = (loaded: Loaded) => {
+  /** Starts the next try from the results page, with the same checks as Start. Rejects with an AppError. */
+  const retry = async (loaded: Loaded, nickname: Nickname): Promise<void> => {
+    const { quiz } = loaded;
+    const open = availability({ opensAt: quiz.opensAt?.getTime() ?? null, closesAt: quiz.closesAt?.getTime() ?? null }, Date.now());
+    if (open === 'notYet' && quiz.opensAt) throw new AppError('unavailable', opensMessage(quiz.opensAt));
+    if (open !== 'open') throw new AppError('unavailable', NOT_AVAILABLE);
+    if (quiz.tryLimit > 0 && triesUsed(loaded, nickname.key) >= quiz.tryLimit) throw new AppError('invalid', TRY_LIMIT_REACHED);
+    await begin(loaded, nickname);
+  };
+
+  const triesUsed = (loaded: Loaded, key: string): number =>
+    Math.max(loaded.store.load(loaded.version).triesStarted[key] ?? 0, sessionTries.current.get(key) ?? 0);
+
+  /** Continues the try saved on this device, with its answers and the time it has left. False if nothing changed. */
+  const resume = (loaded: Loaded): boolean => {
     const { quiz, store, version } = loaded;
     const record = store.load(version);
     const current = record.current;
     if (!current) {
       setView({ kind: 'start', loaded });
-      return;
+      return true;
     }
     const now = Date.now();
     const r = store.resumable(current.nicknameKey, now, limitMs(quiz));
     if (r.state === 'expired') {
       finishLate(loaded, r.saved, true);
-      return;
+      return true;
     }
-    if (r.state !== 'running') return;
+    if (r.state !== 'running') return false;
     const saved = r.saved;
     lastAttempt.current = saved.attempt;
     const usedBefore = Math.max(now, saved.seenAt) - saved.startedAt;
     const timer = new QuizTimer(quiz.timeLimitMinutes * 60, () => Date.now(), () => performance.now(), usedBefore);
     setView({ kind: 'quiz', loaded, run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), attempt: saved.attempt, timer, answers: saved.answers } });
+    return true;
   };
 
   if (view.kind === 'noLink') {
@@ -236,7 +316,7 @@ export function App({ quizId }: { quizId: string | null }) {
         hasSaved={record.nickname !== '' || current !== null}
         running={running}
         focusNickname={focusNickname}
-        triesUsed={(key) => Math.max(record.triesStarted[key] ?? 0, sessionTries.current.get(key) ?? 0)}
+        triesUsed={(key) => triesUsed(loaded, key)}
         onStart={(nickname) => begin(loaded, nickname)}
         onContinue={() => resume(loaded)}
         onForget={() => {
@@ -258,11 +338,27 @@ export function App({ quizId }: { quizId: string | null }) {
         timer={run.timer}
         answers={run.answers}
         onSave={(answers) => loaded.store.saveAnswers(answers, Date.now())}
-        onFinish={(answers, reason) => finish(loaded, { tryId: run.tryId, nickname: run.nickname.nickname, attempt: run.attempt, answers }, reason, run.timer.used(), true)}
+        onFinish={(answers, reason) => finish(loaded, { tryId: run.tryId, nickname: run.nickname, attempt: run.attempt, answers }, reason, run.timer.used(), true)}
       />
     );
   }
-  return <FinishedTry quiz={view.loaded.quiz} result={view.result} save={saveStates[view.result.tryId] ?? 'saving'} />;
+  const { loaded, result } = view;
+  const save = saves[result.tryId] ?? { state: 'saving', again: false };
+  return (
+    <Results
+      key={result.tryId}
+      quiz={loaded.quiz}
+      nickname={result.nickname.nickname}
+      reason={result.reason}
+      attempt={result.attempt}
+      answers={result.answers}
+      score={result.score}
+      saveState={save.state}
+      limitReached={loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}
+      onRetry={() => retry(loaded, result.nickname)}
+      {...(save.state === 'failed' && save.again ? { onSaveAgain: () => send(loaded, result.tryId, result.data) } : {})}
+    />
+  );
 }
 
 function savedName(nickname: string, key: string): Nickname {
@@ -283,32 +379,6 @@ function LoadError({ error, onRetry }: { error: AppError; onRetry: () => void })
             <button type="button" class="btn" onClick={onRetry}>Try again</button>
           </div>
         )}
-      </section>
-    </Layout>
-  );
-}
-
-const SAVE_TEXT: Record<SaveState, string> = {
-  saving: 'Saving...',
-  saved: 'Saved',
-  failed: 'Not saved. Keep this page open.',
-  unconfirmed: 'Saving could not be confirmed. Ask your teacher to check.',
-};
-
-/** The end of a try: its score and whether it is saved. */
-function FinishedTry({ quiz, result, save }: { quiz: QuizData; result: Finished; save: SaveState }) {
-  return (
-    <Layout area="student" title="Quiz finished" user={{ name: result.nickname, detail: 'Student' }} menu={studentMenu(quiz.id, 'results')}>
-      <section class="panel stack">
-        {result.reason === 'timer' && <p class="message">Time is up.</p>}
-        <h2 dir="auto">{quiz.name}</h2>
-        <p class="score">You scored {result.score.total} of {result.questionCount}.</p>
-        <ul class="section-scores">
-          {quiz.content.sections.map((s) => (
-            <li key={s.id}><span dir="auto">{s.title}</span>: {result.score.bySection[s.id] ?? 0} of {s.questions.length}</li>
-          ))}
-        </ul>
-        <p role="status" class={`save-state ${save}`}>{SAVE_TEXT[save]}</p>
       </section>
     </Layout>
   );

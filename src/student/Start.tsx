@@ -32,22 +32,24 @@ export type StartProps = {
   triesUsed: (key: string) => number;
   /** Saves a new try. Resolves once the save is confirmed and the quiz is shown; rejects with an AppError. */
   onStart: (nickname: Nickname) => Promise<void>;
-  onContinue: () => void;
+  /** Continues the saved try. Returns false when there was nothing to continue, so the page stays. */
+  onContinue: () => boolean;
   onForget: () => void;
 };
 
 export const opensMessage = (opensAt: Date): string =>
   `This quiz opens on ${opensAt.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}.`;
 
-export const studentMenu = (quizId: string, current: 'start' | 'results'): MenuItem[] => [
+/** Start opens the link again (a new page). Results works only on the page that finished a try. */
+export const studentMenu = (quizId: string, current: 'start' | 'results', onResults?: () => void): MenuItem[] => [
   { id: 'start', label: 'Start', icon: 'start', current: current === 'start', href: `?quiz=${encodeURIComponent(quizId)}` },
   current === 'results'
-    ? { id: 'results', label: 'Results', icon: 'results', current: true, onSelect: () => undefined }
+    ? { id: 'results', label: 'Results', icon: 'results', current: true, onSelect: onResults ?? (() => undefined) }
     : { id: 'results', label: 'Results', icon: 'results', disabled: true },
 ];
 
 /** The message for a start that was refused or failed. */
-function startError(e: unknown): string {
+export function startError(e: unknown): string {
   const err = toAppError(e);
   if (err.kind === 'denied' || err.kind === 'unavailable') return NOT_AVAILABLE;
   return err.message;
@@ -79,7 +81,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
       // The page finishes a try whose time has run out, once. Not while a new try is being saved.
       if (s <= 0 && !expiredSent.current && !starting.current) {
         expiredSent.current = true;
-        onContinue();
+        // Nothing changed (no try to finish), so a later tick may try again.
+        if (!onContinue()) expiredSent.current = false;
       }
     };
     tick();
@@ -158,7 +161,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             <p>You have an unfinished try as <strong dir="auto">{running.nickname}</strong>.</p>
             <p><span class="chip">Time left: {clock(left)}</span></p>
             <div class="row">
-              <button type="button" class="btn" disabled={busy} onClick={onContinue}>Continue your try</button>
+              <button type="button" class="btn" disabled={busy} onClick={() => onContinue()}>Continue your try</button>
               {againAllowed && (
                 <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => setDialog('again')}>
                   {busy ? 'Starting...' : 'Start again'}
