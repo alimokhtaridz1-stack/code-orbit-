@@ -3,7 +3,6 @@ import { AppError, toAppError } from '../data/errors';
 import type { Answer, Attempt, Score } from '../data/schema';
 import { finishTry, loadQuiz, startTry, type Nickname, type Quiz as QuizData } from '../data/student';
 import { createAttempt } from '../quiz/attempt';
-import type { QuizContent } from '../quiz/content';
 import { questionResults, scoreAttempt } from '../quiz/marking';
 import { cleanNickname } from '../quiz/nickname';
 import { cryptoRng } from '../quiz/random';
@@ -12,6 +11,7 @@ import { QuizTimer } from '../quiz/timer';
 import { Layout } from '../ui/Layout';
 import { DeviceStore, type SavedTry } from './deviceStore';
 import { Quiz, type FinishReason } from './Quiz';
+import { contentVersion, fitsContent } from './tryCheck';
 import { NOT_AVAILABLE, opensMessage, Start, studentMenu, type RunningTry } from './Start';
 import './student.css';
 
@@ -29,26 +29,6 @@ type View =
   | { kind: 'finished'; loaded: Loaded; result: Finished };
 
 const limitMs = (quiz: QuizData): number => quiz.timeLimitMinutes * 60_000;
-
-/** Identifies this quiz's question copy, so a try saved for other content is never trusted. */
-export function contentVersion(quiz: Pick<QuizData, 'id' | 'content'>): string {
-  const text = JSON.stringify(quiz.content);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return `${quiz.id}:${text.length}:${h.toString(16)}`;
-}
-
-/** True when a saved attempt has exactly the quiz's questions, each in its own section. */
-export function fitsContent(attempt: Attempt, content: QuizContent): boolean {
-  const sectionOf = new Map<string, string>();
-  for (const s of content.sections) for (const q of s.questions) sectionOf.set(q.id, s.id);
-  const ids = new Set(attempt.questions.map((q) => q.questionId));
-  return ids.size === sectionOf.size && attempt.questions.length === sectionOf.size &&
-    attempt.questions.every((q) => sectionOf.get(q.questionId) === q.sectionId);
-}
 
 /** localStorage, or null when the browser blocks it. */
 function deviceStorage(): Storage | null {
@@ -75,7 +55,9 @@ export function App({ quizId }: { quizId: string | null }) {
   const [view, setView] = useState<View>(quizId === null ? { kind: 'noLink' } : { kind: 'loading' });
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
   const [startKey, setStartKey] = useState(0);
+  const [focusNickname, setFocusNickname] = useState(false);
   const sessionTries = useRef(new Map<string, number>()); // also counts when the device cannot remember
+  const lastAttempt = useRef<Attempt | undefined>(undefined); // the previous try when the device cannot remember
 
   const setSave = (tryId: string, s: SaveState) => setSaveStates((all) => ({ ...all, [tryId]: s }));
 
@@ -152,11 +134,14 @@ export function App({ quizId }: { quizId: string | null }) {
     const before = store.load(version);
     if (before.current) {
       const r = store.resumable(before.current.nicknameKey, Date.now(), limitMs(quiz));
+      // Race guard: opening the page already finishes a try whose time ran out.
       if (r.state === 'expired') finishLate(loaded, r.saved, false);
     }
+    // The try this one follows, so values and order change: a try it replaces, else the last one.
+    const previous = before.current?.attempt ?? lastAttempt.current ?? store.load(version).previous ?? undefined;
     let attempt: Attempt;
     try {
-      attempt = createAttempt(quiz.content, cryptoRng, store.load(version).previous ?? undefined, { shuffle: quiz.shuffle });
+      attempt = createAttempt(quiz.content, cryptoRng, previous, { shuffle: quiz.shuffle });
     } catch (e) {
       throw new AppError('invalid', e instanceof Error ? e.message : 'This quiz cannot start.');
     }
@@ -170,6 +155,7 @@ export function App({ quizId }: { quizId: string | null }) {
       seenAt: startedAt, attempt, answers: {},
     });
     sessionTries.current.set(nickname.key, (sessionTries.current.get(nickname.key) ?? 0) + 1);
+    lastAttempt.current = attempt;
     setView({ kind: 'quiz', loaded, run: { tryId, nickname, attempt, timer, answers: {} } });
   };
 
@@ -190,6 +176,7 @@ export function App({ quizId }: { quizId: string | null }) {
     }
     if (r.state !== 'running') return;
     const saved = r.saved;
+    lastAttempt.current = saved.attempt;
     const usedBefore = Math.max(now, saved.seenAt) - saved.startedAt;
     const timer = new QuizTimer(quiz.timeLimitMinutes * 60, () => Date.now(), () => performance.now(), usedBefore);
     setView({ kind: 'quiz', loaded, run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), attempt: saved.attempt, timer, answers: saved.answers } });
@@ -236,6 +223,7 @@ export function App({ quizId }: { quizId: string | null }) {
       const end = Math.min(current.plannedEnd, current.startedAt + limitMs(quiz));
       running = {
         nickname: savedName(record.nickname, current.nicknameKey).nickname,
+        key: current.nicknameKey,
         secondsLeft: () => Math.max(0, Math.floor((end - Math.max(Date.now(), current.seenAt)) / 1000)),
       };
     }
@@ -247,11 +235,13 @@ export function App({ quizId }: { quizId: string | null }) {
         storageOk={store.available}
         hasSaved={record.nickname !== '' || current !== null}
         running={running}
+        focusNickname={focusNickname}
         triesUsed={(key) => Math.max(record.triesStarted[key] ?? 0, sessionTries.current.get(key) ?? 0)}
         onStart={(nickname) => begin(loaded, nickname)}
         onContinue={() => resume(loaded)}
         onForget={() => {
           store.forget();
+          setFocusNickname(true);
           setStartKey((k) => k + 1);
         }}
       />

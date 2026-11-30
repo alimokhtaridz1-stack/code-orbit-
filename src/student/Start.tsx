@@ -16,7 +16,7 @@ export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on 
 const SLOW_AFTER_MS = 15_000;
 
 /** A try saved on this device that can continue. */
-export type RunningTry = { nickname: string; secondsLeft: () => number };
+export type RunningTry = { nickname: string; key: string; secondsLeft: () => number };
 
 export type StartProps = {
   quiz: Quiz;
@@ -26,6 +26,8 @@ export type StartProps = {
   /** Something for this quiz is saved on this device, so Not you? can clear it. */
   hasSaved: boolean;
   running: RunningTry | null;
+  /** Put the keyboard in the nickname box when the page opens (after Not you?). */
+  focusNickname?: boolean;
   /** Tries started on this device for a nickname key. */
   triesUsed: (key: string) => number;
   /** Saves a new try. Resolves once the save is confirmed and the quiz is shown; rejects with an AppError. */
@@ -52,33 +54,42 @@ function startError(e: unknown): string {
 }
 
 /** Quiz details, nickname, privacy notice, and Continue for a try saved on this device. */
-export function Start({ quiz, savedNickname, storageOk, hasSaved, running, triesUsed, onStart, onContinue, onForget }: StartProps) {
+export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focusNickname, triesUsed, onStart, onContinue, onForget }: StartProps) {
   const id = useId();
   const [nickname, setNickname] = useState(savedNickname);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
-  const [showRunning, setShowRunning] = useState(running !== null);
   const [dialog, setDialog] = useState<'again' | 'forget' | null>(null);
   const [left, setLeft] = useState(() => running?.secondsLeft() ?? 0);
   const starting = useRef(false); // blocks a second click before the page updates
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const expiredSent = useRef(false);
+  const nicknameBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusNickname) nicknameBox.current?.focus();
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
-    if (!running || !showRunning) return;
+    if (!running) return;
     const tick = () => {
       const s = running.secondsLeft();
       setLeft(s);
-      if (s <= 0) onContinue(); // the page finishes a try whose time has run out
+      // The page finishes a try whose time has run out, once. Not while a new try is being saved.
+      if (s <= 0 && !expiredSent.current && !starting.current) {
+        expiredSent.current = true;
+        onContinue();
+      }
     };
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [running, showRunning]);
+  }, [running]);
 
   const clean = cleanNickname(nickname);
   const limitReached = quiz.tryLimit > 0 && clean.ok && triesUsed(clean.key) >= quiz.tryLimit;
+  const againAllowed = running !== null && !(quiz.tryLimit > 0 && triesUsed(running.key) >= quiz.tryLimit);
 
   const start = async (raw: string) => {
     if (starting.current) return;
@@ -117,9 +128,9 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, tries
     }
   };
 
+  // Continue stays until the new try is saved, so a failed start leaves the old try to continue.
   const confirmAgain = () => {
     setDialog(null);
-    setShowRunning(false);
     void start(running?.nickname ?? nickname);
   };
 
@@ -142,14 +153,20 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, tries
 
       <section class="panel stack" aria-labelledby={`${id}-try`}>
         <h2 id={`${id}-try`}>Your try</h2>
-        {running && showRunning ? (
+        {running ? (
           <>
             <p>You have an unfinished try as <strong dir="auto">{running.nickname}</strong>.</p>
             <p><span class="chip">Time left: {clock(left)}</span></p>
             <div class="row">
-              <button type="button" class="btn" onClick={onContinue}>Continue your try</button>
-              <button type="button" class="btn alt small-btn" onClick={() => setDialog('again')}>Start again</button>
+              <button type="button" class="btn" disabled={busy} onClick={onContinue}>Continue your try</button>
+              {againAllowed && (
+                <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => setDialog('again')}>
+                  {busy ? 'Starting...' : 'Start again'}
+                </button>
+              )}
             </div>
+            {error && <p class="message error" role="alert">{error}</p>}
+            {slow && <p class="message" role="status">{SLOW_START}</p>}
           </>
         ) : (
           <form
@@ -163,7 +180,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, tries
               <label for={`${id}-nickname`}>Nickname</label>
               <input
                 id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
-                value={nickname} readOnly={busy} aria-describedby={`${id}-hint`}
+                ref={nicknameBox} value={nickname} readOnly={busy} aria-describedby={`${id}-hint`}
                 aria-invalid={error !== '' && !clean.ok ? true : undefined}
                 onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
               />
@@ -193,10 +210,12 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, tries
         </p>
         {storageOk && (
           <p>
-            This device stores your nickname and the try you are doing so you can continue it. It is removed when the try
-            is saved. Use <strong>Not you?</strong> on shared computers.
+            This device stores your nickname, how many tries you started, and the try you are doing so you can continue
+            it. Your answers are removed when the try is saved. The questions of your last try stay so your next try is
+            different. Use <strong>Not you?</strong> on shared computers to remove everything.
           </p>
         )}
+        <p>The Firebase library also keeps a small technical record in this browser of the days it was used.</p>
         <p><a href="privacy.html">Read the privacy page</a></p>
       </section>
 

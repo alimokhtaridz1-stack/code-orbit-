@@ -54,7 +54,8 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
   const seenGuides = useRef(new Set<string>());
   const latest = useRef(answers);
   const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
+  const showGuide = useRef<HTMLButtonElement>(null);
+  const guideClosed = useRef(false);
   const finishRef = useRef<(reason: FinishReason) => void>(() => undefined);
   const callbacks = useRef({ onSave, onFinish });
   callbacks.current = { onSave, onFinish };
@@ -114,12 +115,23 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
     }
   }, [section.id]);
 
+  // Keyboard and screen reader users start at the question, and stay with it after Previous, Next or a section.
   useEffect(() => {
-    if (moved.current) heading.current?.focus();
+    heading.current?.focus();
   }, [index]);
 
+  useEffect(() => {
+    if (!guideOpen && guideClosed.current) {
+      guideClosed.current = false;
+      (showGuide.current ?? heading.current)?.focus();
+    }
+  }, [guideOpen]);
+  const closeGuide = () => {
+    guideClosed.current = true;
+    setGuideOpen(false);
+  };
+
   const go = (to: number) => {
-    moved.current = true;
     setIndex(Math.max(0, Math.min(questions.length - 1, to)));
   };
   const answer = (questionId: string, a: Answer) => {
@@ -160,7 +172,7 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
         <div class="row between">
           <p class="soft">Section {sectionIndex + 1} of {sections.length}: <span dir="auto">{section.title}</span></p>
           {styles.length > 0 && !guideOpen && (
-            <button type="button" class="btn alt small-btn" onClick={() => setGuideOpen(true)}>Show guide</button>
+            <button type="button" class="btn alt small-btn" ref={showGuide} onClick={() => setGuideOpen(true)}>Show guide</button>
           )}
         </div>
         <h2 id="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
@@ -168,7 +180,7 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
           <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
           <span class="small soft">Answered {answeredCount} of {questions.length}</span>
         </div>
-        {guideOpen && styles.map((s) => <Guide key={s} style={s} onClose={() => setGuideOpen(false)} />)}
+        {guideOpen && styles.map((s) => <Guide key={s} style={s} onClose={closeGuide} />)}
         <Question
           key={q.questionId}
           question={q}

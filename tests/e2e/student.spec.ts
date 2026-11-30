@@ -7,6 +7,8 @@ const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each 
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
+const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it. Your answers are removed when the try is saved. The questions of your last try stay so your next try is different. Use Not you? on shared computers to remove everything.';
+const HEARTBEAT_COPY = 'The Firebase library also keeps a small technical record in this browser of the days it was used.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 const WRITES = '**/google.firestore.v1.Firestore/Write/**';
 
@@ -102,7 +104,8 @@ test.describe('Start', () => {
     await expect(details.locator('div', { hasText: 'Sections' })).toContainText('2');
     await expect(details.locator('div', { hasText: 'Time limit' })).toContainText('15 minutes');
     await expect(page.getByText(NICKNAME_MESSAGE, { exact: true })).toBeVisible();
-    await expect(page.getByText(/This device stores your nickname and the try you are doing/)).toBeVisible();
+    await expect(page.getByText(DEVICE_COPY, { exact: true })).toBeVisible();
+    await expect(page.getByText(HEARTBEAT_COPY, { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Read the privacy page' })).toHaveAttribute('href', 'privacy.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Results' })).toBeDisabled();
@@ -174,6 +177,7 @@ test.describe('taking the quiz', () => {
     const id = await seedQuiz({ questions: [...builtIn('3A', '3B'), fixedQuestion('f9', 's9')], shuffle: false });
     await startQuiz(page, id);
     await expect(page.getByRole('navigation', { name: 'Student menu' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeFocused();
     await expect(page.locator('.timer')).toBeVisible();
     await expect(page.getByText('Answered 0 of 3')).toBeVisible();
     await expect(page.getByText('Variables and nested loops').first()).toBeVisible();
@@ -255,6 +259,7 @@ test.describe('taking the quiz', () => {
     await expect.poll(() => timerSeconds(page), { timeout: 5000 }).toBeLessThan(t1);
     await lego.getByRole('button', { name: 'Close guide' }).click();
     await expect(lego).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show guide' })).toBeFocused();
 
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(scratch).toBeVisible();
@@ -357,9 +362,71 @@ test.describe('this device remembers the try', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Clear this device' }).click();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     await expect(page.getByLabel('Nickname')).toHaveValue('');
+    await expect(page.getByLabel('Nickname')).toBeFocused();
     expect(await page.evaluate((key) => localStorage.getItem(key), `code-orbit:quiz:${id}`)).toBeNull();
     await page.reload();
     await expect(page.getByLabel('Nickname')).toHaveValue('');
+  });
+
+  test('the browser keeps only this quiz key and the Firebase heartbeat database', async ({ page }) => {
+    const id = await seedQuiz();
+    await startQuiz(page, id);
+    await page.getByRole('radio', { name: '4' }).check();
+    const stored = await page.evaluate(async () => ({
+      keys: Object.keys(localStorage),
+      databases: (await indexedDB.databases()).map((d) => d.name),
+      session: sessionStorage.length,
+      cookies: document.cookie,
+    }));
+    expect(stored.keys).toEqual([`code-orbit:quiz:${id}`]);
+    expect(stored.databases.filter((n) => n !== 'firebase-heartbeat-database')).toEqual([]);
+    expect(stored.session).toBe(0);
+    expect(stored.cookies).toBe('');
+  });
+
+  test('Start again is hidden when the try limit is reached', async ({ page }) => {
+    const id = await seedQuiz({ tryLimit: 1 });
+    await startQuiz(page, id, 'Once Only');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start again' })).toHaveCount(0);
+  });
+
+  test('Start again keeps Continue until the new try is saved, and gives new values', async ({ page }) => {
+    const id = await seedQuiz({ questions: builtIn('3A'), shuffle: false });
+    await startQuiz(page, id, 'Again Al', 1);
+    const code = await page.locator('.code-text').textContent();
+    await page.reload();
+    const release = await holdSaves(page);
+    await page.getByRole('button', { name: 'Start again' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Start again' }).click();
+    await expect(page.getByRole('button', { name: 'Starting...' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();
+    await release();
+    await expect(page.getByText('Question 1 of 1')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.code-text')).not.toHaveText(code!);
+  });
+
+  test('an expired try on this device is finished with the timer, then another nickname can start', async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const id = await seedQuiz({ timeLimitMinutes: 5 });
+    await startQuiz(page, id, 'First Fay');
+    await page.close();
+    const [first] = await readTries(id);
+    await moveTryStart(id, first!.id, 7 * 60_000);
+    const later = await context.newPage();
+    await later.clock.install({ time: Date.now() + 6 * 60_000 });
+    await open(later, id);
+    await expect(later.getByText('Saved', { exact: true })).toBeVisible();
+    await open(later, id);
+    await later.getByLabel('Nickname').fill('Second Sid');
+    await later.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(later.getByText('Question 1 of 3')).toBeVisible();
+    const tries = await readTries(id);
+    expect(tries.find((t) => t.nickname === 'First Fay')).toMatchObject({ status: 'finished', endedBy: 'timer' });
+    expect(tries.find((t) => t.nickname === 'Second Sid')).toMatchObject({ status: 'started' });
+    await context.close();
   });
 
   test('with storage blocked the quiz still works, without resume', async ({ page }) => {
@@ -377,6 +444,12 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByLabel('Nickname')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
+    await page.getByLabel('Nickname').fill('Private Pip');
+    await page.getByRole('button', { name: 'Start quiz' }).click();
+    await page.getByRole('button', { name: 'Finish quiz' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    expect((await readTries(id)).map((t) => t.status).sort()).toEqual(['finished', 'started']);
   });
 });
 
