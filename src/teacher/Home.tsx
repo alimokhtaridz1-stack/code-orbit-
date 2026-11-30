@@ -89,10 +89,10 @@ export function Home({ person }: TeacherPageProps) {
   const cards: [string, string][] = [
     ['Open quizzes', number(stats.openQuizzes)],
     ['Closed quizzes', number(stats.closedQuizzes)],
-    ['Tries in the last 7 days', number(stats.triesLast7Days)],
-    ['Finished tries', number(stats.finished)],
-    ['Unfinished tries', number(stats.unfinished)],
-    ['Average best score', stats.averageBest === null ? '-' : stats.averageBest.toFixed(1)],
+    ['Tries in the last 7 days (open quizzes)', number(stats.triesLast7Days)],
+    ['Finished tries (open quizzes)', number(stats.finished)],
+    ['Unfinished tries (open quizzes)', number(stats.unfinished)],
+    ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`],
   ];
   const hardest = stats.hardest.filter((h) => h.questions.length > 0);
 
@@ -106,13 +106,12 @@ export function Home({ person }: TeacherPageProps) {
           {cards.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
-              {!final && <span class="small soft">Not final</span>}
+              <dd>{value}{!final && <span class="small soft not-final"> Not final</span>}</dd>
             </div>
           ))}
         </dl>
         <p class="small soft">
-          Average best score: the mean of each nickname's best score (questions right) in each quiz. Nicknames are not proven students. Results are for practice, not official grades.
+          Try numbers count only open quizzes. Average best score: each nickname's best percentage correct in each quiz, averaged. Nicknames are not proven students. Results are for practice, not official grades.
         </p>
       </section>
 
@@ -212,6 +211,7 @@ function QuestionPreview({ quizId, index }: { quizId: string; index: number }) {
   const viewBox = sharedViewBox(question.choices.flatMap((c) => (c.drawing ? [c.drawing] : [])));
   return (
     <div class="preview stack">
+      <p class="small soft">Values change for each student.</p>
       <Question question={question} answer={answer} onAnswer={setAnswer} />
       <section class="answer-key" aria-label="Answer">
         <div>

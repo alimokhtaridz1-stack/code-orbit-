@@ -91,7 +91,7 @@ export function AccessRequest({ person, requested, ended, onChanged }: AccessReq
     <Layout area="plain" title={requested ? 'Access requested' : 'Ask for access'} user={{ name: person.name || person.email }} extra={<SignOutButton />}>
       <section class="panel stack">
         {ended && <p role="alert" class="message error">{ACCESS_ENDED}</p>}
-        <p>You are signed in as <span dir="auto">{person.email}</span>.</p>
+        <p>You are signed in as <bdi>{person.email}</bdi>.</p>
         {requested
           ? <p class="message">{REQUEST_SENT}</p>
           : <p>You do not have teacher access yet. Ask the owner for access. They see your Google name and email.</p>}

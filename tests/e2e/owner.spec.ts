@@ -117,6 +117,7 @@ test.describe('owner', () => {
     await expect(dialog).toContainText('Rex Rejected');
     await dialog.getByRole('button', { name: 'Reject request' }).click();
     await expect(status(page)).toHaveText('The request was rejected.');
+    await expect(page.locator('.live-messages')).toBeFocused(); // the Reject button is gone
     await expect(card(page, mail(info, 'rex'))).toHaveCount(0);
     expect(await readDoc(`teacherRequests/${r.uid}`)).toBeUndefined();
 
@@ -264,10 +265,14 @@ test.describe('courses', () => {
     await edit.getByLabel('Section 1 name').fill('Introduction');
     await edit.getByRole('button', { name: 'Move section 2 up' }).click();
     await expect(edit.getByLabel('Section 1 name')).toHaveValue('Loops');
+    // Up is now turned off, so the keyboard moves to Down of the same section, and the new order is announced.
+    await expect(edit.getByRole('button', { name: 'Move section 1 down' })).toBeFocused();
+    await expect(edit.locator('[aria-live="polite"]')).toHaveText('Loops is now section 1 of 2.');
     await edit.getByLabel('Show this course for new quizzes and questions').uncheck();
     await expect(edit.getByRole('button', { name: /remove|delete/i })).toHaveCount(0);
     await edit.getByRole('button', { name: 'Save course' }).click();
     await expect(status(page)).toHaveText('The course was saved.');
+    await expect(page.locator('.live-messages')).toBeFocused();
 
     await page.reload();
     const renamed = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: `${name} 2` }) });

@@ -90,15 +90,28 @@ describe('dashboardStats', () => {
     expect(dashboardStats([quiz({ open: false, tries })], NOW).hardest).toEqual([]);
   });
 
-  it('averageBest skips nicknames with no finished try and is null when none', () => {
+  it('averageBestPercent skips nicknames with no finished try and is null when none', () => {
     const tries = [
       fin('a', { totalScore: 1 }), fin('a', { totalScore: 3 }),
       fin('b', { totalScore: 1 }),
       started('c', NOW - 1000),
     ];
-    expect(dashboardStats([quiz({ tries })], NOW).averageBest).toBe(2);
-    expect(dashboardStats([quiz({ tries: [started('c', NOW - 1000)] })], NOW).averageBest).toBeNull();
-    expect(dashboardStats([], NOW).averageBest).toBeNull();
+    // a: 3/3 = 100%, b: 1/3 = 33.3%; mean 66.7% -> 67
+    expect(dashboardStats([quiz({ tries })], NOW).averageBestPercent).toBe(67);
+    expect(dashboardStats([quiz({ tries: [started('c', NOW - 1000)] })], NOW).averageBestPercent).toBeNull();
+    expect(dashboardStats([], NOW).averageBestPercent).toBeNull();
+  });
+
+  it('averageBestPercent uses each quiz length, so quizzes of different lengths mix fairly', () => {
+    const short = quiz({ id: 's', tries: [fin('a', { totalScore: 2, questionCount: 4 })] }); // 50%
+    const long = quiz({ id: 'l', tries: [fin('a', { totalScore: 27, questionCount: 28 }), fin('b', { totalScore: 14, questionCount: 28 })] }); // 96.4%, 50%
+    // (50 + 96.43 + 50) / 3 = 65.5 -> 65 (raw scores would give 14.3)
+    expect(dashboardStats([short, long], NOW).averageBestPercent).toBe(65);
+  });
+
+  it('averageBestPercent takes the best percentage of a nickname, and ignores a zero question count', () => {
+    const tries = [fin('a', { totalScore: 1, questionCount: 2 }), fin('a', { totalScore: 2, questionCount: 5 }), fin('z', { totalScore: 0, questionCount: 0 })];
+    expect(dashboardStats([quiz({ tries })], NOW).averageBestPercent).toBe(50);
   });
 
   it('complete is false if any quiz is incomplete', () => {

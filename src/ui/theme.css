@@ -22,7 +22,8 @@
   --heading: #1c3fae;
   --sky: #1f56d0; /* links and active text */
   --chip-text: #1d3f9e;
-  /* bright accents */
+  /* bright accents. --pink, --sun, --orange, --cyan and --green are for fills and borders only, never text:
+     they are too light on the page background. Use --pink-text and the meaning colours for text. */
   --blue: #2563eb;
   --blue-top: #2f6df0;
   --blue-low: #1a45ad; /* the pressed edge under blue buttons */
@@ -200,6 +201,11 @@ button {
   color: #fff;
   font-weight: 600;
   text-decoration: none;
+}
+@media (forced-colors: active) {
+  .btn {
+    border-color: ButtonText;
+  }
 }
 .btn:hover {
   background: var(--sky);

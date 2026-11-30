@@ -39,8 +39,9 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await page.reload();
   await expect(stat(page, 'Open quizzes')).toHaveText('2');
   await expect(stat(page, 'Closed quizzes')).toHaveText('1');
-  await expect(stat(page, 'Finished tries')).toHaveText('5');
-  await expect(stat(page, 'Tries in the last 7 days')).toHaveText('5');
+  await expect(stat(page, 'Finished tries (open quizzes)')).toHaveText('5');
+  await expect(stat(page, 'Tries in the last 7 days (open quizzes)')).toHaveText('5');
+  await expect(stat(page, 'Average best score')).toHaveText('75%'); // 3 of 4 for every nickname
   await expect(page.getByText('Results are incomplete.', { exact: false })).toHaveCount(0);
 
   const recent = page.getByRole('region', { name: 'Recent tries' });
@@ -56,11 +57,12 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await hardest.getByRole('button', { name: 'Preview question 2: Fixed h2' }).click();
   await expect(hardest.getByText('Hardest prompt here')).toBeVisible();
   await expect(hardest.getByText('Correct answer')).toBeVisible();
+  await expect(hardest.getByText('Values change for each student.')).toBeVisible();
 
   await seedFinishedTry(quiz, { nickname: 'Late1', total: 4, questionResults: [1, 1, 1, 1] });
-  await expect(stat(page, 'Finished tries')).toHaveText('5');
+  await expect(stat(page, 'Finished tries (open quizzes)')).toHaveText('5');
   await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(stat(page, 'Finished tries')).toHaveText('6');
+  await expect(stat(page, 'Finished tries (open quizzes)')).toHaveText('6');
   await expect(recent.getByRole('row').nth(1)).toContainText('Late1');
 });
 
@@ -69,5 +71,5 @@ test('says the numbers are incomplete when a quiz cannot be read', async ({ page
   await seedQuiz({ teacherId: t.uid, name: 'Damaged quiz', contentJson: () => '{"version":1' });
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText('Results are incomplete. Some quizzes or tries could not be loaded, so these numbers are not final.')).toBeVisible();
-  await expect(page.locator('.stats')).toContainText('Not final');
+  await expect(page.locator('.stats dd').first()).toContainText('Not final');
 });

@@ -213,7 +213,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 2px solid #c3d1f5;
+  border: 2px solid var(--edge);
   border-radius: 12px;
   background: var(--deep);
   color: var(--sky);

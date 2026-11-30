@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AppError } from '../data/errors';
 import { addStarterCourses, saveCourse } from '../data/owner';
 import { listCourses } from '../data/teacher';
@@ -6,9 +6,9 @@ import type { Course } from '../quiz/courses';
 import { LIMITS, validateCourse, type FieldError } from '../quiz/validate';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, type TeacherPageProps } from './access';
+import { LiveMessages, type Note } from './LiveMessages';
 
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; courses: Course[] };
-type Note = { text: string; error: boolean };
 type Editing = { kind: 'new' } | { kind: 'edit'; course: Course } | null;
 
 /** Settings > Courses (owner only). Courses and sections can be added, renamed, reordered and hidden, never deleted. */
@@ -19,6 +19,8 @@ export function Courses(_props: TeacherPageProps) {
   const [formKey, setFormKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const run = useRef(0);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const checkError = useErrorCheck();
 
   const load = async (quiet = false) => {
@@ -56,7 +58,12 @@ export function Courses(_props: TeacherPageProps) {
   const saved = async () => {
     setEditing(null);
     setNote({ text: 'The course was saved.', error: false });
+    statusRef.current?.focus(); // the form and its buttons are gone
     await load(true);
+  };
+  const cancel = () => {
+    setEditing(null);
+    headingRef.current?.focus();
   };
 
   const courses = state.kind === 'ready' ? state.courses : [];
@@ -67,7 +74,7 @@ export function Courses(_props: TeacherPageProps) {
       isNew={e.kind === 'new'}
       takenIds={new Set(courses.map((c) => c.id))}
       onSaved={() => void saved()}
-      onCancel={() => setEditing(null)}
+      onCancel={cancel}
     />
   );
 
@@ -86,10 +93,10 @@ export function Courses(_props: TeacherPageProps) {
         Courses 221 and 212 come with the built-in questions. Courses and sections cannot be deleted: hide a course instead.
         Changes affect only new quiz links.
       </p>
-      <p role={note?.error ? 'alert' : 'status'} class={note ? `message${note.error ? ' error' : ''}` : ''}>{note?.text ?? ''}</p>
+      <LiveMessages note={note} focusRef={statusRef} />
       {editing?.kind === 'new' && form(editing)}
       <section class="panel stack" aria-labelledby="courses-title">
-        <h2 id="courses-title">Courses</h2>
+        <h2 id="courses-title" tabIndex={-1} ref={headingRef}>Courses</h2>
         {state.kind === 'loading' && <p class="soft">Loading courses...</p>}
         {state.kind === 'error' && (
           <>
@@ -139,6 +146,8 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
+  const [moved, setMoved] = useState<{ index: number; dir: 'up' | 'down' } | null>(null);
+  const [announce, setAnnounce] = useState('');
   const checkError = useErrorCheck();
   const savedIds = new Set(isNew ? [] : initial.sections.map((s) => s.id));
 
@@ -159,12 +168,23 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
   };
 
   const setTitle = (i: number, title: string) => setSections((all) => all.map((s, j) => (j === i ? { ...s, title } : s)));
-  const move = (i: number, by: number) => setSections((all) => {
-    const next = [...all];
-    const [item] = next.splice(i, 1);
-    next.splice(i + by, 0, item!);
-    return next;
-  });
+  const move = (i: number, by: -1 | 1) => {
+    const item = sections[i]!;
+    const next = [...sections];
+    next.splice(i, 1);
+    next.splice(i + by, 0, item);
+    setSections(next);
+    setMoved({ index: i + by, dir: by < 0 ? 'up' : 'down' });
+    setAnnounce(`${item.title.trim() || `Section ${item.id}`} is now section ${i + by + 1} of ${next.length}.`);
+  };
+  // Keeps the keyboard on the moved section's button, or its other button when that one is now turned off.
+  useLayoutEffect(() => {
+    if (!moved) return;
+    const same = document.getElementById(`${uid}-${moved.dir}-${moved.index}`) as HTMLButtonElement | null;
+    const other = document.getElementById(`${uid}-${moved.dir === 'up' ? 'down' : 'up'}-${moved.index}`) as HTMLButtonElement | null;
+    (same && !same.disabled ? same : other)?.focus();
+    setMoved(null);
+  }, [moved]);
   const addSection = () => setSections((all) => {
     const used = new Set(all.map((s) => s.id));
     let n = all.length + 1;
@@ -196,9 +216,10 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
   };
 
   const title = isNew ? 'New course' : `Edit ${initial.name}`;
+  const heading = isNew ? 'New course' : <>Edit <bdi>{initial.name}</bdi></>;
   return (
     <form class="panel stack course-form" aria-label={title} onSubmit={(e) => void save(e)} noValidate>
-      <h3 dir="auto">{title}</h3>
+      <h3>{heading}</h3>
       {isNew ? (
         <div class="stack tight">
           <label for={`${uid}-id`}>Course ID</label>
@@ -234,10 +255,10 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
                   <input id={`${uid}-section-${i}`} type="text" autocomplete="off" dir="auto" class="grow" value={s.title}
                     aria-invalid={errorFor(path).length > 0} aria-describedby={described(path)}
                     onInput={(e) => setTitle(i, e.currentTarget.value)} />
-                  <button type="button" class="btn alt icon-btn" aria-label={`Move section ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <button type="button" id={`${uid}-up-${i}`} class="btn alt icon-btn" aria-label={`Move section ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                     <Icon name="up" />
                   </button>
-                  <button type="button" class="btn alt icon-btn" aria-label={`Move section ${i + 1} down`} disabled={i === sections.length - 1} onClick={() => move(i, 1)}>
+                  <button type="button" id={`${uid}-down-${i}`} class="btn alt icon-btn" aria-label={`Move section ${i + 1} down`} disabled={i === sections.length - 1} onClick={() => move(i, 1)}>
                     <Icon name="down" />
                   </button>
                 </div>
@@ -247,6 +268,7 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
             );
           })}
         </ol>
+        <p class="visually-hidden" aria-live="polite">{announce}</p>
         <div class="row">
           <button type="button" id={`${uid}-add`} class="btn alt small-btn" disabled={sections.length >= LIMITS.courseSections.max} onClick={addSection}>
             Add section

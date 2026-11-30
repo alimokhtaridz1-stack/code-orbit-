@@ -193,3 +193,17 @@
 input[aria-invalid='true'] {
   border-color: var(--bad);
 }
+
+/* Status and alert messages: two fixed live regions that stay in the page; an empty one has no height. */
+.live-messages {
+  display: grid;
+  gap: 8px;
+}
+.live-messages .empty {
+  margin: 0;
+}
+.not-final {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+}

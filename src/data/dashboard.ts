@@ -16,7 +16,8 @@ export type DashboardStats = {
   triesLast7Days: number;
   finished: number;
   unfinished: number;
-  averageBest: number | null;
+  /** The mean over nicknames (per quiz) of their best percentage correct, as a whole number 0-100. */
+  averageBestPercent: number | null;
   recent: { quizId: string; quizName: string; nickname: string; total: number; questionCount: number; finishedAt: number }[];
   hardest: { quizId: string; questions: { index: number; title: string; percent: number }[] }[];
   complete: boolean;
@@ -45,7 +46,16 @@ export function dashboardStats(quizzes: DashboardQuiz[], now: number): Dashboard
     const summary = summarizeResults(q.tries, [], 0, new Date(now));
     finished += summary.finishedTries;
     unfinished += summary.unfinishedTries + summary.inProgressTries;
-    for (const g of summary.groups) if (g.best !== null) bests.push(g.best);
+    // Each nickname's best as a share of its try's length, so quizzes of different lengths can be averaged.
+    for (const g of summary.groups) {
+      let best: number | null = null;
+      for (const t of g.records) {
+        if (t.status !== 'finished' || !(t.questionCount > 0)) continue;
+        const share = (t.totalScore ?? 0) / t.questionCount;
+        if (best === null || share > best) best = share;
+      }
+      if (best !== null) bests.push(best);
+    }
 
     if (!q.open) continue;
     const done = q.tries.filter((t) => t.status === 'finished');
@@ -85,7 +95,7 @@ export function dashboardStats(quizzes: DashboardQuiz[], now: number): Dashboard
     triesLast7Days,
     finished,
     unfinished,
-    averageBest: bests.length ? bests.reduce((a, b) => a + b, 0) / bests.length : null,
+    averageBestPercent: bests.length ? Math.round((bests.reduce((a, b) => a + b, 0) / bests.length) * 100) : null,
     recent: recent.slice(0, RECENT_LIMIT).map(({ id: _id, ...r }) => r),
     hardest,
     complete: quizzes.every((q) => q.complete),

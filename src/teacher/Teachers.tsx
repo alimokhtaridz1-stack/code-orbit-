@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppError } from '../data/errors';
 import {
@@ -8,6 +9,7 @@ import type { QuizSummary } from '../data/quizDoc';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
+import { LiveMessages, type Note } from './LiveMessages';
 
 export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their data.';
 export const CLOSE_NOTE = 'Students cannot start this quiz after it is closed. Tries that already started can still finish.';
@@ -18,7 +20,6 @@ type Confirm =
   | { kind: 'reject'; request: TeacherRequest }
   | { kind: 'remove'; teacher: Teacher; quizzes: QuizSummary[] }
   | { kind: 'close'; quiz: QuizSummary };
-type Note = { text: string; error: boolean };
 
 /** Settings > Teachers (owner only): access requests, teachers, and closing their links. No questions or results. */
 export function Teachers({ person }: TeacherPageProps) {
@@ -27,6 +28,7 @@ export function Teachers({ person }: TeacherPageProps) {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [busy, setBusy] = useState(false);
   const run = useRef(0);
+  const statusRef = useRef<HTMLDivElement>(null);
   const checkError = useErrorCheck();
 
   /** `quiet` keeps the lists on screen while loading (after a change). */
@@ -45,7 +47,7 @@ export function Teachers({ person }: TeacherPageProps) {
   }, []);
 
   /** Runs a change; the message shows only after Firebase confirms it. */
-  const change = async (fn: () => Promise<void>, done: string) => {
+  const change = async (fn: () => Promise<void>, done: ComponentChildren) => {
     setConfirm(null);
     setBusy(true);
     setNote(null);
@@ -58,6 +60,8 @@ export function Teachers({ person }: TeacherPageProps) {
       await load(true);
     } finally {
       setBusy(false);
+      // The button that started the change may be gone, so focus moves to the message.
+      statusRef.current?.focus();
     }
   };
 
@@ -69,9 +73,7 @@ export function Teachers({ person }: TeacherPageProps) {
       </button>
     </div>
   );
-  const message = (
-    <p role={note?.error ? 'alert' : 'status'} class={note ? `message${note.error ? ' error' : ''}` : ''}>{note?.text ?? ''}</p>
-  );
+  const message = <LiveMessages note={note} focusRef={statusRef} />;
 
   if (state.kind !== 'ready') {
     return (
@@ -130,7 +132,7 @@ export function Teachers({ person }: TeacherPageProps) {
                 <span class="small soft">Asked {when(r.createdAt)}</span>
                 <div class="row">
                   <button type="button" class="btn small-btn" disabled={busy}
-                    onClick={() => void change(() => approveTeacher(r.uid, person.uid), `${r.name} can now use the teacher pages.`)}>
+                    onClick={() => void change(() => approveTeacher(r.uid, person.uid), <><bdi>{r.name}</bdi> can now use the teacher pages.</>)}>
                     Approve
                   </button>
                   <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'reject', request: r })}>
@@ -169,7 +171,10 @@ export function Teachers({ person }: TeacherPageProps) {
       {others.size > 0 && (
         <section class="panel stack" aria-labelledby="others-title">
           <h2 id="others-title">Quizzes of removed teachers</h2>
-          <p class="soft small">Quizzes of people who are not teachers now. Their links stay open until you close them.</p>
+          <p class="soft small">
+            Quizzes of people who are not approved teachers now. Their links stay open until you close them. Other owners
+            added in the Firebase console also appear here, because the app cannot read other owner records.
+          </p>
           <ul class="card-list">
             {[...others].map(([uid, list]) => (
               <li key={uid} class="stack tight">
@@ -184,18 +189,19 @@ export function Teachers({ person }: TeacherPageProps) {
       {confirm?.kind === 'reject' && (
         <Dialog title="Reject this request?" confirmLabel="Reject request" onCancel={() => setConfirm(null)}
           onConfirm={() => void change(() => rejectRequest(confirm.request.uid), 'The request was rejected.')}>
-          <p><span dir="auto">{confirm.request.name}</span> (<span dir="auto">{confirm.request.email}</span>) will not get access. They can ask again.</p>
+          <p><bdi>{confirm.request.name}</bdi> (<bdi>{confirm.request.email}</bdi>) will not get access. They can ask again.</p>
         </Dialog>
       )}
       {confirm?.kind === 'remove' && (
-        <Dialog title={`Remove ${confirm.teacher.name}?`} confirmLabel="Remove teacher" onCancel={() => setConfirm(null)}
-          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid), `${confirm.teacher.name} was removed. Their data was not deleted.`)}>
+        <Dialog title="Remove this teacher?" confirmLabel="Remove teacher" onCancel={() => setConfirm(null)}
+          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid), <><bdi>{confirm.teacher.name}</bdi> was removed. Their data was not deleted.</>)}>
+          <p><bdi>{confirm.teacher.name}</bdi> (<bdi>{confirm.teacher.email}</bdi>)</p>
           <p class="message">{REMOVE_WARNING}</p>
           <h3 class="small-title">Their quizzes</h3>
           {confirm.quizzes.length === 0 ? <p class="soft">They have no quizzes.</p> : (
             <ul class="plain-list">
               {confirm.quizzes.map((q) => (
-                <li key={q.id}><span dir="auto">{q.name}</span>: {q.status === 'open' ? 'Open' : 'Closed'}</li>
+                <li key={q.id}><bdi>{q.name}</bdi>: {q.status === 'open' ? 'Open' : 'Closed'}</li>
               ))}
             </ul>
           )}
@@ -211,3 +217,4 @@ export function Teachers({ person }: TeacherPageProps) {
     </div>
   );
 }
+
