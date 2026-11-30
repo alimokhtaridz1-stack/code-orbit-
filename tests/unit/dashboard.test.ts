@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { dashboardStats, type DashboardQuiz } from '../../src/data/dashboard';
+import type { AttemptRecord } from '../../src/data/schema';
+
+const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
+const DAY = 24 * 60 * 60 * 1000;
+
+let n = 0;
+function fin(nick: string, over: Partial<AttemptRecord> = {}): AttemptRecord {
+  n += 1;
+  return {
+    id: `t${n}`, nickname: nick, nicknameKey: nick.toLowerCase(), status: 'finished',
+    startedAt: new Date(NOW - 1000 * n), finishedAt: new Date(NOW - 500 * n), questionCount: 3,
+    sectionCounts: {}, totalScore: 2, sectionScores: {}, secondsUsed: 60, endedBy: 'student',
+    ...over,
+  };
+}
+function started(nick: string, startedAt: number): AttemptRecord {
+  n += 1;
+  return { id: `s${n}`, nickname: nick, nicknameKey: nick.toLowerCase(), status: 'started', startedAt: new Date(startedAt), questionCount: 3, sectionCounts: {} };
+}
+const quiz = (over: Partial<DashboardQuiz> = {}): DashboardQuiz => ({
+  id: 'q', name: 'Q', open: true, questionTitles: ['A', 'B', 'C'], tries: [], complete: true, ...over,
+});
+
+describe('dashboardStats', () => {
+  it('counts open and closed', () => {
+    const s = dashboardStats([quiz(), quiz({ id: 'b' }), quiz({ id: 'c', open: false })], NOW);
+    expect(s.openQuizzes).toBe(2);
+    expect(s.closedQuizzes).toBe(1);
+  });
+
+  it('tries in last 7 days uses start time, boundary inclusive', () => {
+    const tries = [
+      started('a', NOW - 7 * DAY),
+      started('b', NOW - 7 * DAY - 1),
+      fin('c', { startedAt: new Date(NOW - 7 * DAY + 1) }),
+    ];
+    expect(dashboardStats([quiz({ tries })], NOW).triesLast7Days).toBe(2);
+  });
+
+  it('counts finished and unfinished tries', () => {
+    const tries = [fin('a'), started('b', NOW - 100 * DAY), started('c', NOW - 1000)];
+    const s = dashboardStats([quiz({ tries })], NOW);
+    expect(s.finished).toBe(1);
+    expect(s.unfinished).toBe(2);
+  });
+
+  it('recent is the latest 10 finished across open quizzes only', () => {
+    const open = Array.from({ length: 12 }, (_, i) => fin(`n${i}`, { finishedAt: new Date(NOW - i * 1000) }));
+    const closed = [fin('zed', { finishedAt: new Date(NOW + 5000) })];
+    const s = dashboardStats([quiz({ id: 'o', name: 'Open', tries: open }), quiz({ id: 'c', name: 'Closed', open: false, tries: closed })], NOW);
+    expect(s.recent).toHaveLength(10);
+    expect(s.recent[0]).toMatchObject({ quizId: 'o', quizName: 'Open', nickname: 'n0', total: 2, questionCount: 3, finishedAt: NOW });
+    expect(s.recent[9]!.nickname).toBe('n9');
+    expect(s.recent.some((r) => r.nickname === 'zed')).toBe(false);
+  });
+
+  it('hardest needs at least 5 finished tries with questionResults', () => {
+    const mk = (k: number) => Array.from({ length: k }, (_, i) => fin(`p${i}`, { questionResults: [1, 0, 1] }));
+    expect(dashboardStats([quiz({ tries: mk(4) })], NOW).hardest).toEqual([]);
+    const withNone = [...mk(4), fin('x')];
+    expect(dashboardStats([quiz({ tries: withNone })], NOW).hardest).toEqual([]);
+    expect(dashboardStats([quiz({ tries: mk(5) })], NOW).hardest).toHaveLength(1);
+  });
+
+  it('hardest picks 3 lowest percent, ties go to the earlier question', () => {
+    const rows: (0 | 1)[][] = [
+      [1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1],
+      [1, 1, 0, 0, 0],
+      [1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1],
+    ];
+    const tries = rows.map((r, i) => fin(`p${i}`, { questionResults: r, questionCount: 5 }));
+    const q = quiz({ id: 'h', questionTitles: ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'], tries });
+    const s = dashboardStats([q], NOW);
+    expect(s.hardest).toEqual([{
+      quizId: 'h',
+      questions: [
+        { index: 2, title: 'Q3', percent: 40 },
+        { index: 3, title: 'Q4', percent: 40 },
+        { index: 1, title: 'Q2', percent: 60 },
+      ],
+    }]);
+  });
+
+  it('hardest skips closed quizzes', () => {
+    const tries = Array.from({ length: 5 }, (_, i) => fin(`p${i}`, { questionResults: [1, 0, 1] }));
+    expect(dashboardStats([quiz({ open: false, tries })], NOW).hardest).toEqual([]);
+  });
+
+  it('averageBest skips nicknames with no finished try and is null when none', () => {
+    const tries = [
+      fin('a', { totalScore: 1 }), fin('a', { totalScore: 3 }),
+      fin('b', { totalScore: 1 }),
+      started('c', NOW - 1000),
+    ];
+    expect(dashboardStats([quiz({ tries })], NOW).averageBest).toBe(2);
+    expect(dashboardStats([quiz({ tries: [started('c', NOW - 1000)] })], NOW).averageBest).toBeNull();
+    expect(dashboardStats([], NOW).averageBest).toBeNull();
+  });
+
+  it('complete is false if any quiz is incomplete', () => {
+    expect(dashboardStats([quiz(), quiz({ complete: false })], NOW).complete).toBe(false);
+    expect(dashboardStats([quiz(), quiz()], NOW).complete).toBe(true);
+    expect(dashboardStats([], NOW).complete).toBe(true);
+  });
+});
