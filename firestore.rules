@@ -1,0 +1,411 @@
+rules_version = '2';
+
+// Code Orbit database rules. Everything is refused unless a rule below allows it.
+// Tested in tests/rules/firestore.rules.test.ts against the emulator (npm run test:rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- People ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Teachers and owners must sign in with Google and have a verified email.
+    function google() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return google() && exists(/databases/$(database)/documents/owners/$(request.auth.uid));
+    }
+
+    // The owner always has teacher access.
+    function isTeacher() {
+      return google()
+        && (exists(/databases/$(database)/documents/owners/$(request.auth.uid))
+          || exists(/databases/$(database)/documents/teachers/$(request.auth.uid)));
+    }
+
+    function exactKeys(d, keys) {
+      return d.keys().hasOnly(keys) && d.keys().hasAll(keys);
+    }
+
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Course, section and question IDs: 1-64 letters, numbers, _ or -, never __...__ (reserved).
+    function validId(id) {
+      return id is string && id.matches('[A-Za-z0-9_-]{1,64}') && !id.matches('__.*__');
+    }
+
+    function validText(s, min, max) {
+      return s is string && s.size() >= min && s.size() <= max;
+    }
+
+    // Only changed in the Firebase console. A signed-in user can check their own record.
+    match /owners/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+
+    // An access request must match the Google account that sends it.
+    match /teacherRequests/{uid} {
+      allow create: if google()
+        && request.auth.uid == uid
+        && exactKeys(request.resource.data, ['name', 'email', 'createdAt'])
+        && validText(request.resource.data.name, 1, 100)
+        && request.resource.data.email is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+      allow get, delete: if (signedIn() && request.auth.uid == uid) || isOwner();
+      allow list: if isOwner();
+    }
+
+    // The owner approves a request: the teacher record copies the request,
+    // and the request is deleted in the same batch.
+    function validApproval(uid) {
+      let d = request.resource.data;
+      let requestPath = /databases/$(database)/documents/teacherRequests/$(uid);
+      let r = get(requestPath).data;
+      return exactKeys(d, ['name', 'email', 'approvedAt', 'approvedBy'])
+        && d.name == r.name
+        && d.email == r.email
+        && d.approvedAt == request.time
+        && d.approvedBy == request.auth.uid
+        && !existsAfter(requestPath);
+    }
+
+    match /teachers/{uid} {
+      allow create: if isOwner() && validApproval(uid);
+      allow get: if (signedIn() && request.auth.uid == uid) || isOwner();
+      allow list, delete: if isOwner();
+    }
+
+    // ---------- Courses and questions ----------
+
+    // One course section: a map with exactly id and title. A missing id or title is an error, so it is refused.
+    function sectionOk(x) {
+      return x.size() == 2
+        && x.id.matches('[A-Za-z0-9_-]{1,64}') && !x.id.matches('__.*__')
+        && x.title.matches('(?s).{1,80}');
+    }
+
+    // Sections: 1-20, in order. Positions 0-19 are written out because rules have no loops.
+    function validCourse(d) {
+      let l = d.sections;
+      let n = l.size();
+      return exactKeys(d, ['name', 'sections', 'active', 'createdAt', 'updatedAt'])
+        && validText(d.name, 1, 80)
+        && l is list && n >= 1 && n <= 20
+        && sectionOk(l[0]) && (n < 2 || sectionOk(l[1])) && (n < 3 || sectionOk(l[2])) && (n < 4 || sectionOk(l[3]))
+        && (n < 5 || sectionOk(l[4])) && (n < 6 || sectionOk(l[5])) && (n < 7 || sectionOk(l[6])) && (n < 8 || sectionOk(l[7]))
+        && (n < 9 || sectionOk(l[8])) && (n < 10 || sectionOk(l[9])) && (n < 11 || sectionOk(l[10])) && (n < 12 || sectionOk(l[11]))
+        && (n < 13 || sectionOk(l[12])) && (n < 14 || sectionOk(l[13])) && (n < 15 || sectionOk(l[14])) && (n < 16 || sectionOk(l[15]))
+        && (n < 17 || sectionOk(l[16])) && (n < 18 || sectionOk(l[17])) && (n < 19 || sectionOk(l[18])) && (n < 20 || sectionOk(l[19]))
+        && d.active is bool
+        && d.updatedAt == request.time;
+    }
+
+    // Approved teachers can read. The owner creates and updates. Nobody deletes.
+    match /courses/{courseId} {
+      allow get, list: if isTeacher();
+      allow create: if isOwner()
+        && validId(courseId)
+        && validCourse(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner()
+        && validCourse(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.sections.size() >= resource.data.sections.size();
+    }
+
+    function validQuestion(d) {
+      return exactKeys(d, ['teacherId', 'courseId', 'sectionId', 'contentVersion', 'contentJson', 'createdAt', 'updatedAt'])
+        && d.teacherId == request.auth.uid
+        && validId(d.courseId)
+        && validId(d.sectionId)
+        && d.contentVersion is int && d.contentVersion == 1
+        && validText(d.contentJson, 1, 50000)
+        && d.updatedAt == request.time
+        && exists(/databases/$(database)/documents/courses/$(d.courseId));
+    }
+
+    // Only the teacher who made a question.
+    match /questions/{questionId} {
+      allow get, list, delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
+      allow create: if isTeacher()
+        && validId(questionId)
+        && validQuestion(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && validQuestion(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // ---------- Quiz links ----------
+
+    function quizPath(quizId) {
+      return /databases/$(database)/documents/quizzes/$(quizId);
+    }
+
+    function summaryPath(quizId) {
+      return /databases/$(database)/documents/quizSummaries/$(quizId);
+    }
+
+    // `<label>-<code>`: the label has 3-40 lowercase letters, numbers and single hyphens,
+    // the code 16 characters from 23456789abcdefghjkmnpqrstuvwxyz. At most 57 characters.
+    function validQuizId(quizId, label) {
+      return quizId.size() <= 57
+        && quizId.matches('[a-z0-9]+(-[a-z0-9]+)*-[23456789abcdefghjkmnpqrstuvwxyz]{16}')
+        && label is string && label.size() >= 3 && label.size() <= 40
+        && label.matches('[a-z0-9]+(-[a-z0-9]+)*')
+        && quizId.size() == label.size() + 17
+        && quizId.matches(label + '-[23456789abcdefghjkmnpqrstuvwxyz]{16}');
+    }
+
+    // The sum of the section question counts. Positions 0-19 are written out because rules have no loops.
+    function countsTotal(ids, c) {
+      let n = ids.size();
+      return c[ids[0]]
+        + (n < 2 ? 0 : c[ids[1]]
+        + (n < 3 ? 0 : c[ids[2]]
+        + (n < 4 ? 0 : c[ids[3]]
+        + (n < 5 ? 0 : c[ids[4]]
+        + (n < 6 ? 0 : c[ids[5]]
+        + (n < 7 ? 0 : c[ids[6]]
+        + (n < 8 ? 0 : c[ids[7]]
+        + (n < 9 ? 0 : c[ids[8]]
+        + (n < 10 ? 0 : c[ids[9]]
+        + (n < 11 ? 0 : c[ids[10]]
+        + (n < 12 ? 0 : c[ids[11]]
+        + (n < 13 ? 0 : c[ids[12]]
+        + (n < 14 ? 0 : c[ids[13]]
+        + (n < 15 ? 0 : c[ids[14]]
+        + (n < 16 ? 0 : c[ids[15]]
+        + (n < 17 ? 0 : c[ids[16]]
+        + (n < 18 ? 0 : c[ids[17]]
+        + (n < 19 ? 0 : c[ids[18]]
+        + (n < 20 ? 0 : c[ids[19]])))))))))))))))))));
+    }
+
+    // The section IDs are unique and match the count map exactly. Each count is a whole number 1-60
+    // (a decimal such as 2.0 passes hasOnly but makes the total a decimal, which fails `is int`),
+    // and the counts add up to the question count.
+    function validSections(d) {
+      let ids = d.sectionIds;
+      let c = d.sectionCounts;
+      let total = countsTotal(ids, c);
+      return ids is list && ids.size() >= 1 && ids.size() <= 20
+        && ids.toSet().size() == ids.size()
+        && c is map && c.size() == ids.size() && c.keys().hasAll(ids)
+        && c.values().hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+        && total is int
+        && d.questionCount == total;
+    }
+
+    // The fields a teacher can change after creating a quiz.
+    function validSettings(d) {
+      return validText(d.name, 1, 80)
+        && d.status in ['open', 'closed']
+        && d.tryLimit is int && d.tryLimit in [0, 1, 2, 3, 5]
+        && d.shuffle is bool
+        && d.showAnswers is bool;
+    }
+
+    function validNewQuiz(quizId, d) {
+      return exactKeys(d, ['teacherId', 'label', 'name', 'status', 'createdAt', 'contentVersion', 'contentJson',
+          'questionCount', 'sectionIds', 'sectionCounts', 'timeLimitMinutes', 'opensAt', 'closesAt',
+          'tryLimit', 'shuffle', 'showAnswers'])
+        && d.teacherId == request.auth.uid
+        && validQuizId(quizId, d.label)
+        && validSettings(d)
+        && d.createdAt == request.time
+        && d.contentVersion is int && d.contentVersion == 1
+        && validText(d.contentJson, 1, 900000)
+        && d.questionCount is int && d.questionCount >= 1 && d.questionCount <= 60
+        && validSections(d)
+        && d.timeLimitMinutes is int && d.timeLimitMinutes >= 5 && d.timeLimitMinutes <= 120
+        && d.timeLimitMinutes % 5 == 0
+        && (d.opensAt == null || d.opensAt is timestamp)
+        && (d.closesAt == null || (d.closesAt is timestamp && d.closesAt > request.time
+          && (d.opensAt == null || d.closesAt > d.opensAt)));
+    }
+
+    function summaryOf(d) {
+      return {
+        'teacherId': d.teacherId,
+        'name': d.name,
+        'status': d.status,
+        'createdAt': d.createdAt,
+        'opensAt': d.opensAt,
+        'closesAt': d.closesAt
+      };
+    }
+
+    // After the request, the quiz and its summary have the same name and status.
+    function matchesAfter(path, d) {
+      let other = getAfter(path).data;
+      return other.name == d.name && other.status == d.status;
+    }
+
+    function isQuizTeacher() {
+      return isTeacher() && resource.data.teacherId == request.auth.uid;
+    }
+
+    // The quiz itself holds the questions and answers. Anyone with the ID can get one open quiz.
+    // Nobody can list quizzes without teacher access, and then only their own.
+    match /quizzes/{quizId} {
+      allow get: if resource.data.status == 'open' || isQuizTeacher();
+      allow list: if isQuizTeacher();
+
+      // Created together with its summary, which must match.
+      allow create: if isTeacher()
+        && validNewQuiz(quizId, request.resource.data)
+        && !exists(summaryPath(quizId))
+        && getAfter(summaryPath(quizId)).data == summaryOf(request.resource.data);
+
+      // The teacher changes only name, status, try limit, shuffle and show answers, with the summary.
+      // The owner can only close any quiz, with the summary, without reading it.
+      allow update: if (isQuizTeacher()
+          && changedOnly(['name', 'status', 'tryLimit', 'shuffle', 'showAnswers'])
+          && validSettings(request.resource.data)
+          && matchesAfter(summaryPath(quizId), request.resource.data))
+        || (isOwner()
+          && changedOnly(['status'])
+          && request.resource.data.status == 'closed'
+          && getAfter(summaryPath(quizId)).data.status == 'closed');
+
+      allow delete: if isQuizTeacher() && !existsAfter(summaryPath(quizId));
+
+      // ---------- Tries ----------
+
+      function quiz() {
+        return get(quizPath(quizId)).data;
+      }
+
+      function isTryTeacher() {
+        return isTeacher() && quiz().teacherId == request.auth.uid;
+      }
+
+      // Nicknames: 2-16 letters, marks, numbers, spaces, _ and -, cleaned (no outside or double spaces),
+      // and none of the hidden characters in src/quiz/nickname.ts. Keys: up to 48 characters,
+      // and an ASCII nickname's key is its lowercase. The app checks the full Unicode cleanup.
+      function validNickname(n, k) {
+        let hidden = '.*[\\x{034F}\\x{115F}-\\x{1160}\\x{17B4}-\\x{17B5}\\x{180B}-\\x{180D}\\x{180F}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}].*';
+        return n is string && k is string
+          && n.matches('[\\p{L}\\p{M}\\p{N} _-]{2,16}')
+          && !n.matches('( .*|.* |.*  .*)')
+          && k.matches('[\\p{L}\\p{M}\\p{N} _-]{2,48}')
+          && !n.matches(hidden)
+          && !k.matches(hidden)
+          && (!n.matches('[\\x{00}-\\x{7F}]*') || k == n.lower());
+      }
+
+      function validStart(d, q) {
+        return exactKeys(d, ['nickname', 'nicknameKey', 'status', 'startedAt', 'questionCount', 'sectionCounts'])
+          && d.status == 'started'
+          && d.startedAt == request.time
+          && q.status == 'open'
+          && (q.opensAt == null || q.opensAt <= request.time)
+          && (q.closesAt == null || request.time < q.closesAt)
+          && d.questionCount is int && d.questionCount == q.questionCount
+          && d.sectionCounts == q.sectionCounts
+          && validNickname(d.nickname, d.nicknameKey);
+      }
+
+      // One section's score. The design's scoreOk and scoreAt are merged to stay well under the
+      // 1,000 expression limit with 20 sections: a score above its section's question count becomes
+      // -10000, so the total (0-60) cannot match. Scores are also limited to whole numbers 0-60 below
+      // (a decimal such as 2.0 passes hasOnly but makes the total a decimal, which fails `is int`).
+      function scoreAt(v, max) {
+        return v <= max ? v : -10000;
+      }
+
+      // The total of the section scores. Positions 0-19 are written out because rules have no loops.
+      function scoresTotal(ids, c, s) {
+        let n = ids.size();
+        return scoreAt(s[ids[0]], c[ids[0]])
+          + (n < 2 ? 0 : scoreAt(s[ids[1]], c[ids[1]])
+          + (n < 3 ? 0 : scoreAt(s[ids[2]], c[ids[2]])
+          + (n < 4 ? 0 : scoreAt(s[ids[3]], c[ids[3]])
+          + (n < 5 ? 0 : scoreAt(s[ids[4]], c[ids[4]])
+          + (n < 6 ? 0 : scoreAt(s[ids[5]], c[ids[5]])
+          + (n < 7 ? 0 : scoreAt(s[ids[6]], c[ids[6]])
+          + (n < 8 ? 0 : scoreAt(s[ids[7]], c[ids[7]])
+          + (n < 9 ? 0 : scoreAt(s[ids[8]], c[ids[8]])
+          + (n < 10 ? 0 : scoreAt(s[ids[9]], c[ids[9]])
+          + (n < 11 ? 0 : scoreAt(s[ids[10]], c[ids[10]])
+          + (n < 12 ? 0 : scoreAt(s[ids[11]], c[ids[11]])
+          + (n < 13 ? 0 : scoreAt(s[ids[12]], c[ids[12]])
+          + (n < 14 ? 0 : scoreAt(s[ids[13]], c[ids[13]])
+          + (n < 15 ? 0 : scoreAt(s[ids[14]], c[ids[14]])
+          + (n < 16 ? 0 : scoreAt(s[ids[15]], c[ids[15]])
+          + (n < 17 ? 0 : scoreAt(s[ids[16]], c[ids[16]])
+          + (n < 18 ? 0 : scoreAt(s[ids[17]], c[ids[17]])
+          + (n < 19 ? 0 : scoreAt(s[ids[18]], c[ids[18]])
+          + (n < 20 ? 0 : scoreAt(s[ids[19]], c[ids[19]]))))))))))))))))))));
+      }
+
+      // started -> finished, once. Start details cannot change. The quiz must still exist but can be closed.
+      function validFinish(d, old, q) {
+        let keys = ['status', 'finishedAt', 'totalScore', 'sectionScores', 'secondsUsed', 'endedBy', 'questionResults'];
+        let s = d.sectionScores;
+        let total = scoresTotal(q.sectionIds, q.sectionCounts, s);
+        return old.status == 'started'
+          && d.diff(old).affectedKeys().hasOnly(keys)
+          && d.keys().hasAll(keys)
+          && d.status == 'finished'
+          && d.finishedAt == request.time
+          && d.endedBy in ['student', 'timer']
+          && d.secondsUsed is int && d.secondsUsed >= 0 && d.secondsUsed <= q.timeLimitMinutes * 60
+          && d.questionResults is list
+          && d.questionResults.size() == q.questionCount
+          && d.questionResults.hasOnly([0, 1])
+          // Same section IDs and number of entries as the quiz, checked before adding the scores.
+          && s is map && s.size() == q.sectionIds.size() && s.keys().hasAll(q.sectionIds)
+          && s.values().hasOnly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+          && d.totalScore is int && d.totalScore >= 0
+          && total is int
+          && d.totalScore == total;
+      }
+
+      // Students create and finish tries but cannot read them.
+      // The quiz's teacher can read, delete and change only the nickname and its key.
+      match /attempts/{tryId} {
+        allow create: if tryId.matches('[0-9a-f]{32}') && validStart(request.resource.data, quiz());
+        allow update: if validFinish(request.resource.data, resource.data, quiz())
+          || (isTryTeacher()
+            && changedOnly(['nickname', 'nicknameKey'])
+            && validNickname(request.resource.data.nickname, request.resource.data.nicknameKey));
+        allow get, list, delete: if isTryTeacher();
+      }
+    }
+
+    // Names and status for the owner's list. Created, changed and deleted with the quiz.
+    match /quizSummaries/{quizId} {
+      allow get, list: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+
+      allow create: if isTeacher()
+        && request.resource.data.teacherId == request.auth.uid
+        && !exists(quizPath(quizId))
+        && summaryOf(getAfter(quizPath(quizId)).data) == request.resource.data;
+
+      allow update: if (isTeacher()
+          && resource.data.teacherId == request.auth.uid
+          && changedOnly(['name', 'status'])
+          && matchesAfter(quizPath(quizId), request.resource.data))
+        || (isOwner()
+          && changedOnly(['status'])
+          && request.resource.data.status == 'closed'
+          && getAfter(quizPath(quizId)).data.status == 'closed');
+
+      allow delete: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && !existsAfter(quizPath(quizId));
+    }
+  }
+}
