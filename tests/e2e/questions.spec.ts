@@ -288,6 +288,7 @@ test('every changing-value type works in a future course; ranges, custom words a
   await f.getByLabel('Side length S max', { exact: true }).fill('abc');
   await save(page);
   await expect(f.getByLabel('Side length S max', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Side length S max', { exact: true })).toHaveAccessibleDescription(/Max must be a number/);
   await f.getByLabel('Side length S min', { exact: true }).fill('40');
   await f.getByLabel('Side length S max', { exact: true }).fill('50');
   await save(page);
@@ -320,6 +321,112 @@ test('every changing-value type works in a future course; ranges, custom words a
   await expect(savedNote(page)).toBeVisible();
   saved = await savedQuestions(t.uid);
   expect(saved.find((s) => s.q.templateId === '9A')!.q.parameters.words).toEqual(['planet', 'rocket']);
+});
+
+test('a saved changing-value question can be edited, duplicated and deleted; ranges and words reload', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const f = form(page);
+  await f.getByLabel('Course').selectOption({ label: '221 - Blox Advanced fast' });
+  await f.getByLabel('Section').selectOption({ label: 'Text handling' });
+  await f.getByRole('radio', { name: 'Changing values' }).check();
+  await f.getByLabel('Question type').selectOption({ value: '9A' });
+  await f.getByLabel('Title', { exact: true }).fill('My letters');
+  await f.getByLabel('Letter number I min', { exact: true }).fill('3');
+  await f.getByLabel('Letter number I max', { exact: true }).fill('4');
+  await f.getByRole('checkbox', { name: 'Use my own word list' }).check();
+  await f.getByLabel('Words', { exact: true }).fill('planet rocket garden');
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  const [first] = await savedQuestions(t.uid);
+  expect(first!.q.parameters).toEqual({ ranges: { I: { min: 3, max: 4 } }, words: ['planet', 'rocket', 'garden'] });
+
+  // Edit: everything reloads into the form, and saving keeps the same ID.
+  await page.getByRole('link', { name: 'My questions' }).click();
+  await expect(card(page, 'My letters')).toContainText('Changing values: 9A Find a letter');
+  await card(page, 'My letters').getByRole('button', { name: 'Edit' }).click();
+  await expect(f.getByRole('heading', { name: 'Edit question' })).toBeVisible();
+  await expect(f.getByRole('radio', { name: 'Changing values' })).toBeChecked();
+  await expect(f.getByLabel('Question type')).toHaveValue('9A');
+  await expect(f.getByLabel('Section')).toHaveValue('s9');
+  await expect(f.getByLabel('Letter number I min', { exact: true })).toHaveValue('3');
+  await expect(f.getByLabel('Letter number I max', { exact: true })).toHaveValue('4');
+  await expect(f.getByRole('checkbox', { name: 'Use my own word list' })).toBeChecked();
+  await expect(f.getByLabel('Words', { exact: true })).toHaveValue('planet rocket garden');
+  await f.getByLabel('Letter number I max', { exact: true }).fill('5');
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  let saved = await savedQuestions(t.uid);
+  expect(saved.map((x) => x.id)).toEqual([first!.id]);
+  expect(saved[0]!.q.parameters.ranges.I).toEqual({ min: 3, max: 5 });
+
+  // Changes that are not saved need a confirmation before the form closes.
+  await f.getByLabel('Title', { exact: true }).fill('My letters, not saved');
+  await f.getByRole('button', { name: 'Close' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Discard your changes?');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(f.getByLabel('Title', { exact: true })).toHaveValue('My letters, not saved');
+  await card(page, 'My letters').getByRole('button', { name: 'Duplicate' }).click();
+  await dialog.getByRole('button', { name: 'Discard changes' }).click();
+
+  // Duplicate: a new ID that can be changed.
+  await expect(f.getByLabel('Title', { exact: true })).toHaveValue('Copy of My letters');
+  await expect(f.getByLabel('Words', { exact: true })).toHaveValue('planet rocket garden');
+  await f.getByLabel('Words', { exact: true }).fill('planet rocket');
+  await save(page);
+  await expect(savedNote(page)).toBeVisible();
+  saved = await savedQuestions(t.uid);
+  expect(saved).toHaveLength(2);
+  const copy = saved.find((x) => x.id !== first!.id)!;
+  expect(copy.q.parameters).toEqual({ ranges: { I: { min: 3, max: 5 } }, words: ['planet', 'rocket'] });
+  expect(saved.find((x) => x.id === first!.id)!.q.title).toBe('My letters');
+  await f.getByRole('button', { name: 'Close' }).click();
+  await expect(f).toHaveCount(0);
+
+  // Delete the copy, with a confirmation.
+  await card(page, 'Copy of My letters').getByRole('button', { name: 'Delete' }).click();
+  await dialog.getByRole('button', { name: 'Delete question' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'The question was deleted.' })).toBeVisible();
+  await expect(card(page, 'Copy of My letters')).toHaveCount(0);
+  expect((await savedQuestions(t.uid)).map((x) => x.id)).toEqual([first!.id]);
+});
+
+test('range numbers are parsed strictly with one message, and removing a row keeps the keyboard in the list', async ({ page }, info) => {
+  await signInTeacher(page, info);
+  const f = form(page);
+  await f.getByRole('radio', { name: 'Changing values' }).check();
+  await f.getByLabel('Question type').selectOption({ value: '2B' });
+  const min = f.getByLabel('Side length S min', { exact: true });
+  const max = f.getByLabel('Side length S max', { exact: true });
+  for (const bad of ['1,000', '0x10', '1e2', '', '4.']) {
+    await min.fill(bad);
+    await save(page);
+    await expect(min).toBeFocused();
+    await expect(min).toHaveAccessibleDescription(/Min must be a number/);
+    await expect(f.getByText('Min must be a number, such as 20 or 2.5.')).toHaveCount(1);
+  }
+  await max.fill('abc');
+  await save(page);
+  await expect(f.getByText('Min and max must be numbers, such as 20 or 2.5.')).toHaveCount(1);
+  await expect(max).toHaveAccessibleDescription(/Min and max must be numbers/);
+  await min.fill('40');
+  await max.fill('60,0');
+  await f.getByRole('button', { name: 'Preview' }).click();
+  await expect(f.locator('.preview')).toBeVisible();
+
+  await f.getByRole('radio', { name: 'Fixed question' }).check();
+  await fillChoices(f, ['One', 'Two', 'Three', 'Four'], 'Choice');
+  await f.getByRole('button', { name: 'Remove choice 2' }).click();
+  await expect(f.getByLabel('Choice 2', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Choice 2', { exact: true })).toHaveValue('Three');
+  // Removing the last row: the keyboard goes to the row before.
+  await f.getByRole('button', { name: 'Remove choice 3' }).click();
+  await expect(f.getByLabel('Choice 2', { exact: true })).toBeFocused();
+  await f.getByRole('radio', { name: 'Type an answer' }).check();
+  await f.getByRole('button', { name: 'Add accepted answer' }).click();
+  await f.getByRole('button', { name: 'Remove accepted answer 2' }).click();
+  await expect(f.getByLabel('Accepted answer 1', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Course').locator('option').first()).toHaveAttribute('dir', 'auto');
 });
 
 test('a built-in question can be previewed and duplicated without changes; the original stays', async ({ page }, info) => {

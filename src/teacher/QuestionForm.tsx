@@ -1,5 +1,5 @@
 import { createContext } from 'preact';
-import { useContext, useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { newQuestionId, saveQuestion } from '../data/teacher';
 import type { QuestionDef } from '../quiz/content';
 import type { Course } from '../quiz/courses';
@@ -130,11 +130,14 @@ export function questionSession(q: QuestionDef, courseId: string | undefined, co
   return session(form, courses, mode);
 }
 
-const number = (s: string): number | undefined => {
-  const t = s.trim().replace(',', '.');
-  if (t === '') return undefined;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : undefined;
+/**
+ * A number as a teacher types it: an optional minus, digits, and an optional decimal part after "." or ",".
+ * A comma before exactly three digits (1,000) could be a thousands mark, so it is refused.
+ */
+export const parseNumber = (s: string): number | undefined => {
+  const t = s.trim();
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(t) || /,\d{3}$/.test(t)) return undefined;
+  return Number(t.replace(',', '.'));
 };
 export const splitWords = (s: string): string[] => s.split(/[\s,;]+/).filter(Boolean);
 
@@ -157,15 +160,16 @@ export function checkForm(f: FormState, courses: Course[]): { def: QuestionDef |
     let numbersOk = true;
     for (const name of Object.keys(t.ranges)) {
       const r = f.ranges[name] ?? { min: '', max: '' };
-      const min = number(r.min);
-      const max = number(r.max);
-      for (const [end, v] of [['min', min], ['max', max]] as const) {
-        if (v === undefined) {
-          errors.push({ path: `parameters.ranges.${name}.${end}`, message: 'Enter a number.' });
-          numbersOk = false;
-        }
-      }
-      if (min !== undefined && max !== undefined) ranges[name] = { min, max };
+      const min = parseNumber(r.min);
+      const max = parseNumber(r.max);
+      // One message for the range, shown once and linked to each field that is not a number.
+      const message = min === undefined && max === undefined ? 'Min and max must be numbers, such as 20 or 2.5.'
+        : min === undefined ? 'Min must be a number, such as 20 or 2.5.'
+        : max === undefined ? 'Max must be a number, such as 20 or 2.5.' : '';
+      if (message) {
+        errors.push({ path: `parameters.ranges.${name}.number`, message });
+        numbersOk = false;
+      } else ranges[name] = { min: min!, max: max! };
     }
     const parameters: Parameters = { ranges };
     if (t.usesWords && f.useWords) parameters.words = splitWords(f.words);
@@ -285,9 +289,10 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<QuestionDef | null>(null);
   const [previewKey, setPreviewKey] = useState(0);
-  const [focusError, setFocusError] = useState(0);
-  const [focusNote, setFocusNote] = useState(0);
+  /** Where focus goes once the new errors or message are on screen. */
+  const pendingFocus = useRef<'error' | 'note' | null>(null);
   const [moved, setMoved] = useState<{ index: number; dir: 'up' | 'down' } | null>(null);
+  const [focusAfter, setFocusAfter] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const checkError = useErrorCheck();
@@ -295,15 +300,21 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
   const readOnly = locked || busy;
   const template = TEMPLATES.find((t) => t.id === f.templateId);
 
-  // Focus moves once the form is no longer busy, because busy turns off checkboxes and lists, which cannot take focus.
-  const focused = useRef({ error: 0, note: 0 });
-  useEffect(() => {
-    if (busy) return;
-    if (focusError !== focused.current.error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    else if (focusNote !== focused.current.note) noteRef.current?.focus();
-    focused.current = { error: focusError, note: focusNote };
-  }, [focusError, focusNote, busy]);
-  useEffect(() => {
+  // Errors and messages are kept by App, so they can reach the page in a later render than this form's own state.
+  // Focus moves after they are shown and the form is no longer busy (busy turns off checkboxes, which cannot take focus).
+  // A layout effect, so focus has moved before the page paints and the teacher (or a test) types elsewhere.
+  useLayoutEffect(() => {
+    if (busy || !pendingFocus.current) return;
+    if (pendingFocus.current === 'error') formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    else noteRef.current?.focus();
+    pendingFocus.current = null;
+  }, [s.errors, s.note, busy]);
+  useLayoutEffect(() => {
+    if (!focusAfter) return;
+    document.getElementById(focusAfter)?.focus();
+    setFocusAfter('');
+  }, [focusAfter]);
+  useLayoutEffect(() => {
     if (!moved) return;
     const same = document.getElementById(`${u}-${moved.dir}-${moved.index}`) as HTMLButtonElement | null;
     const other = document.getElementById(`${u}-${moved.dir === 'up' ? 'down' : 'up'}-${moved.index}`) as HTMLButtonElement | null;
@@ -313,7 +324,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
 
   /** Every change clears the saved message and the preview, which no longer match. */
   const set = (change: Partial<FormState> | ((f: FormState) => Partial<FormState>)) => {
-    if (readOnly) return;
+    if (locked) return;
     setPreview(null);
     update((old) => {
       const next = { ...old.form, ...(typeof change === 'function' ? change(old.form) : change) };
@@ -347,11 +358,9 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
       const message = await checkPictureFile(f.pictureFile.trim());
       if (message) errors.push({ path: 'fixed.picture.file', message });
     }
+    pendingFocus.current = errors.length > 0 ? 'error' : null;
     update((old) => ({ ...old, errors, note: null }));
-    if (errors.length > 0) {
-      setFocusError((n) => n + 1);
-      return null;
-    }
+    if (errors.length > 0) return null;
     return def;
   };
 
@@ -373,13 +382,14 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
       if (!def || !teacherId) return;
       try {
         await saveQuestion({ id: f.id, teacherId, courseId: f.courseId, question: def });
+        pendingFocus.current = 'note';
         update((old) => ({ ...old, mode: 'edit', dirty: false, note: { text: SAVED, error: false } }));
         onSaved?.();
       } catch (err) {
         const message = checkError(err).message;
+        pendingFocus.current = 'note';
         update((old) => ({ ...old, note: { text: message, error: true } }));
       }
-      setFocusNote((n) => n + 1);
     });
   };
   const showPreview = () => void run(async () => {
@@ -393,12 +403,12 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
     if (!PICTURE_FILE.test(file)) message = validateQuestion({ id: 'x', sectionId: 'x', title: 'x', kind: 'fixed', fixed: { picture: { file, alt: 'x' } } })
       .find((e) => e.path === 'fixed.picture.file')?.message ?? 'The file name is not valid.';
     else message = await checkPictureFile(file);
+    pendingFocus.current = message ? 'error' : null;
     update((old) => ({
       ...old,
       errors: [...old.errors.filter((x) => x.path !== 'fixed.picture.file'), ...(message ? [{ path: 'fixed.picture.file', message }] : [])],
       shownPicture: message ? '' : file,
     }));
-    if (message) setFocusError((n) => n + 1);
   });
 
   const course = s.courses.find((c) => c.id === f.courseId);
@@ -423,7 +433,13 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
     while (used.has(`${prefix}${n}`)) n++;
     return { [key]: [...old[key], { id: `${prefix}${n}`, text: '', correct: false }] };
   });
-  const removeRow = (key: 'options' | 'accepted', i: number) => set((old) => ({ [key]: old[key].filter((_, j) => j !== i) }));
+  const removeRow = (key: 'options' | 'accepted', i: number) => {
+    const rows = key === 'options' ? f.options : f.accepted;
+    const field = key === 'options' ? 'option' : 'accepted';
+    // The keyboard goes to the row that takes its place, or the one before, or the Add button.
+    setFocusAfter(i < rows.length - 1 ? `${u}-${field}-${i}` : i > 0 ? `${u}-${field}-${i - 1}` : `${u}-add-${key}`);
+    set((old) => ({ [key]: old[key].filter((_, j) => j !== i) }));
+  };
   const move = (i: number, by: -1 | 1) => {
     set((old) => {
       const next = [...old.options];
@@ -467,7 +483,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
               set((old) => ({ courseId: id, sectionId: s.courses.find((c) => c.id === id)?.sections.some((x) => x.id === old.sectionId) ? old.sectionId : firstSection(s.courses, id) }));
             }}>
             {!course && <option value="">Choose a course</option>}
-            {courseChoices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {courseChoices.map((c) => <option key={c.id} value={c.id} dir="auto">{c.name}</option>)}
           </select>
           {errorText('courseId')}
         </div>
@@ -476,7 +492,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
           <select id={`${u}-sectionId`} value={f.sectionId} disabled={readOnly} {...a11y(['sectionId'])}
             onChange={(e) => set({ sectionId: e.currentTarget.value })}>
             {!course?.sections.some((x) => x.id === f.sectionId) && <option value="">Choose a section</option>}
-            {(course?.sections ?? []).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            {(course?.sections ?? []).map((x) => <option key={x.id} value={x.id} dir="auto">{x.title}</option>)}
           </select>
           {errorText('sectionId')}
         </div>
@@ -546,7 +562,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
               {errorText('fixed.accepted')}
               {!locked && (
                 <div class="row">
-                  <button type="button" class="btn alt small-btn" disabled={busy || f.accepted.length >= LIMITS.acceptedAnswers.max} onClick={() => addRow('accepted', 'a')}>
+                  <button type="button" id={`${u}-add-accepted`} class="btn alt small-btn" disabled={busy || f.accepted.length >= LIMITS.acceptedAnswers.max} onClick={() => addRow('accepted', 'a')}>
                     Add accepted answer
                   </button>
                 </div>
@@ -603,7 +619,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
               {errorText('fixed.correctIds')}
               {!locked && (
                 <div class="row">
-                  <button type="button" class="btn alt small-btn" disabled={busy || f.options.length >= limits.max} onClick={() => addRow('options', 'o')}>
+                  <button type="button" id={`${u}-add-options`} class="btn alt small-btn" disabled={busy || f.options.length >= limits.max} onClick={() => addRow('options', 'o')}>
                     Add {what}
                   </button>
                 </div>
@@ -694,14 +710,13 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
                           <div key={end} class="stack tight grow">
                             <label for={`${u}-range-${name}-${end}`}><span class="visually-hidden">{rule.label} </span>{end}</label>
                             <input id={`${u}-range-${name}-${end}`} type="text" inputMode="decimal" dir="ltr" autocomplete="off" value={r[end]} readOnly={readOnly}
-                              {...a11y([`${path}.${end}`, ...(end === 'min' ? [path] : []), ...(end === 'min' && k === 0 ? ['parameters'] : [])], hint)}
+                              {...a11y([...(parseNumber(r[end]) === undefined ? [`${path}.number`] : []), ...(end === 'min' ? [path] : []), ...(end === 'min' && k === 0 ? ['parameters'] : [])], hint)}
                               onInput={(e) => setEnd(end, e.currentTarget.value)} />
                           </div>
                         ))}
                       </div>
                       <p id={hint} class="small soft">From {rule.min} to {rule.max}, in steps of {rule.step}.</p>
-                      {errorText(`${path}.min`)}
-                      {errorText(`${path}.max`)}
+                      {errorText(`${path}.number`)}
                       {errorText(path)}
                     </fieldset>
                   );

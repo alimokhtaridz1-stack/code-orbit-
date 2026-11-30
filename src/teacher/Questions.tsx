@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AppError } from '../data/errors';
 import { deleteQuestion, listCourses, listQuestions, type SavedQuestion } from '../data/teacher';
 import { builtInQuestions, type QuestionDef } from '../quiz/content';
@@ -32,10 +32,13 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   const [note, setNote] = useState<Note | null>(null);
   const [open, setOpen] = useState<string | null>(null); // the question whose preview is shown
   const [confirm, setConfirm] = useState<SavedQuestion | null>(null);
+  const [discard, setDiscard] = useState<(() => void) | null>(null); // waits for "Discard changes"
+
   const run = useRef(0);
   const statusRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formSlot = useRef<HTMLDivElement>(null);
+  const formFocus = useRef(false);
   const checkError = useErrorCheck();
   const { editors, update } = useEditors();
   const slot: EditorSlot = page;
@@ -65,15 +68,37 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
     if (page === 'add' && !editors.add && state.kind === 'ready' && hasCourse) update('add', () => newSession(courses));
   }, [page, editors.add, state.kind, hasCourse]);
 
-  const openForm = (make: () => ReturnType<typeof newSession>) => {
+  /** Runs `action`, which replaces or closes the open form, after asking first if the form has unsaved changes. */
+  const leaveForm = (action: () => void) => {
+    if (editor?.dirty) setDiscard(() => action);
+    else action();
+  };
+  // Focus moves to a newly opened form in a layout effect, before the page paints.
+  const focusForm = () => { formFocus.current = true; };
+  useLayoutEffect(() => {
+    if (!formFocus.current || !editor) return;
+    formFocus.current = false;
+    formSlot.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
+  }, [editor?.form.id]);
+  const openForm = (make: () => ReturnType<typeof newSession>) => leaveForm(() => {
     setNote(null);
     update('questions', make);
-    requestAnimationFrame(() => formSlot.current?.querySelector<HTMLElement>('input, select, textarea')?.focus());
-  };
-  const closeForm = () => {
+    focusForm();
+  });
+  const closeForm = () => leaveForm(() => {
     update('questions', () => null);
     headingRef.current?.focus();
-  };
+  });
+  const newForm = () => leaveForm(() => {
+    update('add', () => newSession(courses));
+    focusForm();
+  });
+  const discardDialog = discard && (
+    <Dialog title="Discard your changes?" confirmLabel="Discard changes" onCancel={() => setDiscard(null)}
+      onConfirm={() => { setDiscard(null); discard(); }}>
+      <p>The question has changes that are not saved. They will be lost.</p>
+    </Dialog>
+  );
   const remove = async (q: SavedQuestion) => {
     setConfirm(null);
     setNote(null);
@@ -97,7 +122,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
         update={(fn) => update(slot, (s) => (s ? fn(s) : s))}
         teacherId={person.uid}
         onSaved={() => void load(true)}
-        {...(page === 'add' ? { onNew: () => update('add', () => newSession(courses)) } : { onClose: closeForm })}
+        {...(page === 'add' ? { onNew: newForm } : { onClose: closeForm })}
       />
     </div>
   );
@@ -120,6 +145,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
         {!editor && state.kind === 'ready' && !hasCourse && (
           <section class="panel"><p class="soft">There are no courses for new questions yet. Ask the owner to add a course.</p></section>
         )}
+        {discardDialog}
       </div>
     );
   }
@@ -196,6 +222,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
           <p>This cannot be undone. Quiz links that already use it keep their own copy.</p>
         </Dialog>
       )}
+      {discardDialog}
     </div>
   );
 }
