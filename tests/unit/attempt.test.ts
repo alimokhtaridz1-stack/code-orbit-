@@ -210,3 +210,33 @@ describe('a changing-value question with exactly two value sets', () => {
     expect(new Set(keys).size).toBe(2);
   });
 });
+
+describe('createAttempt with shuffle off', () => {
+  const noShuffle = { shuffle: false };
+  it('keeps content question order and choice order over 50 retries', () => {
+    const c = small([fixed('a', 's1', {}), fixed('b', 's1', {}), fixed('c', 's1', { answerType: 'multiple', options: [{ id: 'x', text: 'X' }, { id: 'y', text: 'Y' }, { id: 'z', text: 'Z' }], correctIds: ['x', 'z'] })]);
+    let prev: Attempt | undefined;
+    for (let i = 0; i < 50; i++) {
+      const a = createAttempt(c, seeded(i), prev, noShuffle);
+      expect(a.questions.map((q) => q.questionId)).toEqual(['a', 'b', 'c']);
+      expect(a.questions[2]!.choices.map((x) => x.text)).toEqual(['X', 'Y', 'Z']);
+      prev = a;
+    }
+  });
+  it('still changes values of changing-value questions', () => {
+    const c = contentFor('221');
+    const changing = c.sections.flatMap((s) => s.questions).filter((q) => q.kind !== 'fixed' && hasTwoValueSets(getTemplate(q.templateId, q.templateVersion)!, q.parameters));
+    expect(changing.length).toBeGreaterThan(0);
+    const a1 = createAttempt(c, seeded(1), undefined, noShuffle);
+    const a2 = createAttempt(c, seeded(2), a1, noShuffle);
+    const differs = changing.some((q) => a1.questions.find((x) => x.questionId === q.id)!.valueKey !== a2.questions.find((x) => x.questionId === q.id)!.valueKey);
+    expect(differs).toBe(true);
+    expect(a2.questions.map((q) => q.questionId)).toEqual(allIds(c));
+  });
+  it('ordering questions still start in an incorrect order', () => {
+    const c = small([fixed('o', 's1', { answerType: 'order', options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }, { id: 'c', text: 'C' }], correctIds: [] })]);
+    const q = createAttempt(c, seeded(1), undefined, noShuffle).questions[0]!;
+    if (q.key.type !== 'order') throw new Error('expected order');
+    expect(q.choices.map((x) => x.id)).not.toEqual(q.key.itemIds);
+  });
+});

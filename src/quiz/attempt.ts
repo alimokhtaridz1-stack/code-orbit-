@@ -42,10 +42,10 @@ function* permutations(n: number): Generator<number[]> {
 }
 
 /** Shuffles the choices, then gives each one a new id that only says where it is shown. */
-function arrangeChoices(body: QuestionBody, rng: Rng): QuestionBody {
+function arrangeChoices(body: QuestionBody, rng: Rng, doShuffle: boolean): QuestionBody {
   const key = body.key;
   if (key.type === 'text') return body;
-  let choices = shuffle(body.choices, rng);
+  let choices = doShuffle ? shuffle(body.choices, rng) : body.choices;
   if (key.type === 'order' && isCorrectOrder(key, choices.map((c) => c.id))) {
     let found: Choice[] | undefined;
     for (const p of permutations(body.choices.length)) {
@@ -77,7 +77,7 @@ function arrangeChoices(body: QuestionBody, rng: Rng): QuestionBody {
   return { ...body, choices: choices.map((c) => ({ ...c, id: newId.get(c.id)! })), key: nextKey };
 }
 
-function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefined): QuestionInstance {
+function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefined, doShuffle: boolean): QuestionInstance {
   let body: QuestionBody;
   let key: string | undefined;
   if (def.kind === 'fixed') {
@@ -89,20 +89,23 @@ function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefine
     key = valueKey(values);
     body = template.build(values, rng);
   }
-  const arranged = arrangeChoices(structuredClone(body), rng);
+  const arranged = arrangeChoices(structuredClone(body), rng, doShuffle);
   return { ...arranged, questionId: def.id, sectionId: def.sectionId, ...(key !== undefined ? { valueKey: key } : {}) };
 }
 
 /**
  * Makes a new try from the fixed quiz copy. Sections stay in course order. Questions are shuffled
  * inside their section, and a section with 2 or more questions never repeats the previous order.
+ * With shuffle off, questions and choices keep the saved order (ordering questions still start incorrect).
  * Changing-value questions get new values. Uses only the given rng. Changes neither input.
  */
-export function createAttempt(c: QuizContent, rng: Rng, previous?: Attempt): Attempt {
+export function createAttempt(c: QuizContent, rng: Rng, previous?: Attempt, options?: { shuffle?: boolean }): Attempt {
+  const doShuffle = options?.shuffle ?? true;
   const questions: QuestionInstance[] = [];
   for (const section of c.sections) {
     const instances = section.questions.map((def) =>
-      makeInstance(def, rng, previous?.questions.find((q) => q.questionId === def.id)?.valueKey));
+      makeInstance(def, rng, previous?.questions.find((q) => q.questionId === def.id)?.valueKey, doShuffle));
+    if (!doShuffle) { questions.push(...instances); continue; }
     let ordered = shuffle(instances, rng);
     if (ordered.length >= 2 && previous) {
       const before = previous.questions.filter((q) => q.sectionId === section.id).map((q) => q.questionId);
