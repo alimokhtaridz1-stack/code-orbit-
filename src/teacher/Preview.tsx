@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { BUILT_IN_LABEL, type Author } from '../data/bank';
 import type { Answer, Attempt } from '../data/schema';
 import { createAttempt } from '../quiz/attempt';
 import type { QuestionDef, QuizContent } from '../quiz/content';
@@ -28,8 +29,15 @@ const tryMake = (question: QuestionDef, previous?: Attempt): Made => {
   }
 };
 
+/** The small "Added by" label of a question. The name is teacher-written text, isolated in <bdi>. */
+export function AddedBy({ author }: { author: Author }) {
+  if (author.kind === 'builtIn') return <span class="small soft">{BUILT_IN_LABEL}</span>;
+  if (author.kind === 'you') return <span class="small soft">Added by you</span>;
+  return <span class="small soft">Added by <bdi>{author.name}</bdi></span>;
+}
+
 /** A valid question as students see it, with its answer and explanation. Changing-value questions can show new values. */
-export function Preview({ question }: { question: QuestionDef }) {
+export function Preview({ question, author }: { question: QuestionDef; author: Author }) {
   const [made, setMade] = useState<Made>(() => tryMake(question));
   const [answer, setAnswer] = useState<Answer>();
   if (made.kind === 'error') return <p role="alert" class="message error">{made.message}</p>;
@@ -42,6 +50,7 @@ export function Preview({ question }: { question: QuestionDef }) {
   };
   return (
     <div class="preview stack">
+      <AddedBy author={author} />
       {changing && (
         <div class="row between">
           <p class="small soft">Values change for each student.</p>

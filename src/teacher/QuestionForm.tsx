@@ -93,7 +93,8 @@ export const newSession = (courses: Course[]): EditorSession => session(blankFor
  * A form for a saved question (`edit`) or for a copy of any question (`duplicate`, with a new ID).
  * A copy of a built-in question goes to course 221 or 212 when they are shown, otherwise to the first shown course.
  */
-export function questionSession(q: QuestionDef, courseId: string | undefined, courses: Course[], mode: 'edit' | 'duplicate'): EditorSession {
+/** `confirmed`: the picture permission was ticked by this teacher (false for a copy of another teacher's question). */
+export function questionSession(q: QuestionDef, courseId: string | undefined, courses: Course[], mode: 'edit' | 'duplicate', confirmed = true): EditorSession {
   const form = blankForm(courses);
   if (mode === 'edit') form.id = q.id;
   let course = courseId ?? '';
@@ -124,7 +125,7 @@ export function questionSession(q: QuestionDef, courseId: string | undefined, co
       form.usePicture = true;
       form.pictureFile = f.picture.file;
       form.pictureAlt = f.picture.alt;
-      form.picturePermission = true; // confirmed when it was first saved
+      form.picturePermission = confirmed; // confirmed when this teacher first saved it
     }
   }
   return session(form, courses, mode);
@@ -278,13 +279,15 @@ type FormProps = {
   /** Access ended: the text stays readable and selectable, but nothing can change. */
   locked?: boolean;
   teacherId?: string;
+  /** The teacher's Google name, saved with the question for other teachers to see. */
+  teacherName?: string;
   onSaved?: () => void;
   onNew?: () => void;
   onClose?: () => void;
 };
 
 /** Adds, edits or duplicates one question. Errors show beside their fields, and focus moves to the first one. */
-export function QuestionForm({ session: s, update, locked = false, teacherId, onSaved, onNew, onClose }: FormProps) {
+export function QuestionForm({ session: s, update, locked = false, teacherId, teacherName = '', onSaved, onNew, onClose }: FormProps) {
   const u = useId();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<QuestionDef | null>(null);
@@ -381,7 +384,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
       const def = await fullCheck();
       if (!def || !teacherId) return;
       try {
-        await saveQuestion({ id: f.id, teacherId, courseId: f.courseId, question: def });
+        await saveQuestion({ id: f.id, teacherId, teacherName, courseId: f.courseId, question: def });
         pendingFocus.current = 'note';
         update((old) => ({ ...old, mode: 'edit', dirty: false, note: { text: SAVED, error: false } }));
         onSaved?.();
@@ -761,7 +764,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, on
       {preview && !locked && (
         <section class="stack tight" aria-label="Preview">
           <h4 class="small-title">Preview</h4>
-          <Preview key={previewKey} question={preview} />
+          <Preview key={previewKey} question={preview} author={{ kind: 'you' }} />
         </section>
       )}
     </form>

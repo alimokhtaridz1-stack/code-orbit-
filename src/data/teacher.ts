@@ -10,6 +10,7 @@ import { cleanNickname } from '../quiz/nickname';
 import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
 import { TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
 import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, validateQuestion } from '../quiz/validate';
+import { authorName } from './bank';
 import type { DashboardQuiz } from './dashboard';
 import { AppError, guard, toAppError } from './errors';
 import { firestore, randomHexId } from './firebase';
@@ -17,7 +18,8 @@ import { parseAttempt, parseQuiz, parseSummary, type Quiz, type QuizSummary } fr
 import type { AttemptRecord, QuestionDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
 
 export type { Quiz, QuizSummary } from './quizDoc';
-export type SavedQuestion = { id: string; teacherId: string; courseId: string; question: QuestionDef };
+/** A saved question. `teacherName` is its author's Google name, shown to every teacher. */
+export type SavedQuestion = { id: string; teacherId: string; teacherName: string; courseId: string; question: QuestionDef };
 /** The settings a teacher can change after creating a quiz. */
 export type QuizPatch = Partial<{ name: string; status: QuizStatus } & Pick<QuizSettings, 'tryLimit' | 'shuffle' | 'showAnswers'>>;
 export type Progress = (done: number, total: number) => void | Promise<void>;
@@ -57,9 +59,13 @@ export async function listCourses(): Promise<Course[]> {
   return out;
 }
 
-/** The teacher's own questions, last changed first. A saved question that is no longer valid is left out. */
-export async function listQuestions(uid: string): Promise<SavedQuestion[]> {
-  const q = query(collection(db(), 'questions'), where('teacherId', '==', uid), orderBy('updatedAt', 'desc'));
+/**
+ * The shared bank: every teacher's saved questions, last changed first, with the author's ID and name (the
+ * caller works out which are the signed-in teacher's). A saved question that is no longer valid is left out.
+ * An older question saved without a name gets "A teacher". See bank.ts to group them by course and section.
+ */
+export async function listBank(): Promise<SavedQuestion[]> {
+  const q = query(collection(db(), 'questions'), orderBy('updatedAt', 'desc'));
   const snap = await guard(getDocsFromServer(q));
   const out: SavedQuestion[] = [];
   for (const s of snap.docs) {
@@ -69,7 +75,7 @@ export async function listQuestions(uid: string): Promise<SavedQuestion[]> {
     if (validateQuestion(question).length > 0) continue;
     const def = normalizeQuestion(question as QuestionDef);
     if (def.id !== s.id || def.sectionId !== d.sectionId) continue;
-    out.push({ id: s.id, teacherId: d.teacherId, courseId: d.courseId, question: def });
+    out.push({ id: s.id, teacherId: d.teacherId, teacherName: authorName(d.teacherName), courseId: d.courseId, question: def });
   }
   return out;
 }
@@ -87,11 +93,13 @@ export async function saveQuestion(q: SavedQuestion): Promise<void> {
   const json = JSON.stringify(def);
   if (json.length > 50_000) throw invalid('The question is too long to save.');
   const ref = doc(db(), 'questions', q.id);
-  const fields = { teacherId: q.teacherId, courseId: q.courseId, sectionId: def.sectionId, contentVersion: 1 as const, contentJson: json, updatedAt: serverTimestamp() };
+  // The author's current Google name, refreshed on every save.
+  const fields = { teacherId: q.teacherId, teacherName: authorName(q.teacherName), courseId: q.courseId, sectionId: def.sectionId, contentVersion: 1 as const, contentJson: json, updatedAt: serverTimestamp() };
   const created: QuestionDoc<Ts> = { ...fields, createdAt: serverTimestamp() };
   try {
     // A new question. The rules refuse this for a question that already exists (its created time cannot change),
-    // and a teacher cannot read a question ID that does not exist yet, so the create is tried first.
+    // and reading a question ID that does not exist yet tells nothing new, so the create is tried first.
+    // Another teacher's question is refused both ways: only its author can change it.
     await setDoc(ref, created);
   } catch (e) {
     const err = toAppError(e);

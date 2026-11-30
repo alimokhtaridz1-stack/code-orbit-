@@ -71,7 +71,7 @@ export type TeacherRequestDoc<T> = { name: string; email: string; createdAt: T }
 export type TeacherDoc<T> = { name: string; email: string; approvedAt: T; approvedBy: string };
 export type CourseDoc<T> = { name: string; sections: { id: string; title: string }[]; active: boolean; createdAt: T; updatedAt: T };
 export type QuestionDoc<T> = {
-  teacherId: string; courseId: string; sectionId: string; contentVersion: 1; contentJson: string; createdAt: T; updatedAt: T;
+  teacherId: string; teacherName: string; courseId: string; sectionId: string; contentVersion: 1; contentJson: string; createdAt: T; updatedAt: T;
 };
 export type QuizStatus = 'open' | 'closed';
 /** `quizzes/{label}-{code}`. After creating, a teacher can change only name, status, tryLimit, shuffle and showAnswers. */

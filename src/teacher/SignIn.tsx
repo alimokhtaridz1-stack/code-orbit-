@@ -7,6 +7,7 @@ import { Layout } from '../ui/Layout';
 export const NOT_LOGISCOOL = 'This is not a Logiscool login. Never enter your Logiscool password.';
 export const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
 export const REQUEST_SENT = 'Your request was sent. The owner has not approved it yet.';
+export const NAME_SHOWN = 'Your Google name is shown to other teachers next to questions you add.';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
@@ -42,6 +43,7 @@ export function SignIn() {
     <Layout area="plain" title="Teacher sign-in">
       <section class="panel stack">
         <p>Teachers sign in with Google to make quiz links and see results. Students do not sign in.</p>
+        <p class="soft">{NAME_SHOWN}</p>
         <p class="message"><strong>{NOT_LOGISCOOL}</strong></p>
         <p class="soft">{POPUPS}</p>
         <div class="row">

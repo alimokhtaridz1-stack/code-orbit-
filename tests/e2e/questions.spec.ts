@@ -1,11 +1,12 @@
-// The teacher's Questions pages (My questions, Add question) against the emulator build (npm run test:e2e -- questions).
+// The teacher's Questions pages (Question bank, Add question) against the emulator build (npm run test:e2e -- questions).
 // Every test uses its own made-up Google account, because tests run in parallel. Pictures are served by
 // route interception, so no picture files are needed in the site.
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { deleteDoc, doc, setDoc, Timestamp } from 'firebase/firestore';
+import type { QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { TEMPLATES } from '../../src/quiz/templates/registry';
-import { admin, readDoc, seedTeacher, signInAs, type TestTeacher } from './helpers';
+import { admin, fixedQuestion, readDoc, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
 const SAVED = 'The question was saved.';
@@ -19,8 +20,10 @@ const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${inf
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
 const form = (page: Page) => page.locator('form.question-form');
 const mine = (page: Page) => page.getByRole('region', { name: 'My questions' });
-const builtIns = (page: Page) => page.getByRole('region', { name: 'Built-in questions' });
+const all = (page: Page) => page.getByRole('region', { name: 'All questions' });
 const card = (page: Page, title: string) => mine(page).getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const allCard = (page: Page, title: string) => all(page).getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const bankLink = (page: Page) => page.getByRole('link', { name: 'Question bank' });
 
 async function seedCourses(): Promise<void> {
   await admin(async (d) => {
@@ -33,10 +36,10 @@ async function seedCourses(): Promise<void> {
   });
 }
 
-async function signInTeacher(page: Page, info: TestInfo, who = 'quinn', path = 'teacher.html#add'): Promise<TestTeacher> {
+async function signInTeacher(page: Page, info: TestInfo, who = 'quinn', path = 'teacher.html#add', name = 'Quinn Questions'): Promise<TestTeacher> {
   await seedCourses();
-  const p = await signInAs(page, { email: mail(info, who), name: 'Quinn Questions' }, path);
-  await seedTeacher({ ...p, name: 'Quinn Questions' });
+  const p = await signInAs(page, { email: mail(info, who), name }, path);
+  await seedTeacher({ ...p, name });
   await page.reload();
   await expect(menu(page).getByRole('link', { name: 'Questions' })).toHaveAttribute('aria-current', 'page');
   return p;
@@ -158,7 +161,7 @@ test.describe('fixed questions', () => {
       expect(first!.q.fixed.answerType).toBe(c.answerType);
 
       // My questions: preview, edit, duplicate, delete.
-      await page.getByRole('link', { name: 'My questions' }).click();
+      await bankLink(page).click();
       const item = card(page, `${c.type} question v2`);
       await expect(item).toBeVisible();
       await item.getByRole('button', { name: 'Preview' }).click();
@@ -341,7 +344,7 @@ test('a saved changing-value question can be edited, duplicated and deleted; ran
   expect(first!.q.parameters).toEqual({ ranges: { I: { min: 3, max: 4 } }, words: ['planet', 'rocket', 'garden'] });
 
   // Edit: everything reloads into the form, and saving keeps the same ID.
-  await page.getByRole('link', { name: 'My questions' }).click();
+  await bankLink(page).click();
   await expect(card(page, 'My letters')).toContainText('Changing values: 9A Find a letter');
   await card(page, 'My letters').getByRole('button', { name: 'Edit' }).click();
   await expect(f.getByRole('heading', { name: 'Edit question' })).toBeVisible();
@@ -432,7 +435,11 @@ test('range numbers are parsed strictly with one message, and removing a row kee
 test('a built-in question can be previewed and duplicated without changes; the original stays', async ({ page }, info) => {
   const t = await signInTeacher(page, info, 'quinn', 'teacher.html#questions');
   await expect(mine(page).getByText('You have no questions yet.')).toBeVisible();
-  const builtIn = builtIns(page).getByRole('listitem').filter({ hasText: 'Square with gaps' });
+  await page.getByLabel('Show', { exact: true }).selectOption({ label: 'All questions' });
+  await page.getByLabel('Course', { exact: true }).selectOption({ label: '221 - Blox Advanced fast' });
+  const builtIn = allCard(page, 'Square with gaps');
+  await expect(builtIn).toHaveCount(1);
+  await expect(builtIn.getByText('Built-in', { exact: true })).toBeVisible();
   await builtIn.getByRole('button', { name: 'Preview' }).click();
   await expect(builtIn.getByText(VALUES_CHANGE)).toBeVisible();
   await expect(builtIn.getByRole('button', { name: 'New values' })).toBeVisible();
@@ -447,7 +454,11 @@ test('a built-in question can be previewed and duplicated without changes; the o
   expect(saved[0]!.q).toMatchObject({ kind: 'generated', templateId: '1A', templateVersion: 1, sectionId: 's1' });
   expect(saved[0]!.q.parameters.ranges).toEqual({ L: { min: 30, max: 60 }, G: { min: 10, max: 20 } });
   expect(saved[0]!.id).not.toContain('builtin');
-  await expect(builtIns(page).getByRole('listitem').filter({ hasText: 'Square with gaps' })).toHaveCount(1);
+  await expect(allCard(page, 'Square with gaps')).toHaveCount(1);
+  // Other tests may make the same copy at the same time, so the copy is checked in My questions.
+  await page.getByLabel('Show', { exact: true }).selectOption({ label: 'My questions' });
+  await expect(card(page, 'Copy of Square with gaps').getByText('Added by you')).toBeVisible();
+  await expect(card(page, 'Copy of Square with gaps').getByRole('button', { name: 'Edit' })).toBeVisible();
 });
 
 test.describe('pictures', () => {
@@ -509,7 +520,7 @@ test.describe('pictures', () => {
   });
 });
 
-test('HTML stays text, Arabic text has the right direction, and another teacher cannot see the question', async ({ page, browser }, info) => {
+test("HTML stays text, Arabic text has the right direction, and the question is not in another teacher's My questions", async ({ page, browser }, info) => {
   const t = await signInTeacher(page, info);
   const f = form(page);
   const title = '<b>Bold</b> سؤال';
@@ -528,7 +539,7 @@ test('HTML stays text, Arabic text has the right direction, and another teacher 
   await save(page);
   await expect(savedNote(page)).toBeVisible();
 
-  await page.getByRole('link', { name: 'My questions' }).click();
+  await bankLink(page).click();
   const heading = mine(page).getByRole('heading', { name: title });
   await expect(heading).toBeVisible();
   await expect(mine(page).locator('b')).toHaveCount(0);
@@ -539,6 +550,89 @@ test('HTML stays text, Arabic text has the right direction, and another teacher 
   await signInTeacher(other, info, 'olga', 'teacher.html#questions');
   await expect(mine(other).getByText('You have no questions yet.')).toBeVisible();
   await expect(other.getByText(title)).toHaveCount(0);
+});
+
+test('the bank is shared: another teacher sees who added a question, cannot change it, can duplicate it, and filters by course and section', async ({ page, browser }, info) => {
+  // Anna's questions are seeded; titles carry this test's ID, because other tests add to the same bank at the same time.
+  const tag = `${info.project.name} ${info.testId}`;
+  const annaName = 'Anna <i>Author</i>';
+  const anna = await signInTeacher(page, info, 'anna', 'teacher.html#questions', annaName);
+  const seedQuestion = (id: string, courseId: string, sectionId: string, title: string) => {
+    const q: QuestionDef = { ...fixedQuestion(id, sectionId), title };
+    return admin((d) => setDoc(doc(d, 'questions', id), {
+      teacherId: anna.uid, teacherName: annaName, courseId, sectionId, contentVersion: 1, contentJson: JSON.stringify(q),
+      createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+    }));
+  };
+  const id = (s: string) => `${s}${info.project.name}${info.testId}`.replace(/[^A-Za-z0-9_-]/g, '');
+  const fa = `Anna fa ${tag}`;
+  const fb = `Anna fb ${tag}`;
+  await seedQuestion(id('fa'), FUTURE.id, 'fa', fa);
+  await seedQuestion(id('fb'), FUTURE.id, 'fb', fb);
+  await page.reload();
+  await expect(card(page, fa).getByText('Added by you')).toBeVisible();
+  await expect(card(page, fa).getByRole('button', { name: 'Edit' })).toBeVisible();
+
+  // Ben reads the sign-in page note, then signs in.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto('teacher.html');
+  await expect(other.getByText('Your Google name is shown to other teachers next to questions you add.')).toBeVisible();
+  const ben = await signInTeacher(other, info, 'ben', 'teacher.html#questions', 'Ben Borrower');
+  await expect(mine(other).getByText('You have no questions yet.')).toBeVisible();
+  await other.getByLabel('Show', { exact: true }).selectOption({ label: 'All questions' });
+  const row = allCard(other, fa);
+  await expect(row).toContainText(`Added by ${annaName}`);
+  await expect(row.locator('bdi')).toHaveText(annaName);
+  await expect(all(other).locator('i')).toHaveCount(0); // the name is plain text
+  await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Preview' }).click();
+  await expect(row.locator('.preview')).toContainText(`Added by ${annaName}`);
+  await expect(row.locator('.preview bdi')).toHaveText(annaName);
+
+  // Filters: by course, then by section. Groups are by course, then section.
+  const course = other.getByLabel('Course', { exact: true });
+  const section = other.getByLabel('Section', { exact: true });
+  await expect(section).toBeDisabled();
+  await course.selectOption({ label: 'Future course' });
+  await expect(allCard(other, fa)).toBeVisible();
+  await expect(allCard(other, fb)).toBeVisible();
+  await expect(all(other).getByRole('list', { name: 'Future course: Getting started' }).getByRole('heading', { name: fa })).toBeVisible();
+  await expect(all(other).getByRole('list', { name: 'Future course: Text and words' }).getByRole('heading', { name: fb })).toBeVisible();
+  await expect(allCard(other, 'Square with gaps')).toHaveCount(0);
+  await expect(all(other).getByRole('heading', { name: '221 - Blox Advanced fast' })).toHaveCount(0);
+  await section.selectOption({ label: 'Text and words' });
+  await expect(allCard(other, fb)).toBeVisible();
+  await expect(allCard(other, fa)).toHaveCount(0);
+  await course.selectOption({ label: '221 - Blox Advanced fast' });
+  await expect(section).toHaveValue('');
+  await expect(allCard(other, fb)).toHaveCount(0);
+  await expect(allCard(other, 'Square with gaps').getByText('Built-in', { exact: true })).toBeVisible();
+  await course.selectOption({ label: 'Future course' });
+
+  // Ben duplicates Anna's question: the copy is his, with his name, and he can change it.
+  await allCard(other, fb).getByRole('button', { name: 'Duplicate' }).click();
+  const f = form(other);
+  await expect(f.getByLabel('Title', { exact: true })).toHaveValue(`Copy of ${fb}`);
+  await expect(f.getByLabel('Course')).toHaveValue(FUTURE.id);
+  await expect(f.getByLabel('Section')).toHaveValue('fb');
+  await f.getByRole('button', { name: 'Save question' }).click();
+  await expect(savedNote(other)).toBeVisible();
+  const copies = await savedQuestions(ben.uid);
+  expect(copies.map((c) => [c.courseId, c.sectionId, c.q.title])).toEqual([[FUTURE.id, 'fb', `Copy of ${fb}`]]);
+  expect((await readDoc(`questions/${copies[0]!.id}`))?.teacherName).toBe('Ben Borrower');
+  await expect(allCard(other, `Copy of ${fb}`).getByText('Added by you')).toBeVisible();
+  await expect(allCard(other, `Copy of ${fb}`).getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(allCard(other, `Copy of ${fb}`).getByRole('button', { name: 'Delete' })).toBeVisible();
+  await other.getByLabel('Show', { exact: true }).selectOption({ label: 'My questions' });
+  await expect(card(other, `Copy of ${fb}`)).toBeVisible();
+  await expect(card(other, fb)).toHaveCount(0);
+  // Anna's question is unchanged, and she sees Ben's copy with his name.
+  expect((await readDoc(`questions/${id('fb')}`))?.teacherName).toBe(annaName);
+  await page.reload();
+  await page.getByLabel('Show', { exact: true }).selectOption({ label: 'All questions' });
+  await expect(allCard(page, `Copy of ${fb}`)).toContainText('Added by Ben Borrower');
+  await expect(allCard(page, `Copy of ${fb}`).getByRole('button', { name: 'Edit' })).toHaveCount(0);
 });
 
 test('if access ends while the form is open, saving shows an error and all typed text stays on screen', async ({ page }, info) => {

@@ -259,7 +259,15 @@ input[aria-invalid='true'] {
   max-height: 240px;
   object-fit: contain;
 }
-.built-in-list .full {
-  flex: 1 1 100%;
-  min-width: 0;
+
+/* Question bank: course (h3), section (h4) and question (h5) headings */
+.bank h4,
+.bank h5 {
+  margin: 0;
+}
+.bank h5 {
+  color: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
 }

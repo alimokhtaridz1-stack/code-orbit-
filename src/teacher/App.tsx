@@ -148,7 +148,7 @@ export function App() {
 const GROUPS: { id: string; label: string; icon: MenuItem['icon']; pages: { id: PageId; label: string }[]; owner?: boolean }[] = [
   { id: 'home', label: 'Home', icon: 'home', pages: [{ id: 'home', label: 'Home' }] },
   { id: 'quizzes', label: 'Quizzes', icon: 'quizzes', pages: [{ id: 'create', label: 'Create link' }, { id: 'results', label: 'Student results' }] },
-  { id: 'questions', label: 'Questions', icon: 'questions', pages: [{ id: 'questions', label: 'My questions' }, { id: 'add', label: 'Add question' }] },
+  { id: 'questions', label: 'Questions', icon: 'questions', pages: [{ id: 'questions', label: 'Question bank' }, { id: 'add', label: 'Add question' }] },
   { id: 'settings', label: 'Settings', icon: 'settings', pages: [{ id: 'teachers', label: 'Teachers' }, { id: 'courses', label: 'Courses' }], owner: true },
 ];
 

@@ -15,7 +15,7 @@ import { IdTakenError } from '../../src/data/teacher';
 import { finishTry, loadQuiz, startTry } from '../../src/data/student';
 import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
 import {
-  createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getQuiz, listCourses, listQuestions, listQuizzes,
+  createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getQuiz, listBank, listCourses, listQuizzes,
   loadDashboard, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
 } from '../../src/data/teacher';
 import {
@@ -161,9 +161,9 @@ describe('full flow', () => {
     const [course] = await listCourses();
     expect(course).toEqual(COURSE);
     const mine = fixedQuestion('rita-q1');
-    await saveQuestion({ id: mine.id, teacherId: rita.uid, courseId: course!.id, question: mine });
-    const saved = await listQuestions(rita.uid);
-    expect(saved.map((q) => q.question)).toEqual([mine]);
+    await saveQuestion({ id: mine.id, teacherId: rita.uid, teacherName: rita.name, courseId: course!.id, question: mine });
+    const saved = await listBank();
+    expect(saved.map((q) => [q.teacherId, q.teacherName, q.question])).toEqual([[rita.uid, 'Rita', mine]]);
 
     const id = newQuizId('rita-221-week1');
     await createQuiz(id, rita.uid, 'Week 1', 'rita-221-week1', course!, [...SMALL, mine], settings());
@@ -343,36 +343,71 @@ describe('access', () => {
 });
 
 describe('teacher questions and quizzes', () => {
-  it('saves, edits, lists and deletes only their own questions', async () => {
+  it('saves, edits and deletes only their own questions; every teacher lists the whole bank with author names', async () => {
     await asAlice();
     const q = fixedQuestion('qa1');
-    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: q });
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, teacherName: 'Alice', courseId: COURSE.id, question: q });
     const created = await rawDoc('questions/qa1');
+    expect(created?.teacherName).toBe('Alice');
     const edited = fixedQuestion('qa1', 's2', 'What is 3 + 3?');
-    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: edited });
+    // A save refreshes the name.
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, teacherName: '  Alice   Smith ', courseId: COURSE.id, question: edited });
     const after = await rawDoc('questions/qa1');
     expect(after?.createdAt).toEqual(created?.createdAt);
     expect(after?.sectionId).toBe('s2');
-    expect((await listQuestions(alice.uid)).map((s) => s.question)).toEqual([edited]);
-    await expectKind(saveQuestion({ id: 'qa2', teacherId: alice.uid, courseId: COURSE.id, question: { ...q, id: 'qa2', title: '' } }), 'invalid');
+    expect(after?.teacherName).toBe('Alice Smith');
+    expect(await listBank()).toEqual([{ id: 'qa1', teacherId: alice.uid, teacherName: 'Alice Smith', courseId: COURSE.id, question: edited }]);
+    await expectKind(saveQuestion({ id: 'qa2', teacherId: alice.uid, teacherName: 'Alice', courseId: COURSE.id, question: { ...q, id: 'qa2', title: '' } }), 'invalid');
 
     await asBob();
-    expect(await listQuestions(bob.uid)).toEqual([]);
-    await expectKind(listQuestions(alice.uid), 'denied');
+    // An empty name is saved as "A teacher"; a long one is cut to 80 characters.
+    await saveQuestion({ id: 'qb1', teacherId: bob.uid, teacherName: '   ', courseId: COURSE.id, question: fixedQuestion('qb1') });
+    expect((await rawDoc('questions/qb1'))?.teacherName).toBe('A teacher');
+    const long = 'بوب'.repeat(40);
+    await saveQuestion({ id: 'qb1', teacherId: bob.uid, teacherName: long, courseId: COURSE.id, question: fixedQuestion('qb1') });
+    expect((await rawDoc('questions/qb1'))?.teacherName).toBe(long.slice(0, 80));
+    // Bob sees Alice's question with her name, newest change first, and works out which are his.
+    const bank = await listBank();
+    expect(bank.map((x) => [x.id, x.teacherId, x.teacherName])).toEqual([['qb1', bob.uid, long.slice(0, 80)], ['qa1', alice.uid, 'Alice Smith']]);
+    expect(bank.filter((x) => x.teacherId === bob.uid).map((x) => x.id)).toEqual(['qb1']);
+    // He cannot change or delete it: a save with Alice's ID is refused, and so is a delete.
+    await expectKind(saveQuestion({ id: 'qa1', teacherId: bob.uid, teacherName: 'Bob', courseId: COURSE.id, question: fixedQuestion('qa1', 's1', 'Bob was here?') }), 'denied');
+    await expectKind(saveQuestion({ id: 'qa1', teacherId: alice.uid, teacherName: 'Alice', courseId: COURSE.id, question: fixedQuestion('qa1', 's1', 'Bob was here?') }), 'denied');
     await expectKind(deleteQuestion('qa1'), 'denied');
+    expect((await rawDoc('questions/qa1'))?.contentJson).toBe(after?.contentJson);
+    // A duplicate is his own copy.
+    await saveQuestion({ id: 'qb2', teacherId: bob.uid, teacherName: 'Bob', courseId: COURSE.id, question: { ...edited, id: 'qb2', title: 'Copy of Fixed qa1' } });
+    expect((await listBank()).find((x) => x.id === 'qb2')?.teacherId).toBe(bob.uid);
+
+    await asStudent();
+    await expectKind(listBank(), 'denied');
+
+    await asOwner();
+    expect((await listBank()).map((x) => x.id).sort()).toEqual(['qa1', 'qb1', 'qb2']);
 
     await asAlice();
     await deleteQuestion('qa1');
-    expect(await listQuestions(alice.uid)).toEqual([]);
+    expect((await listBank()).map((x) => x.id).sort()).toEqual(['qb1', 'qb2']);
+  });
+
+  it('lists an older question saved without a name as "A teacher", and leaves out broken ones', async () => {
+    const t = Timestamp.fromMillis(Date.now() - 1000);
+    const q = fixedQuestion('old1');
+    await admin(async (d) => {
+      await setDoc(doc(d, 'questions/old1'), { teacherId: 'x', courseId: COURSE.id, sectionId: 's1', contentVersion: 1, contentJson: JSON.stringify(q), createdAt: t, updatedAt: t });
+      await setDoc(doc(d, 'questions/bad1'), { teacherId: 'x', teacherName: 'X', courseId: COURSE.id, sectionId: 's1', contentVersion: 1, contentJson: '{', createdAt: t, updatedAt: t });
+    });
+    await asBob();
+    expect(await listBank()).toEqual([{ id: 'old1', teacherId: 'x', teacherName: 'A teacher', courseId: COURSE.id, question: q }]);
   });
 
   it('question changes do not change an existing quiz', async () => {
     await asAlice();
     const q = fixedQuestion('qa1');
-    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: q });
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, teacherName: 'Alice', courseId: COURSE.id, question: q });
     const id = newQuizId('alice-week1');
     await createQuiz(id, alice.uid, 'Week 1', 'alice-week1', COURSE, [q], settings());
-    await saveQuestion({ id: 'qa1', teacherId: alice.uid, courseId: COURSE.id, question: fixedQuestion('qa1', 's1', 'Changed?') });
+    await saveQuestion({ id: 'qa1', teacherId: alice.uid, teacherName: 'Alice', courseId: COURSE.id, question: fixedQuestion('qa1', 's1', 'Changed?') });
     await deleteQuestion('qa1');
     const quiz = await getQuiz(id);
     expect(quiz.content.sections[0]!.questions[0]).toEqual(q);

@@ -123,8 +123,9 @@ service cloud.firestore {
     }
 
     function validQuestion(d) {
-      return exactKeys(d, ['teacherId', 'courseId', 'sectionId', 'contentVersion', 'contentJson', 'createdAt', 'updatedAt'])
+      return exactKeys(d, ['teacherId', 'teacherName', 'courseId', 'sectionId', 'contentVersion', 'contentJson', 'createdAt', 'updatedAt'])
         && d.teacherId == request.auth.uid
+        && validText(d.teacherName, 1, 80)
         && validId(d.courseId)
         && validId(d.sectionId)
         && d.contentVersion is int && d.contentVersion == 1
@@ -133,9 +134,11 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/courses/$(d.courseId));
     }
 
-    // Only the teacher who made a question.
+    // A shared bank: every approved teacher (and the owner) reads every question, with its author's
+    // Google name. Only the teacher who made a question changes or deletes it.
     match /questions/{questionId} {
-      allow get, list, delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
+      allow get, list: if isTeacher();
+      allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
       allow create: if isTeacher()
         && validId(questionId)
         && validQuestion(request.resource.data)

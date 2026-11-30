@@ -159,8 +159,8 @@ beforeEach(async () => {
     }
     await setDoc(doc(d, 'teacherRequests/rita'), { name: 'rita', email: 'rita@example.com', createdAt: t });
     await setDoc(doc(d, 'courses/c221'), { name: '221', sections: [{ id: 's1', title: 'Pen' }, { id: 's2', title: 'Maths' }], active: true, createdAt: t, updatedAt: t });
-    await setDoc(doc(d, 'questions/qa1'), { teacherId: 'alice', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: t, updatedAt: t });
-    await setDoc(doc(d, 'questions/qb1'), { teacherId: 'bob', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: t, updatedAt: t });
+    await setDoc(doc(d, 'questions/qa1'), { teacherId: 'alice', teacherName: 'Alice A', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: t, updatedAt: t });
+    await setDoc(doc(d, 'questions/qb1'), { teacherId: 'bob', teacherName: 'Bob B', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: t, updatedAt: t });
   });
   await seedQuiz(ALICE_QUIZ, 'alice');
   await seedQuiz(ALICE_CLOSED, 'alice', { status: 'closed' });
@@ -569,7 +569,7 @@ describe('quiz links', () => {
     await assertFails(changeQuiz(a, ALICE_QUIZ, { name: 'New', timeLimitMinutes: 20 }, { name: 'New' }));
   });
 
-  it('owner can list summaries and close a quiz, but cannot read its questions or tries', async () => {
+  it('owner can list summaries and close a quiz, but cannot read its quiz copy or tries', async () => {
     const o = db('owner');
     await assertSucceeds(getDocs(collection(o, 'quizSummaries')));
     await assertSucceeds(getDoc(doc(o, 'quizSummaries', BOB_QUIZ)));
@@ -580,11 +580,9 @@ describe('quiz links', () => {
     await assertFails(changeQuiz(o, BOB_CLOSED, { tryLimit: 1 }, null));
     await assertFails(changeQuiz(o, ALICE_QUIZ, { status: 'closed' }, null));
     await assertFails(updateDoc(doc(o, 'quizSummaries', ALICE_QUIZ), { status: 'closed' }));
-    // Cannot read the closed quiz (its questions), questions or tries of another teacher.
+    // Cannot read the closed quiz (its questions) or tries of another teacher.
     await assertFails(getDoc(doc(o, 'quizzes', BOB_CLOSED)));
     await assertFails(getDocs(query(collection(o, 'quizzes'), where('teacherId', '==', 'bob'))));
-    await assertFails(getDoc(doc(o, 'questions/qb1')));
-    await assertFails(getDocs(query(collection(o, 'questions'), where('teacherId', '==', 'bob'))));
     await assertFails(getDoc(tryRef(o, BOB_QUIZ)));
     await assertFails(getDocs(collection(o, 'quizzes', BOB_CLOSED, 'attempts')));
     await assertFails(deleteDoc(tryRef(o, BOB_CLOSED)));
@@ -699,7 +697,7 @@ describe('teachers and access', () => {
     const p = db('pat');
     await assertFails(getDocs(collection(p, 'courses')));
     await assertFails(getDocs(query(collection(p, 'questions'), where('teacherId', '==', 'pat'))));
-    await assertFails(setDoc(doc(p, 'questions/qp1'), { teacherId: 'pat', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(p, 'questions/qp1'), { teacherId: 'pat', teacherName: 'Pat', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     const id = 'pat-quiz-abcdefghjkmnpqrs';
     await assertFails(createQuiz(p, id, quizData(id, 'pat')));
     // Same teacher with an unverified Google email.
@@ -719,7 +717,7 @@ describe('teachers and access', () => {
     await seed((d) => setDoc(doc(d, 'teachers/rex'), { name: 'rex', email: 'rex@example.com', approvedAt: ago(DAY), approvedBy: 'owner' }));
     const REX = 'rex-quiz-abcdefghjkmnpqrs';
     await seedQuiz(REX, 'rex', { status: 'closed' });
-    await seed((d) => setDoc(doc(d, 'questions/qr1'), { teacherId: 'rex', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: ago(DAY), updatedAt: ago(DAY) }));
+    await seed((d) => setDoc(doc(d, 'questions/qr1'), { teacherId: 'rex', teacherName: 'Rex', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: ago(DAY), updatedAt: ago(DAY) }));
     await seedTry(REX);
     const x = db('rex');
     await assertSucceeds(getDoc(doc(x, 'questions/qr1')));
@@ -744,13 +742,8 @@ describe('teachers and access', () => {
     await assertSucceeds(changeQuiz(db('owner'), REX, { status: 'closed' }, { status: 'closed' }));
   });
 
-  it("teacher cannot read another teacher's questions, quiz or tries", async () => {
+  it("teacher cannot read another teacher's quiz or tries", async () => {
     const a = db('alice');
-    await assertFails(getDoc(doc(a, 'questions/qb1')));
-    await assertFails(getDocs(collection(a, 'questions')));
-    await assertFails(getDocs(query(collection(a, 'questions'), where('teacherId', '==', 'bob'))));
-    await assertFails(updateDoc(doc(a, 'questions/qb1'), { contentJson: '{"a":1}', updatedAt: serverTimestamp() }));
-    await assertFails(deleteDoc(doc(a, 'questions/qb1')));
     await assertFails(getDoc(doc(a, 'quizzes', BOB_CLOSED)));
     await assertFails(getDocs(collection(a, 'quizzes')));
     await assertFails(getDocs(query(collection(a, 'quizzes'), where('teacherId', '==', 'bob'))));
@@ -764,12 +757,11 @@ describe('teachers and access', () => {
     b.delete(doc(a, 'quizzes', BOB_CLOSED));
     b.delete(doc(a, 'quizSummaries', BOB_CLOSED));
     await assertFails(b.commit());
-    await assertFails(setDoc(doc(a, 'questions/qa2'), { teacherId: 'bob', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   });
 
   it('teacher manages their own questions with exact fields', async () => {
     const a = db('alice');
-    const q = (o: Record<string, unknown> = {}) => ({ teacherId: 'alice', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{"t":1}', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...o });
+    const q = (o: Record<string, unknown> = {}) => ({ teacherId: 'alice', teacherName: 'Alice A', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{"t":1}', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...o });
     await assertFails(setDoc(doc(a, 'questions/qa2'), q({ createdAt: Timestamp.now() })));
     await assertFails(setDoc(doc(a, 'questions/qa2'), q({ contentVersion: 2 })));
     await assertFails(setDoc(doc(a, 'questions/qa2'), q({ contentJson: '' })));
@@ -784,6 +776,64 @@ describe('teachers and access', () => {
     await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherId: 'bob', updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(a, 'questions/qa2'), { createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     await assertSucceeds(deleteDoc(doc(a, 'questions/qa2')));
+  });
+
+  it("every approved teacher reads every question; only its author changes or deletes it", async () => {
+    const b = db('bob');
+    expect((await assertSucceeds(getDoc(doc(b, 'questions/qa1')))).get('teacherName')).toBe('Alice A');
+    expect((await assertSucceeds(getDocs(collection(b, 'questions')))).docs.map((x) => x.id).sort()).toEqual(['qa1', 'qb1']);
+    await assertSucceeds(getDocs(query(collection(b, 'questions'), where('teacherId', '==', 'alice'))));
+    await assertSucceeds(getDocs(query(collection(b, 'questions'), where('courseId', '==', 'c221'), where('sectionId', '==', 's1'))));
+    // The owner is a teacher too.
+    await assertSucceeds(getDoc(doc(db('owner'), 'questions/qb1')));
+    await assertSucceeds(getDocs(collection(db('owner'), 'questions')));
+    // Bob cannot change or delete Alice's question, even keeping her teacherId or name.
+    await assertFails(updateDoc(doc(b, 'questions/qa1'), { contentJson: '{"a":1}', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(b, 'questions/qa1'), { teacherName: 'Bob B', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(b, 'questions/qa1'), { teacherId: 'bob', teacherName: 'Bob B', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(b, 'questions/qa1'), { teacherId: 'bob', teacherName: 'Bob B', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(b, 'questions/qa1')));
+    await assertFails(deleteDoc(doc(db('owner'), 'questions/qb1')));
+    // A create with someone else's teacherId is refused.
+    await assertFails(setDoc(doc(b, 'questions/qb2'), { teacherId: 'alice', teacherName: 'Alice A', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    // A copy that Bob owns is fine.
+    await assertSucceeds(setDoc(doc(b, 'questions/qb2'), { teacherId: 'bob', teacherName: 'Bob B', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    const qa1 = await getDoc(doc(b, 'questions/qa1'));
+    expect([qa1.get('teacherId'), qa1.get('teacherName'), qa1.get('contentJson')]).toEqual(['alice', 'Alice A', '{}']);
+  });
+
+  it('students, unapproved and removed people cannot read the questions', async () => {
+    for (const who of ['student', 'rita', 'pat'] as const) {
+      const d = db(who);
+      await assertFails(getDoc(doc(d, 'questions/qa1')));
+      await assertFails(getDocs(collection(d, 'questions')));
+      await assertFails(getDocs(query(collection(d, 'questions'), where('teacherId', '==', 'alice'))));
+    }
+    // A Google user with no request at all.
+    const nobody = env.authenticatedContext('nobody', google('nobody', 'nobody@example.com')).firestore() as unknown as Firestore;
+    await assertFails(getDoc(doc(nobody, 'questions/qa1')));
+    await assertFails(getDocs(collection(nobody, 'questions')));
+  });
+
+  it('teacherName is a string of 1-80 characters, and the author may refresh it', async () => {
+    const a = db('alice');
+    const q = (o: Record<string, unknown> = {}) => ({ teacherId: 'alice', teacherName: 'Alice A', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{"t":1}', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...o });
+    const { teacherName: _n, ...noName } = q();
+    await assertFails(setDoc(doc(a, 'questions/qa2'), noName));
+    await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: '' })));
+    await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: 'x'.repeat(81) })));
+    await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: 7 })));
+    await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: null })));
+    await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: ['Alice'] })));
+    await assertSucceeds(setDoc(doc(a, 'questions/qa2'), q({ teacherName: 'x'.repeat(80) })));
+    await assertSucceeds(updateDoc(doc(a, 'questions/qa2'), { teacherName: 'Alice New', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: '', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: 'y'.repeat(81), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: 5, updatedAt: serverTimestamp() }));
+    // An older question without a name cannot be changed until the name is added.
+    await seed((d) => setDoc(doc(d, 'questions/qa3'), { teacherId: 'alice', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: ago(DAY), updatedAt: ago(DAY) }));
+    await assertFails(updateDoc(doc(a, 'questions/qa3'), { contentJson: '{"a":1}', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(a, 'questions/qa3'), { contentJson: '{"a":1}', teacherName: 'Alice A', updatedAt: serverTimestamp() }));
   });
 
   it('teachers read courses, the owner creates and updates them, nobody deletes them', async () => {
