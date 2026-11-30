@@ -170,6 +170,9 @@ this repository's **Security** tab, so the owner can fix it privately first.
 
 ## Licence and credits
 
+- Code: © the Code Orbit project owner. All rights reserved. The code is
+  public to read, but it may not be copied, changed or reused without
+  permission.
 - Fonts: Poppins, under the SIL Open Font License (see `public/fonts/LICENSE-Poppins.txt`).
 - "Logiscool" is a trademark of its owner. This project is independent and is
   not made, approved or supported by Logiscool.
