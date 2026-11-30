@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { defaultParameters, getTemplate, TEMPLATES } from '../../src/quiz/templates/registry';
+import { listValueSets } from '../../src/quiz/values';
 import {
   buildContent, builtInQuestions, contentSummary, decodeContent, encodeContent, InvalidContentError,
 } from '../../src/quiz/content';
@@ -518,5 +519,58 @@ describe('encodeContent and decodeContent', () => {
   });
   it('contentSummary of decoded content matches', () => {
     expect(contentSummary(decodeContent(encodeContent(content)))).toEqual(contentSummary(content));
+  });
+});
+
+describe('range values stay exactly on the template step grid', () => {
+  const t9A = getTemplate('9A', 1)!; // I: 2-7, step 1
+  const t9C = getTemplate('9C', 1)!; // M: 1.5-2.5, step 0.5
+  const q9A = (range: unknown) => gen9('9A', { ranges: { I: range } });
+  const q9C = (range: unknown) => gen9('9C', { ranges: { M: range } });
+  const withQuestion = (q: unknown) => ({ version: 1, courseId: 'c', courseName: 'C', sections: [{ id: 's1', title: 'S', questions: [{ ...(q as object), sectionId: 's1' }] }] });
+
+  it('rejects a near miss on a step-1 template, for min and max', () => {
+    expect(errorsFor(q9A({ min: 2.0000001, max: 7 }))).toContain('parameters.ranges.I');
+    expect(errorsFor(q9A({ min: 2, max: 6.9999999 }))).toContain('parameters.ranges.I');
+    expect(errorsFor(q9A({ min: 3.0000001, max: 6 }))).toContain('parameters.ranges.I');
+    expect(errorsFor(q9A({ min: 3, max: 6.0000001 }))).toContain('parameters.ranges.I');
+  });
+  it('rejects the same near misses through decodeContent', () => {
+    for (const range of [{ min: 3.0000001, max: 6 }, { min: 3, max: 6.0000001 }]) {
+      expect(() => decodeContent(JSON.stringify(withQuestion({ ...q9A(range), id: 'x' })))).toThrow(InvalidContentError);
+    }
+  });
+  it('rejects a near miss on a decimal step (0.5)', () => {
+    expect(errorsFor(q9C({ min: 2.0000001, max: 2.5 }))).toContain('parameters.ranges.M');
+    expect(errorsFor(q9C({ min: 1.5, max: 2.4999999 }))).toContain('parameters.ranges.M');
+  });
+  it('rejects bounds that are a hair outside the template range', () => {
+    expect(errorsFor(q9A({ min: 1.9999999, max: 7 }))).toContain('parameters.ranges.I');
+  });
+  it('accepts floating-point noise and saves exactly 1.5', () => {
+    const noisy = 0.1 + 1.4;
+    const noisy2 = 2.5 + 1e-12;
+    const q = { ...q9C({ min: noisy, max: noisy2 }), id: 'x' };
+    expect(errorsFor(q)).toEqual([]);
+    const content = buildContent(course221, [q as unknown as QuestionDef]);
+    const back = decodeContent(encodeContent(content));
+    const r = (back.sections[0]!.questions[0] as GeneratedQ).parameters.ranges.M!;
+    expect(r.min).toBe(1.5);
+    expect(r.max).toBe(2.5);
+    expect(JSON.stringify(content)).toContain('"min":1.5');
+  });
+  it('every value a decoded question can use is exactly on the grid', () => {
+    const q = { ...q9C({ min: 0.1 + 1.4, max: 2.5 }), id: 'x' } as unknown as QuestionDef;
+    const back = decodeContent(encodeContent(buildContent(course221, [q])));
+    const params = (back.sections[0]!.questions[0] as GeneratedQ).parameters;
+    const sets = listValueSets(t9C, params);
+    expect(sets.length).toBeGreaterThan(1);
+    for (const v of sets) {
+      expect(Number.isInteger((Number(v.M) - 1.5) / 0.5)).toBe(true);
+      expect(Number.isInteger(Number(v.S))).toBe(true);
+    }
+    const q2 = { ...q9A({ min: 3, max: 6 }), id: 'y' } as unknown as QuestionDef;
+    const p2 = (decodeContent(encodeContent(buildContent(course221, [q2]))).sections[0]!.questions[0] as GeneratedQ).parameters;
+    for (const v of listValueSets(t9A, p2)) expect(Number.isInteger(Number(v.I))).toBe(true);
   });
 });

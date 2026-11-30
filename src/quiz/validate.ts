@@ -207,10 +207,16 @@ function checkFixed(errs: FieldError[], prefix: string, f: unknown): void {
   checkAccepted(errs, p('accepted'), type, f.accepted);
 }
 
-/** Counts the steps from the template minimum, allowing for decimal rounding. */
-function onGrid(value: number, min: number, step: number): boolean {
-  const k = (value - min) / step;
-  return Math.abs(k - Math.round(k)) < 1e-6;
+const cleanNumber = (n: number) => Number(n.toFixed(10));
+const GRID_TOLERANCE = 1e-9;
+
+/**
+ * The grid value nearest to `value`, counting steps from the rule min.
+ * Returns undefined if `value` is more than 1e-9 away from it, so only rounding noise passes.
+ */
+export function snapToGrid(value: number, rule: { min: number; step: number }): number | undefined {
+  const snapped = cleanNumber(rule.min + Math.round((value - rule.min) / rule.step) * rule.step);
+  return Math.abs(value - snapped) <= GRID_TOLERANCE ? snapped : undefined;
 }
 
 function checkRanges(errs: FieldError[], prefix: string, ranges: unknown, t: Template | undefined): boolean {
@@ -240,11 +246,11 @@ function checkRanges(errs: FieldError[], prefix: string, ranges: unknown, t: Tem
       errs.push({ path, message: 'Min cannot be more than max.' });
       ok = false;
     } else if (rule) {
-      const eps = 1e-9;
+      const eps = GRID_TOLERANCE;
       if (r.min < rule.min - eps || r.max > rule.max + eps) {
         errs.push({ path, message: `Use values from ${rule.min} to ${rule.max}. You can make the range smaller, not bigger.` });
         ok = false;
-      } else if (!onGrid(r.min, rule.min, rule.step) || !onGrid(r.max, rule.min, rule.step)) {
+      } else if (snapToGrid(r.min, rule) === undefined || snapToGrid(r.max, rule) === undefined) {
         errs.push({ path, message: `Use steps of ${rule.step}, starting from ${rule.min}.` });
         ok = false;
       }
@@ -426,15 +432,17 @@ export function validateContent(c: unknown): FieldError[] {
   return errs;
 }
 
-const cleanNumber = (n: number) => Number(n.toFixed(10));
 
 /** A deep copy with trimmed text and lowercase words. Call it only on valid questions. */
 export function normalizeQuestion(q: QuestionDef): QuestionDef {
   const head = { id: q.id, sectionId: q.sectionId, title: q.title.trim() };
   if (q.kind === 'generated') {
     const ranges: Parameters['ranges'] = {};
+    const rules = getTemplate(q.templateId, q.templateVersion)?.ranges ?? {};
     for (const [name, r] of Object.entries(q.parameters.ranges)) {
-      ranges[name] = { min: cleanNumber(r.min), max: cleanNumber(r.max) };
+      const rule = rules[name];
+      const snap = (n: number) => (rule && snapToGrid(n, rule)) ?? cleanNumber(n);
+      ranges[name] = { min: snap(r.min), max: snap(r.max) };
     }
     const parameters: Parameters = { ranges };
     if (q.parameters.words) parameters.words = q.parameters.words.map((w) => w.toLowerCase());
