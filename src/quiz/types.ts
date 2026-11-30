@@ -1,0 +1,52 @@
+export type Rng = () => number; // 0 <= value < 1
+export type Range = { min: number; max: number };
+export type RangeRule = Range & { step: number; label: string };
+export type Parameters = { ranges: Record<string, Range>; words?: string[] };
+export type Scalar = number | string | boolean;
+export type Values = Record<string, Scalar | number[] | string[]>;
+export type AnswerType = 'single' | 'multiple' | 'text' | 'order';
+export type TemplateId =
+  | '1A' | '1B' | '1C' | '2A' | '2B' | '2C' | '3A' | '3B' | '3C'
+  | '4A' | '4B' | '4C' | '5A' | '5B' | '5C' | '6A' | '6B' | '6C'
+  | '7A' | '7B' | '7C' | '8A' | '8B' | '8C' | '9A' | '9B' | '9C' | '9D';
+export type Segment = { x1: number; y1: number; x2: number; y2: number };
+export type PenCommand = { op: 'down' | 'up' } | { op: 'move' | 'right' | 'left'; amount: number };
+export type CodeNode =
+  | {
+      kind: 'block';
+      role: 'event' | 'motion' | 'pen' | 'variable' | 'clone' | 'list' | 'signal' | 'wait' | 'motor' | 'step';
+      text: string;
+    }
+  | { kind: 'loop' | 'if'; text: string; body: CodeNode[] };
+export type CodeDisplay = { style: 'blox' | 'lego' | 'scratch' | 'steps'; scripts: CodeNode[][] };
+export type Choice = { id: string; text?: string; drawing?: Segment[] };
+export type AnswerKey =
+  | { type: 'single'; choiceId: string }
+  | { type: 'multiple'; choiceIds: string[] }
+  | { type: 'text'; accepted: string[] }
+  | { type: 'order'; itemIds: string[]; pen?: { rounds: number; commands: Record<string, PenCommand> } };
+export type Picture = { file: string; alt: string };
+export type QuestionBody = {
+  prompt: string;
+  notes: string[];
+  code?: CodeDisplay;
+  target?: Segment[];
+  picture?: Picture;
+  choices: Choice[]; // also holds items to put in order
+  key: AnswerKey;
+  explanation: string[];
+};
+export interface Template {
+  id: TemplateId;
+  version: 1;
+  title: string;
+  answerType: AnswerType;
+  sectionId: string;
+  courseIds: string[];
+  ranges: Record<string, RangeRule>;
+  usesWords: boolean;
+  fields(p: Parameters): Record<string, readonly Scalar[]>;
+  isValid(v: Values): boolean;
+  expand?(v: Values, rng: Rng): Values; // only 6A-6C: adds random lists, positions and increases
+  build(v: Values, rng: Rng): QuestionBody; // rng chooses only section 5 statements
+}
