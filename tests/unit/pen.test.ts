@@ -280,3 +280,61 @@ describe('section 2', () => {
     }
   });
 });
+
+describe('choice ids do not show the answer', () => {
+  const fractions = (counts: Record<string, number>, total: number): number[] =>
+    ['c1', 'c2', 'c3', 'c4'].map((id) => (counts[id] ?? 0) / total);
+
+  it('numeric options: each id is correct about 25% of the time', () => {
+    const counts: Record<string, number> = {};
+    const total = 4000;
+    for (let n = 1; n <= total; n++) {
+      const { correctId } = makeChoices(String(n * 3), [String(n * 3 - 1), String(n * 3 + 1)], [String(n * 3 + 10)]);
+      counts[correctId] = (counts[correctId] ?? 0) + 1;
+    }
+    for (const f of fractions(counts, total)) expect(f).toBeGreaterThan(0.2), expect(f).toBeLessThan(0.3);
+  });
+
+  it('drawing-like options where mistakes are prefixes of the correct one', () => {
+    const counts: Record<string, number> = {};
+    const total = 4000;
+    for (let n = 1; n <= total; n++) {
+      const parts = [`0,0,0,${n}`, `0,${n},${n},${n}`, `${n},${n},${n},0`, `${n},0,0,0`];
+      const text = (k: number): string => parts.slice(0, k).join('|');
+      const { correctId } = makeChoices(text(4), [text(3), text(2), text(1)], []);
+      counts[correctId] = (counts[correctId] ?? 0) + 1;
+    }
+    for (const f of fractions(counts, total)) expect(f).toBeGreaterThan(0.2), expect(f).toBeLessThan(0.3);
+  });
+
+  it('the same 4 options get the same ids whichever one is correct', () => {
+    for (let n = 1; n <= 200; n++) {
+      const options = [String(n), String(n + 1), `x${n}`, `${n}|${n}`];
+      const maps = options.map((correct) => {
+        const { choices } = makeChoices(correct, options.filter((o) => o !== correct), []);
+        return JSON.stringify(choices.map((c) => [c.id, c.text]));
+      });
+      expect(new Set(maps).size).toBe(1);
+    }
+  });
+
+  it('real section 2 templates: the correct id is spread over all value sets', () => {
+    const total: Record<string, number> = {};
+    let all = 0;
+    for (const id of ['2A', '2B', '2C']) {
+      const t = byId(id);
+      const counts: Record<string, number> = {};
+      const sets = listValueSets(t, { ranges: {} });
+      for (const v of sets) {
+        const q = t.build(v, seeded(1));
+        if (q.key.type !== 'single') throw new Error('single key expected');
+        counts[q.key.choiceId] = (counts[q.key.choiceId] ?? 0) + 1;
+        total[q.key.choiceId] = (total[q.key.choiceId] ?? 0) + 1;
+        all++;
+      }
+      // small domains: only guard against one id dominating
+      for (const c of Object.values(counts)) expect(c / sets.length).toBeLessThan(0.6);
+    }
+    for (const f of fractions(total, all)) expect(f).toBeGreaterThan(0.12), expect(f).toBeLessThan(0.4);
+  });
+});
