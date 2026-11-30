@@ -1,5 +1,7 @@
 // Serves dist/ only at http://127.0.0.1:4173/code-orbit/, like a site in a subfolder.
-// Run `npm run build` first. Stops with an error if the port is already in use.
+// Set BASE_PATH to use another subfolder, for example BASE_PATH=/code-orbit-/ when the
+// repository has that name. Run `npm run build` first. Stops with an error if the port is
+// already in use.
 import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -8,7 +10,16 @@ import { fileURLToPath } from 'node:url';
 
 const HOST = '127.0.0.1';
 const PORT = 4173;
-const BASE = '/code-orbit/';
+const BASE = basePath(process.env.BASE_PATH ?? '/code-orbit/');
+
+/** The subfolder with exactly one "/" at each end, or an error if it is not a simple path. */
+function basePath(value) {
+  const parts = value.split('/').filter((part) => part !== '');
+  if (parts.some((part) => part === '.' || part === '..' || !/^[A-Za-z0-9._~-]+$/.test(part))) {
+    throw new Error(`BASE_PATH is not a simple path: ${value}`);
+  }
+  return parts.length === 0 ? '/' : `/${parts.join('/')}/`;
+}
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
 
 const TYPES = {

@@ -14,7 +14,11 @@ export default defineConfig({
   reporter: 'list',
   timeout: 60_000,
   expect: { timeout: 15_000 }, // the first page is slow while Vite prepares the files
-  use: { baseURL, channel: 'chrome' }, // the installed Chrome, so no browser is downloaded
+  // The installed Chrome, so no browser is downloaded. Where there is no Chrome,
+  // PW_CHROMIUM_PATH can point to another Chromium program instead.
+  use: process.env.PW_CHROMIUM_PATH
+    ? { baseURL, launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } }
+    : { baseURL, channel: 'chrome' },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 900 } } },
     { name: 'phone', use: { viewport: { width: 360, height: 800 }, hasTouch: true } },
