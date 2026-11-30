@@ -64,6 +64,7 @@ test.describe('results', () => {
     await page.getByRole('radio', { name: '5' }).check();
     await finishQuiz(page);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();
     const sections = page.locator('.section-scores li');
     await expect(sections).toHaveText([`${SECTION.s1}: 1 of 2`, `${SECTION.s2}: 0 of 1`]);
     await expect(saveState(page)).toHaveText(SAVED);
@@ -87,6 +88,10 @@ test.describe('results', () => {
     await expect(third.locator('.explanation')).toContainText('Add them.');
     await expect(page.getByRole('heading', { name: SECTION.s1, level: 3 })).toBeVisible();
     await expect(page.getByText(ANSWERS_OFF)).toHaveCount(0);
+    // Every aria-labelledby points at something on the page (review mode has no answer help line).
+    const missing = await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby]')]
+      .flatMap((e) => e.getAttribute('aria-labelledby')!.split(/\s+/).filter((ref) => !document.getElementById(ref))));
+    expect(missing).toEqual([]);
   });
 
   test('with answers turned off: score, sections and right or wrong only', async ({ page }) => {
@@ -282,6 +287,47 @@ test.describe('saving the result', () => {
     await expect(saveState(page)).toHaveText(SAVED, { timeout: 60_000 });
     const [row] = await readTries(id);
     expect(row).toMatchObject({ status: 'finished', totalScore: 1 });
+  });
+
+  test('a finished try whose save had not gone out is sent again after a reload, never continued', async ({ page }) => {
+    const id = await seedQuiz({ shuffle: false });
+    await startQuiz(page, id, 'Frozen Flo');
+    await page.getByRole('radio', { name: '4' }).check();
+    await holdFinish(page); // the save never leaves this page, like a page closed while offline
+    await finishQuiz(page);
+    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
+    expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
+    page.on('dialog', (d) => { void d.accept(); });
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
+    await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
+    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
+    await expect(saveState(page)).toHaveText(SAVED);
+    const tries = await readTries(id);
+    expect(tries).toHaveLength(1);
+    expect(tries[0]).toMatchObject({ status: 'finished', totalScore: 1, endedBy: 'student' });
+    await page.reload(); // saved: the device has forgotten it
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
+    await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
+  });
+
+  test('a finished try is never continued, even when its save is refused after a reload', async ({ page }) => {
+    const id = await seedQuiz({ shuffle: false });
+    await startQuiz(page, id, 'Frozen Fay');
+    await page.getByRole('radio', { name: '4' }).check();
+    await holdFinish(page);
+    await finishQuiz(page);
+    const [row] = await readTries(id);
+    await finishOnServer(id, row!.id);
+    page.on('dialog', (d) => { void d.accept(); });
+    await page.reload();
+    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(saveState(page)).toHaveText(UNCONFIRMED);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
+    await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
   });
 
   test('a connection error offers Try again, which saves the same try', async ({ page }) => {

@@ -41,7 +41,8 @@ export function Question({ question: q, answer, onAnswer, review }: QuestionProp
   const drawings = q.choices.flatMap((c) => (c.drawing ? [c.drawing] : []));
   if (q.target) drawings.push(q.target);
   const viewBox = sharedViewBox(drawings);
-  const labelledBy = `${id}-prompt ${id}-help`;
+  // The help line is shown only when answering, so review mode points at the prompt alone.
+  const labelledBy = review ? `${id}-prompt` : `${id}-prompt ${id}-help`;
   const selected =
     answer?.type === 'single' ? [answer.choiceId] : answer?.type === 'multiple' ? answer.choiceIds : [];
 

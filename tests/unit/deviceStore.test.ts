@@ -4,7 +4,7 @@ import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions } from '../../src/quiz/content';
 import { createAttempt } from '../../src/quiz/attempt';
 import { seeded } from '../../src/quiz/random';
-import type { Answer } from '../../src/data/schema';
+import type { Answer, FinishData } from '../../src/data/schema';
 
 class MemStorage implements Storage {
   data = new Map<string, string>();
@@ -240,5 +240,67 @@ describe('deviceStore', () => {
     b.startTry(mkTry()); b.finishTry(); b.startTry(mkTry({ tryId: 't2', attempt: { questions: [question('q9')] } }));
     b.discardTry();
     expect(fresh(mem).load(V)).toEqual({ v: 1, nickname: 'Ann', triesStarted: { ann: 2 }, current: null, previous: mkTry().attempt });
+  });
+
+  describe('a try being finished', () => {
+    const data: FinishData = {
+      score: { total: 1, bySection: { s1: 1 }, correct: { q1: true, q2: false } },
+      secondsUsed: 42, endedBy: 'student', questionResults: [1, 0],
+    };
+    const finalAnswers: Record<string, Answer> = { q1: { type: 'single', choiceId: 'a' } };
+
+    it('keeps the frozen finish and answers across a reload, and never resumes it', () => {
+      const mem = new MemStorage();
+      const a = fresh(mem); a.load(V); a.startTry(mkTry());
+      a.markFinishing('t1', data, finalAnswers);
+      const b = fresh(mem);
+      const rec = b.load(V);
+      expect(rec.current?.finishing).toEqual(data);
+      expect(rec.current?.answers).toEqual(finalAnswers);
+      expect(b.resumable('ann', NOW + 1).state).toBe('finishing');
+      expect(b.resumable('ann', NOW + 9_999_999).state).toBe('finishing');
+    });
+    it('answers cannot change after Finish', () => {
+      const mem = new MemStorage();
+      const a = fresh(mem); a.load(V); a.startTry(mkTry());
+      a.markFinishing('t1', data, finalAnswers);
+      a.saveAnswers({ q1: { type: 'single', choiceId: 'b' } }, NOW + 5);
+      expect(fresh(mem).load(V).current?.answers).toEqual(finalAnswers);
+    });
+    it('only marks the try with that ID', () => {
+      const mem = new MemStorage();
+      const a = fresh(mem); a.load(V); a.startTry(mkTry());
+      a.markFinishing('other', data, finalAnswers);
+      expect(fresh(mem).load(V).current?.finishing).toBeUndefined();
+      expect(a.resumable('ann', NOW + 1).state).toBe('running');
+    });
+    it('finishTry after finishing keeps the attempt as previous', () => {
+      const mem = new MemStorage();
+      const a = fresh(mem); a.load(V); a.startTry(mkTry());
+      a.markFinishing('t1', data, finalAnswers);
+      a.finishTry();
+      const rec = fresh(mem).load(V);
+      expect(rec.current).toBeNull();
+      expect(rec.previous).toEqual(mkTry().attempt);
+    });
+    it('discards a record whose frozen finish is damaged', () => {
+      const bad: unknown[] = [
+        { ...data, questionResults: [2, 0] },
+        { ...data, endedBy: 'teacher' },
+        { ...data, secondsUsed: 'x' },
+        { ...data, secondsUsed: -1 },
+        { ...data, score: { ...data.score, total: 1.5 } },
+        { ...data, score: { ...data.score, bySection: { s1: -1 } } },
+        { ...data, score: { ...data.score, correct: { q1: 'yes' } } },
+        { ...data, score: undefined },
+        'finished',
+        null,
+      ];
+      for (const finishing of bad) {
+        const mem = new MemStorage();
+        mem.setItem(KEY, JSON.stringify({ v: 1, nickname: 'Ann', triesStarted: { ann: 1 }, current: { ...mkTry(), finishing }, previous: null }));
+        expect(fresh(mem).load(V).current, JSON.stringify(finishing)).toBeNull();
+      }
+    });
   });
 });

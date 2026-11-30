@@ -54,35 +54,43 @@
   content: '!';
   font-weight: 700;
 }
-.section-nav {
+.question-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
-.section-link {
+.question-link {
   display: inline-flex;
-  gap: 10px;
+  gap: 4px;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--panel);
-  color: var(--sky);
+  color: var(--soft);
   font-weight: 500;
-  text-align: start;
+  font-variant-numeric: tabular-nums;
 }
-.section-link .small {
-  white-space: nowrap;
-}
-.section-link:hover {
+.question-link:hover {
   border-color: var(--edge);
 }
-.section-link[aria-current] {
+.question-link.answered {
+  border-color: var(--edge);
+  background: var(--deep);
+  color: var(--sky);
+}
+.question-link .icon {
+  width: 14px;
+  height: 14px;
+}
+.question-link[aria-current] {
   border-color: var(--sky);
   background: var(--raised);
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
 }
 .quiz-panel h2:focus {
   outline: none;

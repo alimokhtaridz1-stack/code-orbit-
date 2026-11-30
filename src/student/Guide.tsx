@@ -3,10 +3,10 @@ import type { QuestionInstance } from '../data/schema';
 
 export type GuideStyle = 'lego' | 'scratch';
 
-/** The guides a section needs: one for each LEGO-style or Scratch-style code style in its questions. */
-export function guideStyles(questions: readonly QuestionInstance[]): GuideStyle[] {
-  const styles = new Set(questions.map((q) => q.code?.style));
-  return (['lego', 'scratch'] as const).filter((s) => styles.has(s));
+/** The guides a question needs: one if its code is LEGO-style or Scratch-style. */
+export function guideStyles(question: QuestionInstance): GuideStyle[] {
+  const style = question.code?.style;
+  return style === 'lego' || style === 'scratch' ? [style] : [];
 }
 
 const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {

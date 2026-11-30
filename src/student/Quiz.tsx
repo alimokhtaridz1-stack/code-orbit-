@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Answer, Attempt } from '../data/schema';
 import type { Nickname, Quiz as QuizData } from '../data/student';
 import type { QuizTimer } from '../quiz/timer';
@@ -6,6 +6,7 @@ import { Dialog } from '../ui/Dialog';
 import { Layout } from '../ui/Layout';
 import { Question } from '../ui/Question';
 import { Guide, guideStyles } from './Guide';
+import { Icon } from '../ui/icons';
 
 export type FinishReason = 'student' | 'timer';
 export type QuizProps = {
@@ -40,12 +41,6 @@ export const clock = (seconds: number): string => {
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
 export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave, onFinish }: QuizProps) {
   const questions = attempt.questions;
-  const sections = useMemo(
-    () => quiz.content.sections
-      .map((s) => ({ id: s.id, title: s.title, questions: questions.filter((q) => q.sectionId === s.id) }))
-      .filter((s) => s.questions.length > 0),
-    [quiz, questions],
-  );
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [left, setLeft] = useState(() => timer.remaining());
@@ -61,9 +56,7 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
   callbacks.current = { onSave, onFinish };
 
   const q = questions[index]!;
-  const sectionIndex = sections.findIndex((s) => s.id === q.sectionId);
-  const section = sections[sectionIndex]!;
-  const styles = guideStyles(section.questions);
+  const styles = guideStyles(q);
   const answeredCount = questions.filter((x) => isAnswered(answers[x.questionId])).length;
   const unanswered = questions.length - answeredCount;
 
@@ -105,17 +98,14 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
     return () => controller.abort();
   }, [timer]);
 
-  // The guide opens the first time a section that needs one is shown.
+  // A guide opens the first time a question with its code style is shown.
   useEffect(() => {
-    if (styles.length > 0 && !seenGuides.current.has(section.id)) {
-      seenGuides.current.add(section.id);
-      setGuideOpen(true);
-    } else {
-      setGuideOpen(false);
-    }
-  }, [section.id]);
+    const unseen = styles.filter((st) => !seenGuides.current.has(st));
+    unseen.forEach((st) => seenGuides.current.add(st));
+    setGuideOpen(unseen.length > 0);
+  }, [q.questionId]);
 
-  // Keyboard and screen reader users start at the question, and stay with it after Previous, Next or a section.
+  // Keyboard and screen reader users start at the question, and stay with it after Previous, Next or a number.
   useEffect(() => {
     heading.current?.focus();
   }, [index]);
@@ -153,29 +143,29 @@ export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave,
   return (
     <Layout area="plain" title={quiz.name} user={{ name: nickname.nickname }} extra={timerChip}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
-      <nav class="section-nav" aria-label="Sections">
-        {sections.map((s) => {
-          const first = questions.findIndex((x) => x.sectionId === s.id);
-          const done = s.questions.filter((x) => isAnswered(answers[x.questionId])).length;
+      <nav class="question-nav" aria-label="Questions">
+        {questions.map((x, i) => {
+          const done = isAnswered(answers[x.questionId]);
           return (
             <button
-              key={s.id} type="button" class="section-link" aria-current={s.id === section.id ? 'step' : undefined}
-              onClick={() => go(first)}
+              key={x.questionId} type="button" class={`question-link ${done ? 'answered' : ''}`}
+              aria-current={i === index ? 'step' : undefined}
+              aria-label={`Question ${i + 1}, ${done ? 'answered' : 'not answered'}`}
+              onClick={() => go(i)}
             >
-              <span dir="auto">{s.title}</span>
-              <span class="small soft">{done}/{s.questions.length}</span>
+              <span>{i + 1}</span>
+              {done && <Icon name="check" />}
             </button>
           );
         })}
       </nav>
       <section class="panel stack quiz-panel" aria-labelledby="question-heading">
         <div class="row between">
-          <p class="soft">Section {sectionIndex + 1} of {sections.length}: <span dir="auto">{section.title}</span></p>
+          <h2 id="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
           {styles.length > 0 && !guideOpen && (
-            <button type="button" class="btn alt small-btn" ref={showGuide} onClick={() => setGuideOpen(true)}>Show guide</button>
+            <button type="button" class="btn alt small-btn" ref={showGuide} onClick={() => setGuideOpen(true)}>Show block guide</button>
           )}
         </div>
-        <h2 id="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
         <div class="progress-row">
           <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
           <span class="small soft">Answered {answeredCount} of {questions.length}</span>

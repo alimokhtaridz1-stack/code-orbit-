@@ -12,20 +12,19 @@ import { Layout } from '../ui/Layout';
 import { DeviceStore, type SavedTry } from './deviceStore';
 import { Quiz, type FinishReason } from './Quiz';
 import { contentVersion, fitsContent } from './tryCheck';
-import { Results, type SaveState } from './Results';
+import { Results } from './Results';
+import { rejectedSave, type Save } from './saveState';
 import { NOT_AVAILABLE, opensMessage, Start, TRY_LIMIT_REACHED, type RunningTry } from './Start';
 import './student.css';
 
 type Loaded = { quiz: QuizData; store: DeviceStore; version: string };
 type Running = { tryId: string; nickname: Nickname; attempt: Attempt; timer: QuizTimer; answers: Record<string, Answer> };
-export type { SaveState } from './Results';
+export type { SaveState } from './saveState';
 /** A try shown on the results page. `data` is kept so the same result can be sent again. */
 type Finished = {
   tryId: string; nickname: Nickname; reason: FinishReason; attempt: Attempt; answers: Record<string, Answer>;
   score: Score; data: FinishData;
 };
-/** `again`: the last send was rejected for a connection problem or the limit, so it may be sent again. */
-type Save = { state: SaveState; again: boolean };
 type View =
   | { kind: 'noLink' }
   | { kind: 'loading' }
@@ -65,17 +64,6 @@ async function testFinishHooks(): Promise<void> {
   if (w.__codeOrbitFinishGate) await w.__codeOrbitFinishGate;
   const kind = w.__codeOrbitFinishFault;
   if (kind === 'connection' || kind === 'limit' || kind === 'invalid') throw new AppError(kind);
-}
-
-/**
- * What a rejected finish means. Only `connection` and `limit` may be sent again. `denied` may be a repeat of a
- * save that already arrived (its reply was lost), so it is never shown as not saved. `invalid` (checked before
- * sending, or refused as not fitting) and `unavailable` (the try no longer exists) are certainly not saved.
- */
-export function rejectedSave(kind: AppError['kind']): Save {
-  if (kind === 'connection' || kind === 'limit') return { state: 'failed', again: true };
-  if (kind === 'invalid' || kind === 'unavailable') return { state: 'refused', again: false };
-  return { state: 'unconfirmed', again: false };
 }
 
 export function quizIdFromAddress(search: string): string | null {
@@ -136,16 +124,30 @@ export function App({ quizId }: { quizId: string | null }) {
       });
   };
 
-  /** Scores a try, shows the results at once (when `show`), and sends the finish. */
+  /**
+   * Scores a try, shows the results at once (when `show`), and sends the finish. The device freezes the try
+   * first, so a reload can only send this same result again, never continue the try.
+   */
   const finish = (loaded: Loaded, t: { tryId: string; nickname: Nickname; attempt: Attempt; answers: Record<string, Answer> }, reason: FinishReason, secondsUsed: number, show: boolean) => {
     const { quiz } = loaded;
     const score = scoreAttempt(t.attempt, t.answers);
     const data: FinishData = { score, secondsUsed, endedBy: reason, questionResults: questionResults(quiz.content, t.attempt, score) };
+    if (show) loaded.store.markFinishing(t.tryId, data, t.answers);
+    showAndSend(loaded, t, data, show);
+  };
+
+  const showAndSend = (loaded: Loaded, t: { tryId: string; nickname: Nickname; attempt: Attempt; answers: Record<string, Answer> }, data: FinishData, show: boolean) => {
     if (show) {
       lastAttempt.current = t.attempt;
-      setView({ kind: 'finished', loaded, result: { ...t, reason, score, data } });
+      setView({ kind: 'finished', loaded, result: { ...t, reason: data.endedBy, score: data.score, data } });
     }
     send(loaded, t.tryId, data);
+  };
+
+  /** A try whose Finish was pressed before the page closed: sends that same result again and shows it. */
+  const refinish = (loaded: Loaded, saved: SavedTry & { finishing: FinishData }) => {
+    const nickname = savedName(loaded.store.load(loaded.version).nickname, saved.nicknameKey);
+    showAndSend(loaded, { ...saved, nickname }, saved.finishing, true);
   };
 
   /** Finishes a saved try whose time ran out while the page was closed, with its saved answers. */
@@ -169,6 +171,10 @@ export function App({ quizId }: { quizId: string | null }) {
       const current = store.load(loaded.version).current;
       if (current) {
         const r = store.resumable(current.nicknameKey, Date.now(), limitMs(quiz));
+        if (r.state === 'finishing') {
+          refinish(loaded, r.saved);
+          return;
+        }
         if (r.state === 'expired') {
           finishLate(loaded, r.saved, true);
           return;
@@ -202,6 +208,8 @@ export function App({ quizId }: { quizId: string | null }) {
       const r = store.resumable(before.current.nicknameKey, Date.now(), limitMs(quiz));
       // Race guard: opening the page already finishes a try whose time ran out.
       if (r.state === 'expired') finishLate(loaded, r.saved, false);
+      // A finished try stays on the device (to send again after a reload) until the new try replaces it.
+      if (r.state === 'finishing') send(loaded, r.saved.tryId, r.saved.finishing);
     }
     // The try this one follows, so values and order change: a try it replaces, else the last one.
     const previous = before.current?.attempt ?? lastAttempt.current ?? store.load(version).previous ?? undefined;
@@ -249,6 +257,10 @@ export function App({ quizId }: { quizId: string | null }) {
     }
     const now = Date.now();
     const r = store.resumable(current.nicknameKey, now, limitMs(quiz));
+    if (r.state === 'finishing') {
+      refinish(loaded, r.saved);
+      return true;
+    }
     if (r.state === 'expired') {
       finishLate(loaded, r.saved, true);
       return true;
@@ -299,7 +311,7 @@ export function App({ quizId }: { quizId: string | null }) {
     const record = store.load(version);
     const current = record.current;
     let running: RunningTry | null = null;
-    if (current) {
+    if (current && !current.finishing) {
       const end = Math.min(current.plannedEnd, current.startedAt + limitMs(quiz));
       running = {
         nickname: savedName(record.nickname, current.nicknameKey).nickname,

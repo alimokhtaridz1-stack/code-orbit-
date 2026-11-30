@@ -1,4 +1,4 @@
-import type { Answer, Attempt } from '../data/schema';
+import type { Answer, Attempt, FinishData } from '../data/schema';
 
 /** startedAt, plannedEnd and seenAt are all device-clock milliseconds. */
 export type SavedTry = {
@@ -11,6 +11,11 @@ export type SavedTry = {
   seenAt: number;
   attempt: Attempt;
   answers: Record<string, Answer>;
+  /**
+   * Set when Finish was pressed (or the time ran out): the result exactly as it is sent. The try can never be
+   * continued after this; opening the page sends this same result again and shows it.
+   */
+  finishing?: FinishData;
 };
 export type DeviceRecord = {
   v: 1;
@@ -24,7 +29,8 @@ type Stored = DeviceRecord & { previousVersion: string | null };
 export type Resumable =
   | { state: 'none' }
   | { state: 'running'; saved: SavedTry }
-  | { state: 'expired'; saved: SavedTry };
+  | { state: 'expired'; saved: SavedTry }
+  | { state: 'finishing'; saved: SavedTry & { finishing: FinishData } };
 
 const PROBE_KEY = 'code-orbit:probe';
 const MAX_DEPTH = 40;
@@ -114,17 +120,40 @@ function isAnswers(x: unknown): x is Record<string, Answer> {
 }
 const isAttempt = (x: unknown): x is Attempt =>
   isObj(x) && Array.isArray(x.questions) && x.questions.every(isQuestion);
+const isCount = (x: unknown): boolean => isIntIn(x, 0, Number.MAX_SAFE_INTEGER);
+function toFinishData(x: unknown): FinishData | null {
+  if (!isObj(x) || !isObj(x.score)) return null;
+  const s = x.score;
+  if (!isCount(s.total) || !isObj(s.bySection) || !Object.values(s.bySection).every(isCount)) return null;
+  if (!isObj(s.correct) || !Object.values(s.correct).every((v) => typeof v === 'boolean')) return null;
+  if (!isNum(x.secondsUsed) || x.secondsUsed < 0) return null;
+  if (x.endedBy !== 'student' && x.endedBy !== 'timer') return null;
+  if (!Array.isArray(x.questionResults) || !x.questionResults.every((r) => r === 0 || r === 1)) return null;
+  const bySection: Record<string, number> = Object.create(null);
+  for (const [k, v] of Object.entries(s.bySection)) bySection[k] = v as number;
+  const correct: Record<string, boolean> = Object.create(null);
+  for (const [k, v] of Object.entries(s.correct)) correct[k] = v as boolean;
+  return {
+    score: { total: s.total as number, bySection, correct },
+    secondsUsed: x.secondsUsed, endedBy: x.endedBy, questionResults: [...(x.questionResults as (0 | 1)[])],
+  };
+}
 function toSavedTry(x: unknown): SavedTry | null {
   if (!(isObj(x) && isStr(x.tryId) && isStr(x.nicknameKey) && isStr(x.contentVersion) &&
     isNum(x.startedAt) && isNum(x.plannedEnd) && x.plannedEnd > x.startedAt &&
     isNum(x.seenAt) && x.seenAt >= x.startedAt &&
     isAttempt(x.attempt) && isAnswers(x.answers))) return null;
+  let finishing: FinishData | null = null;
+  if (x.finishing !== undefined) {
+    finishing = toFinishData(x.finishing);
+    if (!finishing) return null;
+  }
   const answers: Record<string, Answer> = Object.create(null);
   for (const [k, a] of Object.entries(x.answers)) answers[k] = a as Answer;
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, contentVersion: x.contentVersion,
     startedAt: x.startedAt, plannedEnd: x.plannedEnd, seenAt: x.seenAt,
-    attempt: x.attempt, answers,
+    attempt: x.attempt, answers, ...(finishing ? { finishing } : {}),
   };
 }
 
@@ -216,8 +245,16 @@ export class DeviceStore {
 
   saveAnswers(answers: Record<string, Answer>, now?: number): void {
     const rec = this.read();
-    if (!rec.current) return;
+    if (!rec.current || rec.current.finishing) return; // answers are fixed once Finish is pressed
     rec.current = { ...rec.current, answers, seenAt: Math.max(rec.current.seenAt, now ?? 0) };
+    this.write(rec);
+  }
+
+  /** Freezes the try with this ID as finished: its final answers and the result being sent. */
+  markFinishing(tryId: string, data: FinishData, answers: Record<string, Answer>): void {
+    const rec = this.read();
+    if (!rec.current || rec.current.tryId !== tryId) return;
+    rec.current = { ...rec.current, answers, finishing: data };
     this.write(rec);
   }
 
@@ -255,6 +292,7 @@ export class DeviceStore {
     const rec = this.read();
     const saved = rec.current;
     if (!saved || saved.nicknameKey !== nicknameKey) return { state: 'none' };
+    if (saved.finishing) return { state: 'finishing', saved: { ...saved, finishing: saved.finishing } };
     if (!Number.isFinite(now)) return { state: 'expired', saved };
     const effectiveNow = Math.max(now, saved.seenAt);
     let end = saved.plannedEnd;

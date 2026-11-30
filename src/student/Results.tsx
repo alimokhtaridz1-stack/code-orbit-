@@ -7,26 +7,10 @@ import { plainText } from '../ui/plainText';
 import { Question } from '../ui/Question';
 import { Verdict } from '../ui/Verdict';
 import type { FinishReason } from './Quiz';
+import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
 
-/**
- * - saving: the first save is still waiting for Firebase.
- * - failed: not saved yet. Either the first save is still waiting while offline (it saves by itself after
- *   reconnecting), or it was rejected for a connection problem or the daily limit (then Try again sends it again).
- * - unconfirmed: Firebase refused the finish. Students cannot read saved tries, so a refusal can mean an earlier
- *   copy of this same save already arrived (its reply was lost). It never says the result was not saved.
- * - refused: refused for certain without anything being saved (the result did not fit the quiz, or the try
- *   no longer exists). Nothing can save it later.
- */
-export type SaveState = 'saving' | 'saved' | 'failed' | 'unconfirmed' | 'refused';
-
-export const SAVE_TEXT: Record<SaveState, string> = {
-  saving: 'Saving...',
-  saved: 'Saved',
-  failed: 'Not saved. Keep this page open.',
-  unconfirmed: 'Saving could not be confirmed. Ask your teacher to check.',
-  refused: 'Not saved.',
-};
+export { SAVE_TEXT, type SaveState } from './saveState';
 export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 const SLOW_AFTER_MS = 15_000;
 
@@ -56,7 +40,11 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
   const starting = useRef(false);
   const mounted = useRef(true);
   const top = useRef<HTMLHeadingElement>(null);
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => {
+    // The Finish dialog and its button are gone, so the keyboard starts at the results.
+    top.current?.focus();
+    return () => { mounted.current = false; };
+  }, []);
 
   // Leaving now could lose a result that is not saved yet.
   const unsaved = saveState === 'saving' || saveState === 'failed';

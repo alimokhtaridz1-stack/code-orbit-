@@ -180,7 +180,13 @@ test.describe('taking the quiz', () => {
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeFocused();
     await expect(page.locator('.timer')).toBeVisible();
     await expect(page.getByText('Answered 0 of 3')).toBeVisible();
-    await expect(page.getByText('Variables and nested loops').first()).toBeVisible();
+    // Topic names are internal labels: no section tabs and no "Section X of Y" line.
+    await expect(page.getByText('Variables and nested loops')).toHaveCount(0);
+    await expect(page.getByText(/Section \d+ of \d+/)).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0);
+    const nav = page.getByRole('navigation', { name: 'Questions' });
+    await expect(nav.getByRole('button')).toHaveText(['1', '2', '3']);
+    await expect(nav.getByRole('button', { name: 'Question 1, not answered' })).toHaveAttribute('aria-current', 'step');
 
     const prompt = page.locator('.question .prompt');
     const firstPrompt = await prompt.textContent();
@@ -188,8 +194,10 @@ test.describe('taking the quiz', () => {
     await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled();
     await page.getByRole('radio').first().check();
     await expect(page.getByText('Answered 1 of 3')).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'Question 1, answered' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Next' }).click();
+    await expect(nav.getByRole('button', { name: 'Question 2, not answered' })).toHaveAttribute('aria-current', 'step');
     await expect(page.getByText('Question 2 of 3')).toBeVisible();
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect(page.getByText('Question 1 of 3')).toBeVisible();
@@ -200,9 +208,10 @@ test.describe('taking the quiz', () => {
     await expect(page.getByRole('radio').first()).not.toBeChecked();
     await expect(page.getByText('Answered 1 of 3')).toBeVisible();
 
-    // Skip question 2 by choosing the last section.
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Text handling/ }).click();
+    // Skip question 2 by choosing question 3.
+    await nav.getByRole('button', { name: 'Question 3, not answered' }).click();
     await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeFocused();
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
     await page.getByRole('radio', { name: '4' }).check();
     await expect(page.getByText('Answered 2 of 3')).toBeVisible();
@@ -251,7 +260,7 @@ test.describe('taking the quiz', () => {
     const lego = page.getByRole('region', { name: 'How to read LEGO-style code' });
     const scratch = page.getByRole('region', { name: 'How to read Scratch-style code' });
     await expect(lego).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Show guide' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show block guide' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(lego).toBeVisible();
@@ -259,7 +268,7 @@ test.describe('taking the quiz', () => {
     await expect.poll(() => timerSeconds(page), { timeout: 5000 }).toBeLessThan(t1);
     await lego.getByRole('button', { name: 'Close guide' }).click();
     await expect(lego).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Show guide' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Show block guide' })).toBeFocused();
 
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(scratch).toBeVisible();
@@ -267,7 +276,7 @@ test.describe('taking the quiz', () => {
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect(page.getByText('Question 2 of 3')).toBeVisible();
     await expect(lego).toHaveCount(0); // only the first time
-    await page.getByRole('button', { name: 'Show guide' }).click();
+    await page.getByRole('button', { name: 'Show block guide' }).click();
     await expect(lego).toBeVisible();
     await expect(scratch).toHaveCount(0);
   });
