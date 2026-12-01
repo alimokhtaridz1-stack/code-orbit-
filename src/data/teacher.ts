@@ -38,8 +38,8 @@ const invalid = (message: string) => new AppError('invalid', message);
  * createQuiz found a different quiz already saved under the ID. Nothing was overwritten.
  * `mine` is true when that quiz is this teacher's own: an earlier save worked but its reply was lost, and the form
  * changed since. The page then keeps that link and makes no second one. Otherwise the page makes a new code once
- * (newQuizId) and tries again.
- * A clash with another teacher's closed quiz cannot be told apart from missing access: it gives `denied`.
+ * (newQuizId) and tries again. (Only the teacher can read a quiz's private copy, so in practice `mine` is true.)
+ * A clash with another teacher's quiz cannot be told apart from missing access: it gives `denied`.
  * That needs the same label and one of 31^16 codes, so it is not expected to happen.
  */
 export class IdTakenError extends AppError {

@@ -492,13 +492,13 @@ describe('teacher questions and quizzes', () => {
     expect(quiz).toMatchObject({ name: 'Week 2', status: 'open', tryLimit: 2, shuffle: false, showAnswers: true, timeLimitMinutes: 10 });
   });
 
-  it('says the ID is taken by another teacher when another teacher\'s open quiz has it', async () => {
+  it('another teacher\'s quiz under the ID gives denied, not a taken ID of this teacher', async () => {
     const ID = 'alice-221-clash-abcdefghjkmnpqrs';
     await seedQuiz(ID, 'bob');
     await asAlice();
-    const e = await expectKind(createQuiz(ID, alice.uid, 'Week 2', 'alice-221-clash', COURSE, SMALL, settings()), 'invalid');
-    expect(e).toBeInstanceOf(IdTakenError);
-    expect((e as IdTakenError).mine).toBe(false);
+    // Its private copy cannot be read, so it cannot be told apart from missing access.
+    expect(await expectKind(createQuiz(ID, alice.uid, 'Week 2', 'alice-221-clash', COURSE, SMALL, settings()), 'denied')).not.toBeInstanceOf(IdTakenError);
+    expect(await rawDoc(`quizzes/${ID}`)).toMatchObject({ teacherId: 'bob', name: 'Seeded' });
   });
 
   it('checks the quiz before saving', async () => {
