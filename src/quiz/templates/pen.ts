@@ -1,7 +1,7 @@
 import { makeChoices } from '../choices';
 import { normalDrawing, runPen, runPenState } from '../pen';
 import type { Choice, CodeNode, PenCommand, QuestionBody, Segment, Template, Values } from '../types';
-import { block, COURSES, loopNode, num, numberFields, rule } from './shared';
+import { block, COURSES, loopNode, num, numberFields, rule, timesText } from './shared';
 
 type Turn = 'left' | 'right';
 const TURNS: readonly Turn[] = ['right', 'left'];
@@ -38,7 +38,7 @@ function orderQuestion(rounds: number, items: Item[]): QuestionBody {
   for (const item of items) commands[item.id] = item.command;
   return {
     prompt:
-      `The actor starts facing up, with the pen up. The loop runs ${rounds} times. ` +
+      `The actor starts facing up, with the pen up. The loop runs ${timesText(rounds)}. ` +
       'Put the commands inside the loop in an order that draws the target.',
     notes: [],
     target,
@@ -46,7 +46,7 @@ function orderQuestion(rounds: number, items: Item[]): QuestionBody {
     key: { type: 'order', itemIds: items.map((i) => i.id), pen: { rounds, commands } },
     explanation: [
       `One right order is: ${items.map((i) => commandText(i.command)).join(', ')}.`,
-      `The loop runs ${rounds} times, so these commands are done ${rounds} times.`,
+      `The loop runs ${timesText(rounds)}, so these commands are done ${timesText(rounds)}.`,
       'The pen must be down before a move, or the move draws nothing.',
       'Another order is also right if it makes the same drawing.',
     ],
@@ -134,13 +134,13 @@ function drawingQuestion(correct: Program, wrong: Program[], shape: string): Que
       scripts: [[
         block('event', 'When Started'),
         ...correct.before.map(commandNode),
-        loopNode(`repeat ${correct.rounds} times`, correct.body.map(commandNode)),
+        loopNode(`repeat ${timesText(correct.rounds)}`, correct.body.map(commandNode)),
       ]],
     },
     choices: drawingChoices,
     key: { type: 'single', choiceId: correctId },
     explanation: [
-      `The loop runs ${correct.rounds} times.`,
+      `The loop runs ${timesText(correct.rounds)}.`,
       ...roundLines,
       `The pen is down for the moves that draw, so the picture is ${shape}.`,
     ],

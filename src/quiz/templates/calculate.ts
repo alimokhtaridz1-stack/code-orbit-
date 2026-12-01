@@ -1,7 +1,7 @@
 import { makeChoices } from '../choices';
 import type { CodeNode, QuestionBody, Template, Values } from '../types';
 import {
-  block, COURSES, loopNode, nearbyNumbers, num, numberChoices, numberFields, rule,
+  block, COURSES, loopNode, nearbyNumbers, num, numberChoices, numberFields, roundsText, rule, timesText,
 } from './shared';
 
 // ---------- Section 3: variables and nested loops ----------
@@ -13,12 +13,12 @@ const innerAdd = (times: number, add: number): Action => ({ inner: times, add })
 
 function actionNode(a: Action): CodeNode {
   const add = block('variable', `increment total by: ${a.add}`);
-  return 'inner' in a ? loopNode(`repeat ${a.inner} times`, [add]) : add;
+  return 'inner' in a ? loopNode(`repeat ${timesText(a.inner)}`, [add]) : add;
 }
 
 function actionText(a: Action): string {
   if (!('inner' in a)) return a.add >= 0 ? `adds ${a.add}` : `takes away ${-a.add}`;
-  return `the inner loop adds ${a.add} ${a.inner} times, which is ${a.inner * a.add}`;
+  return `the inner loop adds ${a.add} ${timesText(a.inner)}, which is ${a.inner * a.add}`;
 }
 
 const actionAmount = (a: Action): number => ('inner' in a ? a.inner * a.add : a.add);
@@ -44,14 +44,14 @@ function nestedQuestion(
       scripts: [[
         block('event', 'When Started'),
         block('variable', `set total to ${start}`),
-        loopNode(`repeat ${outer} times`, actions.map(actionNode)),
+        loopNode(`repeat ${timesText(outer)}`, actions.map(actionNode)),
       ]],
     },
     choices,
     key: { type: 'single', choiceId: correctId },
     explanation: [
       `total starts at ${start}.`,
-      `The outer loop runs ${outer} times.`,
+      `The outer loop runs ${timesText(outer)}.`,
       ...roundLines,
       `So the final value of total is ${total}.`,
     ],
@@ -183,7 +183,7 @@ function cloneQuestion(
       scripts: [[
         block('event', 'When Started'),
         block('motion', `go to X: ${start.x} Y: ${start.y}`),
-        loopNode(`repeat ${rounds} times`, actions.map(cloneActionNode)),
+        loopNode(`repeat ${timesText(rounds)}`, actions.map(cloneActionNode)),
       ]],
     },
     choices,
@@ -191,7 +191,11 @@ function cloneQuestion(
     explanation: [
       `The actor starts at ${text(start)}.`,
       ...lines.slice(0, K),
-      ...(K < rounds ? [`Rounds ${K + 1} to ${rounds} make other clones. They do not move clone ${K}.`] : []),
+      ...(K < rounds
+        ? [K + 1 === rounds
+          ? `Round ${rounds} makes another clone. It does not move clone ${K}.`
+          : `${roundsText(K + 1, rounds)} make other clones. They do not move clone ${K}.`]
+        : []),
       `So clone ${K} is at ${text(answer)}.`,
     ],
   };

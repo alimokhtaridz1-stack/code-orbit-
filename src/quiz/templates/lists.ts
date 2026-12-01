@@ -1,7 +1,7 @@
 import { makeChoices } from '../choices';
 import { shuffle } from '../random';
 import type { CodeNode, QuestionBody, Rng, Template, Values } from '../types';
-import { block, COURSES, loopNode, num, numberChoices, numberFields, rule } from './shared';
+import { block, COURSES, loopNode, num, numberChoices, numberFields, rule, timesText } from './shared';
 
 const ifNode = (text: string, body: CodeNode[]): CodeNode => ({ kind: 'if', text, body });
 
@@ -89,12 +89,12 @@ function question5(kind: Kind5, v: Values, rng: Rng): QuestionBody {
     notes: ['"Can" means it is possible when the program runs.', '"Every item" is also true for an empty list.'],
     code: {
       style: 'blox',
-      scripts: [[block('event', 'When Started'), block('list', 'set myList to array of'), loopNode(`repeat ${N} times`, body)]],
+      scripts: [[block('event', 'When Started'), block('list', 'set myList to array of'), loopNode(`repeat ${timesText(N)}`, body)]],
     },
     choices,
     key: { type: 'multiple', choiceIds: choices.filter((_, i) => shown[i]!.correct).map((c) => c.id) },
     explanation: [
-      `myList starts empty. The loop runs ${N} times and picks a number from ${LO} to ${HI} each time. ${rule5}`,
+      `myList starts empty. The loop runs ${timesText(N)} and picks a number from ${LO} to ${HI} each time. ${rule5}`,
       ...shown.map((s) => `"${s.text}" is ${s.correct ? 'true' : 'false'}. ${s.why}`),
       `So ${correctCount} of the 4 statements ${correctCount === 1 ? 'is' : 'are'} definitely true.`,
     ],

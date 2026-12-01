@@ -1,7 +1,7 @@
 import { makeChoices } from '../choices';
 import type { CodeNode, QuestionBody, Template, Values } from '../types';
 import { WORDS } from '../words';
-import { block, COURSES, loopNode, num, numberChoices, numberFields, rule } from './shared';
+import { block, COURSES, loopNode, num, numberChoices, numberFields, rule, timesText } from './shared';
 
 // ---------- Section 9: text handling (plain-language steps) ----------
 
@@ -131,7 +131,7 @@ function question9C(word: string, M: number, S: number): QuestionBody {
       scripts: [[
         step(`Set word to ${quote(word)}`),
         step(`Set points to the length of word times ${M}`),
-        loopNode(`Repeat ${S} times`, [step('Wait 1 second'), step('Take away 1 from points')]),
+        loopNode(`Repeat ${timesText(S)}`, [step('Wait 1 second'), step('Take away 1 from points')]),
       ]],
     },
     choices,
@@ -180,7 +180,7 @@ function question9D(N: number): QuestionBody {
       style: 'steps',
       scripts: [[
         step('Set text to "-"'),
-        loopNode(`Repeat ${N} times`, [step('Add "#" to the end of text')]),
+        loopNode(`Repeat ${timesText(N)}`, [step('Add "#" to the end of text')]),
         step('Add "-" to the end of text'),
       ]],
     },

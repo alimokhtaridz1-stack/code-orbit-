@@ -1,5 +1,5 @@
 import type { CodeNode, QuestionBody, Template, Values } from '../types';
-import { block, COURSES, loopNode, num, numberFields, rule } from './shared';
+import { block, COURSES, loopNode, num, numberFields, rule, timesText } from './shared';
 
 // ---------- Section 7: signals and timing (LEGO-style) ----------
 
@@ -44,14 +44,14 @@ function question7(N: number, K: number, steps: Step[]): QuestionBody {
     code: {
       style: 'lego',
       scripts: [
-        [block('event', 'A'), loopNode(`${N} times`, steps.map(stepNode))],
+        [block('event', 'A'), loopNode(`${timesText(N)}`, steps.map(stepNode))],
         [block('event', 'sign'), block('motor', 'turn')],
       ],
     },
     choices: [],
     key: { type: 'text', accepted: [String(answer)] },
     explanation: [
-      `Pressing A runs the loop ${N} times. Each signal makes the motor turn once.`,
+      `Pressing A runs the loop ${timesText(N)}. Each signal makes the motor turn once.`,
       ...lines,
       `So turn ${K} happens ${answer} seconds after A is pressed.`,
     ],

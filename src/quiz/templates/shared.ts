@@ -36,3 +36,16 @@ export function numberChoices(correct: number, mistakes: number[], allowed: (n: 
     nearbyNumbers(correct, allowed).map(String),
   );
 }
+
+/** "1 second", "3 seconds". The plural adds "s". */
+export const counted = (n: number, word: string): string => `${n} ${n === 1 ? word : `${word}s`}`;
+
+/** "1 time", "3 times", for loop blocks and explanations. */
+export const timesText = (n: number): string => counted(n, 'time');
+
+/** The rounds from `first` to `last`: "Round 5", "Rounds 4 and 5" or "Rounds 3 to 5". */
+export function roundsText(first: number, last: number): string {
+  if (first === last) return `Round ${first}`;
+  if (last === first + 1) return `Rounds ${first} and ${last}`;
+  return `Rounds ${first} to ${last}`;
+}

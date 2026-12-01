@@ -169,12 +169,12 @@ describe('text templates', () => {
       expect(script![1]!.text).toBe(`Set points to the length of word times ${M}`);
       const loop = script![2]!;
       if (loop.kind !== 'loop') throw new Error('no loop');
-      expect(loop.text).toBe(`Repeat ${S} times`);
+      expect(loop.text).toBe(S === 1 ? 'Repeat 1 time' : `Repeat ${S} times`);
       expect(loop.body.map(textOf)).toEqual(['Wait 1 second', 'Take away 1 from points']);
       // Reads and runs the shown steps.
       const shownWord = /^Set word to "([a-z]+)"$/.exec(script![0]!.text)![1]!;
       let points = shownWord.length * Number(/times (\S+)$/.exec(script![1]!.text)![1]);
-      for (let i = 0; i < Number(/^Repeat (\d+) times$/.exec(loop.text)![1]); i++) points -= 1;
+      for (let i = 0; i < Number(/^Repeat (\d+) times?$/.exec(loop.text)![1]); i++) points -= 1;
       const text = Number.isInteger(points) ? String(points) : points.toFixed(1);
       expect(answer(q)).toBe(text);
       expect(answer(q)).toMatch(/^\d+(\.5)?$/);
