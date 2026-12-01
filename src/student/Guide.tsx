@@ -1,10 +1,10 @@
 import { useId } from 'preact/hooks';
-import type { QuestionInstance } from '../data/schema';
+import type { CodeDisplay } from '../quiz/types';
 
 export type GuideStyle = 'lego' | 'scratch';
 
 /** The guides a question needs: one if its code is LEGO-style or Scratch-style. */
-export function guideStyles(question: QuestionInstance): GuideStyle[] {
+export function guideStyles(question: { code?: CodeDisplay }): GuideStyle[] {
   const style = question.code?.style;
   return style === 'lego' || style === 'scratch' ? [style] : [];
 }

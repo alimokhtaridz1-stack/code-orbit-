@@ -1,5 +1,3 @@
-import type { Attempt, QuestionInstance, Score } from '../data/schema';
-import type { QuizContent } from './content';
 import type { TemplateId } from './types';
 
 /** The exam's concepts, in exam order. Students see these titles on the results screen. */
@@ -35,31 +33,34 @@ export const TEMPLATE_CONCEPT: Record<TemplateId, ConceptId> = {
   '9A': 'mix', '9B': 'mix', '9C': 'mix', '9D': 'mix',
 };
 
-export type ConceptGroup = { id: GroupId; title: string; questions: QuestionInstance[] };
+/** A question of a try as far as concepts go: built-in questions carry their template ID, which is not secret. */
+export type ConceptQuestion = { questionId: string; templateId?: TemplateId };
+export type ConceptGroup<Q extends ConceptQuestion = ConceptQuestion> = { id: GroupId; title: string; questions: Q[] };
 export type ConceptScore = { id: GroupId; title: string; right: number; total: number; percent: number };
 
 const ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, OTHER];
+
+/** The concept of a question: its template's concept, or Other questions for teacher-written ones. */
+export function conceptOf(templateId: TemplateId | undefined): GroupId {
+  return (templateId !== undefined && Object.hasOwn(TEMPLATE_CONCEPT, templateId) ? TEMPLATE_CONCEPT[templateId] : undefined) ?? OTHER.id;
+}
 
 /**
  * The questions of a try grouped by concept: concepts in exam order, then Other questions.
  * Questions keep their try order inside a group. Groups with no questions are left out.
  */
-export function conceptGroups(content: QuizContent, attempt: Attempt): ConceptGroup[] {
-  const conceptOf = new Map<string, GroupId>();
-  for (const s of content.sections) {
-    for (const q of s.questions) conceptOf.set(q.id, q.kind === 'generated' ? TEMPLATE_CONCEPT[q.templateId] ?? OTHER.id : OTHER.id);
-  }
+export function conceptGroups<Q extends ConceptQuestion>(questions: readonly Q[]): ConceptGroup<Q>[] {
   return ORDER
-    .map((c) => ({ id: c.id, title: c.title, questions: attempt.questions.filter((q) => (conceptOf.get(q.questionId) ?? OTHER.id) === c.id) }))
+    .map((c) => ({ id: c.id, title: c.title, questions: questions.filter((q) => conceptOf(q.templateId) === c.id) }))
     .filter((g) => g.questions.length > 0);
 }
 
-/** Right answers per concept for one try, in the order of conceptGroups. */
-export function conceptScores(content: QuizContent, attempt: Attempt, score: Score): ConceptScore[] {
-  return conceptGroups(content, attempt).map((g) => {
-    const right = g.questions.filter((q) => score.correct[q.questionId] === true).length;
+/** Right answers per concept for one try, in the order of conceptGroups. A question not in `right` counts as wrong. */
+export function conceptScores(questions: readonly ConceptQuestion[], right: Record<string, boolean>): ConceptScore[] {
+  return conceptGroups(questions).map((g) => {
+    const n = g.questions.filter((q) => Object.hasOwn(right, q.questionId) && right[q.questionId] === true).length;
     const total = g.questions.length;
-    return { id: g.id, title: g.title, right, total, percent: Math.round((right / total) * 100) };
+    return { id: g.id, title: g.title, right: n, total, percent: Math.round((n / total) * 100) };
   });
 }
 

@@ -1,27 +1,52 @@
-// What the student page saves and loads. It must never load Firebase Auth (checked in tests/rules/data.test.ts).
-import { doc, getDocFromServer, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+// What the student page loads and sends. It must never load Firebase Auth (checked in tests/rules/data.test.ts).
+// The quiz copy with answers stays on the server: tries are built, checked and marked by the quiz server
+// (Cloud Functions, functions/src/index.ts), so the browser never receives an answer key before the results.
+import { doc, getDocFromServer } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
+import { emulatorHosts, functionsRegion, usesEmulators } from '../config';
 import { cleanNickname } from '../quiz/nickname';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
-import { AppError, guard, toAppError, unavailable } from './errors';
-import { firestore, randomHexId } from './firebase';
-import { parsePublicQuiz, parseQuiz, type PublicQuiz, type Quiz } from './quizDoc';
-import type { FinishData, FinishTryFields, StartedTryDoc } from './schema';
+import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../quiz/studentView';
+import { AppError, toAppError, unavailable } from './errors';
+import { firebaseApp, firestore, splitHost } from './firebase';
+import { parsePublicQuiz, type PublicQuiz } from './quizDoc';
+import type { Answer } from './schema';
 
-export type { PublicQuiz, Quiz } from './quizDoc';
+export type { PublicQuiz } from './quizDoc';
+export type { CheckReply, FinishReply, ResumeReply, StartReply, StudentQuestion } from '../quiz/studentView';
 export type Nickname = { nickname: string; key: string };
+/** A try on the quiz server: its ID and the nickname key that started it. */
+export type TryRef = { tryId: string; nicknameKey: string };
 
-/** Reads one document from the server (never from a cache). A refused read and a missing one are both `unavailable`. */
-async function readOrUnavailable(path: string[]) {
-  let snap;
-  try {
-    snap = await getDocFromServer(doc(firestore(), path.join('/')));
-  } catch (e) {
-    const err = toAppError(e);
-    // A closed quiz cannot be read, so the rules refuse it.
-    throw err.kind === 'denied' || err.kind === 'unavailable' ? unavailable(e) : err;
+/**
+ * How long a call may wait. A cold start of the quiz server takes a few seconds; the page says "Starting..."
+ * (and later that it is still waiting) meanwhile, and never gives up early.
+ */
+const CALL_TIMEOUT_MS = 70_000;
+
+let server: Functions | undefined;
+
+/** The quiz server's callable functions, in VITE_FUNCTIONS_REGION; the local emulator in emulator builds. */
+function quizServer(): Functions {
+  if (server) return server;
+  const fns = getFunctions(firebaseApp(), functionsRegion());
+  if (usesEmulators()) {
+    const [host, port] = splitHost(emulatorHosts().functions);
+    connectFunctionsEmulator(fns, host, port);
   }
-  if (!snap.exists()) throw unavailable();
-  return snap.data();
+  server = fns;
+  return fns;
+}
+
+/** Calls one quiz server function. Its refusals become AppErrors with the server's plain sentence. */
+async function call<O>(name: string, data: Record<string, unknown>): Promise<O> {
+  // A plain copy: the Firebase client needs ordinary objects, and the device store keeps maps without a prototype.
+  const plain = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+  try {
+    return (await httpsCallable<Record<string, unknown>, O>(quizServer(), name, { timeout: CALL_TIMEOUT_MS })(plain)).data;
+  } catch (e) {
+    throw toAppError(e);
+  }
 }
 
 /**
@@ -30,85 +55,53 @@ async function readOrUnavailable(path: string[]) {
  * `unavailable` error. Saved data that is not valid gives `invalid`. Opens and Closes are returned for the page
  * to check (see availability in settings.ts).
  */
-export async function loadPublicQuiz(id: string): Promise<PublicQuiz> {
+export async function loadQuiz(id: string): Promise<PublicQuiz> {
   if (typeof id !== 'string' || !QUIZ_ID_PATTERN.test(id)) throw unavailable();
-  const quiz = parsePublicQuiz(id, await readOrUnavailable(['quizzes', id]));
+  let snap;
+  try {
+    snap = await getDocFromServer(doc(firestore(), 'quizzes', id));
+  } catch (e) {
+    const err = toAppError(e);
+    // A closed quiz cannot be read, so the rules refuse it.
+    throw err.kind === 'denied' || err.kind === 'unavailable' ? unavailable(e) : err;
+  }
+  if (!snap.exists()) throw unavailable();
+  const quiz = parsePublicQuiz(id, snap.data());
   if (quiz.status !== 'open') throw unavailable();
   return quiz;
 }
 
 /**
- * The old student page's load, with the question copy. Since the quiz server (G1) the rules refuse the copy to
- * students, so this gives `unavailable`. G2 switches the page to loadPublicQuiz and the quiz server, and
- * removes this, startTry and finishTry.
- * @deprecated
+ * Starts a try on the quiz server, which draws and builds the questions and saves the try. `previousTryId` is
+ * this nickname's last try on this quiz (from this device or page), so the new one gets unseen questions and
+ * new values first. The reply's questions have no answers.
  */
-export async function loadQuiz(id: string): Promise<Quiz> {
-  await loadPublicQuiz(id); // checks the link and that the quiz is open
-  const copy = await readOrUnavailable(['quizzes', id, 'private', 'content']);
-  return parseQuiz(id, await readOrUnavailable(['quizzes', id]), copy);
-}
-
-/**
- * Old student page only: the rules refuse every client write to tries since the quiz server (G1). G2 removes it.
- * @deprecated
- * Starts a try with one save. Returns the new try ID at once; `saved` settles when the server answers.
- * The page starts the timer only after `saved` resolves. The save is never repeated.
- */
-export function startTry(quiz: Pick<Quiz, 'id' | 'questionCount' | 'sectionCounts'>, nickname: Nickname): { id: string; saved: Promise<void> } {
-  const id = randomHexId();
+export async function startTry(quizId: string, nickname: Nickname, previousTryId?: string): Promise<StartReply> {
   const clean = cleanNickname(nickname.nickname);
-  if (!clean.ok || clean.nickname !== nickname.nickname || clean.key !== nickname.key) {
-    return { id, saved: Promise.reject(new AppError('invalid', clean.ok ? 'The nickname is not valid.' : clean.message)) };
-  }
-  const data: Omit<StartedTryDoc<ReturnType<typeof serverTimestamp>>, 'questionIndexes'> = {
-    nickname: clean.nickname,
-    nicknameKey: clean.key,
-    status: 'started',
-    startedAt: serverTimestamp(),
-    questionCount: quiz.questionCount,
-    sectionCounts: { ...quiz.sectionCounts },
-  };
-  return { id, saved: guard(setDoc(doc(firestore(), 'quizzes', quiz.id, 'attempts', id), data)) };
+  if (!clean.ok) throw new AppError('invalid', clean.message);
+  if (clean.nickname !== nickname.nickname || clean.key !== nickname.key) throw new AppError('invalid', 'The nickname is not valid.');
+  const reply = await call<StartReply>('startTry', { quizId, nickname: clean.nickname, ...(previousTryId ? { previousTryId } : {}) });
+  if (!reply || !Array.isArray(reply.questions) || reply.questions.length === 0) throw new AppError('unknown');
+  return reply;
 }
 
 /**
- * Old student page only: the rules refuse every client write to tries since the quiz server (G1). G2 removes it.
- * @deprecated
- * Finishes a try with one save. See FinishData for `secondsUsed`: it is rounded down and capped at the
- * quiz's time limit here. Section scores are sent for every quiz section. Results that do not fit the quiz
- * are refused as `invalid` before anything is sent.
+ * Continues a try. When its time is over, the server finishes it with these saved answers and returns the
+ * result; a finished try returns its stored result.
  */
-export async function finishTry(
-  quiz: Pick<Quiz, 'id' | 'questionCount' | 'sectionIds' | 'sectionCounts' | 'timeLimitMinutes'>,
-  tryId: string,
-  data: FinishData,
-): Promise<void> {
-  const bad = (what: string) => new AppError('invalid', `The result could not be saved: ${what}.`);
-  const results = data.questionResults;
-  if (!Array.isArray(results) || results.length !== quiz.questionCount || results.some((r) => r !== 0 && r !== 1)) {
-    throw bad('the question results do not match the quiz');
-  }
-  const sectionScores: Record<string, number> = {};
-  let sum = 0;
-  for (const id of quiz.sectionIds) {
-    const n = Object.hasOwn(data.score.bySection, id) ? data.score.bySection[id]! : 0;
-    if (!Number.isInteger(n) || n < 0 || n > (quiz.sectionCounts[id] ?? 0)) throw bad('a section score is not possible');
-    sectionScores[id] = n;
-    sum += n;
-  }
-  const right = results.reduce<number>((a, r) => a + r, 0);
-  if (data.score.total !== sum || right !== sum) throw bad('the scores do not add up');
-  if (!Number.isFinite(data.secondsUsed)) throw bad('the time used is not a number');
-  if (data.endedBy !== 'student' && data.endedBy !== 'timer') throw bad('the finish reason is not valid');
-  const fields: FinishTryFields<ReturnType<typeof serverTimestamp>> = {
-    status: 'finished',
-    finishedAt: serverTimestamp(),
-    totalScore: sum,
-    sectionScores,
-    secondsUsed: Math.min(quiz.timeLimitMinutes * 60, Math.max(0, Math.floor(data.secondsUsed))),
-    endedBy: data.endedBy,
-    questionResults: [...results],
-  };
-  await guard(updateDoc(doc(firestore(), 'quizzes', quiz.id, 'attempts', tryId), fields));
+export function resumeTry(quizId: string, t: TryRef, answers: Record<string, Answer>): Promise<ResumeReply> {
+  return call<ResumeReply>('resumeTry', { quizId, tryId: t.tryId, nicknameKey: t.nicknameKey, answers });
+}
+
+/** Practice mode: marks one answer, once per question. Later calls give the stored check. */
+export function checkAnswer(quizId: string, t: TryRef, questionId: string, answer: Answer): Promise<CheckReply> {
+  return call<CheckReply>('checkAnswer', { quizId, tryId: t.tryId, nicknameKey: t.nicknameKey, questionId, answer });
+}
+
+/**
+ * Finishes a try: the server marks the answers and saves the result once. A repeated call (its reply was lost)
+ * gives the stored result. The answers and explanations are in the reply only when the quiz shows answers.
+ */
+export function finishTry(quizId: string, t: TryRef, answers: Record<string, Answer>, endedBy: 'student' | 'timer'): Promise<FinishReply> {
+  return call<FinishReply>('finishTry', { quizId, tryId: t.tryId, nicknameKey: t.nicknameKey, answers, endedBy });
 }

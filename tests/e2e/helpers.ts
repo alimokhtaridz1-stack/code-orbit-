@@ -118,7 +118,7 @@ export async function readTries(quizId: string): Promise<SavedTryRow[]> {
   return admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attempts'))).docs.map((s) => ({ id: s.id, ...s.data() })));
 }
 
-/** Moves a saved try's server start time back, so a finish after a test clock jump is still allowed. */
+/** Moves a saved try's server start time back, so the server counts as much time used as the page's test clock. */
 export async function moveTryStart(quizId: string, tryId: string, msBack: number): Promise<void> {
   await admin(async (d) => {
     const rows = await getDocs(collection(d, 'quizzes', quizId, 'attempts'));
@@ -129,11 +129,19 @@ export async function moveTryStart(quizId: string, tryId: string, msBack: number
   });
 }
 
-/** Marks a saved try as finished on the server, as if an earlier save of the page had reached it. */
-export async function finishOnServer(quizId: string, tryId: string): Promise<void> {
-  await admin((d) => updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId), {
-    status: 'finished', finishedAt: Timestamp.now(), totalScore: 0, endedBy: 'student', secondsUsed: 1,
-  }));
+/** Deletes one try with its built questions, as a teacher's delete does. */
+export async function deleteTryAll(quizId: string, tryId: string): Promise<void> {
+  await admin(async (d) => {
+    await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', tryId, 'private', 'built'));
+    await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', tryId));
+  });
+}
+
+/** A try's questions as the quiz server built them, with their answer keys (only the server and tests read these). */
+export async function builtQuestions(quizId: string, tryId: string): Promise<{ questionId: string; valueKey?: string }[]> {
+  const b = await readDoc(`quizzes/${quizId}/attempts/${tryId}/private/built`);
+  if (!b) throw new Error(`No built try ${tryId}`);
+  return (JSON.parse(b.attemptJson as string) as { questions: { questionId: string; valueKey?: string }[] }).questions;
 }
 
 /** Deletes a quiz with its tries (and their built questions), question copy and summary, as a teacher's delete does. */

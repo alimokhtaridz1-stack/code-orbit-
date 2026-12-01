@@ -271,3 +271,41 @@ describe('createAttempt with shuffle off on the quiz server', () => {
     expect(a.questions[1]!.choices.map((x) => x.text)).toEqual(b.questions[1]!.choices.map((x) => x.text));
   });
 });
+
+describe('an ordering question whose shuffle lands on the correct order', () => {
+  // The first calls return 0.999..., which makes the shuffle keep every item in place (the correct order).
+  const identityFirst = (calls: number, seed: number) => {
+    const rest = seeded(seed);
+    let n = 0;
+    return () => (n++ < calls ? 0.9999999 : rest());
+  };
+  const orderOf = (count: number) => fixed('o', 's1', {
+    answerType: 'order', correctIds: [],
+    options: Array.from({ length: count }, (_, i) => ({ id: `i${i}`, text: String.fromCharCode(65 + i) })),
+  });
+
+  it('shuffles again with the rng, so the shown order is not always the same wrong order', () => {
+    const c = small([orderOf(4)]);
+    const shown = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const q = createAttempt(c, identityFirst(3, seed)).questions[0]!;
+      if (q.key.type !== 'order') throw new Error('expected order');
+      expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((x) => x.id) })).toBe(false);
+      shown.add(q.choices.map((x) => x.text).join(''));
+    }
+    // 23 wrong orders exist; the old fallback always showed ABDC.
+    expect(shown.size).toBeGreaterThan(10);
+  });
+
+  it('a 2-item list is rotated', () => {
+    const q = createAttempt(small([orderOf(2)]), identityFirst(1, 1)).questions[0]!;
+    expect(q.choices.map((x) => x.text)).toEqual(['B', 'A']);
+  });
+
+  it('a list that keeps shuffling correct still ends in a wrong order', () => {
+    const always = () => 0.9999999; // every shuffle keeps the correct order
+    const q = createAttempt(small([orderOf(5)]), always).questions[0]!;
+    if (q.key.type !== 'order') throw new Error('expected order');
+    expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((x) => x.id) })).toBe(false);
+  });
+});

@@ -4,7 +4,7 @@ import { buildContent, builtInQuestions, contentSummary, type QuestionDef, type 
 import { validateContent } from '../../src/quiz/validate';
 import { summarizeResults } from '../../src/data/results';
 import { createAttempt } from '../../src/quiz/attempt';
-import { isCorrect, questionResults, scoreAttempt } from '../../src/quiz/marking';
+import { isCorrect, scoreAttempt } from '../../src/quiz/marking';
 import { seeded } from '../../src/quiz/random';
 import { runPen, sameDrawing } from '../../src/quiz/pen';
 import type { Answer, QuestionInstance } from '../../src/data/schema';
@@ -206,26 +206,3 @@ describe('IDs that are also object property names', () => {
     expect(summarizeResults([sparse], summary.sectionIds, 10, new Date(5000)).groups[0]!.needsPractice).toBe('toString');
   });
 });
-
-describe('questionResults', () => {
-  it('follows content order, not shown order, and sums to score.total', () => {
-    const c = small2();
-    const a = createAttempt(c, seeded(3));
-    const answers: Record<string, Answer> = {};
-    for (const q of a.questions) if (q.key.type === 'single' && q.questionId !== 'q2') answers[q.questionId] = { type: 'single', choiceId: q.key.choiceId };
-    const score = scoreAttempt(a, answers);
-    const r = questionResults(c, a, score);
-    expect(r).toEqual(c.sections.flatMap((s) => s.questions).map((q) => (score.correct[q.id] ? 1 : 0)));
-    expect(r.reduce<number>((s, x) => s + x, 0)).toBe(score.total);
-    expect(r[1]).toBe(0);
-    expect(r.length).toBe(4);
-  });
-});
-
-function small2(): QuizContent {
-  const f = (id: string): QuestionDef => ({
-    kind: 'fixed', id, sectionId: 's1', title: id,
-    fixed: { answerType: 'single', prompt: 'P', explanation: 'E', options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correctIds: ['a'], accepted: [] },
-  });
-  return { version: 1, courseId: '221', courseName: 'C', sections: [{ id: 's1', title: 'S1', questions: ['q1', 'q2', 'q3', 'q4'].map(f) }] };
-}

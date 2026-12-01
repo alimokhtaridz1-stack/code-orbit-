@@ -9,17 +9,6 @@ export type Answer =
 export type QuestionInstance = QuestionBody & { questionId: string; sectionId: string; valueKey?: string };
 export type Attempt = { questions: QuestionInstance[] };
 export type Score = { total: number; bySection: Record<string, number>; correct: Record<string, boolean> };
-/**
- * What a student's page sends when a try ends.
- * `secondsUsed`: seconds since the start was saved (startTry's `saved` resolved). While the page stays open,
- * measure it with a monotonic clock (performance.now), which the student cannot move. That clock does not
- * survive a reload: on resume, compute it from the saved acknowledged start time and the wall clock, guarded by
- * the device store's seenAt (see deviceStore.ts) so moving the clock back gives no extra time. finishTry rounds
- * it down and caps it at the time limit. The rules refuse more than the server time since the start plus 5
- * seconds, so a clock moved forward cannot claim more time either.
- * `questionResults`: 1 right, 0 wrong, in the quiz's saved question order (see questionResults in marking.ts).
- */
-export type FinishData = { score: Score; secondsUsed: number; endedBy: 'student' | 'timer'; questionResults: (0 | 1)[] };
 
 export type AttemptRecord = {
   id: string;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS, conceptGroups, conceptScores, TEMPLATE_CONCEPT, weakConcepts, type ConceptScore } from '../../src/quiz/concepts';
-import { buildContent, builtInQuestions, type QuestionDef } from '../../src/quiz/content';
+import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { TEMPLATES } from '../../src/quiz/templates/registry';
-import type { Attempt, Score } from '../../src/data/schema';
+import type { TemplateId } from '../../src/quiz/types';
 
 const COURSE = STARTER_COURSES[0]!;
 const BUILT_IN = builtInQuestions(COURSE.id);
@@ -13,12 +13,13 @@ const fixed = (id: string, sectionId = 's1'): QuestionDef => ({
   fixed: { answerType: 'single', prompt: id, explanation: '', options: [{ id: 'a', text: '1' }], correctIds: ['a'], accepted: [] },
 });
 
-/** A try with the given questions in the given order (bodies are not needed here). */
-function attemptOf(defs: QuestionDef[]): Attempt {
-  return { questions: defs.map((d) => ({ questionId: d.id, sectionId: d.sectionId }) as Attempt['questions'][number]) };
+type Shown = { questionId: string; sectionId: string; templateId?: TemplateId };
+/** The questions of a try as the quiz server sends them, in the given order: only their template IDs matter here. */
+function shownOf(defs: QuestionDef[]): Shown[] {
+  return defs.map((d) => ({ questionId: d.id, sectionId: d.sectionId, ...(d.kind === 'generated' ? { templateId: d.templateId } : {}) }));
 }
-function scoreOf(right: string[]): Score {
-  return { total: right.length, bySection: {}, correct: Object.fromEntries(right.map((id) => [id, true])) };
+function rightOf(right: string[]): Record<string, boolean> {
+  return Object.fromEntries(right.map((id) => [id, true]));
 }
 const row = (s: ConceptScore) => `${s.id} ${s.right}/${s.total} ${s.percent}`;
 
@@ -59,53 +60,57 @@ describe('CONCEPTS', () => {
 describe('conceptScores', () => {
   it('returns concepts in concept order, whatever the question order', () => {
     const defs = [...builtIn('9A', '7A', '1A', '4A', '5A', '3A', '8A')];
-    const content = buildContent(COURSE, defs);
-    const scores = conceptScores(content, attemptOf(defs.reverse()), scoreOf([]));
+    const scores = conceptScores(shownOf(defs.reverse()), rightOf([]));
     expect(scores.map((s) => s.id)).toEqual(['coordinates', 'loops', 'nested-loops', 'signals', 'cloning', 'lists', 'mix']);
     expect(scores.map((s) => s.title)).toEqual(['Coordinates', 'Loops', 'Nested loops', 'Signals', 'Cloning', 'Lists', 'Mix']);
   });
 
   it('counts teacher-written questions under Other questions, last', () => {
     const defs = [fixed('f1'), ...builtIn('1A'), fixed('f2', 's9')];
-    const content = buildContent(COURSE, defs);
-    const scores = conceptScores(content, attemptOf(defs), scoreOf(['f1', 'builtin-1A-v1']));
+    const scores = conceptScores(shownOf(defs), rightOf(['f1', 'builtin-1A-v1']));
     expect(scores.map(row)).toEqual(['loops 1/1 100', 'other 1/2 50']);
     expect(scores.at(-1)!.title).toBe('Other questions');
   });
 
   it('leaves out concepts with no questions in this try', () => {
     const defs = builtIn('3A', '3B');
-    const scores = conceptScores(buildContent(COURSE, defs), attemptOf(defs), scoreOf(['builtin-3A-v1']));
+    const scores = conceptScores(shownOf(defs), rightOf(['builtin-3A-v1']));
     expect(scores.map(row)).toEqual(['nested-loops 1/2 50']);
-    expect(conceptScores(buildContent(COURSE, []), { questions: [] }, scoreOf([]))).toEqual([]);
+    expect(conceptScores([], rightOf([]))).toEqual([]);
   });
 
   it('rounds the percent', () => {
     const defs = builtIn('1A', '1B', '1C', '5A', '5B', '5C', '6A', '6B', '6C');
-    const scores = conceptScores(buildContent(COURSE, defs), attemptOf(defs),
-      scoreOf(['builtin-1A-v1', 'builtin-1B-v1', 'builtin-5A-v1', 'builtin-5B-v1', 'builtin-5C-v1', 'builtin-6A-v1']));
+    const scores = conceptScores(shownOf(defs),
+      rightOf(['builtin-1A-v1', 'builtin-1B-v1', 'builtin-5A-v1', 'builtin-5B-v1', 'builtin-5C-v1', 'builtin-6A-v1']));
     // 2 of 3 = 66.67, 4 of 6 = 66.67; and 1 of 3 below
     expect(scores.map(row)).toEqual(['loops 2/3 67', 'lists 4/6 67']);
-    const one = conceptScores(buildContent(COURSE, builtIn('3A', '3B', '3C')), attemptOf(builtIn('3A', '3B', '3C')), scoreOf(['builtin-3A-v1']));
+    const one = conceptScores(shownOf(builtIn('3A', '3B', '3C')), rightOf(['builtin-3A-v1']));
     expect(one[0]!.percent).toBe(33);
   });
 
   it('counts a question the score does not mention as wrong', () => {
     const defs = builtIn('7A');
-    const score: Score = { total: 0, bySection: {}, correct: { 'builtin-7A-v1': false } };
-    expect(conceptScores(buildContent(COURSE, defs), attemptOf(defs), score).map(row)).toEqual(['signals 0/1 0']);
+    expect(conceptScores(shownOf(defs), { 'builtin-7A-v1': false }).map(row)).toEqual(['signals 0/1 0']);
+    expect(conceptScores(shownOf(defs), {}).map(row)).toEqual(['signals 0/1 0']);
   });
 });
 
 describe('conceptGroups', () => {
   it('groups the questions of the try by concept, keeping their order inside a group', () => {
     const defs = [fixed('f1'), ...builtIn('2A', '4A', '1A')];
-    const groups = conceptGroups(buildContent(COURSE, defs), attemptOf(defs));
+    const groups = conceptGroups(shownOf(defs));
     expect(groups.map((g) => [g.id, g.questions.map((q) => q.questionId)])).toEqual([
       ['coordinates', ['builtin-4A-v1']],
       ['loops', ['builtin-2A-v1', 'builtin-1A-v1']],
       ['other', ['f1']],
     ]);
+  });
+
+  it('keeps the questions it was given, and counts an unknown template ID under Other questions', () => {
+    const shown = [{ questionId: 'x', sectionId: 's1', templateId: 'ZZ' as TemplateId, extra: 1 }, { questionId: 'y', sectionId: 's1' }];
+    const groups = conceptGroups(shown);
+    expect(groups).toEqual([{ id: 'other', title: 'Other questions', questions: shown }]);
   });
 });
 

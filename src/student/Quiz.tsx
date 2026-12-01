@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Answer, Attempt } from '../data/schema';
-import type { Nickname, Quiz as QuizData } from '../data/student';
+import type { Answer } from '../data/schema';
+import type { Nickname, PublicQuiz, StudentQuestion } from '../data/student';
 import type { QuizTimer } from '../quiz/timer';
 import { Dialog } from '../ui/Dialog';
 import { Layout } from '../ui/Layout';
 import { Question } from '../ui/Question';
 import { Guide, guideStyles } from './Guide';
 import { Icon } from '../ui/icons';
+import type { FinishReason } from './deviceStore';
 
-export type FinishReason = 'student' | 'timer';
+export type { FinishReason } from './deviceStore';
 export type QuizProps = {
-  quiz: QuizData;
+  quiz: PublicQuiz;
   nickname: Nickname;
-  attempt: Attempt;
-  /** Started only after the try was saved. */
+  /** The try's questions as the quiz server sent them (no answers). */
+  questions: StudentQuestion[];
+  /** Started only after the quiz server saved the try. */
   timer: QuizTimer;
   /** Answers saved on this device, when a try continues after a refresh. */
   answers?: Record<string, Answer>;
@@ -39,8 +41,7 @@ export const clock = (seconds: number): string => {
 };
 
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
-export function Quiz({ quiz, nickname, attempt, timer, answers: initial, onSave, onFinish }: QuizProps) {
-  const questions = attempt.questions;
+export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, onFinish }: QuizProps) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [left, setLeft] = useState(() => timer.remaining());

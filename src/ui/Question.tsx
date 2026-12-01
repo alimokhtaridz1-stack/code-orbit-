@@ -1,5 +1,6 @@
 import { useId } from 'preact/hooks';
 import type { Answer, QuestionInstance } from '../data/schema';
+import type { StudentQuestion } from '../quiz/studentView';
 import { ChoiceInputs } from './ChoiceInputs';
 import { CodeView } from './CodeView';
 import { Drawing } from './Drawing';
@@ -11,8 +12,16 @@ import { QuestionResult } from './QuestionResult';
 
 /** Turns on review mode. `correct` is the mark for this question. */
 export type QuestionReview = { correct: boolean };
+/**
+ * A question with its answer key (teacher previews, and results that show answers), or as the quiz server sends
+ * it to a student, without one. Review mode needs the key.
+ */
+export type ShownQuestion = QuestionInstance | StudentQuestion;
+const hasKey = (q: ShownQuestion): q is QuestionInstance => 'key' in q;
+export const answerTypeOf = (q: ShownQuestion): Answer['type'] => (hasKey(q) ? q.key.type : q.answerType);
+
 export type QuestionProps = {
-  question: QuestionInstance;
+  question: ShownQuestion;
   answer?: Answer; // undefined if there is no answer yet
   onAnswer: (answer: Answer) => void; // always a complete answer. Not called in review mode
   review?: QuestionReview;
@@ -26,7 +35,7 @@ const INSTRUCTIONS: Record<Answer['type'], string> = {
 };
 
 /** The items in the order of the answer, or as given if there is no usable answer. */
-function orderedChoices(question: QuestionInstance, answer: Answer | undefined) {
+function orderedChoices(question: ShownQuestion, answer: Answer | undefined) {
   if (answer?.type !== 'order') return question.choices;
   const items = answer.itemIds.flatMap((id) => question.choices.find((c) => c.id === id) ?? []);
   return new Set(items).size === question.choices.length && items.length === question.choices.length
@@ -37,7 +46,7 @@ function orderedChoices(question: QuestionInstance, answer: Answer | undefined) 
 /** One question with its code, picture or target. The page keeps the answer. */
 export function Question({ question: q, answer, onAnswer, review }: QuestionProps) {
   const id = useId();
-  const type = q.key.type;
+  const type = answerTypeOf(q);
   const drawings = q.choices.flatMap((c) => (c.drawing ? [c.drawing] : []));
   if (q.target) drawings.push(q.target);
   const viewBox = sharedViewBox(drawings);
@@ -91,14 +100,14 @@ export function Question({ question: q, answer, onAnswer, review }: QuestionProp
           )}
           {type === 'order' && !review && (
             <OrderInput
-              key={`${q.questionId} ${q.valueKey ?? ''}`}
+              key={`${q.questionId} ${('valueKey' in q ? q.valueKey : undefined) ?? ''}`}
               items={orderedChoices(q, answer)} answered={answer?.type === 'order'} labelledBy={labelledBy}
               onOrder={(itemIds) => onAnswer({ type, itemIds })}
             />
           )}
         </div>
       </div>
-      {review && <QuestionResult question={q} answer={answer} correct={review.correct} viewBox={viewBox} />}
+      {review && hasKey(q) && <QuestionResult question={q} answer={answer} correct={review.correct} viewBox={viewBox} />}
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { availability } from '../../src/quiz/settings';
 import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../../src/quiz/studentView';
 import type { TemplateId } from '../../src/quiz/types';
 import {
-  buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
+  BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
 } from './core';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
@@ -33,7 +33,7 @@ const db = getFirestore();
 const MESSAGES = {
   notAvailable: 'This quiz is not available. Ask your teacher for a new link.',
   notYet: 'This quiz is not open yet. Try again when it opens.',
-  badQuiz: "This quiz's saved data is not valid. Ask the teacher to create a new link.",
+  badQuiz: BAD_QUIZ,
   noTry: 'This try was not found. Start a new try.',
   noQuestion: 'This question is not in this try.',
   practiceOff: 'Checking answers is turned off for this quiz.',
@@ -212,12 +212,12 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
     if (p && p.nicknameKey === nick.key) previous = builtFromDoc(p).attempt;
   }
 
-  let made: ReturnType<typeof buildTry>;
-  try {
-    made = buildTry(content, quiz.questionsPerTry, quiz.shuffle, nick.key, serverRng, previous);
-  } catch (e) {
-    throw fail('failed-precondition', e instanceof Error ? e.message : MESSAGES.badQuiz);
-  }
+  const built = buildForClient(
+    () => buildTry(content, quiz.questionsPerTry, quiz.shuffle, nick.key, serverRng, previous),
+    (e) => logger.error('startTry could not build a try', { quizId: input.quizId, error: e instanceof Error ? e.message : String(e) }),
+  );
+  if (!built.ok) throw fail('failed-precondition', built.message);
+  const made = built.value;
   const tryId = newTryId();
   const batch = db.batch();
   batch.create(attemptRef(input.quizId, tryId), {

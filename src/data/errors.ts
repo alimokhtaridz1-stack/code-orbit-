@@ -43,10 +43,41 @@ const AUTH_MESSAGES: Record<string, string> = {
   'auth/cancelled-popup-request': 'The sign-in window was closed before signing in finished.',
 };
 
+/** The quiz server (Cloud Functions) could not be reached: offline, timed out, or not running. */
+export const SERVER_UNREACHABLE = 'Could not reach the quiz server. Check your internet and try again.';
+const SERVER_ERROR = 'Something went wrong on the quiz server. Try again.';
+
+const FUNCTION_CODES: Record<string, ErrorKind> = {
+  'not-found': 'unavailable',
+  'invalid-argument': 'invalid',
+  'failed-precondition': 'invalid',
+  'permission-denied': 'denied',
+  unauthenticated: 'denied',
+  'resource-exhausted': 'limit',
+};
+
+/**
+ * A quiz server error. Its message is a plain sentence the page can show, so it is kept, without the HTTP status
+ * the Firebase client adds. A failed request (status 0), an unavailable server or a timeout is a connection
+ * problem. A server error never shows its raw text.
+ */
+function functionsError(code: string, message: string, e: unknown): AppError {
+  const text = message.replace(/\s*\[\d+\]$/, '');
+  if (code === 'unavailable' || code === 'deadline-exceeded' || (code === 'internal' && text === 'internal')) {
+    return new AppError('connection', SERVER_UNREACHABLE, { cause: e });
+  }
+  const kind = FUNCTION_CODES[code];
+  if (!kind) return new AppError('unknown', SERVER_ERROR, { cause: e });
+  if (kind === 'limit' || kind === 'denied') return new AppError(kind, MESSAGES[kind], { cause: e });
+  const plain = /^[A-Z][^\n]*[.!]$/.test(text) && !text.startsWith('Backend error status');
+  return new AppError(kind, plain ? text : MESSAGES[kind], { cause: e });
+}
+
 /** Turns any Firebase or other error into an AppError. AppErrors pass through unchanged. */
 export function toAppError(e: unknown): AppError {
   if (e instanceof AppError) return e;
   const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
+  if (code.startsWith('functions/')) return functionsError(code.slice('functions/'.length), e instanceof Error ? e.message : '', e);
   const authMessage = AUTH_MESSAGES[code];
   if (authMessage) return new AppError('unknown', authMessage, { cause: e });
   const kind = CODES[code] ?? 'unknown';

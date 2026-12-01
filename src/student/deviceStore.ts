@@ -1,47 +1,52 @@
-import type { Answer, Attempt, FinishData } from '../data/schema';
+import type { Answer } from '../data/schema';
+import type { CheckReply, CorrectAnswer, StudentQuestion } from '../quiz/studentView';
 
-/** startedAt, plannedEnd and seenAt are all device-clock milliseconds. */
+export type FinishReason = 'student' | 'timer';
+
+/**
+ * A try on this device. It holds the questions as the quiz server sent them, never their answer keys.
+ * startedAt, endsAt and seenAt are device-clock milliseconds: endsAt is the server's end moved onto this clock
+ * when the start was confirmed. The server decides at the finish; these only run the timer.
+ */
 export type SavedTry = {
   tryId: string;
   nicknameKey: string;
-  contentVersion: string;
   startedAt: number;
-  plannedEnd: number;
-  /** Latest clock reading ever seen for this try; only moves forward (clock-rollback guard). */
+  endsAt: number;
+  /** Latest clock reading ever seen for this try; only moves forward (clock-rollback guard, Review Focus 1). */
   seenAt: number;
-  attempt: Attempt;
+  questions: StudentQuestion[];
   answers: Record<string, Answer>;
+  /** Practice checks already made, by question ID. */
+  checks: Record<string, CheckReply>;
   /**
-   * Set when Finish was pressed (or the time ran out): the result exactly as it is sent. The try can never be
-   * continued after this; opening the page sends this same result again and shows it.
+   * Set when Finish was pressed (or the time ran out). The try can never be continued after this; opening the
+   * page sends the same finish again, and the quiz server gives the stored result if the first one arrived.
    */
-  finishing?: FinishData;
+  finishing?: { endedBy: FinishReason };
 };
 export type DeviceRecord = {
-  v: 1;
+  v: 2;
   nickname: string;
   triesStarted: Record<string, number>; // by nickname key
   current: SavedTry | null;
-  /** The attempt of the last finished try (retry rules use it). Damaged or for another content version: null. */
-  previous: Attempt | null;
+  /** The last finished try, so the next start can ask for different questions and values. */
+  previous: { tryId: string } | null;
 };
-type Stored = DeviceRecord & { previousVersion: string | null };
 export type Resumable =
   | { state: 'none' }
   | { state: 'running'; saved: SavedTry }
   | { state: 'expired'; saved: SavedTry }
-  | { state: 'finishing'; saved: SavedTry & { finishing: FinishData } };
+  | { state: 'finishing'; saved: SavedTry & { finishing: { endedBy: FinishReason } } };
 
 const PROBE_KEY = 'code-orbit:probe';
 const MAX_DEPTH = 40;
-const MAX_PEN_ROUNDS = 50; // templates use 2-10 rounds
-const emptyStored = (): Stored => ({ v: 1, nickname: '', triesStarted: Object.create(null), current: null, previous: null, previousVersion: null });
-const publicRecord = (r: Stored): DeviceRecord => ({ v: 1, nickname: r.nickname, triesStarted: r.triesStarted, current: r.current, previous: r.previous });
+const TRY_ID = /^[0-9a-f]{32}$/;
+const emptyRecord = (): DeviceRecord => ({ v: 2, nickname: '', triesStarted: Object.create(null), current: null, previous: null });
 
 // ---- shape checks: nothing from storage is trusted ----
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
-const isIntIn = (x: unknown, lo: number, hi: number): boolean => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isStrArr = (x: unknown): x is string[] => Array.isArray(x) && x.every(isStr);
@@ -69,42 +74,6 @@ function isNode(x: unknown, depth = 0): boolean {
   if (x.kind === 'loop' || x.kind === 'if') return Array.isArray(x.body) && x.body.every((n) => isNode(n, depth + 1));
   return false;
 }
-const isPenCommand = (x: unknown): boolean => {
-  if (!isObj(x)) return false;
-  if (x.op === 'down' || x.op === 'up') return true;
-  return (x.op === 'move' || x.op === 'right' || x.op === 'left') && isNum(x.amount);
-};
-function isKey(x: unknown): boolean {
-  if (!isObj(x)) return false;
-  switch (x.type) {
-    case 'single': return isStr(x.choiceId);
-    case 'multiple': return isStrArr(x.choiceIds);
-    case 'text': return isStrArr(x.accepted);
-    case 'order': {
-      if (!isStrArr(x.itemIds)) return false;
-      if (x.pen === undefined) return true;
-      return isObj(x.pen) && isIntIn(x.pen.rounds, 1, MAX_PEN_ROUNDS) && isObj(x.pen.commands) &&
-        Object.values(x.pen.commands).every(isPenCommand);
-    }
-    default: return false;
-  }
-}
-function isQuestion(x: unknown): boolean {
-  if (!isObj(x)) return false;
-  if (!isStr(x.questionId) || !isStr(x.sectionId) || !isStr(x.prompt)) return false;
-  if (x.valueKey !== undefined && !isStr(x.valueKey)) return false;
-  if (!isStrArr(x.notes) || !isStrArr(x.explanation)) return false;
-  if (!Array.isArray(x.choices) || !x.choices.every(isChoice)) return false;
-  if (!isKey(x.key)) return false;
-  if (x.target !== undefined && !(Array.isArray(x.target) && x.target.every(isSegment))) return false;
-  if (x.picture !== undefined && !(isObj(x.picture) && isStr(x.picture.file) && isStr(x.picture.alt))) return false;
-  if (x.code !== undefined) {
-    const c = x.code;
-    if (!isObj(c) || !['blox', 'lego', 'scratch', 'steps'].includes(c.style as string)) return false;
-    if (!Array.isArray(c.scripts) || !c.scripts.every((s) => Array.isArray(s) && s.every((n) => isNode(n)))) return false;
-  }
-  return true;
-}
 function isAnswer(x: unknown): boolean {
   if (!isObj(x)) return false;
   switch (x.type) {
@@ -118,50 +87,69 @@ function isAnswer(x: unknown): boolean {
 function isAnswers(x: unknown): x is Record<string, Answer> {
   return isObj(x) && Object.values(x).every(isAnswer);
 }
-const isAttempt = (x: unknown): x is Attempt =>
-  isObj(x) && Array.isArray(x.questions) && x.questions.every(isQuestion);
-const isCount = (x: unknown): boolean => isIntIn(x, 0, Number.MAX_SAFE_INTEGER);
-function toFinishData(x: unknown): FinishData | null {
-  if (!isObj(x) || !isObj(x.score)) return null;
-  const s = x.score;
-  if (!isCount(s.total) || !isObj(s.bySection) || !Object.values(s.bySection).every(isCount)) return null;
-  if (!isObj(s.correct) || !Object.values(s.correct).every((v) => typeof v === 'boolean')) return null;
-  if (!isNum(x.secondsUsed) || x.secondsUsed < 0) return null;
-  if (x.endedBy !== 'student' && x.endedBy !== 'timer') return null;
-  if (!Array.isArray(x.questionResults) || !x.questionResults.every((r) => r === 0 || r === 1)) return null;
-  const bySection: Record<string, number> = Object.create(null);
-  for (const [k, v] of Object.entries(s.bySection)) bySection[k] = v as number;
-  const correct: Record<string, boolean> = Object.create(null);
-  for (const [k, v] of Object.entries(s.correct)) correct[k] = v as boolean;
-  return {
-    score: { total: s.total as number, bySection, correct },
-    secondsUsed: x.secondsUsed, endedBy: x.endedBy, questionResults: [...(x.questionResults as (0 | 1)[])],
-  };
+const ANSWER_TYPES = ['single', 'multiple', 'text', 'order'];
+const QUESTION_FIELDS = new Set(['questionId', 'sectionId', 'answerType', 'prompt', 'notes', 'code', 'target', 'picture', 'choices', 'templateId']);
+/** A question as the server sends it. A field that is not part of a student question (a key) refuses it. */
+function isQuestion(x: unknown): boolean {
+  if (!isObj(x) || !Object.keys(x).every((k) => QUESTION_FIELDS.has(k))) return false;
+  if (!isStr(x.questionId) || !isStr(x.sectionId) || !isStr(x.prompt)) return false;
+  if (!ANSWER_TYPES.includes(x.answerType as string)) return false;
+  if (x.templateId !== undefined && !isStr(x.templateId)) return false;
+  if (!isStrArr(x.notes)) return false;
+  if (!Array.isArray(x.choices) || !x.choices.every(isChoice)) return false;
+  if (x.target !== undefined && !(Array.isArray(x.target) && x.target.every(isSegment))) return false;
+  if (x.picture !== undefined && !(isObj(x.picture) && isStr(x.picture.file) && isStr(x.picture.alt))) return false;
+  if (x.code !== undefined) {
+    const c = x.code;
+    if (!isObj(c) || !['blox', 'lego', 'scratch', 'steps'].includes(c.style as string)) return false;
+    if (!Array.isArray(c.scripts) || !c.scripts.every((sc) => Array.isArray(sc) && sc.every((n) => isNode(n)))) return false;
+  }
+  return true;
 }
+function isQuestions(x: unknown): x is StudentQuestion[] {
+  return Array.isArray(x) && x.length > 0 && x.every(isQuestion) &&
+    new Set(x.map((q) => (q as StudentQuestion).questionId)).size === x.length;
+}
+function isCorrectAnswer(x: unknown): x is CorrectAnswer {
+  if (!isObj(x)) return false;
+  switch (x.type) {
+    case 'single': return isStr(x.choiceId);
+    case 'multiple': return isStrArr(x.choiceIds);
+    case 'text': return isStrArr(x.accepted);
+    case 'order': return isStrArr(x.itemIds);
+    default: return false;
+  }
+}
+const isCheck = (x: unknown): x is CheckReply =>
+  isObj(x) && typeof x.right === 'boolean' && isCorrectAnswer(x.correct) && isStrArr(x.explanation);
+const isReason = (x: unknown): x is FinishReason => x === 'student' || x === 'timer';
+const isTryId = (x: unknown): x is string => isStr(x) && TRY_ID.test(x);
+
 function toSavedTry(x: unknown): SavedTry | null {
-  if (!(isObj(x) && isStr(x.tryId) && isStr(x.nicknameKey) && isStr(x.contentVersion) &&
-    isNum(x.startedAt) && isNum(x.plannedEnd) && x.plannedEnd > x.startedAt &&
+  if (!(isObj(x) && isTryId(x.tryId) && isStr(x.nicknameKey) &&
+    isNum(x.startedAt) && isNum(x.endsAt) && x.endsAt > x.startedAt &&
     isNum(x.seenAt) && x.seenAt >= x.startedAt &&
-    isAttempt(x.attempt) && isAnswers(x.answers))) return null;
-  let finishing: FinishData | null = null;
+    isQuestions(x.questions) && isAnswers(x.answers) && isObj(x.checks) && Object.values(x.checks).every(isCheck))) return null;
+  let finishing: { endedBy: FinishReason } | undefined;
   if (x.finishing !== undefined) {
-    finishing = toFinishData(x.finishing);
-    if (!finishing) return null;
+    if (!isObj(x.finishing) || !isReason(x.finishing.endedBy)) return null;
+    finishing = { endedBy: x.finishing.endedBy };
   }
   const answers: Record<string, Answer> = Object.create(null);
   for (const [k, a] of Object.entries(x.answers)) answers[k] = a as Answer;
+  const checks: Record<string, CheckReply> = Object.create(null);
+  for (const [k, c] of Object.entries(x.checks)) checks[k] = c as CheckReply;
   return {
-    tryId: x.tryId, nicknameKey: x.nicknameKey, contentVersion: x.contentVersion,
-    startedAt: x.startedAt, plannedEnd: x.plannedEnd, seenAt: x.seenAt,
-    attempt: x.attempt, answers, ...(finishing ? { finishing } : {}),
+    tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
+    questions: x.questions, answers, checks, ...(finishing ? { finishing } : {}),
   };
 }
 
-/** Returns a validated record, or null when anything is off. A bad `previous` alone only resets previous. */
-function parse(raw: string): Stored | null {
+/** Returns a validated record, or null when anything is off. A record of an older version is not used. A bad `previous` alone only resets previous. */
+function parse(raw: string): DeviceRecord | null {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return null; }
-  if (!isObj(data) || data.v !== 1 || !isStr(data.nickname) || !isObj(data.triesStarted)) return null;
+  if (!isObj(data) || data.v !== 2 || !isStr(data.nickname) || !isObj(data.triesStarted)) return null;
   if (!clean(data)) return null;
   const tries: Record<string, number> = Object.create(null);
   for (const [k, n] of Object.entries(data.triesStarted)) {
@@ -169,23 +157,19 @@ function parse(raw: string): Stored | null {
     tries[k] = n;
   }
   let current: SavedTry | null = null;
-  if (data.current !== null) {
+  if (data.current !== null && data.current !== undefined) {
     current = toSavedTry(data.current);
     if (!current) return null;
   }
-  const goodPrev = isAttempt(data.previous) && isStr(data.previousVersion);
-  return {
-    v: 1, nickname: data.nickname, triesStarted: tries, current,
-    previous: goodPrev ? (data.previous as Attempt) : null,
-    previousVersion: goodPrev ? (data.previousVersion as string) : null,
-  };
+  const p = data.previous;
+  const previous = isObj(p) && Object.keys(p).length === 1 && isTryId(p.tryId) ? { tryId: p.tryId } : null;
+  return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous };
 }
 
 export class DeviceStore {
   private storage: Storage | null;
   private ok: boolean;
   private readonly key: string;
-  private version: string | null = null;
 
   constructor(quizId: string, storage: Storage | null) {
     this.key = `code-orbit:quiz:${quizId}`;
@@ -202,32 +186,24 @@ export class DeviceStore {
 
   get available(): boolean { return this.ok; }
 
-  private read(): Stored {
-    if (!this.ok || !this.storage) return emptyStored();
-    let rec: Stored;
+  private read(): DeviceRecord {
+    if (!this.ok || !this.storage) return emptyRecord();
     try {
       const raw = this.storage.getItem(this.key);
-      rec = (raw === null ? null : parse(raw)) ?? emptyStored();
+      return (raw === null ? null : parse(raw)) ?? emptyRecord();
     } catch {
       this.ok = false;
-      return emptyStored();
+      return emptyRecord();
     }
-    // Once the content version is known, data for another version is dropped here, so it is never written back.
-    if (this.version !== null) {
-      if (rec.current && rec.current.contentVersion !== this.version) rec.current = null;
-      if (rec.previousVersion !== this.version) { rec.previous = null; rec.previousVersion = null; }
-    }
-    return rec;
   }
 
-  private write(rec: Stored): void {
+  private write(rec: DeviceRecord): void {
     if (!this.ok || !this.storage) return;
     try { this.storage.setItem(this.key, JSON.stringify(rec)); } catch { this.ok = false; }
   }
 
-  load(contentVersion: string): DeviceRecord {
-    this.version = contentVersion;
-    return publicRecord(this.read());
+  load(): DeviceRecord {
+    return this.read();
   }
 
   saveNickname(n: string): void {
@@ -250,26 +226,31 @@ export class DeviceStore {
     this.write(rec);
   }
 
-  /** Freezes the try with this ID as finished: its final answers and the result being sent. */
-  markFinishing(tryId: string, data: FinishData, answers: Record<string, Answer>): void {
+  /** Keeps a practice check of the try with this ID. A stored check never changes (the server's is stored too). */
+  saveCheck(tryId: string, questionId: string, check: CheckReply): void {
     const rec = this.read();
-    if (!rec.current || rec.current.tryId !== tryId) return;
-    rec.current = { ...rec.current, answers, finishing: data };
+    if (!rec.current || rec.current.tryId !== tryId || Object.hasOwn(rec.current.checks, questionId)) return;
+    rec.current.checks[questionId] = check;
     this.write(rec);
   }
 
-  /** Removes the running try; its attempt becomes `previous`. Nickname and counts stay. */
+  /** Freezes the try with this ID as finished, with its final answers. A try already frozen stays as it was. */
+  markFinishing(tryId: string, endedBy: FinishReason, answers: Record<string, Answer>): void {
+    const rec = this.read();
+    if (!rec.current || rec.current.tryId !== tryId || rec.current.finishing) return;
+    rec.current = { ...rec.current, answers, finishing: { endedBy } };
+    this.write(rec);
+  }
+
+  /** Removes the running try; its ID becomes `previous`. Nickname and counts stay. */
   finishTry(): void {
     const rec = this.read();
-    if (rec.current) {
-      rec.previous = rec.current.attempt;
-      rec.previousVersion = rec.current.contentVersion;
-    }
+    if (rec.current) rec.previous = { tryId: rec.current.tryId };
     rec.current = null;
     this.write(rec);
   }
 
-  /** Removes the running try without keeping it as previous, for a try that does not fit the quiz. */
+  /** Removes the running try without keeping it as previous. */
   discardTry(): void {
     const rec = this.read();
     if (!rec.current) return;
@@ -283,24 +264,25 @@ export class DeviceStore {
   }
 
   /**
-   * Never gives a resumed try more time. The clock only counts forward: the latest reading seen
+   * Never gives a resumed try more time (Review Focus 1). The clock only counts forward: the latest reading seen
    * (`seenAt`) is kept, so setting the clock back gains nothing, while a small correction is harmless.
-   * `maxDurationMs` caps a hand-edited plannedEnd at startedAt + maxDurationMs.
+   * `maxDurationMs` caps a hand-edited endsAt at startedAt + maxDurationMs.
    */
   resumable(nicknameKey: string, now: number, maxDurationMs?: number): Resumable {
-    if (this.version === null) return { state: 'none' };
     const rec = this.read();
     const saved = rec.current;
     if (!saved || saved.nicknameKey !== nicknameKey) return { state: 'none' };
     if (saved.finishing) return { state: 'finishing', saved: { ...saved, finishing: saved.finishing } };
     if (!Number.isFinite(now)) return { state: 'expired', saved };
     const effectiveNow = Math.max(now, saved.seenAt);
-    let end = saved.plannedEnd;
+    let end = saved.endsAt;
     if (maxDurationMs !== undefined && Number.isFinite(maxDurationMs)) end = Math.min(end, saved.startedAt + maxDurationMs);
+    let current = saved;
     if (effectiveNow > saved.seenAt) {
-      rec.current = { ...saved, seenAt: effectiveNow };
+      current = { ...saved, seenAt: effectiveNow };
+      rec.current = current;
       this.write(rec);
     }
-    return effectiveNow >= end ? { state: 'expired', saved } : { state: 'running', saved };
+    return effectiveNow >= end ? { state: 'expired', saved: current } : { state: 'running', saved: current };
   }
 }

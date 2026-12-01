@@ -11,6 +11,22 @@ import {
 } from '../../src/quiz/studentView';
 import type { Rng, TemplateId } from '../../src/quiz/types';
 
+/** What the page shows when a quiz's saved copy cannot be used. */
+export const BAD_QUIZ = "This quiz's saved data is not valid. Ask the teacher to create a new link.";
+
+/**
+ * Runs an engine step (building a try). An engine error's own text can name internal details, so the client
+ * gets only the plain BAD_QUIZ message; the original goes to `log` (the server log).
+ */
+export function buildForClient<T>(run: () => T, log: (e: unknown) => void): { ok: true; value: T } | { ok: false; message: string } {
+  try {
+    return { ok: true, value: run() };
+  } catch (e) {
+    log(e);
+    return { ok: false, message: BAD_QUIZ };
+  }
+}
+
 /** A finish this long after the end counts as a timer finish. */
 export const LATE_FINISH_MS = 5 * 60_000;
 

@@ -53,8 +53,17 @@ export function firebaseSettings(env: Env = import.meta.env): FirebaseSettings {
   };
 }
 
+/** The quiz server's region when none is set. The server (functions/src/index.ts) uses the same default. */
+export const DEFAULT_FUNCTIONS_REGION = 'europe-west1';
+
+/** The region of the quiz server (VITE_FUNCTIONS_REGION), next to the Firestore location chosen at setup. */
+export function functionsRegion(env: Env = import.meta.env): string {
+  const v = env.VITE_FUNCTIONS_REGION;
+  return typeof v === 'string' && v.trim() ? v.trim() : DEFAULT_FUNCTIONS_REGION;
+}
+
 /** `host:port` of each emulator. Defaults match firebase.json. */
-export function emulatorHosts(env: Env = import.meta.env): { firestore: string; auth: string } {
+export function emulatorHosts(env: Env = import.meta.env): { firestore: string; auth: string; functions: string } {
   const pick = (name: string, fallback: string) => {
     const v = env[name];
     return typeof v === 'string' && v.trim() ? v.trim() : fallback;
@@ -62,5 +71,6 @@ export function emulatorHosts(env: Env = import.meta.env): { firestore: string; 
   return {
     firestore: pick('VITE_FIRESTORE_EMULATOR_HOST', '127.0.0.1:8080'),
     auth: pick('VITE_AUTH_EMULATOR_HOST', '127.0.0.1:9099'),
+    functions: pick('VITE_FUNCTIONS_EMULATOR_HOST', '127.0.0.1:5001'),
   };
 }

@@ -7,16 +7,28 @@ const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each 
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it. Your answers are removed when the try is saved. The questions of your last try stay so your next try is different. Use Not you? on shared computers to remove everything.';
+const SERVER_COPY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server also keeps your answers with your try to mark it; your teacher does not see them.';
+const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions and your answers, never the correct answers. When the try is saved, only its ID stays, so your next try is different. Use Not you? on shared computers to remove everything.';
 const HEARTBEAT_COPY = 'The Firebase library also keeps a small technical record in this browser of the days it was used.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
-const WRITES = '**/google.firestore.v1.Firestore/Write/**';
+/** The quiz server's start (the callable function, through the Functions emulator). */
+const START = '**/startTry';
 
 const open = (page: Page, id: string) => page.goto(`./?quiz=${encodeURIComponent(id)}`);
 const timerSeconds = async (page: Page): Promise<number> => {
   const [m, s] = (await page.locator('.timer-value').textContent())!.split(':').map(Number);
   return m! * 60 + s!;
 };
+
+/** Opens the quiz and presses Start quiz; the start is refused with this message, and no try is shown. */
+async function startRefused(page: Page, id: string, message: string) {
+  await open(page, id);
+  await page.getByLabel('Nickname').fill('Star7');
+  await page.getByRole('button', { name: 'Start quiz' }).click();
+  await expect(page.getByRole('alert')).toHaveText(message);
+  await expect(page.getByText(/Question 1 of/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start quiz' })).toBeEnabled();
+}
 
 async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) {
   await open(page, id);
@@ -25,17 +37,17 @@ async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) 
   await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible();
 }
 
-/** Holds every Firestore save until `release` is called. */
-async function holdSaves(page: Page): Promise<() => Promise<void>> {
+/** Holds every request to start a try (a slow cold start of the quiz server) until `release` is called. */
+async function holdStarts(page: Page): Promise<() => Promise<void>> {
   let release!: () => void;
   const gate = new Promise<void>((r) => { release = r; });
-  await page.route(WRITES, async (route: Route) => {
+  await page.route(START, async (route: Route) => {
     await gate;
     await route.continue().catch(() => undefined); // the browser may have given up on this request already
   });
   return async () => {
     release();
-    await page.unroute(WRITES);
+    await page.unroute(START);
   };
 }
 
@@ -60,19 +72,25 @@ test.describe('opening the site', () => {
     }
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('an unsupported question version and damaged questions have their own messages', async ({ page }) => {
+  test('an unsupported question version and damaged questions have their own messages', async ({ page }) => {
+    // The page never reads the question copy: the quiz server finds the problem when a try starts.
     const future = await seedQuiz({ questions: builtIn('3A'), contentJson: (j) => j.replace('"templateVersion":1', '"templateVersion":2') });
-    await open(page, future);
-    await expect(page.getByText('This quiz uses a question type that this site does not support. Ask your teacher for a new link.')).toBeVisible();
+    await startRefused(page, future, 'This quiz uses a question type that this site does not support. Ask your teacher for a new link.');
     const damaged = await seedQuiz({ contentJson: () => '{"version":1' });
-    await open(page, damaged);
-    await expect(page.getByText("This quiz's saved data is not valid (questions). Ask the teacher to create a new link.")).toBeVisible();
-    await expect(page.getByLabel('Nickname')).toHaveCount(0);
+    await startRefused(page, damaged, "This quiz's saved data is not valid. Ask the teacher to create a new link.");
+    expect(await readTries(damaged)).toHaveLength(0);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('connection problems show their message, and Try again loads the quiz', async ({ page }) => {
+  test('a quiz server that cannot be reached says so, and Start works again after', async ({ page }) => {
+    const id = await seedQuiz();
+    await page.route(START, (route) => route.abort());
+    await startRefused(page, id, 'Could not reach the quiz server. Check your internet and try again.');
+    await page.unroute(START);
+    await page.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+  });
+
+  test('connection problems show their message, and Try again loads the quiz', async ({ page }) => {
     const id = await seedQuiz({ name: 'Connection quiz' });
     await page.route(FIRESTORE, (route) => route.abort());
     await open(page, id);
@@ -82,8 +100,7 @@ test.describe('opening the site', () => {
     await expect(page.getByRole('heading', { name: 'Connection quiz' })).toBeVisible({ timeout: 30_000 });
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('the free daily limit shows its message, and Try again loads the quiz', async ({ page }) => {
+  test('the free daily limit shows its message, and Try again loads the quiz', async ({ page }) => {
     // Firestore cannot be made to refuse for its daily limit, so the emulator build lets a test choose the error.
     const id = await seedQuiz({ name: 'Limit quiz' });
     await page.addInitScript(() => { (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault = 'limit'; });
@@ -96,8 +113,7 @@ test.describe('opening the site', () => {
 });
 
 test.describe('Start', () => {
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('shows the quiz details, the nickname message, privacy and the notice; Results is locked', async ({ page }) => {
+  test('shows the quiz details, the nickname message, privacy and the notice; Results is locked', async ({ page }) => {
     const id = await seedQuiz({ name: 'Week 3 practice', timeLimitMinutes: 15 });
     await open(page, id);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
@@ -108,6 +124,7 @@ test.describe('Start', () => {
     await expect(details.locator('div', { hasText: 'Sections' })).toContainText('2');
     await expect(details.locator('div', { hasText: 'Time limit' })).toContainText('15 minutes');
     await expect(page.getByText(NICKNAME_MESSAGE, { exact: true })).toBeVisible();
+    await expect(page.getByText(SERVER_COPY, { exact: true })).toBeVisible();
     await expect(page.getByText(DEVICE_COPY, { exact: true })).toBeVisible();
     await expect(page.getByText(HEARTBEAT_COPY, { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Read the privacy page' })).toHaveAttribute('href', 'privacy.html');
@@ -116,8 +133,7 @@ test.describe('Start', () => {
     await expect(page.getByText(NO_STORAGE)).toHaveCount(0);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('checks the nickname before saving anything', async ({ page }) => {
+  test('checks the nickname before saving anything', async ({ page }) => {
     const id = await seedQuiz();
     await open(page, id);
     await page.getByLabel('Nickname').fill('🙂🙂');
@@ -129,8 +145,7 @@ test.describe('Start', () => {
     expect(await readTries(id)).toHaveLength(0);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('before Opens it shows the opening time; after Closes the unavailable message', async ({ page }) => {
+  test('before Opens it shows the opening time; after Closes the unavailable message', async ({ page }) => {
     const later = new Date(Date.now() + 3 * 86_400_000);
     const notYet = await seedQuiz({ opensAt: later });
     await open(page, notYet);
@@ -142,13 +157,12 @@ test.describe('Start', () => {
     await expect(page.getByLabel('Nickname')).toHaveCount(0);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('waits for the save, makes one try on a double click, and says when the save is slow', async ({ page }) => {
+  test('waits for the save, makes one try on a double click, and says when the save is slow', async ({ page }) => {
     test.setTimeout(90_000);
     const id = await seedQuiz();
     await open(page, id);
     await page.getByLabel('Nickname').fill('Slow Sam');
-    const release = await holdSaves(page);
+    const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start quiz' }).dblclick();
     const starting = page.getByRole('button', { name: 'Starting...' });
     await expect(starting).toBeDisabled();
@@ -163,8 +177,7 @@ test.describe('Start', () => {
     expect(tries[0]).toMatchObject({ nickname: 'Slow Sam', nicknameKey: 'slow sam', status: 'started' });
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('the soft try limit stops a new try for the same nickname on this device', async ({ page }) => {
+  test('the soft try limit stops a new try for the same nickname on this device', async ({ page }) => {
     const id = await seedQuiz({ tryLimit: 1 });
     await startQuiz(page, id, 'Limit Lee');
     await page.getByRole('button', { name: 'Finish quiz' }).click();
@@ -181,8 +194,7 @@ test.describe('Start', () => {
 });
 
 test.describe('taking the quiz', () => {
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('Previous, Next, sections, skipping, changing answers, progress and Finish all work', async ({ page }) => {
+  test('Previous, Next, sections, skipping, changing answers, progress and Finish all work', async ({ page }) => {
     const id = await seedQuiz({ questions: [...builtIn('3A', '3B'), fixedQuestion('f9', 's9')], shuffle: false });
     await startQuiz(page, id);
     await expect(page.getByRole('navigation', { name: 'Student menu' })).toHaveCount(0);
@@ -242,14 +254,13 @@ test.describe('taking the quiz', () => {
     expect(row!.questionResults[2]).toBe(1);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('time running out finishes the try once, even after the tab was paused', async ({ page }) => {
+  test('time running out finishes the try once, even after the tab was paused', async ({ page }) => {
     const id = await seedQuiz({ timeLimitMinutes: 5 });
     await page.clock.install();
     await startQuiz(page, id, 'Timer Tia');
     await page.getByRole('radio', { name: '4' }).check();
     const [started] = await readTries(id);
-    await moveTryStart(id, started!.id, 6 * 60_000); // the rules allow the time used only after this much server time
+    await moveTryStart(id, started!.id, 6 * 60_000); // the server counts the time used on its own clock
     const before = await timerSeconds(page);
     expect(before).toBeGreaterThan(290);
     await page.clock.fastForward('04:00'); // like a laptop that slept: timers do not run in between
@@ -264,8 +275,7 @@ test.describe('taking the quiz', () => {
     expect(tries[0]).toMatchObject({ status: 'finished', endedBy: 'timer', secondsUsed: 300, totalScore: 1 });
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('LEGO-style and Scratch-style guides open the first time, can be reopened, and the timer keeps going', async ({ page }) => {
+  test('LEGO-style and Scratch-style guides open the first time, can be reopened, and the timer keeps going', async ({ page }) => {
     const id = await seedQuiz({ questions: [fixedQuestion('f1'), ...builtIn('7A', '8A')], shuffle: false });
     await startQuiz(page, id);
     const lego = page.getByRole('region', { name: 'How to read LEGO-style code' });
@@ -292,16 +302,14 @@ test.describe('taking the quiz', () => {
     await expect(scratch).toHaveCount(0);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('a missing picture shows its description and a message', async ({ page }) => {
+  test('a missing picture shows its description and a message', async ({ page }) => {
     const id = await seedQuiz({ questions: [fixedQuestion('p1', 's1', { picture: { file: 'no-such-picture.png', alt: 'A robot next to a red ball' } })] });
     await startQuiz(page, id, 'Pic Pat', 1);
     await expect(page.getByText('This picture could not be loaded.')).toBeVisible();
     await expect(page.getByText('A robot next to a red ball')).toBeVisible();
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('the page warns before leaving during a try', async ({ page }) => {
+  test('the page warns before leaving during a try', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id);
     await page.getByRole('radio', { name: '4' }).check();
@@ -314,8 +322,7 @@ test.describe('taking the quiz', () => {
 });
 
 test.describe('this device remembers the try', () => {
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('a refresh keeps the try unfinished, and Continue brings back the answers, values and time', async ({ page }) => {
+  test('a refresh keeps the try unfinished, and Continue brings back the answers, values and time', async ({ page }) => {
     const id = await seedQuiz({ questions: [...builtIn('3A'), fixedQuestion('f2', 's9')], shuffle: false });
     await startQuiz(page, id, 'Star7', 2);
     const prompt = await page.locator('.question .prompt').textContent();
@@ -337,8 +344,7 @@ test.describe('this device remembers the try', () => {
     expect(await readTries(id)).toHaveLength(1);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('Start again asks first, then starts a new try', async ({ page }) => {
+  test('Start again asks first, then starts a new try', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id);
     await page.reload();
@@ -353,8 +359,7 @@ test.describe('this device remembers the try', () => {
     expect(await readTries(id)).toHaveLength(2);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('closing the page past the time limit, then opening it, finishes the try with the timer', async ({ browser }) => {
+  test('closing the page past the time limit, then opening it, finishes the try with the timer', async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     const id = await seedQuiz({ timeLimitMinutes: 5 });
@@ -378,8 +383,7 @@ test.describe('this device remembers the try', () => {
     await context.close();
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('Not you? clears this quiz from the device after asking', async ({ page }) => {
+  test('Not you? clears this quiz from the device after asking', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Shared PC');
     await page.reload();
@@ -394,8 +398,7 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByLabel('Nickname')).toHaveValue('');
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('the browser keeps only this quiz key and the Firebase heartbeat database', async ({ page }) => {
+  test('the browser keeps only this quiz key and the Firebase heartbeat database', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id);
     await page.getByRole('radio', { name: '4' }).check();
@@ -411,8 +414,7 @@ test.describe('this device remembers the try', () => {
     expect(stored.cookies).toBe('');
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('Start again is hidden when the try limit is reached', async ({ page }) => {
+  test('Start again is hidden when the try limit is reached', async ({ page }) => {
     const id = await seedQuiz({ tryLimit: 1 });
     await startQuiz(page, id, 'Once Only');
     await page.reload();
@@ -420,13 +422,12 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByRole('button', { name: 'Start again' })).toHaveCount(0);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('Start again keeps Continue until the new try is saved, and gives new values', async ({ page }) => {
+  test('Start again keeps Continue until the new try is saved, and gives new values', async ({ page }) => {
     const id = await seedQuiz({ questions: builtIn('3A'), shuffle: false });
     await startQuiz(page, id, 'Again Al', 1);
     const code = await page.locator('.code-text').textContent();
     await page.reload();
-    const release = await holdSaves(page);
+    const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start again' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Start again' }).click();
     await expect(page.getByRole('button', { name: 'Starting...' })).toBeDisabled();
@@ -436,8 +437,7 @@ test.describe('this device remembers the try', () => {
     await expect(page.locator('.code-text')).not.toHaveText(code!);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('an expired try on this device is finished with the timer, then another nickname can start', async ({ browser }) => {
+  test('an expired try on this device is finished with the timer, then another nickname can start', async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     const id = await seedQuiz({ timeLimitMinutes: 5 });
@@ -459,8 +459,7 @@ test.describe('this device remembers the try', () => {
     await context.close();
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('with storage blocked the quiz still works, without resume', async ({ page }) => {
+  test('with storage blocked the quiz still works, without resume', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
     });
@@ -497,15 +496,13 @@ test.describe('many students', () => {
     }
   }
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('two nicknames in two browsers at once', async ({ browser }) => {
+  test('two nicknames in two browsers at once', async ({ browser }) => {
     const id = await seedQuiz();
     await students(browser, id, ['Ana', 'Ben']);
     expect((await readTries(id)).map((t) => t.nickname).sort()).toEqual(['Ana', 'Ben']);
   });
 
-  // G2: the student page still loads the question copy and saves tries itself, which the locked rules refuse since G1.
-  test.fixme('20 students on one link all save their tries', async ({ browser }) => {
+  test('20 students on one link all save their tries', async ({ browser }) => {
     test.setTimeout(120_000);
     const id = await seedQuiz();
     const names = Array.from({ length: 20 }, (_, i) => `Student ${i + 1}`);

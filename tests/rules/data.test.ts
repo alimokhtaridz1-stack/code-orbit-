@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { AppError } from '../../src/data/errors';
 import { IdTakenError } from '../../src/data/teacher';
-import { finishTry, loadPublicQuiz, loadQuiz, startTry } from '../../src/data/student';
+import { loadQuiz } from '../../src/data/student';
 import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
 import {
   createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getQuiz, listBank, listCourses, listQuizzes,
@@ -26,9 +26,6 @@ import type { Quiz } from '../../src/data/quizDoc';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
 import { defaultSettings, type QuizSettings } from '../../src/quiz/settings';
-import { createAttempt, type Attempt } from '../../src/quiz/attempt';
-import { questionResults, scoreAttempt } from '../../src/quiz/marking';
-import { seeded } from '../../src/quiz/random';
 import type { AttemptRecord } from '../../src/data/schema';
 
 const PROJECT = 'demo-code-orbit';
@@ -183,7 +180,7 @@ describe('full flow', () => {
     expect((await listQuizzes(rita.uid)).map((q) => [q.id, q.name, q.status])).toEqual([[id, 'Week 1', 'open']]);
 
     await asStudent();
-    const quiz = await loadPublicQuiz(id);
+    const quiz = await loadQuiz(id);
     expect(quiz.questionCount).toBe(5);
     expect('content' in quiz).toBe(false);
     // The quiz server saves tries (tests/functions); here it is seeded as the server saves it.
@@ -209,9 +206,9 @@ describe('student', () => {
 
   it('a missing quiz and a closed quiz give the same unavailable error', async () => {
     await seedQuiz(ID, alice.uid, { status: 'closed' });
-    const closed = await expectKind(loadPublicQuiz(ID), 'unavailable');
-    const missing = await expectKind(loadPublicQuiz('alice-gone-abcdefghjkmnpqrs'), 'unavailable');
-    const badId = await expectKind(loadPublicQuiz('../owners/x'), 'unavailable');
+    const closed = await expectKind(loadQuiz(ID), 'unavailable');
+    const missing = await expectKind(loadQuiz('alice-gone-abcdefghjkmnpqrs'), 'unavailable');
+    const badId = await expectKind(loadQuiz('../owners/x'), 'unavailable');
     expect(closed.message).toBe(missing.message);
     expect(badId.message).toBe(missing.message);
   });
@@ -219,7 +216,7 @@ describe('student', () => {
   it('loads the public part of an open quiz with its settings, but never its questions', async () => {
     const opensAt = Date.now() + 86_400_000;
     await seedQuiz(ID, alice.uid, { opensAt: Timestamp.fromMillis(opensAt), tryLimit: 3, shuffle: false, showAnswers: false, questionsPerTry: 2, practiceMode: true });
-    const q = await loadPublicQuiz(ID);
+    const q = await loadQuiz(ID);
     expect(q).toMatchObject({
       id: ID, teacherId: alice.uid, label: 'alice-221-week3', name: 'Seeded', status: 'open', questionCount: 4,
       sectionIds: ['s1', 's2'], sectionCounts: { s1: 3, s2: 1 }, timeLimitMinutes: 10, tryLimit: 3, shuffle: false, showAnswers: false,
@@ -228,8 +225,7 @@ describe('student', () => {
     });
     expect(q.opensAt?.getTime()).toBe(opensAt);
     expect(JSON.stringify(q)).not.toContain('contentJson');
-    // The private copy is refused, so the old page's full load says the quiz is not available.
-    await expectKind(loadQuiz(ID), 'unavailable');
+    expect('content' in q).toBe(false);
   });
 
   it('refuses public quiz data that is not valid', async () => {
@@ -249,20 +245,8 @@ describe('student', () => {
     ];
     for (const o of bad) {
       await seedQuiz(ID, alice.uid, o);
-      await expectKind(loadPublicQuiz(ID), 'invalid');
+      await expectKind(loadQuiz(ID), 'invalid');
     }
-  });
-
-  it('a student page can no longer save a start or a finish: only the quiz server writes tries', async () => {
-    await seedQuiz(ID, alice.uid);
-    const quiz = { id: ID, questionCount: 4, sectionIds: ['s1', 's2'], sectionCounts: { s1: 3, s2: 1 }, timeLimitMinutes: 10 };
-    await expectKind(startTry(quiz, { nickname: 'Star7', key: 'star7' }).saved, 'denied');
-    const [tryId] = await seedTries(ID, 1, () => ({ startedAt: Timestamp.fromMillis(Date.now() - 3_600_000) }));
-    const content = buildContent(COURSE, SMALL);
-    const attempt: Attempt = createAttempt(content, seeded(2));
-    const score = scoreAttempt(attempt, {});
-    await expectKind(finishTry(quiz, tryId!, { score, secondsUsed: 2, endedBy: 'timer', questionResults: questionResults(content, attempt, score) }), 'denied');
-    expect(await rawDoc(`quizzes/${ID}/attempts/${tryId}`)).toMatchObject({ status: 'started' });
   });
 
   it('the student module does not load Firebase Auth', () => {
@@ -286,6 +270,7 @@ describe('student', () => {
     expect([...seen].some((f) => f.endsWith('src/data/auth.ts'))).toBe(false);
     expect([...packages].filter((p) => /auth/.test(p))).toEqual([]);
     expect(packages.has('firebase/firestore')).toBe(true);
+    expect(packages.has('firebase/functions')).toBe(true);
   });
 });
 
@@ -430,7 +415,7 @@ describe('teacher questions and quizzes', () => {
     await asBob();
     await expectKind(getQuiz(id), 'denied');
     await asStudent();
-    await expectKind(loadQuiz(id), 'unavailable');
+    expect('content' in await loadQuiz(id)).toBe(false);
   });
 
   it('getQuiz refuses a quiz whose private copy is missing or does not match the public part', async () => {

@@ -1,6 +1,5 @@
 import { runPen, sameDrawing } from './pen';
 import { compareKey } from './validate';
-import type { QuizContent } from './content';
 import type { Answer, Attempt, QuestionInstance, Score } from '../data/schema';
 import type { PenCommand } from './types';
 
@@ -68,9 +67,4 @@ export function scoreAttempt(a: Attempt, answers: Record<string, Answer>): Score
     }
   }
   return score;
-}
-
-/** 1 or 0 for each question, in the quiz's saved question order (not the order shown). */
-export function questionResults(c: QuizContent, _a: Attempt, score: Score): (0 | 1)[] {
-  return c.sections.flatMap((s) => s.questions.map((q): 0 | 1 => (score.correct[q.id] ? 1 : 0)));
 }

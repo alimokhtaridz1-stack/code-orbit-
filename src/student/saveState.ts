@@ -1,13 +1,14 @@
 import type { ErrorKind } from '../data/errors';
 
 /**
- * - saving: the first save is still waiting for Firebase.
- * - failed: not saved yet. Either the first save is still waiting while offline (it saves by itself after
- *   reconnecting), or it was rejected for a connection problem or the daily limit (then Try again sends it again).
- * - unconfirmed: Firebase refused the finish. Students cannot read saved tries, so a refusal can mean an earlier
- *   copy of this same save already arrived (its reply was lost). It never says the result was not saved.
- * - refused: refused for certain without anything being saved (the result did not fit the quiz, or the try
- *   no longer exists). Nothing can save it later.
+ * - saving: the finish is still waiting for the quiz server.
+ * - failed: not saved yet. Either the finish is still waiting (slow or offline), or it was rejected for a
+ *   connection problem or the daily limit (then Try again, or coming back online, sends the same finish again;
+ *   if the first one arrived and only its reply was lost, the server gives the stored result).
+ * - unconfirmed: the quiz server failed in a way that does not say whether the finish was saved. It never says
+ *   the result was not saved (Review Focus 2).
+ * - refused: refused for certain without anything being saved (the request did not fit, or the try no longer
+ *   exists). Nothing can save it later.
  */
 export type SaveState = 'saving' | 'saved' | 'failed' | 'unconfirmed' | 'refused';
 /** `again`: the last send was rejected for a connection problem or the limit, so it may be sent again. */
@@ -22,10 +23,9 @@ export const SAVE_TEXT: Record<SaveState, string> = {
 };
 
 /**
- * What a rejected finish means. Only `connection` and `limit` may be sent again. `denied` may be a repeat of a
- * save that already arrived (its reply was lost), so it is never shown as not saved (Review Focus 2); a deleted
- * quiz is refused the same way. `invalid` (checked before sending, or refused as not fitting) and `unavailable`
- * (the try no longer exists) are certainly not saved.
+ * What a rejected finish means. Only `connection` and `limit` may be sent again. `invalid` (refused as not
+ * fitting, before anything is saved) and `unavailable` (the try or its quiz no longer exists) are certainly not
+ * saved. Anything else (a server error) may have saved it, so it is never shown as not saved (Review Focus 2).
  */
 export function rejectedSave(kind: ErrorKind): Save {
   if (kind === 'connection' || kind === 'limit') return { state: 'failed', again: true };

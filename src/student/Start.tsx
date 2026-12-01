@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { toAppError } from '../data/errors';
-import type { Nickname, Quiz } from '../data/student';
+import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { Dialog } from '../ui/Dialog';
@@ -13,13 +13,23 @@ export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a
 export const SLOW_START = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
+export const SERVER_PRIVACY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server also keeps your answers with your try to mark it; your teacher does not see them.';
+/** Followed by "Use Not you? on shared computers to remove everything." */
+export const DEVICE_PRIVACY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions and your answers, never the correct answers. When the try is saved, only its ID stays, so your next try is different.';
+
+/** "20 questions from a bank of 28" when each try draws some of the questions, else the number of questions. */
+export function questionsText(quiz: Pick<PublicQuiz, 'questionCount' | 'questionsPerTry'>): string {
+  return quiz.questionsPerTry < quiz.questionCount
+    ? `${quiz.questionsPerTry} questions from a bank of ${quiz.questionCount}`
+    : String(quiz.questionCount);
+}
 const SLOW_AFTER_MS = 15_000;
 
 /** A try saved on this device that can continue. */
 export type RunningTry = { nickname: string; key: string; secondsLeft: () => number };
 
 export type StartProps = {
-  quiz: Quiz;
+  quiz: PublicQuiz;
   /** The last nickname used on this device for this quiz ('' if none). */
   savedNickname: string;
   storageOk: boolean;
@@ -147,8 +157,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
       <section class="panel stack" aria-labelledby={`${id}-quiz`}>
         <h2 id={`${id}-quiz`} dir="auto">{quiz.name}</h2>
         <dl class="quiz-details">
-          <div><dt>Course</dt><dd dir="auto">{quiz.content.courseName}</dd></div>
-          <div><dt>Questions</dt><dd>{quiz.questionCount}</dd></div>
+          <div><dt>Course</dt><dd dir="auto">{quiz.courseName}</dd></div>
+          <div><dt>Questions</dt><dd>{questionsText(quiz)}</dd></div>
           <div><dt>Sections</dt><dd>{quiz.sectionIds.length}</dd></div>
           <div><dt>Time limit</dt><dd>{quiz.timeLimitMinutes} minutes</dd></div>
         </dl>
@@ -207,17 +217,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
       <section class="panel stack" aria-labelledby={`${id}-privacy`}>
         <h2 id={`${id}-privacy`}>Privacy</h2>
-        <p>
-          Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong.
-          It does not save your answers.
-        </p>
-        {storageOk && (
-          <p>
-            This device stores your nickname, how many tries you started, and the try you are doing so you can continue
-            it. Your answers are removed when the try is saved. The questions of your last try stay so your next try is
-            different. Use <strong>Not you?</strong> on shared computers to remove everything.
-          </p>
-        )}
+        <p>{SERVER_PRIVACY}</p>
+        {storageOk && <p>{DEVICE_PRIVACY} Use <strong>Not you?</strong> on shared computers to remove everything.</p>}
         <p>The Firebase library also keeps a small technical record in this browser of the days it was used.</p>
         <p><a href="privacy.html">Read the privacy page</a></p>
       </section>

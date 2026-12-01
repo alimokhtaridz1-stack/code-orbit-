@@ -41,20 +41,40 @@ function* permutations(n: number): Generator<number[]> {
   yield* walk();
 }
 
+/** Shuffles tried before the first wrong order is taken (pen questions can have many orders that are right). */
+const RESHUFFLES = 20;
+
+/**
+ * Makes sure ordering items never start in a correct order. A shuffled list that lands on a correct order is
+ * shuffled again, so the shown order says nothing about the answer; a 2-item list is turned around. Without
+ * shuffling (and when every reshuffle is correct), the first wrong order is used.
+ */
+function wrongOrder(key: OrderKey, saved: Choice[], shown: Choice[], rng: Rng, shuffled: boolean): Choice[] {
+  const isRight = (list: Choice[]) => isCorrectOrder(key, list.map((c) => c.id));
+  if (!isRight(shown)) return shown;
+  if (shuffled && shown.length === 2) {
+    const turned = [shown[1]!, shown[0]!];
+    if (!isRight(turned)) return turned;
+  }
+  if (shuffled && shown.length > 2) {
+    for (let i = 0; i < RESHUFFLES; i++) {
+      const again = shuffle(saved, rng);
+      if (!isRight(again)) return again;
+    }
+  }
+  for (const p of permutations(saved.length)) {
+    const candidate = p.map((i) => saved[i]!);
+    if (!isRight(candidate)) return candidate;
+  }
+  throw new Error('This ordering question has no order that is not correct. Add another item or change the items.');
+}
+
 /** Shuffles the choices, then gives each one a new id that only says where it is shown. */
 function arrangeChoices(body: QuestionBody, rng: Rng, doShuffle: boolean): QuestionBody {
   const key = body.key;
   if (key.type === 'text') return body;
   let choices = doShuffle ? shuffle(body.choices, rng) : body.choices;
-  if (key.type === 'order' && isCorrectOrder(key, choices.map((c) => c.id))) {
-    let found: Choice[] | undefined;
-    for (const p of permutations(body.choices.length)) {
-      const candidate = p.map((i) => body.choices[i]!);
-      if (!isCorrectOrder(key, candidate.map((c) => c.id))) { found = candidate; break; }
-    }
-    if (!found) throw new Error('This ordering question has no order that is not correct. Add another item or change the items.');
-    choices = found;
-  }
+  if (key.type === 'order') choices = wrongOrder(key, body.choices, choices, rng, doShuffle);
   const newId = new Map(choices.map((c, i) => [c.id, `c${i + 1}`]));
   const rename = (id: string): string => {
     const n = newId.get(id);

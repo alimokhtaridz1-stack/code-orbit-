@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import type { Answer, Attempt, Score } from '../data/schema';
-import type { Quiz as QuizData } from '../data/student';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Answer, QuestionInstance } from '../data/schema';
+import type { FinishReply, PublicQuiz, StudentQuestion } from '../data/student';
 import { conceptGroups, conceptScores, isWeak, weakConcepts } from '../quiz/concepts';
 import { Dialog } from '../ui/Dialog';
 import { Layout } from '../ui/Layout';
@@ -15,15 +15,20 @@ export { SAVE_TEXT, type SaveState } from './saveState';
 export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 export const ALL_STRONG = 'Great work. No weak concepts in this try.';
 export const WEAK_LABEL = 'Needs practice';
+/** Before the quiz server's reply: only the server marks a try. */
+export const SCORE_PENDING = 'Your score shows here once the quiz server has marked your answers.';
+export const SCORE_MISSING = 'Your score could not be shown here.';
 const SLOW_AFTER_MS = 15_000;
 
 export type ResultsProps = {
-  quiz: QuizData;
+  quiz: PublicQuiz;
   nickname: string;
   reason: FinishReason;
-  attempt: Attempt;
+  /** The try's questions, in the order shown. */
+  questions: StudentQuestion[];
   answers: Record<string, Answer>;
-  score: Score;
+  /** The quiz server's result. Missing until it arrives, or when the finish was refused or never confirmed. */
+  reply?: FinishReply;
   saveState: SaveState;
   /** Starts the next try. Resolves once it is saved and shown; rejects with an AppError, and the results stay. */
   onRetry: () => Promise<void>;
@@ -33,8 +38,18 @@ export type ResultsProps = {
   limitReached: boolean;
 };
 
-/** The end of a try: score, concept scores and what to practise, every question, the save message, and Retry. */
-export function Results({ quiz, nickname, reason, attempt, answers, score, saveState, onRetry, onSaveAgain, limitReached }: ResultsProps) {
+/** A question with the correct answer and explanation from the reply, so it can be shown in review mode. */
+function withAnswer(q: StudentQuestion, a: NonNullable<FinishReply['answers']>[number]): QuestionInstance {
+  const { answerType: _type, templateId: _template, ...body } = q;
+  return { ...body, key: a.correct, explanation: [...a.explanation] };
+}
+
+/**
+ * The end of a try: score, concept scores and what to practise, every question, the save message, and Retry.
+ * Everything about the score comes from the quiz server's reply; the correct answers and explanations only
+ * when the reply has them (the quiz shows answers).
+ */
+export function Results({ quiz, nickname, reason, questions, answers, reply, saveState, onRetry, onSaveAgain, limitReached }: ResultsProps) {
   const id = useId();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,17 +64,20 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
     return () => { mounted.current = false; };
   }, []);
 
-  // Leaving now could lose a result that is not saved yet.
-  const unsaved = saveState === 'saving' || saveState === 'failed';
-  useEffect(() => {
-    if (!unsaved) return;
+  // Leaving now could lose a result that is not saved yet. The listener is added before the page is painted and
+  // reads the state of the latest render, so the warning starts when the results show and stops as soon as Saved
+  // shows (an effect would run a frame later either way).
+  const unsaved = useRef(false);
+  unsaved.current = saveState === 'saving' || saveState === 'failed';
+  useLayoutEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
+      if (!unsaved.current) return;
       e.preventDefault();
       e.returnValue = ''; // older browsers need this to show the warning
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+  }, []);
 
   const retry = async () => {
     if (starting.current) return;
@@ -82,18 +100,26 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
   };
 
   // Students see concepts, never the course's section titles.
-  const groups = conceptGroups(quiz.content, attempt);
-  const concepts = conceptScores(quiz.content, attempt, score);
+  const right: Record<string, boolean> = Object.create(null);
+  for (const r of reply?.results ?? []) right[r.questionId] = r.right === true;
+  const groups = reply ? conceptGroups(questions) : [];
+  const concepts = reply ? conceptScores(questions, right) : [];
   const weak = weakConcepts(concepts);
-  const number = new Map(attempt.questions.map((q, i) => [q.questionId, i + 1]));
+  const number = new Map(questions.map((q, i) => [q.questionId, i + 1]));
+  const shownAnswers = reply?.answers ? new Map(reply.answers.map((a) => [a.questionId, a])) : null;
   const menu = studentMenu(quiz.id, 'results', () => top.current?.focus());
+  const endedBy = reply?.endedBy ?? reason;
 
   return (
     <Layout area="student" title="Quiz finished" user={{ name: nickname, detail: 'Student' }} menu={menu}>
       <section class="panel stack" aria-labelledby={`${id}-name`}>
-        {reason === 'timer' && <p class="message">Time is up.</p>}
+        {endedBy === 'timer' && <p class="message">Time is up.</p>}
         <h2 id={`${id}-name`} dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
-        <p class="score">You scored {score.total} of {attempt.questions.length}.</p>
+        {reply ? (
+          <p class="score">You scored {reply.totalScore} of {reply.questionCount}.</p>
+        ) : (
+          <p class="soft score-pending">{saveState === 'saving' || saveState === 'failed' ? SCORE_PENDING : SCORE_MISSING}</p>
+        )}
         {concepts.length > 0 && (
           <section class="stack tight concepts" aria-labelledby={`${id}-concepts`}>
             <h3 id={`${id}-concepts`}>Your concepts</h3>
@@ -134,43 +160,46 @@ export function Results({ quiz, nickname, reason, attempt, answers, score, saveS
         {slow && <p class="message" role="status">{SLOW_START}</p>}
       </section>
 
-      <section class="panel stack" aria-labelledby={`${id}-questions`}>
-        <h2 id={`${id}-questions`}>Questions</h2>
-        {!quiz.showAnswers && <p class="message">{ANSWERS_OFF}</p>}
-        {groups.map((s) => (
-          <div key={s.id} class="stack result-section">
-            <h3>{s.title}</h3>
-            {quiz.showAnswers ? (
-              s.questions.map((q) => (
-                <article
-                  key={q.questionId} class="result-question stack"
-                  data-question={q.questionId} data-section={q.sectionId} data-values={q.valueKey} data-number={number.get(q.questionId)}
-                  aria-labelledby={`${id}-q${number.get(q.questionId)}`}
-                >
-                  <h4 id={`${id}-q${number.get(q.questionId)}`}>Question {number.get(q.questionId)}</h4>
-                  <Question
-                    question={q} answer={answers[q.questionId]} onAnswer={() => undefined}
-                    review={{ correct: score.correct[q.questionId] === true }}
-                  />
-                </article>
-              ))
-            ) : (
-              <ol class="result-list">
-                {s.questions.map((q) => (
-                  <li
-                    key={q.questionId} data-question={q.questionId} data-section={q.sectionId} data-values={q.valueKey}
-                    data-number={number.get(q.questionId)}
-                  >
-                    <span class="result-name">Question {number.get(q.questionId)}</span>
-                    <span class="soft" dir="auto">{plainText(q.prompt)}</span>
-                    <Verdict correct={score.correct[q.questionId] === true} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        ))}
-      </section>
+      {reply && (
+        <section class="panel stack" aria-labelledby={`${id}-questions`}>
+          <h2 id={`${id}-questions`}>Questions</h2>
+          {!shownAnswers && <p class="message">{ANSWERS_OFF}</p>}
+          {groups.map((g) => (
+            <div key={g.id} class="stack result-section">
+              <h3>{g.title}</h3>
+              {shownAnswers ? (
+                g.questions.map((q) => {
+                  const a = shownAnswers.get(q.questionId);
+                  return (
+                    <article
+                      key={q.questionId} class="result-question stack"
+                      data-question={q.questionId} data-section={q.sectionId} data-number={number.get(q.questionId)}
+                      aria-labelledby={`${id}-q${number.get(q.questionId)}`}
+                    >
+                      <h4 id={`${id}-q${number.get(q.questionId)}`}>Question {number.get(q.questionId)}</h4>
+                      <Question
+                        question={a ? withAnswer(q, a) : q} answer={answers[q.questionId]} onAnswer={() => undefined}
+                        review={{ correct: right[q.questionId] === true }}
+                      />
+                      {!a && <Verdict correct={right[q.questionId] === true} />}
+                    </article>
+                  );
+                })
+              ) : (
+                <ol class="result-list">
+                  {g.questions.map((q) => (
+                    <li key={q.questionId} data-question={q.questionId} data-section={q.sectionId} data-number={number.get(q.questionId)}>
+                      <span class="result-name">Question {number.get(q.questionId)}</span>
+                      <span class="soft" dir="auto">{plainText(q.prompt)}</span>
+                      <Verdict correct={right[q.questionId] === true} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       {confirming && (
         <Dialog
