@@ -29,7 +29,8 @@ const question = (id: string): StudentQuestion => ({
   questionId: id, sectionId: 's1', answerType: 'single', prompt: 'p', notes: ['n'],
   choices: [{ id: 'c1', text: 'A' }, { id: 'c2', drawing: [{ x1: 0, y1: 0, x2: 1, y2: 1 }] }],
 });
-const check: CheckReply = { right: true, correct: { type: 'single', choiceId: 'c1' }, explanation: ['Because.'] };
+// Only right or wrong: the correct answer and explanation of a check stay on the server (resumeTry gives them again).
+const check = { right: true };
 const mkTry = (over: Partial<SavedTry> = {}): SavedTry => ({
   tryId: T1, nicknameKey: 'ann', startedAt: NOW, endsAt: NOW + 3_600_000, seenAt: NOW,
   questions: [question('q1'), question('q2')],
@@ -66,8 +67,15 @@ describe('deviceStore', () => {
     b.saveCheck(T2, 'q1', check);
     expect(b.load().current?.checks).toEqual({});
     b.saveCheck(T1, 'q1', check);
-    b.saveCheck(T1, 'q1', { ...check, right: false });
+    b.saveCheck(T1, 'q1', { right: false });
     expect(b.load().current?.checks).toEqual({ q1: check });
+  });
+  it('saveCheck keeps only right or wrong from the server\'s check reply', () => {
+    const mem = new MemStorage(); const b = fresh(mem); b.startTry(mkTry());
+    const reply: CheckReply = { right: false, correct: { type: 'single', choiceId: 'c1' }, explanation: ['Because.'] };
+    b.saveCheck(T1, 'q2', reply);
+    expect(fresh(mem).load().current?.checks).toEqual({ q2: { right: false } });
+    expect(mem.getItem(KEY)).not.toMatch(/"(correct|explanation)"/);
   });
   it('ignores a try saved for another nickname', () => {
     const b = fresh();
@@ -109,15 +117,15 @@ describe('deviceStore', () => {
     expect(b.resumable('ann', NOW + 1000, 600_000).state).toBe('running');
     expect(b.resumable('ann', NOW + 600_000, 600_000).state).toBe('expired');
   });
-  it('finishTry keeps only the try ID as previous, across a reload', () => {
+  it('finishTry keeps only the try ID and its nickname key as previous, across a reload', () => {
     const mem = new MemStorage(); const a = fresh(mem); a.startTry(mkTry()); a.finishTry();
     const rec = fresh(mem).load();
     expect(rec.current).toBeNull();
-    expect(rec.previous).toEqual({ tryId: T1 });
-    expect(JSON.parse(mem.getItem(KEY)!).previous).toEqual({ tryId: T1 });
+    expect(rec.previous).toEqual({ tryId: T1, nicknameKey: 'ann' });
+    expect(JSON.parse(mem.getItem(KEY)!).previous).toEqual({ tryId: T1, nicknameKey: 'ann' });
   });
   it('a damaged previous alone resets previous only', () => {
-    for (const previous of [{ tryId: 'x' }, { tryId: T1, questions: [] }, 'x', { questions: [{}] }]) {
+    for (const previous of [{ tryId: 'x', nicknameKey: 'ann' }, { tryId: T1 }, { tryId: T1, nicknameKey: 5 }, { tryId: T1, nicknameKey: 'ann', questions: [] }, 'x', { questions: [{}] }]) {
       const mem = new MemStorage();
       mem.setItem(KEY, raw({ nickname: 'Ann', triesStarted: { ann: 2 }, current: null, previous }));
       expect(fresh(mem).load(), JSON.stringify(previous)).toEqual({ v: 2, nickname: 'Ann', triesStarted: { ann: 2 }, current: null, previous: null });
@@ -176,8 +184,10 @@ describe('deviceStore', () => {
       raw({ current: { ...mkTry(), answers: { q1: { type: 'multiple', choiceIds: [1] } } } }),
       raw({ current: { ...mkTry(), answers: { q1: { type: 'bogus' } } } }),
       raw({ current: { ...mkTry(), answers: [] } }),
-      raw({ current: { ...mkTry(), checks: { q1: { right: 'yes', correct: check.correct, explanation: [] } } } }),
-      raw({ current: { ...mkTry(), checks: { q1: { right: true, correct: { type: 'pen' }, explanation: [] } } } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: 'yes' } } } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: true, correct: { type: 'single', choiceId: 'c1' } } } } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: true, explanation: ['Because.'] } } } }),
+      raw({ current: { ...mkTry(), checks: { q1: {} } } }),
       raw({ current: { ...mkTry(), checks: [] } }),
       raw({ current: { ...mkTry(), finishing: { endedBy: 'teacher' } } }),
       raw({ current: { ...mkTry(), finishing: 'finished' } }),
@@ -197,7 +207,7 @@ describe('deviceStore', () => {
   });
   it('finishTry removes current but keeps nickname and count', () => {
     const b = fresh(); b.saveNickname('Ann'); b.startTry(mkTry()); b.finishTry();
-    expect(b.load()).toEqual({ v: 2, nickname: 'Ann', triesStarted: { ann: 1 }, current: null, previous: { tryId: T1 } });
+    expect(b.load()).toEqual({ v: 2, nickname: 'Ann', triesStarted: { ann: 1 }, current: null, previous: { tryId: T1, nicknameKey: 'ann' } });
   });
   it('forget removes the key', () => {
     const mem = new MemStorage(); const b = fresh(mem); b.saveNickname('Ann'); b.forget();
@@ -242,7 +252,7 @@ describe('deviceStore', () => {
     const mem = new MemStorage(); const b = fresh(mem); b.saveNickname('Ann');
     b.startTry(mkTry()); b.finishTry(); b.startTry(mkTry({ tryId: T2, questions: [question('q9')] }));
     b.discardTry();
-    expect(fresh(mem).load()).toEqual({ v: 2, nickname: 'Ann', triesStarted: { ann: 2 }, current: null, previous: { tryId: T1 } });
+    expect(fresh(mem).load()).toEqual({ v: 2, nickname: 'Ann', triesStarted: { ann: 2 }, current: null, previous: { tryId: T1, nicknameKey: 'ann' } });
   });
 
   describe('a try being finished (Review Focus 2)', () => {
@@ -283,7 +293,7 @@ describe('deviceStore', () => {
       a.finishTry();
       const rec = fresh(mem).load();
       expect(rec.current).toBeNull();
-      expect(rec.previous).toEqual({ tryId: T1 });
+      expect(rec.previous).toEqual({ tryId: T1, nicknameKey: 'ann' });
     });
   });
 });

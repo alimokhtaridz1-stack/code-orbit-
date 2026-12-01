@@ -25,6 +25,8 @@ type Finished = { tryId: string; nickname: Nickname; reason: FinishReason; quest
  * while the page was closed, so resumeTry finishes it on the server with these answers.
  */
 type Sent = { tryId: string; nicknameKey: string; answers: Record<string, Answer>; endedBy: FinishReason; late: boolean };
+/** How a finish ended; `error` when it was refused or failed. */
+type SendResult = { save: Save; error?: AppError };
 type View =
   | { kind: 'noLink' }
   | { kind: 'loading' }
@@ -87,8 +89,8 @@ export function App({ quizId }: { quizId: string | null }) {
   const [startKey, setStartKey] = useState(0);
   const [focusNickname, setFocusNickname] = useState(false);
   const sessionTries = useRef(new Map<string, number>()); // also counts when the device cannot remember
-  const lastTryId = useRef<string | undefined>(undefined); // the previous try when the device cannot remember
-  const sending = useRef(new Set<string>()); // tries with a finish waiting for the quiz server
+  const lastTry = useRef<{ tryId: string; nicknameKey: string } | undefined>(undefined); // the previous try when the device cannot remember
+  const sending = useRef(new Map<string, Promise<SendResult>>()); // finishes waiting for the quiz server
 
   const setSave = (tryId: string, s: Save) => setSaves((all) => ({ ...all, [tryId]: s }));
 
@@ -103,12 +105,13 @@ export function App({ quizId }: { quizId: string | null }) {
   };
 
   /**
-   * Sends a finish once at a time. The quiz server marks it and replies with the result; a repeat (after a lost
-   * reply or a reload) gives the stored result. A slow or offline send says Not saved while it keeps waiting.
+   * Sends a finish once at a time (a second call gets the one already waiting). The quiz server marks it and
+   * replies with the result; a repeat (after a lost reply or a reload) gives the stored result. A slow or offline
+   * send says Not saved while it keeps waiting. The device keeps the try until the finish is settled for good.
    */
-  const send = (loaded: Loaded, s: Sent) => {
-    if (sending.current.has(s.tryId)) return;
-    sending.current.add(s.tryId);
+  const send = (loaded: Loaded, s: Sent): Promise<SendResult> => {
+    const waiting = sending.current.get(s.tryId);
+    if (waiting) return waiting;
     setSave(s.tryId, { state: 'saving', again: false });
     const began = Date.now();
     let offlineSince: number | null = null;
@@ -119,23 +122,28 @@ export function App({ quizId }: { quizId: string | null }) {
         setSaves((all) => (all[s.tryId]?.state === 'saving' ? { ...all, [s.tryId]: { state: 'failed', again: false } } : all));
       }
     }, 1000);
-    testFinishHooks()
+    const done = testFinishHooks()
       .then(() => sendToServer(loaded.quiz.id, s))
-      .then((reply) => {
+      .then((reply): SendResult => {
         doneOnDevice(loaded, s.tryId);
         setReplies((all) => ({ ...all, [s.tryId]: reply }));
         setSave(s.tryId, { state: 'saved', again: false });
+        return { save: { state: 'saved', again: false } };
       })
-      .catch((e: unknown) => {
-        const result = rejectedSave(toAppError(e).kind);
+      .catch((e: unknown): SendResult => {
+        const error = toAppError(e);
+        const result = rejectedSave(error.kind);
         // Only connection problems and the limit can work later; then the device keeps the try for Try again.
         if (!result.again) doneOnDevice(loaded, s.tryId);
         setSave(s.tryId, result);
+        return { save: result, error };
       })
       .finally(() => {
         clearInterval(watch);
         sending.current.delete(s.tryId);
       });
+    sending.current.set(s.tryId, done);
+    return done;
   };
 
   // A finish that failed for the connection is sent again as soon as the browser is back online.
@@ -143,18 +151,18 @@ export function App({ quizId }: { quizId: string | null }) {
   const shownSave = shownSent ? saves[shownSent.sent.tryId] : undefined;
   useEffect(() => {
     if (!shownSent || !(shownSave?.state === 'failed' && shownSave.again)) return;
-    const again = () => send(shownSent.loaded, shownSent.sent);
+    const again = () => { void send(shownSent.loaded, shownSent.sent); };
     window.addEventListener('online', again);
     return () => window.removeEventListener('online', again);
   }, [shownSent, shownSave]);
 
   /** Shows the finished try (when `show`) at once, and sends its finish. */
-  const showAndSend = (loaded: Loaded, result: Finished, sent: Sent, show: boolean) => {
+  const showAndSend = (loaded: Loaded, result: Finished, sent: Sent, show: boolean): Promise<SendResult> => {
     if (show) {
-      lastTryId.current = result.tryId;
+      lastTry.current = { tryId: result.tryId, nicknameKey: result.nickname.key };
       setView({ kind: 'finished', loaded, result, sent });
     }
-    send(loaded, sent);
+    return send(loaded, sent);
   };
 
   /**
@@ -164,7 +172,7 @@ export function App({ quizId }: { quizId: string | null }) {
   const finish = (loaded: Loaded, run: Pick<Running, 'tryId' | 'nickname' | 'questions'>, answers: Record<string, Answer>, reason: FinishReason) => {
     loaded.store.markFinishing(run.tryId, reason, answers);
     const sent: Sent = { tryId: run.tryId, nicknameKey: run.nickname.key, answers, endedBy: reason, late: false };
-    showAndSend(loaded, { ...run, reason, answers }, sent, true);
+    void showAndSend(loaded, { ...run, reason, answers }, sent, true);
   };
 
   const sentOf = (saved: SavedTry & { finishing: { endedBy: FinishReason } }): Sent =>
@@ -174,16 +182,18 @@ export function App({ quizId }: { quizId: string | null }) {
   const refinish = (loaded: Loaded, saved: SavedTry & { finishing: { endedBy: FinishReason } }) => {
     const nickname = savedName(loaded.store.load().nickname, saved.nicknameKey);
     const result: Finished = { tryId: saved.tryId, nickname, reason: saved.finishing.endedBy, questions: saved.questions, answers: saved.answers };
-    showAndSend(loaded, result, sentOf(saved), true);
+    void showAndSend(loaded, result, sentOf(saved), true);
   };
 
-  /** A saved try whose time ran out while the page was closed: the quiz server finishes it with its saved answers. */
-  const finishLate = (loaded: Loaded, saved: SavedTry, show: boolean) => {
-    if (show) loaded.store.markFinishing(saved.tryId, 'timer', saved.answers);
-    else loaded.store.finishTry(); // a new try replaces it on this device straight away
+  /**
+   * A saved try whose time ran out while the page was closed: the device freezes it, and the quiz server finishes
+   * it with its saved answers.
+   */
+  const finishLate = (loaded: Loaded, saved: SavedTry, show: boolean): Promise<SendResult> => {
+    loaded.store.markFinishing(saved.tryId, 'timer', saved.answers);
     const nickname = savedName(loaded.store.load().nickname, saved.nicknameKey);
     const result: Finished = { tryId: saved.tryId, nickname, reason: 'timer', questions: saved.questions, answers: saved.answers };
-    showAndSend(loaded, result, { tryId: saved.tryId, nicknameKey: saved.nicknameKey, answers: saved.answers, endedBy: 'timer', late: true }, show);
+    return showAndSend(loaded, result, { tryId: saved.tryId, nicknameKey: saved.nicknameKey, answers: saved.answers, endedBy: 'timer', late: true }, show);
   };
 
   const load = async (id: string) => {
@@ -202,7 +212,7 @@ export function App({ quizId }: { quizId: string | null }) {
           return;
         }
         if (r.state === 'expired') {
-          finishLate(loaded, r.saved, true);
+          void finishLate(loaded, r.saved, true);
           return;
         }
         if (r.state === 'running') {
@@ -226,19 +236,26 @@ export function App({ quizId }: { quizId: string | null }) {
   }, [quizId]);
 
   /** Asks the quiz server for a new try, and shows it only once the server has saved it. */
-  const begin = async (loaded: Loaded, nickname: Nickname): Promise<void> => {
+  const begin = async (loaded: Loaded, nickname: Nickname, fromResults = false): Promise<void> => {
     const { quiz, store } = loaded;
     store.saveNickname(nickname.nickname);
     const before = store.load();
     if (before.current) {
       const r = store.resumable(before.current.nicknameKey, Date.now(), limitMs(quiz));
-      // Race guard: opening the page already finishes a try whose time ran out.
-      if (r.state === 'expired') finishLate(loaded, r.saved, false);
-      // A finished try stays on the device (to send again after a reload) until the new try replaces it.
-      if (r.state === 'finishing') send(loaded, sentOf(r.saved));
+      // A finished try (or one whose time ran out: a race with opening the page) stays on the device until its
+      // finish is settled. If it cannot be sent now, the new try does not start, so the device can send it again.
+      // Retry on the results page is different: the student saw that finish and chose to go on without it.
+      const pending = r.state === 'expired' ? finishLate(loaded, r.saved, false)
+        : r.state === 'finishing' ? send(loaded, sentOf(r.saved)) : null;
+      if (pending && !fromResults) {
+        const sent = await pending;
+        if (sent.save.again && sent.error) throw sent.error;
+      }
     }
-    // The try this one follows, so questions and values change: a try it replaces, else the last one.
-    const previousTryId = before.current?.tryId ?? lastTryId.current ?? store.load().previous?.tryId;
+    // The try this one follows, so questions and values change: a try it replaces, else the last one, when it
+    // belongs to this nickname.
+    const previousTryId = [before.current, lastTry.current, store.load().previous]
+      .find((t) => t && t.nicknameKey === nickname.key)?.tryId;
     const reply = await startTry(quiz.id, nickname, previousTryId);
     // The time counts from now, when the server's reply arrived. The server decides at the finish.
     const startedAt = Date.now();
@@ -249,7 +266,7 @@ export function App({ quizId }: { quizId: string | null }) {
       questions: reply.questions, answers: {}, checks: {},
     });
     sessionTries.current.set(nickname.key, (sessionTries.current.get(nickname.key) ?? 0) + 1);
-    lastTryId.current = reply.tryId;
+    lastTry.current = { tryId: reply.tryId, nicknameKey: nickname.key };
     setView({ kind: 'quiz', loaded, run: { tryId: reply.tryId, nickname, questions: reply.questions, timer, answers: {} } });
   };
 
@@ -260,7 +277,7 @@ export function App({ quizId }: { quizId: string | null }) {
     if (open === 'notYet' && quiz.opensAt) throw new AppError('unavailable', opensMessage(quiz.opensAt));
     if (open !== 'open') throw new AppError('unavailable', NOT_AVAILABLE);
     if (quiz.tryLimit > 0 && triesUsed(loaded, nickname.key) >= quiz.tryLimit) throw new AppError('invalid', TRY_LIMIT_REACHED);
-    await begin(loaded, nickname);
+    await begin(loaded, nickname, true);
   };
 
   const triesUsed = (loaded: Loaded, key: string): number =>
@@ -282,12 +299,12 @@ export function App({ quizId }: { quizId: string | null }) {
       return true;
     }
     if (r.state === 'expired') {
-      finishLate(loaded, r.saved, true);
+      void finishLate(loaded, r.saved, true);
       return true;
     }
     if (r.state !== 'running') return false;
     const saved = r.saved;
-    lastTryId.current = saved.tryId;
+    lastTry.current = { tryId: saved.tryId, nicknameKey: saved.nicknameKey };
     // Review Focus 1: the time used counts from the latest clock reading ever seen, so a clock set back adds nothing.
     const end = Math.min(saved.endsAt, saved.startedAt + limitMs(quiz));
     const usedBefore = Math.max(now, saved.seenAt) - saved.startedAt;
@@ -391,7 +408,7 @@ export function App({ quizId }: { quizId: string | null }) {
       saveState={save.state}
       limitReached={loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}
       onRetry={() => retry(loaded, result.nickname)}
-      {...(save.state === 'failed' && save.again ? { onSaveAgain: () => send(loaded, sent) } : {})}
+      {...(save.state === 'failed' && save.again ? { onSaveAgain: () => { void send(loaded, sent); } } : {})}
     />
   );
 }

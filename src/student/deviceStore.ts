@@ -1,5 +1,5 @@
 import type { Answer } from '../data/schema';
-import type { CheckReply, CorrectAnswer, StudentQuestion } from '../quiz/studentView';
+import type { StudentQuestion } from '../quiz/studentView';
 
 export type FinishReason = 'student' | 'timer';
 
@@ -17,21 +17,25 @@ export type SavedTry = {
   seenAt: number;
   questions: StudentQuestion[];
   answers: Record<string, Answer>;
-  /** Practice checks already made, by question ID. */
-  checks: Record<string, CheckReply>;
+  /**
+   * Practice checks already made, by question ID: right or wrong only. The correct answer and explanation stay
+   * on the server; resumeTry gives them again.
+   */
+  checks: Record<string, StoredCheck>;
   /**
    * Set when Finish was pressed (or the time ran out). The try can never be continued after this; opening the
    * page sends the same finish again, and the quiz server gives the stored result if the first one arrived.
    */
   finishing?: { endedBy: FinishReason };
 };
+export type StoredCheck = { right: boolean };
 export type DeviceRecord = {
   v: 2;
   nickname: string;
   triesStarted: Record<string, number>; // by nickname key
   current: SavedTry | null;
-  /** The last finished try, so the next start can ask for different questions and values. */
-  previous: { tryId: string } | null;
+  /** The last finished try and its nickname key, so the same nickname's next start gets different questions and values. */
+  previous: { tryId: string; nicknameKey: string } | null;
 };
 export type Resumable =
   | { state: 'none' }
@@ -110,18 +114,8 @@ function isQuestions(x: unknown): x is StudentQuestion[] {
   return Array.isArray(x) && x.length > 0 && x.every(isQuestion) &&
     new Set(x.map((q) => (q as StudentQuestion).questionId)).size === x.length;
 }
-function isCorrectAnswer(x: unknown): x is CorrectAnswer {
-  if (!isObj(x)) return false;
-  switch (x.type) {
-    case 'single': return isStr(x.choiceId);
-    case 'multiple': return isStrArr(x.choiceIds);
-    case 'text': return isStrArr(x.accepted);
-    case 'order': return isStrArr(x.itemIds);
-    default: return false;
-  }
-}
-const isCheck = (x: unknown): x is CheckReply =>
-  isObj(x) && typeof x.right === 'boolean' && isCorrectAnswer(x.correct) && isStrArr(x.explanation);
+const isCheck = (x: unknown): x is StoredCheck =>
+  isObj(x) && Object.keys(x).length === 1 && typeof x.right === 'boolean';
 const isReason = (x: unknown): x is FinishReason => x === 'student' || x === 'timer';
 const isTryId = (x: unknown): x is string => isStr(x) && TRY_ID.test(x);
 
@@ -137,8 +131,8 @@ function toSavedTry(x: unknown): SavedTry | null {
   }
   const answers: Record<string, Answer> = Object.create(null);
   for (const [k, a] of Object.entries(x.answers)) answers[k] = a as Answer;
-  const checks: Record<string, CheckReply> = Object.create(null);
-  for (const [k, c] of Object.entries(x.checks)) checks[k] = c as CheckReply;
+  const checks: Record<string, StoredCheck> = Object.create(null);
+  for (const [k, c] of Object.entries(x.checks)) checks[k] = { right: (c as StoredCheck).right };
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
     questions: x.questions, answers, checks, ...(finishing ? { finishing } : {}),
@@ -162,7 +156,8 @@ function parse(raw: string): DeviceRecord | null {
     if (!current) return null;
   }
   const p = data.previous;
-  const previous = isObj(p) && Object.keys(p).length === 1 && isTryId(p.tryId) ? { tryId: p.tryId } : null;
+  const previous = isObj(p) && Object.keys(p).length === 2 && isTryId(p.tryId) && isStr(p.nicknameKey)
+    ? { tryId: p.tryId, nicknameKey: p.nicknameKey } : null;
   return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous };
 }
 
@@ -226,11 +221,14 @@ export class DeviceStore {
     this.write(rec);
   }
 
-  /** Keeps a practice check of the try with this ID. A stored check never changes (the server's is stored too). */
-  saveCheck(tryId: string, questionId: string, check: CheckReply): void {
+  /**
+   * Keeps whether a practice check of the try with this ID was right, and nothing else of the server's reply.
+   * A stored check never changes (the server's is stored too).
+   */
+  saveCheck(tryId: string, questionId: string, check: StoredCheck): void {
     const rec = this.read();
     if (!rec.current || rec.current.tryId !== tryId || Object.hasOwn(rec.current.checks, questionId)) return;
-    rec.current.checks[questionId] = check;
+    rec.current.checks[questionId] = { right: check.right === true };
     this.write(rec);
   }
 
@@ -242,10 +240,10 @@ export class DeviceStore {
     this.write(rec);
   }
 
-  /** Removes the running try; its ID becomes `previous`. Nickname and counts stay. */
+  /** Removes the running try; its ID and nickname key become `previous`. Nickname and counts stay. */
   finishTry(): void {
     const rec = this.read();
-    if (rec.current) rec.previous = { tryId: rec.current.tryId };
+    if (rec.current) rec.previous = { tryId: rec.current.tryId, nicknameKey: rec.current.nicknameKey };
     rec.current = null;
     this.write(rec);
   }

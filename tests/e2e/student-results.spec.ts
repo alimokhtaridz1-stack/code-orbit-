@@ -463,7 +463,10 @@ test.describe('saving the result', () => {
     await expect(page.getByText(SCORE_MISSING)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Retry' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Continue without saving' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('This result is not saved.');
+    await expect(dialog).not.toContainText('unfinished');
+    await dialog.getByRole('button', { name: 'Continue without saving' }).click();
     await expect(page.getByText(NOT_AVAILABLE)).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
   });

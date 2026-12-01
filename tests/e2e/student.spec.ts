@@ -7,8 +7,8 @@ const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each 
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const SERVER_COPY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server also keeps your answers with your try to mark it; your teacher does not see them.';
-const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions and your answers, never the correct answers. When the try is saved, only its ID stays, so your next try is different. Use Not you? on shared computers to remove everything.';
+const SERVER_COPY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server marks your answers and keeps them with your try. Code Orbit does not show your answers to your teacher.';
+const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions, your answers and, in practice mode, whether each checked answer was right. It never stores the correct answers. When the try is saved, only its ID stays, so your next try is different. Use Not you? on shared computers to remove everything.';
 const HEARTBEAT_COPY = 'The Firebase library also keeps a small technical record in this browser of the days it was used.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */

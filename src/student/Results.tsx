@@ -214,7 +214,7 @@ export function Results({ quiz, nickname, reason, questions, answers, reply, sav
           {saveState === 'unconfirmed' ? (
             <p>Saving this result could not be confirmed. Your teacher can check whether it was saved.</p>
           ) : saveState === 'refused' ? (
-            <p>This result is not saved. Your teacher sees this try as unfinished.</p>
+            <p>This result is not saved.</p>
           ) : (
             <>
               <p>This result is not saved yet. If it never saves, your teacher sees this try as unfinished.</p>

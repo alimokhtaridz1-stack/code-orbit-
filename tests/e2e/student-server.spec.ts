@@ -166,4 +166,30 @@ test.describe('a bank of questions', () => {
     await page.reload(); // saved: the device has forgotten the try
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
   });
+
+  test('a new nickname on the same device never sends the last nickname\'s try as its previous try', async ({ page }) => {
+    const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
+    const sentPrevious: (string | undefined)[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/startTry')) {
+        sentPrevious.push((JSON.parse(r.postData() ?? '{}') as { data?: { previousTryId?: string } }).data?.previousTryId);
+      }
+    });
+    await startQuiz(page, id, 'First Fin', 20);
+    await finishQuiz(page);
+    await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
+    const firstId = await page.evaluate((key) => (JSON.parse(localStorage.getItem(key)!) as { previous: { tryId: string } }).previous.tryId, `code-orbit:quiz:${id}`);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByText('Question 1 of 20')).toBeVisible({ timeout: 30_000 });
+    await finishQuiz(page);
+    await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
+    await open(page, id);
+    await page.getByLabel('Nickname').fill('Other Ola');
+    await page.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(page.getByText('Question 1 of 20')).toBeVisible({ timeout: 30_000 });
+    expect(sentPrevious).toHaveLength(3);
+    expect(sentPrevious[0]).toBeUndefined();
+    expect(sentPrevious[1]).toBe(firstId);
+    expect(sentPrevious[2]).toBeUndefined();
+  });
 });

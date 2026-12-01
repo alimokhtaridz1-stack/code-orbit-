@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Answer } from '../data/schema';
 import type { Nickname, PublicQuiz, StudentQuestion } from '../data/student';
 import type { QuizTimer } from '../quiz/timer';
@@ -61,13 +61,26 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const answeredCount = questions.filter((x) => isAnswered(answers[x.questionId])).length;
   const unanswered = questions.length - answeredCount;
 
-  // The timer, the leaving warning and the regular device save. The controller only removes listeners.
+  // The leaving warning is added before the page is painted, so it is there as soon as the try shows.
+  const warnOnLeave = useRef(true);
+  useLayoutEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!warnOnLeave.current) return;
+      e.preventDefault();
+      e.returnValue = ''; // older browsers need this to show the warning
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  // The timer and the regular device save. The controller only removes listeners.
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     let lastSave = Date.now();
     const finish = (reason: FinishReason) => {
       if (!timer.finishOnce(reason)) return;
+      warnOnLeave.current = false;
       controller.abort();
       callbacks.current.onFinish(latest.current, reason);
     };
@@ -90,10 +103,6 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     document.addEventListener('visibilitychange', tick, { signal });
     window.addEventListener('focus', tick, { signal });
     window.addEventListener('pageshow', tick, { signal });
-    window.addEventListener('beforeunload', (e) => {
-      e.preventDefault();
-      e.returnValue = ''; // older browsers need this to show the warning
-    }, { signal });
     finishRef.current = finish;
     tick();
     return () => controller.abort();
