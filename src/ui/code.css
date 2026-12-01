@@ -54,6 +54,19 @@
   color: #2e2000;
 }
 
+/* blox and scratch: a long block wraps onto a second line inside the panel, so no text is cut off on a phone. */
+.code-blox .code-visual,
+.code-scratch .code-visual {
+  width: auto;
+}
+.code-blox .blk,
+.code-scratch .blk {
+  width: fit-content;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
 /* blox: rounded blocks on a dark panel. Loops hold their blocks in a rounded frame. */
 .code-blox .blk {
   border-radius: 9px;

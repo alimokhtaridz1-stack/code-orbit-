@@ -312,6 +312,28 @@ test.describe('code and drawings', () => {
     expect(await card(page, '8A').locator('.blk').first().textContent()).toBe('when flag clicked');
   });
 
+  test('block text wraps inside the code panel, so nothing is cut off (5A, 5C and every block style)', async ({ page }) => {
+    // The owner saw "as last" cut off on the right of 5A and 5C on a narrow screen.
+    const overflow = (panel: Locator) => panel.evaluate((el) => {
+      const out: string[] = [];
+      if (el.scrollWidth > el.clientWidth) out.push(`panel scrolls: ${el.scrollWidth} > ${el.clientWidth}`);
+      const right = el.getBoundingClientRect().right;
+      for (const b of el.querySelectorAll<HTMLElement>('.blk')) {
+        if (b.scrollWidth > b.clientWidth) out.push(`block text overflows: ${b.textContent}`);
+        if (b.getBoundingClientRect().right > right + 0.5) out.push(`block passes the panel edge: ${b.textContent}`);
+      }
+      return out;
+    });
+    for (const id of ['5A', '5C']) {
+      const panel = card(page, id).locator('.code');
+      await expect(panel.locator('.blk', { hasText: 'as last' })).toBeVisible();
+      expect(await overflow(panel), id).toEqual([]);
+    }
+    for (const panel of await page.locator('.code-blox, .code-scratch').all()) {
+      expect(await overflow(panel), await panel.locator('.code-text').textContent() ?? '').toEqual([]);
+    }
+  });
+
   test('LEGO-style icons follow the script position', async ({ page }) => {
     // The loop icon is under the blocks inside the loop, next to the round count.
     const icons = (id: string) =>
