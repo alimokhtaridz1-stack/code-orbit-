@@ -19,7 +19,7 @@ const WRITE = '**/google.firestore.v1.Firestore/Write/channel**';
 const COUNT = '**/*:runAggregationQuery*';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
-const tag = (info: TestInfo) => `${info.project.name}${info.testId.replace(/[^a-z0-9]/gi, "").slice(0, 10)}`;
+const tag = (info: TestInfo) => `${info.project.name}${info.testId.replace(/[^a-z0-9]/gi, "").slice(-12)}`;
 const picker = (page: Page) => page.getByRole('group', { name: 'Questions', exact: true });
 const newLink = (page: Page) => page.getByRole('region', { name: 'New quiz link' });
 const links = (page: Page) => page.getByRole('region', { name: 'Your quiz links' });
@@ -156,10 +156,10 @@ test.describe('the new link form', () => {
 
     // A built-in question can be previewed too.
     const first = builtInQuestions('221')[0]!;
-    const builtRow = picker(page).getByRole('listitem').filter({ hasText: first.title }).first();
+    const builtRow = picker(page).getByRole('listitem').filter({ hasText: first.title }).filter({ hasText: 'Built-in' });
+    await expect(builtRow.getByText('Built-in')).toBeVisible();
     await builtRow.getByRole('button', { name: `Preview: ${first.title}` }).click();
     await expect(builtRow.getByRole('region', { name: 'Answer' })).toBeVisible();
-    await expect(builtRow.getByText('Built-in')).toBeVisible();
     await builtRow.getByRole('checkbox').uncheck();
     await expect(form.getByText('28 questions selected', { exact: true })).toBeVisible();
 
@@ -198,7 +198,7 @@ test.describe('the new link form', () => {
     await form.getByRole('button', { name: 'Clear all' }).click();
     await picker(page).getByRole('listitem').filter({ hasText: mine.title }).getByRole('checkbox').check();
     const built = builtInQuestions('221')[0]!;
-    await picker(page).getByRole('listitem').filter({ hasText: built.title }).first().getByRole('checkbox').check();
+    await picker(page).getByRole('listitem').filter({ hasText: built.title }).filter({ hasText: 'Built-in' }).getByRole('checkbox').check();
     await expect(form.getByText('2 questions selected', { exact: true })).toBeVisible();
     await expect(form.getByLabel('Questions per try')).toHaveValue('2');
     await expect(form.getByLabel('Time limit (minutes)')).toHaveValue('5');

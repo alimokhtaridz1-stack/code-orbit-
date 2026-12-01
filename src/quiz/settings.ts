@@ -21,9 +21,15 @@ export const defaultQuestionsPerTry = (questionCount: number): number => Math.mi
 
 export const TRY_LIMITS: readonly QuizSettings['tryLimit'][] = [0, 1, 2, 3, 5];
 
-/** Times are milliseconds since the epoch. */
+/**
+ * Times are milliseconds since the epoch. The time limit comes from the questions each try draws (20 per try
+ * gives 40 minutes), not from all the questions of the link.
+ */
 export function defaultSettings(questionCount: number, _now: number): QuizSettings {
-  return { opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true, timeLimitMinutes: timeLimitMinutes(questionCount) };
+  return {
+    opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true,
+    timeLimitMinutes: timeLimitMinutes(defaultQuestionsPerTry(questionCount)),
+  };
 }
 
 export function validateSettings(s: QuizSettings, now: number): FieldError[] {

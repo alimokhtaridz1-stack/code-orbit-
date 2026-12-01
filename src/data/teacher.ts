@@ -10,14 +10,14 @@ import { cleanNickname } from '../quiz/nickname';
 import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
 import { defaultQuestionsPerTry, TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
 import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, validateQuestion } from '../quiz/validate';
-import { authorName } from './bank';
+import { authorName, unsupportedQuestion, type UnsupportedQuestion } from './bank';
 import type { DashboardQuiz } from './dashboard';
 import { AppError, guard, toAppError } from './errors';
 import { firestore, randomHexId } from './firebase';
-import { parseAttempt, parseQuiz, parseSummary, type Quiz, type QuizSummary } from './quizDoc';
+import { parseAttempt, parsePublicQuiz, parseQuiz, parseSummary, type PublicQuiz, type Quiz, type QuizSummary } from './quizDoc';
 import type { AttemptRecord, QuestionDoc, QuizContentDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
 
-export type { Quiz, QuizSummary } from './quizDoc';
+export type { PublicQuiz, Quiz, QuizSummary } from './quizDoc';
 /** A saved question. `teacherName` is its author's Google name, shown to every teacher. */
 export type SavedQuestion = { id: string; teacherId: string; teacherName: string; courseId: string; question: QuestionDef };
 /** The settings a teacher can change after creating a quiz. */
@@ -65,19 +65,35 @@ export async function listCourses(): Promise<Course[]> {
  * An older question saved without a name gets "A teacher". See bank.ts to group them by course and section.
  */
 export async function listBank(): Promise<SavedQuestion[]> {
+  return (await loadBank()).questions;
+}
+
+/**
+ * The bank as listBank gives it, plus the questions of a type or type version this site does not have (saved by
+ * a newer version of the site), which the link picker shows with a warning. Other broken questions are left out.
+ */
+export async function loadBank(): Promise<{ questions: SavedQuestion[]; unsupported: UnsupportedQuestion[] }> {
   const q = query(collection(db(), 'questions'), orderBy('updatedAt', 'desc'));
   const snap = await guard(getDocsFromServer(q));
-  const out: SavedQuestion[] = [];
+  const questions: SavedQuestion[] = [];
+  const unsupported: UnsupportedQuestion[] = [];
   for (const s of snap.docs) {
     const d = s.data();
     let question: unknown;
     try { question = JSON.parse(d.contentJson); } catch { continue; }
-    if (validateQuestion(question).length > 0) continue;
-    const def = normalizeQuestion(question as QuestionDef);
-    if (def.id !== s.id || def.sectionId !== d.sectionId) continue;
-    out.push({ id: s.id, teacherId: d.teacherId, teacherName: authorName(d.teacherName), courseId: d.courseId, question: def });
+    const head = typeof question === 'object' && question !== null ? question as { id?: unknown; sectionId?: unknown } : {};
+    if (head.id !== s.id || head.sectionId !== d.sectionId || typeof d.courseId !== 'string') continue;
+    const who = { id: s.id, teacherId: d.teacherId, teacherName: authorName(d.teacherName), courseId: d.courseId };
+    const newer = typeof d.contentVersion === 'number' && d.contentVersion > 1;
+    if (newer || validateQuestion(question).length > 0) {
+      const title = newer && typeof (question as { title?: unknown }).title === 'string'
+        ? { title: ((question as { title: string }).title).trim() } : unsupportedQuestion(question);
+      if (title && title.title !== '') unsupported.push({ ...who, sectionId: d.sectionId, title: title.title });
+      continue;
+    }
+    questions.push({ ...who, question: normalizeQuestion(question as QuestionDef) });
   }
-  return out;
+  return { questions, unsupported };
 }
 
 /**
@@ -209,6 +225,13 @@ export async function listQuizzes(uid: string): Promise<QuizSummary[]> {
   const q = query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid), orderBy('createdAt', 'desc'));
   const snap = await guard(getDocsFromServer(q));
   return snap.docs.map((s) => parseSummary(s.id, s.data()));
+}
+
+/** The public part of one of the teacher's quizzes (its settings), without the question copy. */
+export async function getPublicQuiz(id: string): Promise<PublicQuiz> {
+  const snap = await guard(getDocFromServer(doc(db(), 'quizzes', id)));
+  if (!snap.exists()) throw new AppError('unavailable');
+  return parsePublicQuiz(id, snap.data());
 }
 
 /** One of the teacher's quizzes, open or closed, with its private question copy, checked against each other. */

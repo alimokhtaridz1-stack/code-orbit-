@@ -4,6 +4,7 @@ import { toAppError, type AppError } from '../data/errors';
 import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 import { AccessCheck, type TeacherPageProps } from './access';
 import { Courses } from './Courses';
+import { CreateQuiz } from './CreateQuiz';
 import { Home } from './Home';
 import { EditorContext, LockedDrafts, type Editors, type EditorStore } from './QuestionForm';
 import { Questions } from './Questions';
@@ -168,6 +169,7 @@ function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageI
   else if (page === 'home') body = <Home {...props} />;
   else if (page === 'teachers') body = <Teachers {...props} />;
   else if (page === 'courses') body = <Courses {...props} />;
+  else if (page === 'create') body = <CreateQuiz {...props} />;
   else if (page === 'questions' || page === 'add') body = <Questions {...props} page={page} />;
   else body = <section class="panel"><p class="soft">This page is not ready yet.</p></section>;
   return (

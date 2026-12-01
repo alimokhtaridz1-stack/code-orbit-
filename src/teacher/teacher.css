@@ -271,3 +271,148 @@ input[aria-invalid='true'] {
   font-weight: 600;
   line-height: 1.25;
 }
+
+/* Create link: number and date fields look like the text fields */
+input[type='number'],
+input[type='datetime-local'] {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+}
+input[type='number']:focus-visible,
+input[type='datetime-local']:focus-visible {
+  border-color: var(--blue);
+}
+input[readonly] {
+  background: var(--deep);
+}
+fieldset.lock,
+fieldset.picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset.lock:disabled {
+  opacity: 0.75;
+}
+.picker legend,
+.inline-form legend {
+  margin-bottom: 6px;
+  color: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.pick-total {
+  margin: 0;
+  font-weight: 600;
+}
+.pick-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pick-section h3 {
+  margin: 0;
+}
+.pick-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--deep);
+}
+.pick-row.unsupported {
+  border-style: dashed;
+}
+.pick {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  font-weight: 600;
+  color: var(--heading);
+}
+.pick input {
+  margin-top: 2px;
+}
+.pick-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pick-foot {
+  gap: 8px 12px;
+  padding-inline-start: 30px;
+}
+.pick-meta {
+  flex: 1 1 220px;
+  gap: 4px 12px;
+}
+.pick-buttons {
+  gap: 8px;
+}
+.warn,
+.kept-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+}
+.warn .icon {
+  color: var(--bad);
+}
+.kept-note .icon {
+  color: var(--gold);
+}
+.pick-row .preview {
+  background: var(--panel);
+}
+
+/* Quiz links */
+.quiz-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.link-line {
+  margin: 0;
+}
+.link-text,
+.link-input {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.link-text {
+  color: var(--soft);
+}
+.action-row {
+  gap: 8px;
+}
+.inline-form {
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.inline-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.inline-form .plain-list {
+  gap: 2px;
+}
+.inline-form select {
+  max-width: 320px;
+}

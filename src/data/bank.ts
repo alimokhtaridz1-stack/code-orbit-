@@ -1,6 +1,7 @@
 // The shared question bank: every saved question and the built-in ones, grouped by course and section.
 // No Firebase here, so the Questions page and the quiz link question picker (Task 14) can share it.
 import { builtInQuestions, type QuestionDef } from '../quiz/content';
+import { textLength, validateQuestion } from '../quiz/validate';
 import type { Course } from '../quiz/courses';
 import type { SavedQuestion } from './teacher';
 
@@ -74,4 +75,38 @@ export function groupBank(courses: readonly Course[], saved: readonly SavedQuest
   return out
     .map((c) => ({ ...c, sections: c.sections.filter((s) => s.questions.length > 0) }))
     .filter((c) => c.sections.length > 0);
+}
+
+/**
+ * A saved question of a type or type version this version of the site does not have (saved by a newer site).
+ * The link picker shows it with a warning and never puts it in a new link.
+ */
+export type UnsupportedQuestion = { id: string; teacherId: string; teacherName: string; courseId: string; sectionId: string; title: string };
+
+/**
+ * The title of a saved question that fails only because its type or type version is unknown here, or null for a
+ * valid question or one that is broken in another way (those stay hidden, as before). Errors that follow from the
+ * unknown type (its parameters or answer fields cannot be checked) do not count.
+ */
+export function unsupportedQuestion(raw: unknown): { title: string } | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const q = raw as { kind?: unknown; title?: unknown };
+  if (typeof q.title !== 'string' || textLength(q.title) < 1 || textLength(q.title) > 80) return null;
+  const errors = validateQuestion(raw).map((e) => e.path);
+  const head = (path: string) => path === 'id' || path === 'sectionId' || path === 'title';
+  if (errors.some(head)) return null;
+  let unknown: (path: string) => boolean;
+  let follows: (path: string) => boolean;
+  if (q.kind === 'generated') {
+    unknown = (path) => path === 'templateId' || path === 'templateVersion';
+    follows = (path) => path.startsWith('parameters');
+  } else if (q.kind === 'fixed') {
+    unknown = (path) => path === 'fixed.answerType';
+    follows = (path) => path.startsWith('fixed.') && !/^fixed\.(prompt|explanation|picture)/.test(path);
+  } else {
+    unknown = (path) => path === 'kind';
+    follows = () => true;
+  }
+  if (!errors.some(unknown) || !errors.every((path) => unknown(path) || follows(path))) return null;
+  return { title: q.title.trim() };
 }

@@ -6,10 +6,12 @@ const ok = (over: Partial<QuizSettings> = {}): QuizSettings => ({ ...defaultSett
 const paths = (s: QuizSettings) => validateSettings(s, NOW).map((e) => e.path);
 
 describe('settings', () => {
-  it('default time is 55 for 28 questions', () => {
+  it('default time comes from the questions per try: 28 questions give 20 per try and 40 minutes', () => {
     expect(defaultSettings(28, NOW)).toEqual({
-      opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true, timeLimitMinutes: 55,
+      opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true, timeLimitMinutes: 40,
     });
+    expect(defaultSettings(6, NOW).timeLimitMinutes).toBe(10);
+    expect(defaultSettings(60, NOW).timeLimitMinutes).toBe(40);
     expect(validateSettings(defaultSettings(28, NOW), NOW)).toEqual([]);
   });
   it('rejects closes before opens', () => {

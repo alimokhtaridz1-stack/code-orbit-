@@ -15,7 +15,7 @@ import { IdTakenError } from '../../src/data/teacher';
 import { loadQuiz } from '../../src/data/student';
 import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
 import {
-  createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getQuiz, listBank, listCourses, listQuizzes,
+  createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getPublicQuiz, getQuiz, listBank, loadBank, listCourses, listQuizzes,
   loadDashboard, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
 } from '../../src/data/teacher';
 import {
@@ -371,6 +371,27 @@ describe('teacher questions and quizzes', () => {
     expect(await listBank()).toEqual([{ id: 'old1', teacherId: 'x', teacherName: 'A teacher', courseId: COURSE.id, question: q }]);
   });
 
+  it('loadBank also lists questions of a type this site does not have, apart from the usable ones', async () => {
+    const t = Timestamp.fromMillis(Date.now() - 1000);
+    const ok = fixedQuestion('ok1');
+    const future = { kind: 'generated', id: 'fut1', sectionId: 's2', title: ' From a newer site ', templateId: 'z99', templateVersion: 1, parameters: { ranges: {} } };
+    const newerCopy = { ...fixedQuestion('ver2'), title: 'Newer copy version' };
+    await admin(async (d) => {
+      const base = { teacherId: 'x', teacherName: 'Xena', courseId: COURSE.id, createdAt: t, updatedAt: t };
+      await setDoc(doc(d, 'questions/ok1'), { ...base, sectionId: 's1', contentVersion: 1, contentJson: JSON.stringify(ok) });
+      await setDoc(doc(d, 'questions/fut1'), { ...base, sectionId: 's2', contentVersion: 1, contentJson: JSON.stringify(future) });
+      await setDoc(doc(d, 'questions/ver2'), { ...base, sectionId: 's1', contentVersion: 2, contentJson: JSON.stringify(newerCopy) });
+      await setDoc(doc(d, 'questions/bad2'), { ...base, sectionId: 's1', contentVersion: 1, contentJson: JSON.stringify({ ...ok, id: 'bad2', title: '' }) });
+    });
+    await asBob();
+    const bank = await loadBank();
+    expect(bank.questions.map((q) => q.id)).toEqual(['ok1']);
+    expect(bank.unsupported.map((u) => [u.id, u.sectionId, u.title, u.teacherName]).sort()).toEqual([
+      ['fut1', 's2', 'From a newer site', 'Xena'], ['ver2', 's1', 'Newer copy version', 'Xena'],
+    ]);
+    expect(await listBank()).toEqual(bank.questions);
+  });
+
   it('question changes do not change an existing quiz', async () => {
     await asAlice();
     const q = fixedQuestion('qa1');
@@ -408,6 +429,10 @@ describe('teacher questions and quizzes', () => {
     const chosen = newQuizId('alice-chosen');
     await createQuiz(chosen, alice.uid, 'Chosen', 'alice-chosen', COURSE, BUILT_IN, settings({ questionsPerTry: 7, practiceMode: true, ranking: false }));
     expect(await getQuiz(chosen)).toMatchObject({ questionsPerTry: 7, practiceMode: true, ranking: false });
+    // The settings alone, without the question copy.
+    const settingsOnly = await getPublicQuiz(chosen);
+    expect(settingsOnly).toMatchObject({ id: chosen, name: 'Chosen', questionsPerTry: 7, practiceMode: true, ranking: false, status: 'open' });
+    expect('content' in settingsOnly).toBe(false);
     for (const n of [0, 29, 2.5]) {
       await expectKind(createQuiz(newQuizId('alice-bad'), alice.uid, 'Bad', 'alice-bad', COURSE, BUILT_IN, settings({ questionsPerTry: n })), 'invalid');
     }
