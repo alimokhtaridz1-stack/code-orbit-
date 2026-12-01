@@ -26,7 +26,18 @@
     }
   ],
   "fieldOverrides": [
-    { "collectionGroup": "quizzes", "fieldPath": "contentJson", "indexes": [] },
-    { "collectionGroup": "questions", "fieldPath": "contentJson", "indexes": [] }
+    { "collectionGroup": "questions", "fieldPath": "contentJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "contentJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "attemptJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "checksJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "finalAnswersJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "questionIndexes", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "questionIds", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "templateIds", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "entries", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "questionIndexes", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "questionResults", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "sectionCounts", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "sectionScores", "indexes": [] }
   ]
 }
