@@ -105,7 +105,7 @@ Use the same value in two places:
 Production builds stop if `VITE_FUNCTIONS_REGION` is missing. The quiz
 server uses `europe-west1` if `FUNCTIONS_REGION` is missing, so set both.
 
-## 5. Google sign-in for teachers
+## 5. Teacher sign-in (Google, and email and password)
 
 1. Open **Build > Authentication > Get started > Sign-in method**.
 2. Turn on **Google**. Choose a support email that is safe to show.
@@ -117,6 +117,31 @@ server uses `europe-west1` if `FUNCTIONS_REGION` is missing, so set both.
 4. Recommended: in [Google Cloud > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials),
    open the **Browser key**, choose **Websites**, and allow only
    `https://your-name.github.io/*` and `https://your-project.firebaseapp.com/*`.
+
+### Email and password sign-in (optional, with reCAPTCHA)
+
+Teachers can also create an account with email and password. Each new account
+must verify its email, then waits for your approval like a Google account. The
+site owner must use Google.
+
+1. In **Authentication > Sign-in method**, turn on **Email/Password**. Leave
+   **Email link (passwordless sign-in)** off.
+2. In **Authentication > Settings**, upgrade to **Firebase Authentication with
+   Identity Platform** if asked. The free tier is enough for a few teachers.
+3. In **Authentication > Settings > reCAPTCHA**, configure reCAPTCHA for
+   **Email/Password** and set it to **Enforce**. If you are unsure, start with
+   **Audit**, check that sign-in works, then switch to **Enforce**.
+4. Optional: in **Authentication > Settings > Password policy**, require at
+   least 10 characters. The site asks for 10 already.
+5. In **Authentication > Templates**, edit the **Email address verification**
+   and **Password reset** emails: set a sender name such as "Code Orbit" and
+   plain wording. Do not change the action link.
+6. Keep **Email enumeration protection** on (Authentication > Settings > User
+   actions). It is on by default for new projects.
+7. Check that your published site's domain is in **Authorized domains** (step 3
+   above). The emails link back to `teacher.html` on it.
+
+The student pages never load sign-in or reCAPTCHA. Only `teacher.html` does.
 
 ## 6. The web app's public settings
 

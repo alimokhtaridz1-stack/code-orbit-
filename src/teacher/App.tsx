@@ -9,7 +9,7 @@ import { Home } from './Home';
 import { EditorContext, LockedDrafts, type Editors, type EditorStore } from './QuestionForm';
 import { Questions } from './Questions';
 import { Results } from './Results';
-import { AccessRequest, SignIn, SignOutButton } from './SignIn';
+import { AccessRequest, SignIn, SignOutButton, VerifyEmail } from './SignIn';
 import { Teachers } from './Teachers';
 import './teacher.css';
 
@@ -26,6 +26,7 @@ export function pageFromHash(hash: string): PageId {
 type Gate =
   | { kind: 'loading' }
   | { kind: 'signedOut' }
+  | { kind: 'verify'; person: Person }
   | { kind: 'broken'; message: string }
   | { kind: 'failed'; person: Person; error: AppError }
   | { kind: 'waiting'; person: Person; requested: boolean; ended: boolean }
@@ -47,6 +48,11 @@ export function App() {
   /** `quiet` keeps the current page on screen while checking, and ignores a failed check. */
   const check = async (p: Person | null, quiet: boolean) => {
     const n = ++run.current;
+    // An email that is not verified yet has no access at all (the rules refuse it), so nothing is checked.
+    if (p && !p.verified) {
+      setGate({ kind: 'verify', person: p });
+      return;
+    }
     if (!quiet) setGate({ kind: 'loading' });
     try {
       const access = await getAccess(p);
@@ -108,6 +114,17 @@ export function App() {
     );
   }
   if (gate.kind === 'signedOut') return <SignIn />;
+  if (gate.kind === 'verify') {
+    return (
+      <VerifyEmail
+        person={gate.person}
+        onVerified={(p) => {
+          person.current = p;
+          void check(p, false);
+        }}
+      />
+    );
+  }
   if (gate.kind === 'broken') {
     return (
       <Layout area="plain" title="Teacher sign-in">

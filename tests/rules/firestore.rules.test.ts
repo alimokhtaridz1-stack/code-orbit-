@@ -30,18 +30,25 @@ import { NICKNAME_HIDDEN_RANGES } from '../../src/quiz/nickname';
 const PROJECT = 'demo-code-orbit';
 let env: RulesTestEnvironment;
 
-type Who = 'owner' | 'alice' | 'bob' | 'rita' | 'rex' | 'pat' | 'student';
+type Who = 'owner' | 'alice' | 'bob' | 'rita' | 'rex' | 'pat' | 'una' | 'student';
 
 /** Google accounts with a verified email, unless said otherwise. */
 function google(uid: string, email: string, extra: Record<string, unknown> = {}) {
   return { firebase: { sign_in_provider: 'google.com' as const }, email, email_verified: true, name: uid, ...extra };
 }
 
+/** Email-and-password accounts with a verified email, unless said otherwise. */
+function password(email: string, extra: Record<string, unknown> = {}) {
+  return { firebase: { sign_in_provider: 'password' as const }, email, email_verified: true, ...extra };
+}
+
 function ctx(who: Who): RulesTestContext {
   switch (who) {
     case 'student': return env.unauthenticatedContext();
-    // Pat has a teacher record but signs in with a password, not Google.
-    case 'pat': return env.authenticatedContext('pat', { firebase: { sign_in_provider: 'password' }, email: 'pat@example.com', email_verified: true });
+    // Pat is an approved teacher who signs in with email and password, with a verified email.
+    case 'pat': return env.authenticatedContext('pat', password('pat@example.com'));
+    // Una has a teacher record and a request, but signs in with a password whose email is not verified yet.
+    case 'una': return env.authenticatedContext('una', password('una@example.com', { email_verified: false }));
     default: return env.authenticatedContext(who, google(who, `${who}@example.com`));
   }
 }
@@ -170,10 +177,11 @@ beforeEach(async () => {
   const t = ago(DAY);
   await seed(async (d) => {
     await setDoc(doc(d, 'owners/owner'), { createdAt: t });
-    for (const uid of ['alice', 'bob', 'pat']) {
+    for (const uid of ['alice', 'bob', 'pat', 'una']) {
       await setDoc(doc(d, 'teachers', uid), { name: uid, email: `${uid}@example.com`, approvedAt: t, approvedBy: 'owner' });
     }
     await setDoc(doc(d, 'teacherRequests/rita'), { name: 'rita', email: 'rita@example.com', createdAt: t });
+    await setDoc(doc(d, 'teacherRequests/una'), { name: 'una', email: 'una@example.com', createdAt: t });
     await setDoc(doc(d, 'courses/c221'), { name: '221', sections: [{ id: 's1', title: 'Pen' }, { id: 's2', title: 'Maths' }], active: true, createdAt: t, updatedAt: t });
     await setDoc(doc(d, 'questions/qa1'), { teacherId: 'alice', teacherName: 'Alice A', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: t, updatedAt: t });
     await setDoc(doc(d, 'questions/qb1'), { teacherId: 'bob', teacherName: 'Bob B', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: t, updatedAt: t });
@@ -230,7 +238,7 @@ describe('students', () => {
   it("the question copy: only the quiz's teacher reads it, never a student", async () => {
     await assertSucceeds(getDoc(copyRef(db('alice'), ALICE_QUIZ)));
     await assertSucceeds(getDoc(copyRef(db('alice'), ALICE_CLOSED)));
-    for (const who of ['student', 'bob', 'owner', 'rita', 'pat'] as const) {
+    for (const who of ['student', 'bob', 'owner', 'rita', 'pat', 'una'] as const) {
       await assertFails(getDoc(copyRef(db(who), ALICE_QUIZ)));
       await assertFails(getDoc(copyRef(db(who), ALICE_CLOSED)));
       await assertFails(getDocs(collection(db(who), 'quizzes', ALICE_QUIZ, 'private')));
@@ -652,7 +660,7 @@ describe('quiz links', () => {
 });
 
 describe('teachers and access', () => {
-  it('access request must match the Google account', async () => {
+  it('access request must match the signed-in account', async () => {
     const newbie = (o: Record<string, unknown> = {}) =>
       env.authenticatedContext('nina', google('nina', 'nina@example.com', o)).firestore() as unknown as Firestore;
     const req = (o: Record<string, unknown> = {}) => ({ name: 'Nina', email: 'nina@example.com', createdAt: serverTimestamp(), ...o });
@@ -663,7 +671,7 @@ describe('teachers and access', () => {
     await assertFails(setDoc(ref(newbie()), req({ name: '' })));
     await assertFails(setDoc(ref(newbie()), req({ extra: 1 })));
     await assertFails(setDoc(ref(newbie({ email_verified: false })), req()));
-    await assertFails(setDoc(ref(newbie({ firebase: { sign_in_provider: 'password' } })), req()));
+    await assertFails(setDoc(ref(newbie({ firebase: { sign_in_provider: 'anonymous' } })), req()));
     await assertFails(setDoc(ref(db('student'), 'nina'), req()));
     await assertSucceeds(setDoc(ref(newbie()), req()));
     await assertSucceeds(getDoc(ref(newbie())));
@@ -728,21 +736,90 @@ describe('teachers and access', () => {
     await assertFails(updateDoc(doc(db('owner'), 'owners/owner'), { createdAt: serverTimestamp() }));
   });
 
-  it('only a Google account can be a teacher', async () => {
+  it('a verified email-and-password teacher works like a Google teacher', async () => {
     const p = db('pat');
-    await assertFails(getDocs(collection(p, 'courses')));
-    await assertFails(getDocs(query(collection(p, 'questions'), where('teacherId', '==', 'pat'))));
-    await assertFails(setDoc(doc(p, 'questions/qp1'), { teacherId: 'pat', teacherName: 'Pat', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertSucceeds(getDocs(collection(p, 'courses')));
+    await assertSucceeds(getDocs(query(collection(p, 'questions'), where('teacherId', '==', 'pat'))));
+    await assertSucceeds(setDoc(doc(p, 'questions/qp1'), { teacherId: 'pat', teacherName: 'Pat', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     const id = 'pat-quiz-abcdefghjkmnpqrs';
-    await assertFails(createQuiz(p, id, quizData(id, 'pat')));
-    // Same teacher with an unverified Google email.
+    await assertSucceeds(createQuiz(p, id, quizData(id, 'pat')));
+    // Still only their own quizzes.
+    await assertFails(getDoc(doc(p, 'quizzes', ALICE_CLOSED)));
+    await assertFails(getDoc(copyRef(p, ALICE_QUIZ)));
+  });
+
+  it('a verified email-and-password account without a record asks for access like a Google account', async () => {
+    const newbie = (o: Record<string, unknown> = {}) =>
+      env.authenticatedContext('nell', password('nell@example.com', o)).firestore() as unknown as Firestore;
+    const req = (o: Record<string, unknown> = {}) => ({ name: 'Nell', email: 'nell@example.com', createdAt: serverTimestamp(), ...o });
+    const ref = (d: Firestore) => doc(d, 'teacherRequests', 'nell');
+    expect((await assertSucceeds(getDoc(doc(newbie(), 'teachers/nell')))).exists()).toBe(false);
+    expect((await assertSucceeds(getDoc(doc(newbie(), 'owners/nell')))).exists()).toBe(false);
+    await assertFails(getDocs(collection(newbie(), 'courses')));
+    await assertFails(getDocs(collection(newbie(), 'questions')));
+    await assertFails(setDoc(ref(newbie()), req({ email: 'other@example.com' })));
+    await assertFails(setDoc(ref(newbie({ email_verified: false })), req()));
+    await assertSucceeds(setDoc(ref(newbie()), req()));
+    await assertSucceeds(getDoc(ref(newbie())));
+    // Waiting: still no teacher data.
+    await assertFails(getDocs(collection(newbie(), 'courses')));
+    // The owner approves, exactly as for a Google account; then the account is a teacher.
+    const o = db('owner');
+    const b = writeBatch(o);
+    b.set(doc(o, 'teachers/nell'), { name: 'Nell', email: 'nell@example.com', approvedAt: serverTimestamp(), approvedBy: 'owner' });
+    b.delete(doc(o, 'teacherRequests/nell'));
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDocs(collection(newbie(), 'courses')));
+    await assertFails(getDocs(collection(newbie({ email_verified: false }), 'courses')));
+  });
+
+  it('an account with an unverified email gets nothing teacher-side, even with a teacher record or request', async () => {
+    const u = db('una');
+    // Not even its own records, so an unverified account learns nothing.
+    await assertFails(getDoc(doc(u, 'teachers/una')));
+    await assertFails(getDoc(doc(u, 'owners/una')));
+    await assertFails(getDoc(doc(u, 'teacherRequests/una')));
+    await assertFails(deleteDoc(doc(u, 'teacherRequests/una')));
+    await assertFails(setDoc(doc(u, 'teacherRequests/una'), { name: 'Una', email: 'una@example.com', createdAt: serverTimestamp() }));
+    await assertFails(getDocs(collection(u, 'courses')));
+    await assertFails(getDoc(doc(u, 'courses/c221')));
+    await assertFails(getDocs(collection(u, 'questions')));
+    await assertFails(getDocs(query(collection(u, 'questions'), where('teacherId', '==', 'una'))));
+    await assertFails(setDoc(doc(u, 'questions/qu1'), { teacherId: 'una', teacherName: 'Una', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    const id = 'una-quiz-abcdefghjkmnpqrs';
+    await assertFails(createQuiz(u, id, quizData(id, 'una')));
+    await assertFails(getDocs(query(collection(u, 'quizSummaries'), where('teacherId', '==', 'una'))));
+    await assertFails(getDocs(collection(u, 'teachers')));
+    await assertFails(getDocs(collection(u, 'teacherRequests')));
+    // A new unverified account cannot ask for access either.
+    const fresh = env.authenticatedContext('uma', password('uma@example.com', { email_verified: false })).firestore() as unknown as Firestore;
+    await assertFails(setDoc(doc(fresh, 'teacherRequests/uma'), { name: 'Uma', email: 'uma@example.com', createdAt: serverTimestamp() }));
+    await assertFails(getDoc(doc(fresh, 'teacherRequests/uma')));
+    // A missing email_verified claim counts as not verified.
+    const noClaim = env.authenticatedContext('una', { firebase: { sign_in_provider: 'password' }, email: 'una@example.com' }).firestore() as unknown as Firestore;
+    await assertFails(getDocs(collection(noClaim, 'courses')));
+    await assertFails(getDoc(doc(noClaim, 'teachers/una')));
+    // The same for an unverified Google email.
     const unverified = env.authenticatedContext('alice', google('alice', 'alice@example.com', { email_verified: false })).firestore() as unknown as Firestore;
     await assertFails(getDocs(collection(unverified, 'courses')));
     await assertFails(getDoc(doc(unverified, 'quizzes', ALICE_CLOSED)));
+    await assertFails(getDoc(doc(unverified, 'teachers/alice')));
+  });
+
+  it('only Google and email-and-password accounts can be teachers; the owner must use Google', async () => {
     // An owner record without Google sign-in gives no owner access.
-    const pwOwner = env.authenticatedContext('owner', { firebase: { sign_in_provider: 'password' }, email: 'owner@example.com', email_verified: true }).firestore() as unknown as Firestore;
+    const pwOwner = env.authenticatedContext('owner', password('owner@example.com')).firestore() as unknown as Firestore;
     await assertFails(getDocs(collection(pwOwner, 'teacherRequests')));
     await assertFails(getDocs(collection(pwOwner, 'quizSummaries')));
+    await assertFails(getDocs(collection(pwOwner, 'teachers')));
+    await assertFails(getDocs(collection(pwOwner, 'courses'))); // no teacher record either
+    // Other sign-in methods get nothing, even with a teacher record and a verified email.
+    for (const provider of ['anonymous', 'phone', 'custom', 'github.com', 'facebook.com'] as const) {
+      const other = env.authenticatedContext('alice', { firebase: { sign_in_provider: provider }, email: 'alice@example.com', email_verified: true }).firestore() as unknown as Firestore;
+      await assertFails(getDocs(collection(other, 'courses')));
+      await assertFails(getDoc(doc(other, 'teachers/alice')));
+      await assertFails(setDoc(doc(other, 'teacherRequests/alice'), { name: 'a', email: 'alice@example.com', createdAt: serverTimestamp() }));
+    }
     const anon = env.authenticatedContext('anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore() as unknown as Firestore;
     await assertFails(setDoc(doc(anon, 'teacherRequests/anon'), { name: 'a', email: '', createdAt: serverTimestamp() }));
   });
@@ -838,7 +915,7 @@ describe('teachers and access', () => {
   });
 
   it('students, unapproved and removed people cannot read the questions', async () => {
-    for (const who of ['student', 'rita', 'pat'] as const) {
+    for (const who of ['student', 'rita', 'una'] as const) {
       const d = db(who);
       await assertFails(getDoc(doc(d, 'questions/qa1')));
       await assertFails(getDocs(collection(d, 'questions')));

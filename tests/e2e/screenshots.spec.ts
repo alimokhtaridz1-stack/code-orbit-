@@ -202,3 +202,21 @@ test('student: practice check with the streak badge', async ({ browser }, info) 
     await shot(page, `student-practice-check-${size}`);
   }
 });
+
+test('teacher: sign-in with email, create account and check your email, desktop and 360 px', async ({ browser }, info) => {
+  for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']] as const) {
+    const page = await newPage(browser, info, size);
+    await page.goto('teacher.html');
+    await expect(page.getByRole('heading', { level: 2, name: 'Sign in with email' })).toBeVisible();
+    await shot(page, `teacher-signin-email-${tag}`, true);
+    await page.getByRole('button', { name: 'Create an account' }).click();
+    await page.getByLabel('Your name', { exact: true }).fill('Sara Teacher');
+    await page.getByLabel('Email', { exact: true }).fill(`shots-${tag}-${Date.now()}@example.com`);
+    await page.getByLabel('Password', { exact: true }).fill('a-long-password-1');
+    await shot(page, `teacher-signin-email-create-${tag}`, true);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your email');
+    await shot(page, `teacher-signin-email-check-${tag}`, true);
+    await page.context().close();
+  }
+});

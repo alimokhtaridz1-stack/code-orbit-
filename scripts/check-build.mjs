@@ -5,7 +5,7 @@
 // - misses public Firebase settings (VITE_FIREBASE_*) on the student or teacher page, or the quiz server region
 //   (VITE_FUNCTIONS_REGION) on the student page;
 // - contains the emulator test sign-in, an emulator address or the emulator project, or private-key text;
-// - loads Firebase Auth (the sign-in code) in any file of the student page or the privacy page.
+// - loads Firebase Auth (the sign-in code) or reCAPTCHA in any file of the student page or the privacy page.
 // Pages read the build values from Vite's import.meta.env, which a build writes into the code as
 // `NAME:"value"`. That is how the settings are found.
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -26,7 +26,9 @@ const EVERY_FILE = [
   { test: /\b(?:127\.0\.0\.1|localhost|0\.0\.0\.0):(?:8080|9099|5001|4000|4400|8085)\b|demo-code-orbit/, message: 'contains an emulator address or the emulator project. Build without VITE_USE_EMULATORS.' },
   { test: /-----BEGIN [A-Z ]*PRIVATE KEY-----|["']private_key["']\s*:|["']type["']\s*:\s*["']service_account["']/, message: 'contains private-key text. Never put private keys or service-account files in the site.' },
 ];
-const AUTH = /identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|signInWithPopup|signInWithIdp/;
+// Firebase Auth, its email sign-in and the reCAPTCHA that protects it: teacher pages only. (The reCAPTCHA script
+// addresses themselves are not a sign: firebase/app, on every page, lists them as scripts it may load.)
+const AUTH = /identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|signInWithPopup|signInWithIdp|signInWithPassword|accounts:signUp|recaptchaConfig|grecaptcha/;
 
 async function exists(file) {
   try {

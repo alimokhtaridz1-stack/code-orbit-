@@ -440,3 +440,33 @@ fieldset.lock:disabled {
   z-index: 1;
   background: var(--panel);
 }
+
+/* Teacher sign-in: email and password fields look like the text fields */
+input[type='email'],
+input[type='password'] {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+}
+input[type='email']:focus-visible,
+input[type='password']:focus-visible {
+  border-color: var(--blue);
+}
+/* A button that reads like a link, for switching between the email forms */
+.text-btn {
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--sky);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-btn:hover {
+  color: var(--heading);
+}

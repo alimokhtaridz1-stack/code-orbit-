@@ -13,7 +13,10 @@ import {
 import { AppError } from '../../src/data/errors';
 import { IdTakenError } from '../../src/data/teacher';
 import { loadQuiz } from '../../src/data/student';
-import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
+import {
+  cancelRequest, emailSignIn, emailSignUp, getAccess, refreshUser, requestAccess, resendVerification, sendReset, signOut, testSignIn, watchUser,
+} from '../../src/data/auth';
+import { EMAIL_IN_USE, WRONG_LOGIN } from '../../src/data/emailAuth';
 import {
   createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getPublicQuiz, getQuiz, listBank, loadBank, listCourses, listQuizzes,
   loadDashboard, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
@@ -309,6 +312,103 @@ describe('access', () => {
     await expectKind(listRequests(), 'denied');
     await expectKind(listAllQuizzes(), 'denied');
     await expectKind(addStarterCourses(), 'denied');
+  });
+});
+
+// The Auth emulator keeps the emails it would send. Each has a code and a link, as in the real email.
+type OobCode = { email: string; oobCode: string; oobLink: string; requestType: string };
+async function emails(email: string, type: 'VERIFY_EMAIL' | 'PASSWORD_RESET'): Promise<OobCode[]> {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const r = await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/oobCodes`);
+  const all = ((await r.json()) as { oobCodes?: OobCode[] }).oobCodes ?? [];
+  return all.filter((c) => c.email === email && c.requestType === type);
+}
+/** Opens the newest verification link sent to this email, as the teacher would. */
+async function clickVerifyLink(email: string): Promise<void> {
+  const link = (await emails(email, 'VERIFY_EMAIL')).at(-1);
+  if (!link) throw new Error(`No verification email for ${email}`);
+  const r = await fetch(link.oobLink);
+  expect(r.ok).toBe(true);
+}
+let runs = 0;
+const newEmail = (who: string) => `${who}-${Date.now()}-${runs++}@example.com`;
+const PASSWORD = 'long-enough-1';
+
+describe('email and password accounts', () => {
+  it('a new account verifies its email, asks for access, waits, and works once the owner approves', async () => {
+    const email = newEmail('pia');
+    const p = await emailSignUp('  Pia \n  Password ', email, PASSWORD);
+    expect(p).toMatchObject({ name: 'Pia Password', email, verified: false });
+    expect(await emails(email, 'VERIFY_EMAIL')).toHaveLength(1);
+
+    // Not verified: nothing teacher-side, not even asking for access or checking it.
+    await expectKind(requestAccess(p), 'denied');
+    await expectKind(getAccess(p), 'denied');
+    await expectKind(listCourses(), 'denied');
+    expect(await rawDoc(`teacherRequests/${p.uid}`)).toBeUndefined();
+    // Pressing "I've verified" too early changes nothing.
+    expect((await refreshUser())?.verified).toBe(false);
+
+    await clickVerifyLink(email);
+    const v = await refreshUser();
+    expect(v).toMatchObject({ uid: p.uid, name: 'Pia Password', email, verified: true });
+    // Verified but not approved: exactly like a new Google account.
+    expect(await getAccess(v!)).toBe('none');
+    await requestAccess(v!);
+    expect(await getAccess(v!)).toBe('requested');
+    expect(await rawDoc(`teacherRequests/${p.uid}`)).toMatchObject({ name: 'Pia Password', email });
+    await expectKind(listCourses(), 'denied');
+
+    await asOwner();
+    await approveTeacher(p.uid, owner.uid);
+    await signOut();
+    const back = await emailSignIn(email, PASSWORD);
+    expect(back).toMatchObject({ uid: p.uid, verified: true });
+    expect(await getAccess(back)).toBe('teacher');
+    const [course] = await listCourses();
+    const id = newQuizId('pia-221-week1');
+    await createQuiz(id, back.uid, 'Week 1', 'pia-221-week1', course!, SMALL, settings());
+    expect((await listQuizzes(back.uid)).map((q) => q.id)).toEqual([id]);
+  });
+
+  it('sends the verification email again', async () => {
+    const email = newEmail('rae');
+    await emailSignUp('Rae', email, PASSWORD);
+    await resendVerification();
+    expect(await emails(email, 'VERIFY_EMAIL')).toHaveLength(2);
+  });
+
+  it('a wrong password and an unknown email give the same message', async () => {
+    const email = newEmail('sol');
+    await emailSignUp('Sol', email, PASSWORD);
+    await signOut();
+    const wrong = await expectKind(emailSignIn(email, 'not-the-password'), 'invalid');
+    const unknown = await expectKind(emailSignIn(newEmail('nobody'), PASSWORD), 'invalid');
+    expect(wrong.message).toBe(WRONG_LOGIN);
+    expect(unknown.message).toBe(WRONG_LOGIN);
+  });
+
+  it('a reset sends a link only to an existing account, and says the same either way', async () => {
+    const email = newEmail('tia');
+    await emailSignUp('Tia', email, PASSWORD);
+    await signOut();
+    await sendReset(email);
+    await sendReset(newEmail('nobody')); // no error
+    expect(await emails(email, 'PASSWORD_RESET')).toHaveLength(1);
+  });
+
+  it('an email already used cannot make a second account', async () => {
+    const email = newEmail('uri');
+    await emailSignUp('Uri', email, PASSWORD);
+    await signOut();
+    expect((await expectKind(emailSignUp('Uri Again', email, PASSWORD), 'invalid')).message).toBe(EMAIL_IN_USE);
+  });
+
+  it('refuses a short password or an empty name before contacting Firebase', async () => {
+    const email = newEmail('vic');
+    await expectKind(emailSignUp('Vic', email, 'short'), 'invalid');
+    await expectKind(emailSignUp('   ', email, PASSWORD), 'invalid');
+    await expectKind(emailSignIn(email, PASSWORD), 'invalid'); // so no account was made
   });
 });
 

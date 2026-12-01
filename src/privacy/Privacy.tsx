@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
 import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
 import { Layout } from '../ui/Layout';
-import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY } from './copy';
+import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY, SIGN_IN_PROVIDER } from './copy';
 import './privacy.css';
 
 /** Shown in place of a detail the trainer has not given yet (test builds only: production builds stop). */
@@ -74,7 +74,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="teachers" title="Teachers">
-        <p>Teachers sign in with Google. Code Orbit saves the teacher's Google name, email and user ID, and when the site owner approved them.</p>
+        <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when the site owner approved them.</p>
+        <p>{SIGN_IN_PROVIDER} Google keeps the password. Code Orbit never saves it.</p>
         <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
         <p>This is not a Logiscool login. Never enter your Logiscool password.</p>
       </Section>
@@ -102,7 +103,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="services" title="Other services">
-        <p>GitHub runs the website. Google runs Firebase and teacher sign-in. They may use technical data, such as your IP address, to run the site. Code Orbit adds no other services.</p>
+        <p>GitHub runs the website. Google runs Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
       </Section>
     </Layout>
   );

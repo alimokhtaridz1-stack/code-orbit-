@@ -587,7 +587,7 @@ test('the bank is shared: another teacher sees who added a question, cannot chan
   // Ben reads the sign-in page note, then signs in.
   const other = await (await browser.newContext()).newPage();
   await other.goto('teacher.html');
-  await expect(other.getByText('Your Google name is shown to other teachers next to questions you add.')).toBeVisible();
+  await expect(other.getByText('Your name is shown to other teachers next to questions you add. With Google, it is your Google name.')).toBeVisible();
   const ben = await signInTeacher(other, info, 'ben', 'teacher.html#questions', 'Ben Borrower');
   await showMine(other);
   await expect(mine(other).getByText('You have no questions yet.')).toBeVisible();

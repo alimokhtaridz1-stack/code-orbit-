@@ -5,18 +5,18 @@ import { textLength, validateQuestion } from '../quiz/validate';
 import type { Course } from '../quiz/courses';
 import type { SavedQuestion } from './teacher';
 
-/** Shown for a teacher whose Google account has no name. */
+/** Shown for a teacher whose account has no name. */
 export const NO_NAME = 'A teacher';
 /** The label of the built-in questions, in place of a teacher's name. */
 export const BUILT_IN_LABEL = 'Built-in';
 const NAME_MAX = 80;
 
 /**
- * The name saved with a question: the teacher's Google name, plain text, control characters made spaces, spaces joined, at most 80 UTF-16
- * code units (so also at most 80 characters for the rules), never cut inside a character.
+ * A teacher's name as plain text: control characters made spaces, spaces joined, at most 80 UTF-16 code units (so
+ * also at most 80 characters for the rules), never cut inside a character. Empty if nothing visible is left.
  */
-export function authorName(name: unknown): string {
-  if (typeof name !== 'string') return NO_NAME;
+export function cleanName(name: unknown): string {
+  if (typeof name !== 'string') return '';
   const out: string[] = [];
   let size = 0;
   for (const ch of name.replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim()) {
@@ -24,7 +24,12 @@ export function authorName(name: unknown): string {
     out.push(ch);
     size += ch.length;
   }
-  return out.join('').trim() || NO_NAME;
+  return out.join('').trim();
+}
+
+/** The name saved with a question: the teacher's name, cleaned (cleanName), or "A teacher" if it is empty. */
+export function authorName(name: unknown): string {
+  return cleanName(name) || NO_NAME;
 }
 
 /** One question of the bank. Built-in questions have no teacher and are listed in each course that has them. */

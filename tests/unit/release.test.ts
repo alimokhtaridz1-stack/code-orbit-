@@ -1,6 +1,6 @@
 // Release checks: the picture checker (scripts/check-images.mjs), the build checker (scripts/check-build.mjs),
 // and the privacy details a production build needs.
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -149,6 +149,30 @@ describe('checkBuild', () => {
   });
 });
 
+
+describe('checkBuild and reCAPTCHA', () => {
+  it('refuses reCAPTCHA and email sign-in code on the student and privacy pages, but not on the teacher page', async () => {
+    const texts = [
+      'window.grecaptcha.enterprise.ready(f);',
+      'const r="/recaptchaConfig";',
+      'const r="/accounts:signInWithPassword";',
+      'const r="/accounts:signUp";',
+    ];
+    for (const text of texts) {
+      for (const [file, pageName] of [['assets/index.js', 'index.html'], ['assets/later.js', 'index.html'], ['assets/privacy.js', 'privacy.html']] as const) {
+        const problems = await checkBuild(await folder(site({ [file]: `${site()[file]}${text}` })));
+        expect(problems.some((p) => p.startsWith(`${pageName}:`) && p.includes('Firebase Auth')), `${file} ${text}`).toBe(true);
+      }
+      expect(await checkBuild(await folder(site({ 'assets/teacher.js': `${site()['assets/teacher.js']}${text}` }))), text).toEqual([]);
+    }
+  });
+
+  it('accepts the reCAPTCHA script addresses that firebase/app lists on every page', async () => {
+    const list = 'const l=[`https://apis.google.com/js/api.js`,`https://www.google.com/recaptcha/api.js`,`https://www.google.com/recaptcha/enterprise.js`];';
+    expect(await checkBuild(await folder(site({ 'assets/shared.js': `${site()['assets/shared.js']}${list}` })))).toEqual([]);
+  });
+});
+
 const MADE_UP = {
   VITE_FIREBASE_API_KEY: 'made-up-key', VITE_FIREBASE_AUTH_DOMAIN: 'example.invalid', VITE_FIREBASE_PROJECT_ID: 'made-up-project', VITE_FIREBASE_APP_ID: 'made-up-app',
   VITE_FUNCTIONS_REGION: 'us-central1',
@@ -166,7 +190,16 @@ async function buildSite(env: Record<string, string>): Promise<string> {
 describe('the real build', () => {
   it('a production build with made-up public settings passes every check', async () => {
     vi.stubEnv('VITE_USE_EMULATORS', '');
-    expect(await checkBuild(await buildSite(MADE_UP))).toEqual([]);
+    const dir = await buildSite(MADE_UP);
+    expect(await checkBuild(dir)).toEqual([]);
+    // The teacher page prepares reCAPTCHA for email sign-in; that code is only in teacher files.
+    const files = await readdir(join(dir, 'assets'));
+    const withRecaptcha: string[] = [];
+    for (const f of files.filter((x) => x.endsWith('.js'))) {
+      if (/recaptchaConfig/.test(await readFile(join(dir, 'assets', f), 'utf8'))) withRecaptcha.push(f);
+    }
+    expect(withRecaptcha.length).toBeGreaterThan(0);
+    for (const f of withRecaptcha) expect(f, f).not.toMatch(/^(index|privacy)/);
   }, 120_000);
 
   it('an emulator build fails the checks', async () => {
