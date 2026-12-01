@@ -36,6 +36,12 @@ export function toStudentQuestion(q: QuestionInstance, templateId?: TemplateId):
   return out;
 }
 
+/** A student question with the correct answer and explanation from the quiz server, to show in review mode. */
+export function withAnswerKey(q: StudentQuestion, correct: CorrectAnswer, explanation: readonly string[]): QuestionInstance {
+  const { answerType: _type, templateId: _template, ...body } = q;
+  return { ...body, key: correct, explanation: [...explanation] };
+}
+
 export function correctOf(q: QuestionInstance): CorrectAnswer {
   const key = q.key;
   if (key.type === 'order') return { type: 'order', itemIds: [...key.itemIds] };

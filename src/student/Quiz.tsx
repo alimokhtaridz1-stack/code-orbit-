@@ -1,15 +1,40 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Answer } from '../data/schema';
-import type { Nickname, PublicQuiz, StudentQuestion } from '../data/student';
+import { toAppError } from '../data/errors';
+import type { CheckReply, Nickname, PublicQuiz, StudentQuestion } from '../data/student';
+import { currentStreak, milestoneReached } from '../quiz/streak';
+import { withAnswerKey } from '../quiz/studentView';
 import type { QuizTimer } from '../quiz/timer';
 import { Dialog } from '../ui/Dialog';
 import { Layout } from '../ui/Layout';
 import { Question } from '../ui/Question';
 import { Guide, guideStyles } from './Guide';
 import { Icon } from '../ui/icons';
+import { Verdict } from '../ui/Verdict';
+import { Celebration, type Burst } from './Celebration';
 import type { FinishReason } from './deviceStore';
 
 export type { FinishReason } from './deviceStore';
+/** A practice check as the page knows it: right or wrong, in the order of checking. */
+export type CheckedQuestion = { questionId: string; right: boolean };
+/**
+ * Practice mode: each question has a Check button. The quiz server marks the answer once and replies with the
+ * correct answer and explanation; the question is then locked.
+ */
+export type PracticeProps = {
+  /** Checks already made, in the order of checking (a resumed try: right or wrong only, until `details` arrive). */
+  checks: CheckedQuestion[];
+  /** Checks one answer on the quiz server and keeps it. Rejects with an AppError. */
+  check: (questionId: string, answer: Answer) => Promise<CheckReply>;
+  /**
+   * A resumed try: asks the quiz server again for the correct answers and explanations of the checks made before
+   * (the device keeps only right or wrong). It can add checks whose reply was lost, in question order.
+   */
+  details?: () => Promise<Record<string, CheckReply>>;
+};
+/** Practice checks say Right and Not right. */
+export const CHECK_WORDS = { good: 'Right', bad: 'Not right' };
+export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. It shows on the results if your teacher allows it.';
 export type QuizProps = {
   quiz: PublicQuiz;
   nickname: Nickname;
@@ -23,6 +48,8 @@ export type QuizProps = {
   onSave?: (answers: Record<string, Answer>) => void;
   /** Called once, with the answers at that moment. */
   onFinish: (answers: Record<string, Answer>, reason: FinishReason) => void;
+  /** Practice mode, when the quiz has it. */
+  practice?: PracticeProps;
 };
 
 const HEARTBEAT_MS = 15_000;
@@ -41,7 +68,7 @@ export const clock = (seconds: number): string => {
 };
 
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
-export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, onFinish }: QuizProps) {
+export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, onFinish, practice }: QuizProps) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [left, setLeft] = useState(() => timer.remaining());
@@ -55,10 +82,26 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const finishRef = useRef<(reason: FinishReason) => void>(() => undefined);
   const callbacks = useRef({ onSave, onFinish });
   callbacks.current = { onSave, onFinish };
+  // Practice mode: the checks in the order made, the server's replies, and the streak celebration.
+  const [checked, setChecked] = useState<CheckedQuestion[]>(() => [...(practice?.checks ?? [])]);
+  const [replies, setReplies] = useState<Record<string, CheckReply>>({});
+  const [detailsFailed, setDetailsFailed] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState('');
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const checkedRef = useRef(checked);
+  checkedRef.current = checked;
+  const checkBusy = useRef(false);
+  const mounted = useRef(true);
+  const result = useRef<HTMLDivElement>(null);
+  const focusResult = useRef(false);
+  useEffect(() => () => { mounted.current = false; }, []);
 
   const q = questions[index]!;
   const styles = guideStyles(q);
   const answeredCount = questions.filter((x) => isAnswered(answers[x.questionId])).length;
+  const checkOf = new Map(checked.map((c) => [c.questionId, c]));
+  const streak = currentStreak(checked.map((c) => c.right));
   const unanswered = questions.length - answeredCount;
 
   // The leaving warning is added before the page is painted, so it is there as soon as the try shows.
@@ -108,6 +151,30 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     return () => controller.abort();
   }, [timer]);
 
+  // A resumed practice try: the correct answers and explanations of earlier checks come from the quiz server.
+  useEffect(() => {
+    if (!practice?.details) return;
+    practice.details().then((all) => {
+      if (!mounted.current) return;
+      setReplies((now) => ({ ...all, ...now }));
+      // A check the server kept but whose reply never arrived: added in question order.
+      const known = new Set(checkedRef.current.map((c) => c.questionId));
+      const added = questions.filter((x) => Object.hasOwn(all, x.questionId) && !known.has(x.questionId))
+        .map((x) => ({ questionId: x.questionId, right: all[x.questionId]!.right === true }));
+      if (added.length > 0) setChecked((now) => [...now, ...added.filter((a) => !now.some((c) => c.questionId === a.questionId))]);
+    }, () => {
+      if (mounted.current) setDetailsFailed(true);
+    });
+  }, []);
+
+  // After a check, the keyboard goes to its result, which says right or not right and shows the correct answer.
+  useEffect(() => {
+    if (focusResult.current && result.current) {
+      focusResult.current = false;
+      result.current.focus();
+    }
+  });
+
   // A guide opens the first time a question with its code style is shown.
   useEffect(() => {
     const unseen = styles.filter((st) => !seenGuides.current.has(st));
@@ -132,14 +199,47 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   };
 
   const go = (to: number) => {
+    setCheckError('');
     setIndex(Math.max(0, Math.min(questions.length - 1, to)));
   };
   const answer = (questionId: string, a: Answer) => {
+    if (checkOf.has(questionId)) return; // a checked question is locked
     const next = { ...latest.current, [questionId]: a };
     latest.current = next;
     setAnswers(next);
     callbacks.current.onSave?.(next);
   };
+
+  /** Practice: the quiz server marks this answer once; the question is locked and shows the result. */
+  const check = async () => {
+    const questionId = q.questionId;
+    const a = latest.current[questionId];
+    if (!practice || !a || !isAnswered(a) || checkBusy.current || checkedRef.current.some((c) => c.questionId === questionId)) return;
+    checkBusy.current = true;
+    setChecking(true);
+    setCheckError('');
+    try {
+      const reply = await practice.check(questionId, a);
+      if (!mounted.current) return;
+      const before = checkedRef.current;
+      if (!before.some((c) => c.questionId === questionId)) {
+        const after = [...before, { questionId, right: reply.right === true }];
+        checkedRef.current = after;
+        setChecked(after);
+        const reached = milestoneReached(after.map((c) => c.right));
+        if (reached !== null) setBurst((b) => ({ streak: reached, seq: (b?.seq ?? 0) + 1 }));
+      }
+      setReplies((all) => ({ ...all, [questionId]: reply }));
+      focusResult.current = true;
+    } catch (e) {
+      if (mounted.current) setCheckError(toAppError(e).message);
+    } finally {
+      checkBusy.current = false;
+      if (mounted.current) setChecking(false);
+    }
+  };
+  const shownCheck = checkOf.get(q.questionId);
+  const shownReply = replies[q.questionId];
 
   const low = left <= 60;
   const announce = left <= 60 ? '1 minute left.' : left <= 300 ? '5 minutes left.' : '';
@@ -156,15 +256,18 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       <nav class="question-nav" aria-label="Questions">
         {questions.map((x, i) => {
           const done = isAnswered(answers[x.questionId]);
+          const c = checkOf.get(x.questionId);
+          const state = c ? `checked, ${c.right ? 'right' : 'not right'}` : done ? 'answered' : 'not answered';
           return (
             <button
-              key={x.questionId} type="button" class={`question-link ${done ? 'answered' : ''}`}
+              key={x.questionId} type="button"
+              class={`question-link ${done || c ? 'answered' : ''} ${c && !c.right ? 'checked-wrong' : ''}`}
               aria-current={i === index ? 'step' : undefined}
-              aria-label={`Question ${i + 1}, ${done ? 'answered' : 'not answered'}`}
+              aria-label={`Question ${i + 1}, ${state}`}
               onClick={() => go(i)}
             >
               <span>{i + 1}</span>
-              {done && <Icon name="check" />}
+              {(done || c) && <Icon name={c && !c.right ? 'cross' : 'check'} />}
             </button>
           );
         })}
@@ -179,14 +282,47 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
         <div class="progress-row">
           <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
           <span class="small soft">Answered {answeredCount} of {questions.length}</span>
+          {practice && <span class="streak-count"><Icon name="star" />In a row: {streak}</span>}
         </div>
         {guideOpen && styles.map((s) => <Guide key={s} style={s} onClose={closeGuide} />)}
-        <Question
-          key={q.questionId}
-          question={q}
-          answer={answers[q.questionId]}
-          onAnswer={(a) => answer(q.questionId, a)}
-        />
+        {shownCheck ? (
+          shownReply ? (
+            <Question
+              key={`${q.questionId} checked`}
+              question={withAnswerKey(q, shownReply.correct, shownReply.explanation)}
+              answer={answers[q.questionId]}
+              onAnswer={() => undefined}
+              review={{ correct: shownCheck.right, words: CHECK_WORDS, focusRef: result }}
+            />
+          ) : (
+            <>
+              <Question key={`${q.questionId} checked`} question={q} answer={answers[q.questionId]} onAnswer={() => undefined} review={{ correct: shownCheck.right }} />
+              <div class="stack question-result" ref={result} tabIndex={-1}>
+                <Verdict correct={shownCheck.right} words={CHECK_WORDS} />
+                <p class="soft" role="status">{detailsFailed ? CHECK_DETAILS_MISSING : 'Loading the correct answer...'}</p>
+              </div>
+            </>
+          )
+        ) : (
+          <Question
+            key={q.questionId}
+            question={q}
+            answer={answers[q.questionId]}
+            onAnswer={(a) => answer(q.questionId, a)}
+          />
+        )}
+        {practice && !shownCheck && (
+          <div class="check-row">
+            <button
+              type="button" class="btn" disabled={checking || !isAnswered(answers[q.questionId])}
+              onClick={() => void check()}
+            >
+              {checking ? 'Checking...' : 'Check'}
+            </button>
+            <span class="small soft">You cannot change this answer after Check.</span>
+          </div>
+        )}
+        {checkError && <p class="message error" role="alert">{checkError}</p>}
         <div class="row between quiz-actions">
           <div class="row">
             <button type="button" class="btn alt" disabled={index === 0} onClick={() => go(index - 1)}>Previous</button>
@@ -195,6 +331,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
           <button type="button" class="btn" onClick={() => setConfirming(true)}>Finish quiz</button>
         </div>
       </section>
+      {practice && <Celebration burst={burst} />}
       {confirming && (
         <Dialog
           title="Finish the quiz?"

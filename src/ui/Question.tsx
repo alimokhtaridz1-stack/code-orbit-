@@ -1,3 +1,4 @@
+import type { Ref } from 'preact';
 import { useId } from 'preact/hooks';
 import type { Answer, QuestionInstance } from '../data/schema';
 import type { StudentQuestion } from '../quiz/studentView';
@@ -9,9 +10,13 @@ import { OrderInput } from './OrderInput';
 import { plainText } from './plainText';
 import { QuestionPicture } from './QuestionPicture';
 import { QuestionResult } from './QuestionResult';
+import type { VerdictWords } from './Verdict';
 
-/** Turns on review mode. `correct` is the mark for this question. */
-export type QuestionReview = { correct: boolean };
+/**
+ * Turns on review mode. `correct` is the mark for this question; `words` changes the verdict's words, and
+ * `focusRef` lets the page move the keyboard to the result (practice checks).
+ */
+export type QuestionReview = { correct: boolean; words?: VerdictWords; focusRef?: Ref<HTMLDivElement> };
 /**
  * A question with its answer key (teacher previews, and results that show answers), or as the quiz server sends
  * it to a student, without one. Review mode needs the key.
@@ -107,7 +112,12 @@ export function Question({ question: q, answer, onAnswer, review }: QuestionProp
           )}
         </div>
       </div>
-      {review && hasKey(q) && <QuestionResult question={q} answer={answer} correct={review.correct} viewBox={viewBox} />}
+      {review && hasKey(q) && (
+        <QuestionResult
+          question={q} answer={answer} correct={review.correct} viewBox={viewBox}
+          {...(review.words ? { words: review.words } : {})} {...(review.focusRef ? { focusRef: review.focusRef } : {})}
+        />
+      )}
     </div>
   );
 }

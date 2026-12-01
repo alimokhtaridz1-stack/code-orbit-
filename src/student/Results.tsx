@@ -1,12 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Answer, QuestionInstance } from '../data/schema';
+import type { Answer } from '../data/schema';
 import type { FinishReply, PublicQuiz, StudentQuestion } from '../data/student';
+import { withAnswerKey } from '../quiz/studentView';
 import { conceptGroups, conceptScores, isWeak, weakConcepts } from '../quiz/concepts';
+import { bestStreak } from '../quiz/streak';
 import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { plainText } from '../ui/plainText';
 import { Question } from '../ui/Question';
 import { Verdict } from '../ui/Verdict';
+import { Celebration, type Burst } from './Celebration';
 import type { FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
@@ -27,6 +31,11 @@ export type ResultsProps = {
   /** The try's questions, in the order shown. */
   questions: StudentQuestion[];
   answers: Record<string, Answer>;
+  /**
+   * Practice mode: right or wrong of each check, in the order of checking, for the best streak. Without it the
+   * best streak comes from the quiz server's results in question order.
+   */
+  checks?: boolean[];
   /** The quiz server's result. Missing until it arrives, or when the finish was refused or never confirmed. */
   reply?: FinishReply;
   saveState: SaveState;
@@ -38,18 +47,12 @@ export type ResultsProps = {
   limitReached: boolean;
 };
 
-/** A question with the correct answer and explanation from the reply, so it can be shown in review mode. */
-function withAnswer(q: StudentQuestion, a: NonNullable<FinishReply['answers']>[number]): QuestionInstance {
-  const { answerType: _type, templateId: _template, ...body } = q;
-  return { ...body, key: a.correct, explanation: [...a.explanation] };
-}
-
 /**
  * The end of a try: score, concept scores and what to practise, every question, the save message, and Retry.
  * Everything about the score comes from the quiz server's reply; the correct answers and explanations only
  * when the reply has them (the quiz shows answers).
  */
-export function Results({ quiz, nickname, reason, questions, answers, reply, saveState, onRetry, onSaveAgain, limitReached }: ResultsProps) {
+export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onSaveAgain, limitReached }: ResultsProps) {
   const id = useId();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -109,6 +112,16 @@ export function Results({ quiz, nickname, reason, questions, answers, reply, sav
   const shownAnswers = reply?.answers ? new Map(reply.answers.map((a) => [a.questionId, a])) : null;
   const menu = studentMenu(quiz.id, 'results', () => top.current?.focus());
   const endedBy = reply?.endedBy ?? reason;
+  const best = reply ? bestStreak(checks ?? reply.results.map((r) => r.right === true)) : null;
+
+  // The celebration plays once, when the score shows, for a best streak of 3 or more.
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const celebrated = useRef(false);
+  useEffect(() => {
+    if (best === null || celebrated.current) return;
+    celebrated.current = true;
+    if (best >= 3) setBurst({ streak: best, seq: 1 });
+  }, [best]);
 
   return (
     <Layout area="student" title="Quiz finished" user={{ name: nickname, detail: 'Student' }} menu={menu}>
@@ -116,7 +129,10 @@ export function Results({ quiz, nickname, reason, questions, answers, reply, sav
         {endedBy === 'timer' && <p class="message">Time is up.</p>}
         <h2 id={`${id}-name`} dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
         {reply ? (
-          <p class="score">You scored {reply.totalScore} of {reply.questionCount}.</p>
+          <>
+            <p class="score">You scored {reply.totalScore} of {reply.questionCount}.</p>
+            <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>
+          </>
         ) : (
           <p class="soft score-pending">{saveState === 'saving' || saveState === 'failed' ? SCORE_PENDING : SCORE_MISSING}</p>
         )}
@@ -178,7 +194,7 @@ export function Results({ quiz, nickname, reason, questions, answers, reply, sav
                     >
                       <h4 id={`${id}-q${number.get(q.questionId)}`}>Question {number.get(q.questionId)}</h4>
                       <Question
-                        question={a ? withAnswer(q, a) : q} answer={answers[q.questionId]} onAnswer={() => undefined}
+                        question={a ? withAnswerKey(q, a.correct, a.explanation) : q} answer={answers[q.questionId]} onAnswer={() => undefined}
                         review={{ correct: right[q.questionId] === true }}
                       />
                       {!a && <Verdict correct={right[q.questionId] === true} />}
@@ -201,6 +217,7 @@ export function Results({ quiz, nickname, reason, questions, answers, reply, sav
         </section>
       )}
 
+      <Celebration burst={burst} />
       {confirming && (
         <Dialog
           title="Continue without saving?"

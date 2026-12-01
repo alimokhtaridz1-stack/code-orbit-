@@ -15,6 +15,7 @@ const PATHS = {
   grip: 'M5 8h14M5 12h14M5 16h14',
   refresh: 'M20 5v5h-5M4 19v-5h5M19 10a7.5 7.5 0 0 0-13-3M5 14a7.5 7.5 0 0 0 13 3',
   alert: 'M12 4L2.5 20h19zM12 10v4.5M12 17.4v.1',
+  star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

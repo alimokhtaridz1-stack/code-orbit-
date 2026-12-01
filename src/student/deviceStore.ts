@@ -23,6 +23,11 @@ export type SavedTry = {
    */
   checks: Record<string, StoredCheck>;
   /**
+   * The question IDs of `checks` in the order they were checked, for the streak (an object cannot keep the order
+   * of IDs that look like numbers). Saved once there is a check.
+   */
+  checkOrder?: string[];
+  /**
    * Set when Finish was pressed (or the time ran out). The try can never be continued after this; opening the
    * page sends the same finish again, and the quiz server gives the stored result if the first one arrived.
    */
@@ -119,11 +124,16 @@ const isCheck = (x: unknown): x is StoredCheck =>
 const isReason = (x: unknown): x is FinishReason => x === 'student' || x === 'timer';
 const isTryId = (x: unknown): x is string => isStr(x) && TRY_ID.test(x);
 
+/** The order of checking: every ID once, and each one a stored check. */
+const isCheckOrder = (x: unknown, checks: Obj): x is string[] =>
+  isStrArr(x) && new Set(x).size === x.length && x.every((id) => Object.hasOwn(checks, id));
+
 function toSavedTry(x: unknown): SavedTry | null {
   if (!(isObj(x) && isTryId(x.tryId) && isStr(x.nicknameKey) &&
     isNum(x.startedAt) && isNum(x.endsAt) && x.endsAt > x.startedAt &&
     isNum(x.seenAt) && x.seenAt >= x.startedAt &&
     isQuestions(x.questions) && isAnswers(x.answers) && isObj(x.checks) && Object.values(x.checks).every(isCheck))) return null;
+  if (x.checkOrder !== undefined && !isCheckOrder(x.checkOrder, x.checks)) return null;
   let finishing: { endedBy: FinishReason } | undefined;
   if (x.finishing !== undefined) {
     if (!isObj(x.finishing) || !isReason(x.finishing.endedBy)) return null;
@@ -135,7 +145,8 @@ function toSavedTry(x: unknown): SavedTry | null {
   for (const [k, c] of Object.entries(x.checks)) checks[k] = { right: (c as StoredCheck).right };
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
-    questions: x.questions, answers, checks, ...(finishing ? { finishing } : {}),
+    questions: x.questions, answers, checks, ...(isStrArr(x.checkOrder) ? { checkOrder: [...x.checkOrder] } : {}),
+    ...(finishing ? { finishing } : {}),
   };
 }
 
@@ -159,6 +170,18 @@ function parse(raw: string): DeviceRecord | null {
   const previous = isObj(p) && Object.keys(p).length === 2 && isTryId(p.tryId) && isStr(p.nicknameKey)
     ? { tryId: p.tryId, nicknameKey: p.nicknameKey } : null;
   return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous };
+}
+
+/** The checked question IDs in the order of checking (a try saved without an order: in key order). */
+function checkedIds(t: Pick<SavedTry, 'checks' | 'checkOrder'>): string[] {
+  const ids = (t.checkOrder ?? []).filter((id) => Object.hasOwn(t.checks, id));
+  for (const id of Object.keys(t.checks)) if (!ids.includes(id)) ids.push(id);
+  return ids;
+}
+
+/** A try's practice checks in the order they were made. */
+export function checksInOrder(t: Pick<SavedTry, 'checks' | 'checkOrder'>): { questionId: string; right: boolean }[] {
+  return checkedIds(t).map((questionId) => ({ questionId, right: t.checks[questionId]!.right }));
 }
 
 export class DeviceStore {
@@ -228,6 +251,7 @@ export class DeviceStore {
   saveCheck(tryId: string, questionId: string, check: StoredCheck): void {
     const rec = this.read();
     if (!rec.current || rec.current.tryId !== tryId || Object.hasOwn(rec.current.checks, questionId)) return;
+    rec.current.checkOrder = [...checkedIds(rec.current), questionId];
     rec.current.checks[questionId] = { right: check.right === true };
     this.write(rec);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeviceStore, type SavedTry } from '../../src/student/deviceStore';
+import { checksInOrder, DeviceStore, type SavedTry } from '../../src/student/deviceStore';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions } from '../../src/quiz/content';
 import { createAttempt } from '../../src/quiz/attempt';
@@ -76,6 +76,25 @@ describe('deviceStore', () => {
     b.saveCheck(T1, 'q2', reply);
     expect(fresh(mem).load().current?.checks).toEqual({ q2: { right: false } });
     expect(mem.getItem(KEY)).not.toMatch(/"(correct|explanation)"/);
+  });
+  it('keeps the order of checking, also for question IDs that look like numbers', () => {
+    const mem = new MemStorage(); const b = fresh(mem);
+    b.startTry(mkTry({ questions: [question('q1'), question('10'), question('2')] }));
+    b.saveCheck(T1, '10', { right: true });
+    b.saveCheck(T1, 'q1', { right: false });
+    b.saveCheck(T1, '2', { right: true });
+    b.saveCheck(T1, '10', { right: false }); // a stored check never moves
+    const saved = fresh(mem).load().current!;
+    expect(saved.checkOrder).toEqual(['10', 'q1', '2']);
+    expect(checksInOrder(saved)).toEqual([
+      { questionId: '10', right: true }, { questionId: 'q1', right: false }, { questionId: '2', right: true },
+    ]);
+  });
+  it('a try saved without an order of checking keeps its checks in key order', () => {
+    const mem = new MemStorage();
+    mem.setItem(KEY, raw({ current: { ...mkTry(), checks: { q2: { right: true }, q1: { right: false } } } }));
+    const saved = fresh(mem).load().current!;
+    expect(checksInOrder(saved)).toEqual([{ questionId: 'q2', right: true }, { questionId: 'q1', right: false }]);
   });
   it('ignores a try saved for another nickname', () => {
     const b = fresh();
@@ -189,6 +208,10 @@ describe('deviceStore', () => {
       raw({ current: { ...mkTry(), checks: { q1: { right: true, explanation: ['Because.'] } } } }),
       raw({ current: { ...mkTry(), checks: { q1: {} } } }),
       raw({ current: { ...mkTry(), checks: [] } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: true } }, checkOrder: 'q1' } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: true } }, checkOrder: ['q2'] } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: true } }, checkOrder: ['q1', 'q1'] } }),
+      raw({ current: { ...mkTry(), checks: { q1: { right: true } }, checkOrder: [1] } }),
       raw({ current: { ...mkTry(), finishing: { endedBy: 'teacher' } } }),
       raw({ current: { ...mkTry(), finishing: 'finished' } }),
     ];

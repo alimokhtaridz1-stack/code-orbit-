@@ -2,24 +2,30 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { AppError, toAppError } from '../data/errors';
 import type { Answer } from '../data/schema';
 import {
-  finishTry, loadQuiz, resumeTry, startTry, type FinishReply, type Nickname, type PublicQuiz, type StudentQuestion,
+  checkAnswer, finishTry, loadQuiz, resumeTry, startTry, type CheckReply, type FinishReply, type Nickname, type PublicQuiz,
+  type StudentQuestion,
 } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { QuizTimer } from '../quiz/timer';
 import { Layout } from '../ui/Layout';
-import { DeviceStore, type FinishReason, type SavedTry } from './deviceStore';
-import { Quiz } from './Quiz';
+import { checksInOrder, DeviceStore, type FinishReason, type SavedTry } from './deviceStore';
+import { Quiz, type CheckedQuestion, type PracticeProps } from './Quiz';
 import { Results } from './Results';
 import { rejectedSave, type Save } from './saveState';
 import { NOT_AVAILABLE, opensMessage, Start, TRY_LIMIT_REACHED, type RunningTry } from './Start';
 import './student.css';
 
 type Loaded = { quiz: PublicQuiz; store: DeviceStore };
-type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer> };
+/** `resumed`: a try continued from this device, whose earlier practice checks need their details again. */
+type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean };
 export type { SaveState } from './saveState';
 /** A try shown on the results page. */
-type Finished = { tryId: string; nickname: Nickname; reason: FinishReason; questions: StudentQuestion[]; answers: Record<string, Answer> };
+type Finished = {
+  tryId: string; nickname: Nickname; reason: FinishReason; questions: StudentQuestion[]; answers: Record<string, Answer>;
+  /** Practice checks in the order made, for the best streak. */
+  checks: CheckedQuestion[];
+};
 /**
  * A finish as it is sent to the quiz server, kept so Try again sends exactly the same. `late`: the time ran out
  * while the page was closed, so resumeTry finishes it on the server with these answers.
@@ -91,6 +97,7 @@ export function App({ quizId }: { quizId: string | null }) {
   const sessionTries = useRef(new Map<string, number>()); // also counts when the device cannot remember
   const lastTry = useRef<{ tryId: string; nicknameKey: string } | undefined>(undefined); // the previous try when the device cannot remember
   const sending = useRef(new Map<string, Promise<SendResult>>()); // finishes waiting for the quiz server
+  const checkLog = useRef(new Map<string, CheckedQuestion[]>()); // practice checks by try, in order (also when the device cannot remember)
 
   const setSave = (tryId: string, s: Save) => setSaves((all) => ({ ...all, [tryId]: s }));
 
@@ -172,7 +179,48 @@ export function App({ quizId }: { quizId: string | null }) {
   const finish = (loaded: Loaded, run: Pick<Running, 'tryId' | 'nickname' | 'questions'>, answers: Record<string, Answer>, reason: FinishReason) => {
     loaded.store.markFinishing(run.tryId, reason, answers);
     const sent: Sent = { tryId: run.tryId, nicknameKey: run.nickname.key, answers, endedBy: reason, late: false };
-    void showAndSend(loaded, { ...run, reason, answers }, sent, true);
+    const checks = [...(checkLog.current.get(run.tryId) ?? [])];
+    void showAndSend(loaded, { tryId: run.tryId, nickname: run.nickname, questions: run.questions, reason, answers, checks }, sent, true);
+  };
+
+  /** Adds a practice check to the try's list (once) and to the device (right or wrong only). */
+  const keepCheck = (loaded: Loaded, tryId: string, questionId: string, right: boolean) => {
+    const log = checkLog.current.get(tryId) ?? [];
+    if (log.some((c) => c.questionId === questionId)) return;
+    checkLog.current.set(tryId, [...log, { questionId, right }]);
+    loaded.store.saveCheck(tryId, questionId, { right });
+  };
+
+  /**
+   * Practice mode, when the quiz has it. A resumed try asks resumeTry for the correct answers and explanations of
+   * its earlier checks, because the device keeps only right or wrong.
+   */
+  const practiceFor = (loaded: Loaded, run: Running): PracticeProps | undefined => {
+    if (!loaded.quiz.practiceMode) return undefined;
+    const ref = { tryId: run.tryId, nicknameKey: run.nickname.key };
+    const checks = [...(checkLog.current.get(run.tryId) ?? [])];
+    const props: PracticeProps = {
+      checks,
+      check: async (questionId, answer) => {
+        const reply = await checkAnswer(loaded.quiz.id, ref, questionId, answer);
+        keepCheck(loaded, run.tryId, questionId, reply.right === true);
+        return reply;
+      },
+    };
+    if (run.resumed && checks.length > 0) {
+      props.details = async (): Promise<Record<string, CheckReply>> => {
+        const saved = loaded.store.load().current;
+        const reply = await resumeTry(loaded.quiz.id, ref, saved?.tryId === run.tryId ? saved.answers : run.answers);
+        if (reply.status !== 'running') return {};
+        // Checks the server kept whose reply never arrived, in question order.
+        for (const q of run.questions) {
+          const c = Object.hasOwn(reply.checks, q.questionId) ? reply.checks[q.questionId] : undefined;
+          if (c) keepCheck(loaded, run.tryId, q.questionId, c.right === true);
+        }
+        return reply.checks;
+      };
+    }
+    return props;
   };
 
   const sentOf = (saved: SavedTry & { finishing: { endedBy: FinishReason } }): Sent =>
@@ -181,7 +229,9 @@ export function App({ quizId }: { quizId: string | null }) {
   /** A try whose Finish was pressed before the page closed: sends that same finish again and shows its result. */
   const refinish = (loaded: Loaded, saved: SavedTry & { finishing: { endedBy: FinishReason } }) => {
     const nickname = savedName(loaded.store.load().nickname, saved.nicknameKey);
-    const result: Finished = { tryId: saved.tryId, nickname, reason: saved.finishing.endedBy, questions: saved.questions, answers: saved.answers };
+    const result: Finished = {
+      tryId: saved.tryId, nickname, reason: saved.finishing.endedBy, questions: saved.questions, answers: saved.answers, checks: checksInOrder(saved),
+    };
     void showAndSend(loaded, result, sentOf(saved), true);
   };
 
@@ -192,7 +242,7 @@ export function App({ quizId }: { quizId: string | null }) {
   const finishLate = (loaded: Loaded, saved: SavedTry, show: boolean): Promise<SendResult> => {
     loaded.store.markFinishing(saved.tryId, 'timer', saved.answers);
     const nickname = savedName(loaded.store.load().nickname, saved.nicknameKey);
-    const result: Finished = { tryId: saved.tryId, nickname, reason: 'timer', questions: saved.questions, answers: saved.answers };
+    const result: Finished = { tryId: saved.tryId, nickname, reason: 'timer', questions: saved.questions, answers: saved.answers, checks: checksInOrder(saved) };
     return showAndSend(loaded, result, { tryId: saved.tryId, nicknameKey: saved.nicknameKey, answers: saved.answers, endedBy: 'timer', late: true }, show);
   };
 
@@ -267,6 +317,7 @@ export function App({ quizId }: { quizId: string | null }) {
     });
     sessionTries.current.set(nickname.key, (sessionTries.current.get(nickname.key) ?? 0) + 1);
     lastTry.current = { tryId: reply.tryId, nicknameKey: nickname.key };
+    checkLog.current.set(reply.tryId, []);
     setView({ kind: 'quiz', loaded, run: { tryId: reply.tryId, nickname, questions: reply.questions, timer, answers: {} } });
   };
 
@@ -309,7 +360,11 @@ export function App({ quizId }: { quizId: string | null }) {
     const end = Math.min(saved.endsAt, saved.startedAt + limitMs(quiz));
     const usedBefore = Math.max(now, saved.seenAt) - saved.startedAt;
     const timer = new QuizTimer((end - saved.startedAt) / 1000, () => Date.now(), () => performance.now(), usedBefore);
-    setView({ kind: 'quiz', loaded, run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers } });
+    checkLog.current.set(saved.tryId, checksInOrder(saved));
+    setView({
+      kind: 'quiz', loaded,
+      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true },
+    });
     return true;
   };
 
@@ -380,6 +435,7 @@ export function App({ quizId }: { quizId: string | null }) {
   }
   if (view.kind === 'quiz') {
     const { loaded, run } = view;
+    const practice = practiceFor(loaded, run);
     return (
       <Quiz
         key={run.tryId}
@@ -390,6 +446,7 @@ export function App({ quizId }: { quizId: string | null }) {
         answers={run.answers}
         onSave={(answers) => loaded.store.saveAnswers(answers, Date.now())}
         onFinish={(answers, reason) => finish(loaded, run, answers, reason)}
+        {...(practice ? { practice } : {})}
       />
     );
   }
@@ -404,6 +461,7 @@ export function App({ quizId }: { quizId: string | null }) {
       reason={result.reason}
       questions={result.questions}
       answers={result.answers}
+      {...(loaded.quiz.practiceMode ? { checks: result.checks.map((c) => c.right) } : {})}
       {...(reply ? { reply } : {})}
       saveState={save.state}
       limitReached={loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}

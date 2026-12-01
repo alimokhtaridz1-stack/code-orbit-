@@ -286,3 +286,169 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Practice checks and streaks */
+.question-result:focus {
+  outline: none;
+}
+.question-result:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.question-link.checked-wrong {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.streak-count {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 12px;
+  border: 2px solid var(--sun);
+  border-radius: 99px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.streak-count .icon,
+.best-streak .icon,
+.streak-badge .icon {
+  fill: var(--sun);
+  stroke: var(--warn);
+}
+.best-streak {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: start;
+  padding: 6px 16px;
+  border: 2px solid var(--sun);
+  border-radius: 99px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+/* The streak celebration: over the page, never in the way of clicks. */
+.celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: start center;
+  padding-top: 18vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+.celebration-play {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.streak-badge {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 24px;
+  border: 3px solid var(--sun);
+  border-radius: 99px;
+  background: var(--panel);
+  box-shadow: 0 4px 0 var(--orange), var(--shadow);
+  color: var(--heading);
+  font-size: clamp(1.25rem, 5vw, 1.6rem);
+  font-weight: 700;
+  white-space: nowrap;
+  animation: badge-pop 1.5s ease-out both;
+}
+.streak-badge .icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+.burst {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 0;
+  height: 0;
+}
+.spark {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+  animation: spark-fly 1.15s cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay) both;
+}
+.spark.star {
+  top: -8px;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+@keyframes spark-fly {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(var(--spin)) scale(1);
+  }
+}
+@keyframes badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  30% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes badge-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+}
+.celebration-play.calm .streak-badge {
+  animation-name: badge-fade;
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
+  }
+  .streak-badge {
+    animation-name: badge-fade;
+  }
+}
