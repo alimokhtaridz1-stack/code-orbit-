@@ -41,8 +41,22 @@ jobs:
       - name: Database rules
         run: npm run test:rules
       - name: Data layer
+        env:
+          # Release values a publish run sets (pages.yml). The emulator tests must ignore them: a region other
+          # than the emulated server's default proves the quiz server calls still reach it.
+          VITE_FUNCTIONS_REGION: us-central1
+          VITE_PRIVACY_CONTACT: Ask your teacher.
+          VITE_DATA_LOCATION: Made-up place
+          VITE_RETENTION_PERIOD: Until the end of the course.
         run: npm run test:data
       - name: Quiz server
+        env:
+          # Release values a publish run sets (pages.yml). The emulator tests must ignore them: a region other
+          # than the emulated server's default proves the quiz server calls still reach it.
+          VITE_FUNCTIONS_REGION: us-central1
+          VITE_PRIVACY_CONTACT: Ask your teacher.
+          VITE_DATA_LOCATION: Made-up place
+          VITE_RETENTION_PERIOD: Until the end of the course.
         run: npm run test:functions
       - name: Browser tests
         run: npm run test:e2e -- --trace off
@@ -54,6 +68,7 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: example.invalid
           VITE_FIREBASE_PROJECT_ID: made-up-project
           VITE_FIREBASE_APP_ID: made-up-app
+          VITE_FUNCTIONS_REGION: us-central1
           VITE_PRIVACY_CONTACT: Ask your teacher.
           VITE_DATA_LOCATION: Made-up place
           VITE_RETENTION_PERIOD: Until the end of the course.

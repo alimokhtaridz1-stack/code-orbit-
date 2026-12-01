@@ -85,7 +85,7 @@ describe('privacy details', () => {
   });
 });
 
-const FIREBASE_ENV = 'VITE_FIREBASE_API_KEY:`k`,VITE_FIREBASE_APP_ID:`a`,VITE_FIREBASE_AUTH_DOMAIN:`example.invalid`,VITE_FIREBASE_PROJECT_ID:`p`';
+const FIREBASE_ENV = 'VITE_FIREBASE_API_KEY:`k`,VITE_FIREBASE_APP_ID:`a`,VITE_FIREBASE_AUTH_DOMAIN:`example.invalid`,VITE_FIREBASE_PROJECT_ID:`p`,VITE_FUNCTIONS_REGION:`us-central1`';
 const PRIVACY_ENV = 'VITE_PRIVACY_CONTACT:`Ask your teacher`,VITE_DATA_LOCATION:`EU`,VITE_RETENTION_PERIOD:`one year`';
 const page = (script: string) => `<!doctype html><html><head><script type="module" crossorigin src="./assets/${script}"></script></head><body></body></html>`;
 
@@ -113,6 +113,7 @@ describe('checkBuild', () => {
     const shared = `const e={VITE_FIREBASE_API_KEY:\`k\`,VITE_FIREBASE_APP_ID:\`\`,VITE_FIREBASE_AUTH_DOMAIN:\`example.invalid\`,VITE_PRIVACY_CONTACT:\` \`,VITE_DATA_LOCATION:\`EU\`};export const a=e;`;
     const problems = await checkBuild(await folder(site({ 'assets/shared.js': shared })));
     expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT, VITE_RETENTION_PERIOD/);
+    expect(problems.join('\n')).not.toMatch(/VITE_FUNCTIONS_REGION/);
     expect(problems.join('\n')).toMatch(/index.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
     expect(problems.join('\n')).toMatch(/teacher.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
   });
@@ -151,6 +152,7 @@ describe('checkBuild', () => {
 
 const MADE_UP = {
   VITE_FIREBASE_API_KEY: 'made-up-key', VITE_FIREBASE_AUTH_DOMAIN: 'example.invalid', VITE_FIREBASE_PROJECT_ID: 'made-up-project', VITE_FIREBASE_APP_ID: 'made-up-app',
+  VITE_FUNCTIONS_REGION: 'us-central1',
   VITE_PRIVACY_CONTACT: 'Ask your teacher.', VITE_DATA_LOCATION: 'Made-up place', VITE_RETENTION_PERIOD: 'Until the end of the course.',
 };
 
@@ -174,6 +176,17 @@ describe('the real build', () => {
     expect(problems.join('\n')).toMatch(/__testSignIn/);
     expect(problems.join('\n')).toMatch(/emulator/);
     expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT/);
+  }, 120_000);
+
+  it('the student page needs the quiz server region', async () => {
+    const shared = `const e={${FIREBASE_ENV.replace('VITE_FUNCTIONS_REGION:`us-central1`', 'VITE_FUNCTIONS_REGION:``')},${PRIVACY_ENV}};export const a=e;`;
+    const problems = await checkBuild(await folder(site({ 'assets/shared.js': shared })));
+    expect(problems).toEqual([expect.stringMatching(/^index.html: .*VITE_FUNCTIONS_REGION/)]);
+  });
+
+  it('a production build stops when the quiz server region is missing', async () => {
+    vi.stubEnv('VITE_USE_EMULATORS', '');
+    await expect(buildSite({ ...MADE_UP, VITE_FUNCTIONS_REGION: ' ' })).rejects.toThrow(/Quiz server region is missing: VITE_FUNCTIONS_REGION/);
   }, 120_000);
 
   it('a production build stops when privacy details are missing', async () => {

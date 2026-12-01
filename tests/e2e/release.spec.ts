@@ -30,7 +30,22 @@ test.describe('the privacy page', () => {
   test('explains what is saved, who sees it, where, how long and how to ask for deletion; test builds are not ready', async ({ page }) => {
     await page.goto('privacy.html');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
-    await expect(page.getByRole('alert')).toContainText(NOT_READY);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText(NOT_READY);
+    // The error style: the --bad border and background of the theme, not a plain panel.
+    const style = await alert.evaluate((el) => {
+      const css = getComputedStyle(el);
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--bad)';
+      probe.style.backgroundColor = 'var(--bad-bg)';
+      document.body.append(probe);
+      const want = getComputedStyle(probe);
+      const out = { border: css.borderInlineStartColor, background: css.backgroundColor, bad: want.color, badBg: want.backgroundColor };
+      probe.remove();
+      return out;
+    });
+    expect(style.border).toBe(style.bad);
+    expect(style.background).toBe(style.badBg);
     for (const heading of [
       'In short', 'What is saved', 'What is not saved', 'Why it is saved', 'Who can see it', 'The ranking', 'Teachers',
       'On this device', 'Where it is kept', 'How long it is kept', 'Asking for deletion', 'Other services',
@@ -43,6 +58,7 @@ test.describe('the privacy page', () => {
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
     await expect(page.getByText('The quiz server marks your answers and keeps them with your try.', { exact: false })).toBeVisible();
     await expect(page.getByText('a small technical record', { exact: false })).toBeVisible();
+    await expect(page.getByText('It holds only dates and the names of the Firebase parts it uses, not your nickname or answers.', { exact: false })).toBeVisible();
     await expect(page.getByText('Not you?', { exact: false }).first()).toBeVisible();
     await expect(notice(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
