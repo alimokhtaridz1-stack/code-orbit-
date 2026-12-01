@@ -5,7 +5,7 @@ import { builtIn, closeQuiz, fixedQuestion, moveTryStart, readTries, seedQuiz } 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each time. Your teacher can see your nickname, scores, times and tries.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const SLOW = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
+const SLOW = 'Still waiting. Check your internet. If this keeps happening, the quiz may have used up its free limit for today.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const SERVER_COPY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server marks your answers and keeps them with your try. Code Orbit does not show your answers to your teacher.';
 const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions, your answers and, in practice mode, which answers you checked, in order, and whether each was right. It never stores the correct answers. When the try is saved, only its ID stays, so your next try is different. Use Not you? on shared computers to remove everything.';

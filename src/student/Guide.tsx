@@ -14,7 +14,7 @@ const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {
     title: 'How to read LEGO-style code',
     points: [
       'Each script is a row of picture blocks. Read it from left to right. The text under a block goes with it.',
-      'The first block says when the script starts: a key means a button is pressed, and an envelope with an arrow going in means a signal arrives.',
+      'The first block says when the script starts. A key means a button is pressed. An envelope with an arrow going in means a signal arrives.',
       'An hourglass waits for that many seconds. An envelope with an arrow going out sends a signal. The green block turns the motor.',
       'Blocks inside a loop frame run again and again. The number of times is at the bottom of the frame, next to the loop arrow.',
     ],

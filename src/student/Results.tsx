@@ -19,13 +19,13 @@ import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start'
 
 export { SAVE_TEXT, type SaveState } from './saveState';
 export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
-export const ALL_STRONG = 'Great work. No weak concepts in this try.';
+export const ALL_STRONG = 'Great work! Every concept went well in this try.';
 export const WEAK_LABEL = 'Needs practice';
 /** Before the quiz server's reply: only the server marks a try. */
 export const SCORE_PENDING = 'Your score shows here once the quiz server has marked your answers.';
-export const SCORE_MISSING = 'Your score could not be shown here.';
+export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
-export const NO_STAR = 'No star this time. Practise the concepts above and try again!';
+export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
 export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
 /** The stars and the streak celebration start once the score has shown for a moment. */
 export const REWARD_DELAY_MS = 600;

@@ -15,7 +15,7 @@ export const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nicknam
 export const RANKING_HINT = "Your nickname may appear in this quiz's ranking. Don't use your real name.";
 export { RANKING_PRIVACY } from '../quiz/stars';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-export const SLOW_START = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
+export const SLOW_START = 'Still waiting. Check your internet. If this keeps happening, the quiz may have used up its free limit for today.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
 export { DEVICE_PRIVACY, SERVER_PRIVACY } from '../privacy/copy';
@@ -230,7 +230,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
       {dialog === 'again' && (
         <Dialog title="Start again?" confirmLabel="Start again" onCancel={() => setDialog(null)} onConfirm={confirmAgain}>
-          <p>Your unfinished try will stay unfinished, and you cannot continue it. A new try starts now.</p>
+          <p>Your unfinished try stays unfinished, and you cannot go back to it. A new try starts now.</p>
         </Dialog>
       )}
       {dialog === 'forget' && (
@@ -243,7 +243,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             onForget();
           }}
         >
-          <p>This removes the nickname and any unfinished try for this quiz from this device. An unfinished try cannot be continued after this.</p>
+          <p>This removes your nickname and any unfinished try for this quiz from this device. You cannot continue that try after this.</p>
         </Dialog>
       )}
     </Layout>

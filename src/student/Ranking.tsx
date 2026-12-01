@@ -5,7 +5,7 @@ import { cleanNickname } from '../quiz/nickname';
 import { ordinal, sharedPlaces, starsText, withMine, type Standing } from '../quiz/stars';
 
 export const RANKING_EMPTY = 'No stars yet. Finish a try to earn the first one!';
-export const RANKING_FAILED = 'The ranking could not be loaded.';
+export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet.';
 export const FIRST_STAR = 'Earn your first star to join the ranking.';
 /** The ranking shows on the left from this width; below it, folded above the results. */
 const WIDE = '(min-width: 1024px)';

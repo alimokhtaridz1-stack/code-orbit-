@@ -14,7 +14,7 @@ const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new li
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
 const SCORE_PENDING = 'Your score shows here once the quiz server has marked your answers.';
-const SCORE_MISSING = 'Your score could not be shown here.';
+const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const FINISH = '**/finishTry';
 
 type Hooks = { __codeOrbitFinishGate?: Promise<void>; __releaseFinish?: () => void; __codeOrbitFinishFault?: string };
@@ -165,7 +165,7 @@ test.describe('concepts', () => {
     await expect(block.locator('.concept-count')).toHaveText(['0 of 2', '0 of 1', '0 of 1', '2 of 2']);
     await expect(block.locator('.concept-row')).toHaveText([/Needs practice/, /Needs practice/, /Needs practice/, /^(?!.*Needs practice)/]);
     await expect(block.getByText(/^Practise:/)).toHaveText('Practise: Loops, Nested loops, Cloning.');
-    await expect(page.getByText('Great work. No weak concepts in this try.')).toHaveCount(0);
+    await expect(page.getByText('Great work! Every concept went well in this try.')).toHaveCount(0);
     // The question list is grouped by the same concepts, in the same order.
     await expect(page.locator('.result-section h3')).toHaveText(['Loops', 'Nested loops', 'Cloning', 'Other questions']);
     await expectNoSectionTitles(page);
@@ -181,7 +181,7 @@ test.describe('concepts', () => {
     await answerFixedOnly(page, 2);
     await finishQuiz(page);
     const block = page.getByRole('region', { name: 'Your concepts' });
-    await expect(block.getByText('Great work. No weak concepts in this try.')).toBeVisible();
+    await expect(block.getByText('Great work! Every concept went well in this try.')).toBeVisible();
     await expect(block.getByText(/^Practise:/)).toHaveCount(0);
     await expect(block.locator('.concept-count')).toHaveText(['2 of 2']);
     await expect(block.getByText('Needs practice')).toHaveCount(0);

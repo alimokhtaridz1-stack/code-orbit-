@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
 
 const RANKING_HINT = "Your nickname may appear in this quiz's ranking. Don't use your real name.";
-const NO_STAR = 'No star this time. Practise the concepts above and try again!';
+const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
 const FIRST_STAR = 'Earn your first star to join the ranking.';
 const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
 
