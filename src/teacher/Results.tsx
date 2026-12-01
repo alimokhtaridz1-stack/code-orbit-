@@ -269,7 +269,7 @@ export function Results({ person }: TeacherPageProps) {
     <div class="stack">
       <section class="panel stack" aria-labelledby="results-quiz">
         <h2 id="results-quiz">Student results</h2>
-        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Nicknames are not proven students. {DELETE_REMINDER}</span></p>
+        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Anyone can type any nickname, so a nickname does not prove who a student is. {DELETE_REMINDER}</span></p>
         <LiveMessages note={note} focusRef={noteRef} />
         {list.quizzes.length === 0 ? (
           <>

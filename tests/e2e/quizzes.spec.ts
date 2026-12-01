@@ -291,7 +291,7 @@ test.describe('the new link form', () => {
     await page.reload();
     await chooseCourse(page, own.name);
     const row = picker(page).getByRole('listitem').filter({ hasText: 'From a newer site' });
-    await expect(row.getByText('This question type is not supported by this version of the site, so it cannot be used in a new link.')).toBeVisible();
+    await expect(row.getByText('This site cannot show this question type yet, so it cannot be used in a new link.')).toBeVisible();
     await expect(row.getByRole('checkbox')).toBeDisabled();
     await newLink(page).getByRole('button', { name: 'Select all: Section A' }).click();
     await expect(newLink(page).getByText('1 question selected', { exact: true })).toBeVisible();

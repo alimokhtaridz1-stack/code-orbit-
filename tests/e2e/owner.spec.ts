@@ -10,7 +10,7 @@ const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser ma
 const REQUEST_SENT = 'Your request was sent. The owner has not approved it yet.';
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
 const OWNER_ONLY = 'Only the owner can open Settings.';
-const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their data.';
+const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
@@ -134,7 +134,7 @@ test.describe('owner', () => {
     await teacher.getByRole('button', { name: 'Remove teacher' }).click();
     await expect(dialog).toContainText(REMOVE_WARNING);
     await dialog.getByRole('button', { name: 'Remove teacher' }).click();
-    await expect(status(page)).toHaveText('Amal Applicant was removed. Their data was not deleted.');
+    await expect(status(page)).toHaveText('Amal Applicant was removed. Their questions, quizzes and results were not deleted.');
     expect(await readDoc(`teachers/${a.uid}`)).toBeUndefined();
     // Their link stays open until the owner closes it.
     await expect(page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: a.uid })).toContainText('Amal quiz');
@@ -153,7 +153,7 @@ test.describe('owner', () => {
     await signInOwner(owner, info, 'teacher.html#teachers');
     await card(owner, t.email).getByRole('button', { name: 'Remove teacher' }).click();
     await owner.getByRole('dialog').getByRole('button', { name: 'Remove teacher' }).click();
-    await expect(status(owner)).toHaveText('Tara Teacher was removed. Their data was not deleted.');
+    await expect(status(owner)).toHaveText('Tara Teacher was removed. Their questions, quizzes and results were not deleted.');
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.getByText(ACCESS_ENDED)).toBeVisible();
   });

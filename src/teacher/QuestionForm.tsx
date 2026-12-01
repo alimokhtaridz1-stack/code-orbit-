@@ -644,7 +644,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
             {f.usePicture && (
               <>
                 <p class="small soft">
-                  Only someone with GitHub edit access can upload pictures to the site&apos;s images folder, so you may need to ask the trainer.
+                  Only someone with GitHub edit access can upload pictures to the site&apos;s images folder. You may need to ask the trainer.
                   Never replace or delete a picture that a quiz uses: upload a new file with a new name.
                 </p>
                 <div class="stack tight">

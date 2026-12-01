@@ -25,7 +25,7 @@ export const PER_TRY_HINT = 'Each try picks this many questions from the ones yo
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
 /** A save whose reply was lost had worked: that link is kept, without the changes made since. */
 export const ALREADY_SAVED = 'This link was already saved, before your last changes. Those changes are not in it. You can change its name and settings in Your quiz links.';
-const UNSUPPORTED = 'This question type is not supported by this version of the site, so it cannot be used in a new link.';
+const UNSUPPORTED = 'This site cannot show this question type yet, so it cannot be used in a new link.';
 
 type Data = { courses: Course[]; bank: SavedQuestion[]; unsupported: UnsupportedQuestion[] };
 type Load = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };
@@ -247,7 +247,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
       tryLimit: quiz.tryLimit, shuffle: quiz.shuffle, showAnswers: quiz.showAnswers, practiceMode: quiz.practiceMode, ranking: quiz.ranking,
     });
     setNote(left > 0
-      ? { text: `${left} ${left === 1 ? 'question of the old link is' : 'questions of the old link are'} in sections this course no longer has, so ${left === 1 ? 'it is' : 'they are'} left out.`, error: true }
+      ? { text: `${left} ${left === 1 ? 'question of the old link is' : 'questions of the old link are'} left out. This course no longer has ${left === 1 ? 'its section' : 'their sections'}.`, error: true }
       : { text: `The form has the questions and settings of "${quiz.name}". Check them, then create the new link.`, error: false });
     formTop.current?.scrollIntoView({ block: 'start' });
     focusName.current = true;

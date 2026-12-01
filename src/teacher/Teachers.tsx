@@ -11,7 +11,7 @@ import { Icon } from '../ui/icons';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
 import { LiveMessages, type Note } from './LiveMessages';
 
-export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their data.';
+export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
 export const CLOSE_NOTE = 'Students cannot start this quiz after it is closed. Tries that already started can still finish.';
 
 type Data = { requests: TeacherRequest[]; teachers: Teacher[]; quizzes: QuizSummary[] };
@@ -194,7 +194,7 @@ export function Teachers({ person }: TeacherPageProps) {
       )}
       {confirm?.kind === 'remove' && (
         <Dialog title="Remove this teacher?" confirmLabel="Remove teacher" onCancel={() => setConfirm(null)}
-          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid), <><bdi>{confirm.teacher.name}</bdi> was removed. Their data was not deleted.</>)}>
+          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid), <><bdi>{confirm.teacher.name}</bdi> was removed. Their questions, quizzes and results were not deleted.</>)}>
           <p><bdi>{confirm.teacher.name}</bdi> (<bdi>{confirm.teacher.email}</bdi>)</p>
           <p class="message">{REMOVE_WARNING}</p>
           <h3 class="small-title">Their quizzes</h3>
