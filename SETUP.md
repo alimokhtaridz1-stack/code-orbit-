@@ -182,7 +182,7 @@ The website needs these values when it is built:
 | `VITE_FUNCTIONS_REGION` | the region from section 4 |
 | `VITE_PRIVACY_CONTACT` | a contact that is **safe to publish**, such as a centre email or a web page. Not your private email. |
 | `VITE_DATA_LOCATION` | the Firestore location, in words, for example `Doha, Qatar (me-central1)` or `Belgium, Europe (europe-west1)` |
-| `VITE_RETENTION_PERIOD` | how long results are kept: `90 days after each try. Then it is deleted automatically.` (see section 13) |
+| `VITE_RETENTION_PERIOD` | how long results are kept: `30 days after each try. Then it is deleted automatically.` (see section 13) |
 
 A production build **stops** if any of them is missing. Test builds show **Not ready for real students.** on
 the privacy page instead.
@@ -204,7 +204,7 @@ deploy from that computer.
   VITE_FUNCTIONS_REGION=me-central1
   VITE_PRIVACY_CONTACT=...
   VITE_DATA_LOCATION=Doha, Qatar (me-central1)
-  VITE_RETENTION_PERIOD=90 days after each try. Then it is deleted automatically.
+  VITE_RETENTION_PERIOD=30 days after each try. Then it is deleted automatically.
   ```
 
 ## 8. Publish the database rules, indexes and quiz server (before the site)
@@ -235,14 +235,21 @@ GitHub never holds a key for this.
    This is `firebase deploy --only functions,firestore`. It publishes the
    database rules (`firestore.rules`), the indexes (`firestore.indexes.json`)
    and the quiz server (startTry, resumeTry, checkAnswer, finishTry, rankOnTry,
-   rankOnQuiz). The indexes file also holds the two automatic deletion (TTL)
-   policies (section 13). The first deploy may ask to turn on some Google Cloud services.
-   Say yes. It can take several minutes.
+   rankOnQuiz, and the daily deletion job cleanupOldTries). The indexes file
+   also holds the two automatic deletion (TTL) policies (section 13). The
+   first deploy may ask to turn on some Google Cloud services, including
+   **Cloud Scheduler** (it starts cleanupOldTries once a day). Say yes. It
+   can take several minutes. If the deploy says Cloud Scheduler is not
+   available in your region, see section 13.
 
 3. Wait until **Firestore > Indexes** shows every index as **Enabled**.
 4. Open **Firestore > Time-to-live (TTL)**. It should list two policies on the
    field `expireAt`: collection group `attempts` and collection group `private`,
    both **Serving**. Creating them can take some minutes.
+5. Open [Google Cloud > Cloud Scheduler](https://console.cloud.google.com/cloudscheduler).
+   It should list one job for `cleanupOldTries`, every day at `03:00`,
+   time zone `Asia/Dubai`. After its first night, **Last run** should say
+   **Success**.
 
 Always publish rules, indexes and the quiz server **before** a website that
 needs them. Publish them again whenever `firestore.rules`,
@@ -343,7 +350,9 @@ and each month, 2 million function calls.
 - A try uses a few reads and writes, plus one function call per start, check
   and finish.
 - The quiz server runs at most 10 copies at once (`maxInstances: 10`) and
-  none when idle (`minInstances: 0`), so it has no fixed cost. The first try
+  none when idle (`minInstances: 0`), so it has no fixed cost. The daily
+  deletion job runs one copy (`maxInstances: 1`), once a day. It uses one
+  Cloud Scheduler job; Blaze includes 3 free jobs per account each month. The first try
   after a quiet time can take a few seconds. The page says **Starting...**.
 - If the quiz server is busy (a rate or quota limit), pages say so and ask
   students to try again in a few minutes. They never say a result is saved
@@ -375,21 +384,41 @@ a new name for a new version instead. Only upload pictures you may publish.
 
 ## 13. Deleting results
 
-**Tries are deleted automatically 90 days after they start.**
+**Tries are deleted automatically 30 days after they start.** Deletion runs
+once a day, so it can take up to one more day.
 
 - When a try starts, the quiz server saves a field `expireAt` (the start plus
-  90 days) on the try (`quizzes/{quiz}/attempts/{try}`) and on its built
-  questions (`.../private/built`). Firestore's time-to-live (TTL) policies
-  delete both documents after that time. Google usually deletes them within
-  24 hours after that day, not at the exact minute. Until then they still
-  appear in the teacher's results.
-- When a try is deleted (by TTL or by a teacher), the quiz server works out
-  that nickname's stars again, so the link's ranking (`private/ranking`) and
-  public top 10 (`public/board`) drop it too. Quiz summaries hold no student
-  data.
-- The 90 days are `RETENTION_DAYS` in `src/quiz/retention.ts`. If you change
+  30 days) on the try (`quizzes/{quiz}/attempts/{try}`) and on its built
+  questions (`.../private/built`). Finishing a try does not change it.
+- **The daily job is the main guarantee.** Every day at 03:00 (UAE time,
+  `Asia/Dubai`), the quiz server's `cleanupOldTries` deletes every try whose
+  `expireAt` has passed, with its built questions, in pages of 200. Until then
+  a try still appears in the teacher's results. A failed run is retried, and
+  anything left is deleted the next day. The tests make tries older than
+  30 days and check that the job really deletes them.
+- **Firestore TTL is a backstop.** The two time-to-live (TTL) policies on
+  `expireAt` (section 8) also delete these documents. Google says TTL usually
+  deletes within 24 hours after `expireAt`, but does not promise a time, so the
+  privacy page relies on the daily job.
+- When a try is deleted (by the daily job, by TTL or by a teacher), the quiz
+  server works out that nickname's stars again, so the link's ranking
+  (`private/ranking`) and public top 10 (`public/board`) drop it too. Quiz
+  summaries hold no student data.
+- The 30 days are `RETENTION_DAYS` in `src/quiz/retention.ts`. If you change
   it, change `VITE_RETENTION_PERIOD` too. A change applies only to tries
   started after it.
+- **If Cloud Scheduler is not offered in your region.** The deletion job only
+  talks to Firestore, so it can run in a nearby region while everything else
+  stays in `FUNCTIONS_REGION`. Add a second line to
+  `functions/.env.your-project`, for example:
+
+  ```
+  FUNCTIONS_REGION=me-central1
+  SCHEDULE_REGION=europe-west1
+  ```
+
+  Then deploy again (section 8). Without `SCHEDULE_REGION`, the job uses
+  `FUNCTIONS_REGION`. The data itself stays in your Firestore location.
 - Tries started before automatic deletion was added have no `expireAt` and
   are never deleted automatically. Your project was created after this
   change, so it has none. On an older project, delete such tries by hand.

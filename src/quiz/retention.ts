@@ -1,9 +1,10 @@
 // How long students' tries are kept. The quiz server writes `expireAt` on each try and its built questions when
-// the try starts, and Firestore TTL policies (firestore.indexes.json) delete them after that time.
+// the try starts. A daily job on the quiz server (cleanupOldTries, functions/src/cleanup.ts) deletes everything
+// past it; Firestore TTL policies (firestore.indexes.json) are a backstop.
 // Plain constants only: the privacy page and the quiz server both load this file.
 
 /** Days a try is kept after it starts. */
-export const RETENTION_DAYS = 90;
+export const RETENTION_DAYS = 30;
 
 const DAY_MS = 86_400_000;
 
@@ -13,7 +14,12 @@ export function expireAtMillis(startedAt: number): number {
   return startedAt + RETENTION_DAYS * DAY_MS;
 }
 
+/** A try is due for deletion from the exact millisecond of its expireAt (the daily job's `expireAt <= now`). */
+export function isExpired(expireAt: number, now: number): boolean {
+  return now >= expireAt;
+}
+
 /** The plain sentence on the privacy page and in SETUP.md. */
 export const AUTO_DELETE = `Tries are deleted automatically ${RETENTION_DAYS} days after they start.`;
-/** Firestore TTL is not instant. */
-export const AUTO_DELETE_DELAY = 'Google usually deletes them within 24 hours after that day, not at the exact minute.';
+/** The deletion job runs once a day. */
+export const AUTO_DELETE_DELAY = 'Deletion runs once a day, so it can take up to one more day.';

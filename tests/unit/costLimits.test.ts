@@ -25,8 +25,23 @@ describe('quiz server cost limits', () => {
     }
   });
 
-  it('no function overrides the global limits', () => {
-    expect(source.match(/maxInstances/g)).toHaveLength(1);
+  it('no function raises the global limits; the daily cleanup runs one copy at a time', () => {
+    expect(source.match(/maxInstances/g)).toHaveLength(2);
     expect(source).not.toMatch(/minInstances:\s*[1-9]/);
+    const cleanup = source.slice(source.indexOf('export const cleanupOldTries = onSchedule('));
+    expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\bmaxInstances: 1,/);
+    expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\btimeoutSeconds: (\d+),/);
+    const timeout = Number(/\btimeoutSeconds: (\d+)/.exec(cleanup)![1]);
+    expect(timeout).toBeGreaterThanOrEqual(60);
+    expect(timeout).toBeLessThanOrEqual(540);
+  });
+
+  it('the daily cleanup runs once a day at night in the UAE, in the functions region unless SCHEDULE_REGION is set', () => {
+    const cleanup = source.slice(source.indexOf('export const cleanupOldTries = onSchedule('));
+    expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\bschedule: '0 3 \* \* \*',/);
+    expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\btimeZone: 'Asia\/Dubai',/);
+    expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\bregion: SCHEDULE_REGION,/);
+    expect(source).toContain("const SCHEDULE_REGION = process.env.SCHEDULE_REGION || FUNCTIONS_REGION;");
+    expect(source.match(/\bonSchedule\(/g)).toHaveLength(1);
   });
 });

@@ -4,6 +4,7 @@
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp, type DocumentData, type Transaction } from 'firebase-admin/firestore';
@@ -22,13 +23,19 @@ import type { TemplateId } from '../../src/quiz/types';
 import {
   BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
 } from './core';
+import { deleteExpiredTries } from './cleanup';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
 
+// Next to the Firestore location chosen at setup (see SETUP.md).
+const FUNCTIONS_REGION = process.env.FUNCTIONS_REGION || 'europe-west1';
+// The daily cleanup only talks to Firestore through the Admin SDK, so it can run in another region if Cloud
+// Scheduler is not offered in FUNCTIONS_REGION (SETUP.md section 13).
+const SCHEDULE_REGION = process.env.SCHEDULE_REGION || FUNCTIONS_REGION;
+
 setGlobalOptions({
-  // Next to the Firestore location chosen at setup (see SETUP.md).
-  region: process.env.FUNCTIONS_REGION || 'europe-west1',
+  region: FUNCTIONS_REGION,
   minInstances: 0, // no fixed cost
   maxInstances: 10, // a cost ceiling
 });
@@ -317,8 +324,9 @@ async function rebuildRanking(quizId: string): Promise<void> {
 }
 
 /**
- * A try was started, finished, renamed or merged by its teacher, or deleted (by its teacher, or by Firestore TTL
- * 90 days after it started): its nicknames' totals change, and a deleted try leaves the totals and the board.
+ * A try was started, finished, renamed or merged by its teacher, or deleted (by its teacher, by the daily
+ * cleanup or by Firestore TTL, 30 days after it started): its nicknames' totals change, and a deleted try leaves
+ * the totals and the board.
  * Retried on failure: recomputing is idempotent.
  */
 export const rankOnTry = onDocumentWritten({ document: 'quizzes/{quizId}/attempts/{tryId}', retry: true }, async (event) => {
@@ -346,6 +354,18 @@ export const rankOnQuiz = onDocumentWritten({ document: 'quizzes/{quizId}', retr
   }
   if ((before.ranking !== false) === (after.ranking !== false)) return;
   await rebuildRanking(event.params.quizId);
+});
+
+/**
+ * Once a day (03:00 in the UAE), deletes every try past its expireAt (30 days after it started) with its built
+ * questions. This is the main guarantee; the Firestore TTL policies are a backstop. Deleting a try runs rankOnTry,
+ * which removes it from the totals and the board. One copy at a time; a failed run is retried by Cloud Scheduler.
+ */
+export const cleanupOldTries = onSchedule({
+  schedule: '0 3 * * *', timeZone: 'Asia/Dubai', region: SCHEDULE_REGION, maxInstances: 1, timeoutSeconds: 540, retryCount: 3,
+}, async () => {
+  const cleaned = await deleteExpiredTries(db, Date.now());
+  logger.info('cleanupOldTries', cleaned);
 });
 
 // ---------- Functions ----------
@@ -376,7 +396,7 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   if (!built.ok) throw fail('failed-precondition', built.message);
   const made = built.value;
   const tryId = newTryId();
-  // Firestore TTL deletes the try and its built questions at expireAt (firestore.indexes.json).
+  // cleanupOldTries (daily) and the Firestore TTL backstop delete the try and its built questions after expireAt.
   const expireAt = Timestamp.fromMillis(expireAtMillis(now));
   const batch = db.batch();
   batch.create(attemptRef(input.quizId, tryId), {

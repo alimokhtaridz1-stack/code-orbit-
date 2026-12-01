@@ -3,9 +3,10 @@
 // over HTTP exactly as a student's page calls them (the callable protocol), with no sign-in. Seeding and
 // checking use an admin connection with the rules turned off.
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
 import type { Answer, QuestionInstance } from '../../src/data/schema';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
@@ -13,6 +14,7 @@ import { makeQuizId } from '../../src/quiz/quizId';
 import type { FinishReply, ResumeReply, StartReply, CheckReply } from '../../src/quiz/studentView';
 import { utcDay } from '../../src/quiz/stars';
 import { expireAtMillis, RETENTION_DAYS } from '../../src/quiz/retention';
+import { deleteExpiredTries } from '../../functions/src/cleanup';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -168,7 +170,7 @@ describe('startTry', () => {
     expect(b.doc.nicknameKey).toBe('star 7');
   });
 
-  it('saves expireAt (the start plus 90 days) on the try and its built questions, for automatic deletion', async () => {
+  it('saves expireAt (the start plus 30 days) on the try and its built questions, for automatic deletion', async () => {
     const quizId = await seedQuiz();
     const r = await start(quizId);
     const saved = await raw(`quizzes/${quizId}/attempts/${r.tryId}`);
@@ -179,7 +181,7 @@ describe('startTry', () => {
     expect((saved!.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(startedAt));
     expect((b.doc.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(startedAt));
     expect((saved!.expireAt as Timestamp).toMillis() - startedAt).toBe(RETENTION_DAYS * 86_400_000);
-    // A finish keeps it: the 90 days count from the start.
+    // A finish keeps it: the 30 days count from the start.
     await ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId), answers: {}, endedBy: 'student' });
     const finished = await raw(`quizzes/${quizId}/attempts/${r.tryId}`);
     expect(finished!.status).toBe('finished');
@@ -639,9 +641,10 @@ describe('the ranking board', () => {
   });
 });
 
-// Firestore TTL deletes each expired document on its own, in any order, some hours after expireAt. The emulator
-// has no TTL, so these tests delete the documents as TTL would and check that the triggers clean up after them.
-describe('automatic deletion after 90 days (TTL, simulated)', () => {
+// Firestore TTL (the backstop) deletes each expired document on its own, in any order, some hours after expireAt.
+// The emulator has no TTL, so these tests delete the documents as TTL would and check that the triggers clean up
+// after them.
+describe('automatic deletion after 30 days (TTL backstop, simulated)', () => {
   const expire = (quizId: string, tryId: string, builtFirst: boolean) => admin(async (d) => {
     const a = doc(d, 'quizzes', quizId, 'attempts', tryId);
     const b = doc(d, 'quizzes', quizId, 'attempts', tryId, 'private', 'built');
@@ -683,6 +686,124 @@ describe('automatic deletion after 90 days (TTL, simulated)', () => {
     expect(again.stars).toMatchObject({ earned: 1, standing: { stars: 1, place: 1, players: 1 } });
     // Let the trigger finish before the next test clears the database.
     await waitFor(() => board(quizId), (b) => topOf(b) === 'Dee:1');
+  });
+});
+
+// The daily job cleanupOldTries is the main guarantee: these tests make tries really older than 30 days (their
+// start and expireAt moved back with the admin connection, as if 31 days had passed), run the real deletion, and
+// check what is left.
+describe('daily cleanup: tries older than 30 days are really deleted', () => {
+  const DAY = 86_400_000;
+  // The same firebase-admin the quiz server uses (functions/node_modules), with its own app for these tests.
+  const requireFn = createRequire(new URL('../../functions/package.json', import.meta.url));
+  type AdminDb = Parameters<typeof deleteExpiredTries>[0];
+  let adminDb: AdminDb;
+  beforeAll(() => {
+    const { initializeApp } = requireFn('firebase-admin/app') as { initializeApp(o: { projectId: string }, name: string): unknown };
+    const { getFirestore } = requireFn('firebase-admin/firestore') as { getFirestore(app: unknown): AdminDb };
+    adminDb = getFirestore(initializeApp({ projectId: PROJECT }, 'cleanup-test'));
+  });
+
+  /** As if the try had started `days` days ago: its start and expireAt (start + 30 days) move back together. */
+  const age = (quizId: string, tryId: string, days: number) => admin(async (d) => {
+    const started = Date.now() - days * DAY;
+    const expireAt = Timestamp.fromMillis(expireAtMillis(started));
+    await updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId), { startedAt: Timestamp.fromMillis(started), expireAt });
+    await updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId, 'private', 'built'), { expireAt });
+  });
+  const setExpireAt = (quizId: string, tryId: string, at: number) => admin(async (d) => {
+    await updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId), { expireAt: Timestamp.fromMillis(at) });
+    await updateDoc(doc(d, 'quizzes', quizId, 'attempts', tryId, 'private', 'built'), { expireAt: Timestamp.fromMillis(at) });
+  });
+  const tryLeft = async (quizId: string, tryId: string) => ({
+    attempt: (await raw(`quizzes/${quizId}/attempts/${tryId}`)) !== undefined,
+    built: (await raw(`quizzes/${quizId}/attempts/${tryId}/private/built`)) !== undefined,
+  });
+
+  it('the scheduled function deletes a 31-day-old try and its built questions, keeps 29-day-old and new tries, and the board drops the nickname', async () => {
+    const quizId = await seedQuiz();
+    const other = await seedQuiz();
+    const old = await play(quizId, 'Olly', 4);
+    const young = await play(quizId, 'Yan', 3);
+    const fresh = await play(quizId, 'Fay', 2);
+    const oldElsewhere = await play(other, 'Olly', 4);
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Olly:3 Yan:1' && b?.players === 2);
+    await waitFor(() => board(other), (b) => topOf(b) === 'Olly:3');
+
+    await age(quizId, old.tryId, RETENTION_DAYS + 1);
+    await age(other, oldElsewhere.tryId, RETENTION_DAYS + 1);
+    await age(quizId, young.tryId, RETENTION_DAYS - 1);
+    // Before the job runs, the old try is still there: nothing else deletes it in the emulator.
+    expect(await tryLeft(quizId, old.tryId)).toEqual({ attempt: true, built: true });
+
+    // The real scheduled function from the built quiz server, run as Cloud Scheduler would run it.
+    const server = await import(/* @vite-ignore */ new URL('../../functions/lib/index.js', import.meta.url).href) as {
+      cleanupOldTries: { run(event: { scheduleTime: string; jobName?: string }): Promise<void> };
+    };
+    await server.cleanupOldTries.run({ scheduleTime: new Date().toISOString(), jobName: 'test' });
+
+    expect(await tryLeft(quizId, old.tryId)).toEqual({ attempt: false, built: false });
+    expect(await tryLeft(other, oldElsewhere.tryId)).toEqual({ attempt: false, built: false });
+    expect(await tryLeft(quizId, young.tryId)).toEqual({ attempt: true, built: true });
+    expect(await tryLeft(quizId, fresh.tryId)).toEqual({ attempt: true, built: true });
+    // The quiz itself, its questions and the other quiz stay.
+    expect(await raw(`quizzes/${quizId}`)).toBeDefined();
+    expect(await raw(`quizzes/${quizId}/private/content`)).toBeDefined();
+
+    // The ranking trigger recomputes: Olly is gone from the board and the totals.
+    const b = await waitFor(() => board(quizId), (x) => topOf(x) === 'Yan:1' && x?.players === 1);
+    expect(JSON.stringify(b)).not.toContain('Olly');
+    expect(JSON.stringify(await totals(quizId))).not.toContain('olly');
+    await waitFor(() => board(other), (x) => x?.players === 0 && x.top.length === 0);
+
+    // A second run finds nothing more to delete.
+    await server.cleanupOldTries.run({ scheduleTime: new Date().toISOString(), jobName: 'test' });
+    expect(await tryLeft(quizId, young.tryId)).toEqual({ attempt: true, built: true });
+  });
+
+  it('boundary: a try whose expireAt equals now is deleted; one a millisecond later is not', async () => {
+    const quizId = await seedQuiz();
+    const a = await start(quizId, 'Ann');
+    const b = await start(quizId, 'Bo');
+    const now = Date.now();
+    await setExpireAt(quizId, a.tryId, now);
+    await setExpireAt(quizId, b.tryId, now + 1);
+    expect(await deleteExpiredTries(adminDb, now)).toEqual({ tries: 1, orphans: 0 });
+    expect(await tryLeft(quizId, a.tryId)).toEqual({ attempt: false, built: false });
+    expect(await tryLeft(quizId, b.tryId)).toEqual({ attempt: true, built: true });
+    // One millisecond later it goes too.
+    expect(await deleteExpiredTries(adminDb, now + 1)).toEqual({ tries: 1, orphans: 0 });
+    expect(await tryLeft(quizId, b.tryId)).toEqual({ attempt: false, built: false });
+  });
+
+  it('deletes in pages until nothing expired is left', async () => {
+    const quizId = await seedQuiz({ ranking: false });
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await start(quizId, `Kid ${i}`)).tryId);
+    const keep = await start(quizId, 'Keep Me');
+    for (const id of ids) await age(quizId, id, RETENTION_DAYS + 2);
+    expect(await deleteExpiredTries(adminDb, Date.now(), 2)).toEqual({ tries: 5, orphans: 0 });
+    const left = await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attempts'))).docs.map((x) => x.id));
+    expect(left).toEqual([keep.tryId]);
+    for (const id of ids) expect(await tryLeft(quizId, id)).toEqual({ attempt: false, built: false });
+  });
+
+  it('also deletes built questions left behind when their try was already removed; never touches content or tries without expireAt', async () => {
+    const quizId = await seedQuiz({ ranking: false });
+    const gone = await start(quizId, 'Gone');
+    const noDate = await start(quizId, 'Legacy');
+    await age(quizId, gone.tryId, RETENTION_DAYS + 1);
+    // As if TTL had removed only the try so far.
+    await admin(async (d) => { await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', gone.tryId)); });
+    // A try from before automatic deletion: no expireAt at all.
+    await admin(async (d) => {
+      await updateDoc(doc(d, 'quizzes', quizId, 'attempts', noDate.tryId), { expireAt: deleteField() });
+      await updateDoc(doc(d, 'quizzes', quizId, 'attempts', noDate.tryId, 'private', 'built'), { expireAt: deleteField() });
+    });
+    expect(await deleteExpiredTries(adminDb, Date.now() + 365 * DAY)).toEqual({ tries: 0, orphans: 1 });
+    expect(await tryLeft(quizId, gone.tryId)).toEqual({ attempt: false, built: false });
+    expect(await tryLeft(quizId, noDate.tryId)).toEqual({ attempt: true, built: true });
+    expect(await raw(`quizzes/${quizId}/private/content`)).toBeDefined();
   });
 });
 

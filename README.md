@@ -74,6 +74,8 @@ results. In practice mode, the answer is shown after each check.
   the browser. Nothing else is stored.
 - A browser test checks that the student page talks only to this site, the
   database and the quiz server, and keeps nothing else in the browser.
+- Tries are deleted automatically 30 days after they start. Deletion runs
+  once a day, so it can take up to one more day (SETUP.md section 13).
 - The full privacy text is on the privacy page (`/privacy`).
 
 Results are for practice, not official grades.
@@ -127,7 +129,7 @@ npm run typecheck    # TypeScript checks (site and quiz server)
 npm run test:ui      # browser tests for the look and the review page
 npm run test:rules   # database security rules, against the local emulator
 npm run test:data    # data layer, against the Auth and Firestore emulators
-npm run test:functions  # quiz server (marking, stars, ranking), against the emulators
+npm run test:functions  # quiz server (marking, stars, ranking, 30-day deletion), against the emulators
 npm run test:e2e     # browser tests against the emulators (Auth, Firestore, quiz server)
 npm run check        # every check, the production build and the build checks
 npm run check:hosting  # after a build: the build and the Content-Security-Policy agree

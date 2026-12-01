@@ -1,22 +1,33 @@
-// Automatic deletion: each try (and its built questions) gets `expireAt`, and Firestore TTL deletes it then.
+// Automatic deletion: each try (and its built questions) gets `expireAt`. A daily job on the quiz server
+// (cleanupOldTries) deletes everything past it; Firestore TTL policies are a backstop.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { AUTO_DELETE, AUTO_DELETE_DELAY, expireAtMillis, RETENTION_DAYS } from '../../src/quiz/retention';
+import { AUTO_DELETE, AUTO_DELETE_DELAY, expireAtMillis, isExpired, RETENTION_DAYS } from '../../src/quiz/retention';
 
 const DAY = 86_400_000;
 
 describe('retention', () => {
-  it('keeps tries 90 days', () => {
-    expect(RETENTION_DAYS).toBe(90);
+  it('keeps tries 30 days', () => {
+    expect(RETENTION_DAYS).toBe(30);
   });
 
-  it('expireAt is exactly 90 days after the start', () => {
-    expect(expireAtMillis(0)).toBe(90 * DAY);
-    // 1 December 2026 (UTC) plus 90 days is 1 March 2027 (UTC), at the same time of day.
+  it('expireAt is exactly 30 days after the start', () => {
+    expect(expireAtMillis(0)).toBe(30 * DAY);
+    // 1 December 2026 (UTC) plus 30 days is 31 December 2026 (UTC), at the same time of day.
     const start = Date.UTC(2026, 11, 1, 9, 30, 15, 250);
-    expect(expireAtMillis(start)).toBe(Date.UTC(2027, 2, 1, 9, 30, 15, 250));
+    expect(expireAtMillis(start)).toBe(Date.UTC(2026, 11, 31, 9, 30, 15, 250));
     expect(expireAtMillis(start) - start).toBe(RETENTION_DAYS * DAY);
+  });
+
+  it('a try is expired from the exact millisecond of expireAt, not one millisecond before', () => {
+    const start = Date.UTC(2026, 11, 1, 9, 30, 15, 250);
+    const expireAt = expireAtMillis(start);
+    expect(isExpired(expireAt, expireAt)).toBe(true);
+    expect(isExpired(expireAt, expireAt + 1)).toBe(true);
+    expect(isExpired(expireAt, expireAt - 1)).toBe(false);
+    expect(isExpired(expireAt, start + 29 * DAY)).toBe(false);
+    expect(isExpired(expireAt, start + 30 * DAY)).toBe(true);
   });
 
   it('refuses a start that is not a time', () => {
@@ -24,16 +35,21 @@ describe('retention', () => {
     expect(() => expireAtMillis(Number.POSITIVE_INFINITY)).toThrow();
   });
 
-  it('says it plainly, with the TTL delay', () => {
-    expect(AUTO_DELETE).toBe('Tries are deleted automatically 90 days after they start.');
-    expect(AUTO_DELETE_DELAY).toMatch(/within 24 hours/);
+  it('says it plainly, with the daily delay, in short sentences', () => {
+    expect(AUTO_DELETE).toBe('Tries are deleted automatically 30 days after they start.');
+    expect(AUTO_DELETE_DELAY).toBe('Deletion runs once a day, so it can take up to one more day.');
+    for (const sentence of [AUTO_DELETE, AUTO_DELETE_DELAY]) expect(sentence.split(' ').length).toBeLessThanOrEqual(25);
   });
 
-  it('SETUP says it plainly too', () => {
+  it('SETUP says it plainly too, and no 90-day period is left anywhere', () => {
     const setup = readFileSync('SETUP.md', 'utf8').replace(/\s+/g, ' ');
     expect(setup).toContain(AUTO_DELETE);
-    expect(setup).toMatch(/within 24 hours/);
+    expect(setup).toContain(AUTO_DELETE_DELAY);
+    expect(setup).toContain('VITE_RETENTION_PERIOD=30 days after each try. Then it is deleted automatically.');
     expect(setup).not.toMatch(/Nothing is deleted automatically/);
+    for (const file of ['SETUP.md', 'README.md', 'src/quiz/retention.ts', 'src/privacy/Privacy.tsx', 'functions/src/index.ts', 'functions/src/cleanup.ts']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/\b90[ -]?days?\b/i);
+    }
   });
 
   it('the privacy page uses the sentence and no longer says nothing is deleted', () => {
@@ -43,14 +59,15 @@ describe('retention', () => {
   });
 });
 
-describe('TTL policies in firestore.indexes.json', () => {
+describe('expireAt in firestore.indexes.json: TTL backstop plus the index the daily cleanup queries', () => {
   type Override = { collectionGroup: string; fieldPath: string; ttl?: boolean; indexes: unknown[] };
   const spec = JSON.parse(readFileSync('firestore.indexes.json', 'utf8')) as { indexes: unknown[]; fieldOverrides: Override[] };
 
-  it('deletes tries and their built questions at expireAt, with expireAt not indexed', () => {
+  it('keeps the TTL policies on tries and built questions, with only a collection-group ascending index', () => {
     const ttl = spec.fieldOverrides.filter((f) => f.ttl === true);
     expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort()).toEqual(['attempts.expireAt', 'private.expireAt']);
-    for (const f of ttl) expect(f.indexes).toEqual([]);
+    // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on both groups.
+    for (const f of ttl) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
   });
 
   it('passes the firebase-tools deploy check', () => {

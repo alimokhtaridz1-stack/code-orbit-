@@ -249,7 +249,7 @@ describe('students', () => {
   });
 
   it('nobody on a client can add, change or remove expireAt (automatic deletion); a rename keeps it', async () => {
-    const expireAt = later(89 * DAY);
+    const expireAt = later(29 * DAY);
     await seedTry(ALICE_QUIZ, TRY2, { expireAt });
     await seed((d) => updateDoc(builtRef(d, ALICE_QUIZ, TRY2), { expireAt }));
     for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
