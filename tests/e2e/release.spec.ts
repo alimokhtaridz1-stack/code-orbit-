@@ -53,7 +53,7 @@ test.describe('the privacy page', () => {
       await expect(page.getByRole('heading', { level: 2, name: heading, exact: true })).toBeVisible();
     }
     // Missing details are named, never made up.
-    await expect(page.getByText('The trainer has not added this yet.').first()).toBeVisible();
+    await expect(page.getByText('The site owner has not added this yet.').first()).toBeVisible();
     await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
     await expect(page.getByText('The quiz server marks your answers and keeps them with your try.', { exact: false })).toBeVisible();
@@ -144,7 +144,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   const teacher = await teacherContext.newPage();
   await signInAs(teacher, { email: mail(info, 'tess'), name: 'Tess Teacher' });
   await teacher.getByRole('button', { name: 'Ask for access' }).click();
-  await expect(teacher.getByText('Your request was sent. The owner has not approved it yet.')).toBeVisible();
+  await expect(teacher.getByText('Your request was sent. The site owner has not approved it yet.')).toBeVisible();
 
   // The owner (made an owner in the Firebase console) approves the request.
   const owner = await signInAs(page, { email: mail(info, 'olive'), name: 'Olive Owner' }, 'teacher.html#teachers');

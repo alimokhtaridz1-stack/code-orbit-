@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AppError, SERVER_UNREACHABLE, toAppError } from '../../src/data/errors';
+import { AppError, SERVER_UNREACHABLE, studentMessage, toAppError } from '../../src/data/errors';
 import { DEFAULT_FUNCTIONS_REGION, emulatorHosts, functionsRegion } from '../../src/config';
 
 /** An error as the Firebase Functions client gives it: code `functions/<code>`, message `<text> [<HTTP status>]`. */
@@ -33,9 +33,9 @@ describe('toAppError for the quiz server', () => {
     expect(toAppError(fnError('internal', 'Response is missing data field.')).message).toBe('Something went wrong on the quiz server. Try again.');
   });
 
-  it('the daily limit or the budget gives the limit message; refusals are denied', () => {
+  it('a quota or rate limit gives the busy message; refusals are denied', () => {
     expect(toAppError(fnError('resource-exhausted', 'resource-exhausted [429]'))).toMatchObject({
-      kind: 'limit', message: 'The quiz has used up its free limit for today. Try again tomorrow.',
+      kind: 'limit', message: 'The quiz server is busy right now. Try again in a few minutes.',
     });
     expect(toAppError(fnError('permission-denied', 'permission-denied [403]')).kind).toBe('denied');
     expect(toAppError(fnError('unauthenticated', 'unauthenticated [401]')).kind).toBe('denied');
@@ -43,7 +43,23 @@ describe('toAppError for the quiz server', () => {
 
   it('text that is not a plain sentence is replaced by the usual message', () => {
     expect(toAppError(fnError('not-found', 'not-found [404]')).message).toBe('This quiz is not available. Check the link or ask your teacher.');
-    expect(toAppError(fnError('invalid-argument', 'Backend error status: X [400]')).message).toBe('Some saved information is broken. Ask your teacher or the owner for help.');
+    expect(toAppError(fnError('invalid-argument', 'Backend error status: X [400]')).message).toBe('Some saved information is broken. Ask the site owner for help.');
+  });
+});
+
+describe('studentMessage', () => {
+  it('never mentions the owner: default denied and invalid messages ask the teacher instead', () => {
+    expect(new AppError('denied').message).toBe('You are not allowed to do this. Ask the site owner if you need access.');
+    expect(studentMessage(new AppError('denied'))).toBe('You are not allowed to do this. Ask your teacher for help.');
+    expect(studentMessage(new AppError('invalid'))).toBe('Some saved information is broken. Ask your teacher for help.');
+    expect(studentMessage(fnError('invalid-argument', 'Backend error status: X [400]'))).toBe('Some saved information is broken. Ask your teacher for help.');
+    expect(studentMessage(Object.assign(new Error('x'), { code: 'permission-denied' }))).not.toMatch(/owner/i);
+  });
+
+  it('keeps every other message as it is', () => {
+    expect(studentMessage(new AppError('invalid', 'Your nickname is too short.'))).toBe('Your nickname is too short.');
+    expect(studentMessage(new AppError('connection'))).toBe('Could not connect. Check your internet and try again.');
+    expect(studentMessage(new AppError('limit'))).toBe('The quiz server is busy right now. Try again in a few minutes.');
   });
 });
 

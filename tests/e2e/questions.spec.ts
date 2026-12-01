@@ -8,7 +8,7 @@ import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { TEMPLATES } from '../../src/quiz/templates/registry';
 import { admin, fixedQuestion, readDoc, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
-const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
+const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 const SAVED = 'The question was saved.';
 const VALUES_CHANGE = 'Values change for each student.';
 const FUTURE: Course = {
@@ -663,7 +663,7 @@ test('if access ends while the form is open, saving shows an error and all typed
   await admin((d) => deleteDoc(doc(d, 'teachers', t.uid)));
   await save(page);
   await expect(page.getByText(ACCESS_ENDED)).toBeVisible();
-  await expect(page.getByRole('alert').filter({ hasText: 'You are not allowed to do this. Ask the owner if you need access.' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'You are not allowed to do this. Ask the site owner if you need access.' })).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
   const locked = form(page);
   const kept: [Locator, string][] = [

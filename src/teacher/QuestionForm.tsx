@@ -244,7 +244,7 @@ export function pictureKind(b: Uint8Array): PictureKind | undefined {
  * Call it only with a name that matches PICTURE_FILE.
  */
 export async function checkPictureFile(file: string): Promise<string | null> {
-  const notFound = `"${file}" could not be found in the images folder. Check the name, or ask the trainer to upload it.`;
+  const notFound = `"${file}" could not be found in the images folder. Check the name, or ask the site owner to upload it.`;
   const wrongType = 'This file is not a PNG, JPEG or WebP picture, or its type does not match its name.';
   const tooBig = 'This picture is larger than 2 MB. Use a smaller file.';
   let res: Response;
@@ -644,7 +644,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
             {f.usePicture && (
               <>
                 <p class="small soft">
-                  Only someone with GitHub edit access can upload pictures to the site&apos;s images folder. You may need to ask the trainer.
+                  Only someone with GitHub edit access can upload pictures to the site&apos;s images folder. You may need to ask the site owner.
                   Never replace or delete a picture that a quiz uses: upload a new file with a new name.
                 </p>
                 <div class="stack tight">

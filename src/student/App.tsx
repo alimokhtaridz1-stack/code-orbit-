@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { AppError, toAppError } from '../data/errors';
+import { AppError, studentMessage, toAppError } from '../data/errors';
 import type { Answer } from '../data/schema';
 import {
   checkAnswer, finishTry, loadBoard, loadQuiz, resumeTry, startTry, type CheckReply, type FinishReply, type Nickname, type PublicQuiz,
@@ -514,7 +514,7 @@ function LoadError({ error, onRetry }: { error: AppError; onRetry: () => void })
   return (
     <Layout area="plain" title={title}>
       <section class="panel stack">
-        <p role="alert">{unavailable ? NOT_AVAILABLE : error.message}</p>
+        <p role="alert">{unavailable ? NOT_AVAILABLE : studentMessage(error)}</p>
         {retry && (
           <div class="row">
             <button type="button" class="btn" onClick={onRetry}>Try again</button>

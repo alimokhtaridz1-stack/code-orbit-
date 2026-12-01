@@ -4,9 +4,9 @@ export type ErrorKind = 'unavailable' | 'connection' | 'limit' | 'denied' | 'inv
 const MESSAGES: Record<ErrorKind, string> = {
   unavailable: 'This quiz is not available. Check the link or ask your teacher.',
   connection: 'Could not connect. Check your internet and try again.',
-  limit: 'The quiz has used up its free limit for today. Try again tomorrow.',
-  denied: 'You are not allowed to do this. Ask the owner if you need access.',
-  invalid: 'Some saved information is broken. Ask your teacher or the owner for help.',
+  limit: 'The quiz server is busy right now. Try again in a few minutes.',
+  denied: 'You are not allowed to do this. Ask the site owner if you need access.',
+  invalid: 'Some saved information is broken. Ask the site owner for help.',
   unknown: 'Something went wrong. Try again.',
 };
 
@@ -17,6 +17,18 @@ export class AppError extends Error {
     this.name = 'AppError';
     this.kind = kind;
   }
+}
+
+/** Student pages never mention the site owner: their default denied and invalid messages ask the teacher. */
+const STUDENT_MESSAGES: Partial<Record<ErrorKind, string>> = {
+  denied: 'You are not allowed to do this. Ask your teacher for help.',
+  invalid: 'Some saved information is broken. Ask your teacher for help.',
+};
+
+/** The message a student page shows for any error. A specific message (such as the server's sentence) is kept. */
+export function studentMessage(e: unknown): string {
+  const err = toAppError(e);
+  return err.message === MESSAGES[err.kind] ? STUDENT_MESSAGES[err.kind] ?? err.message : err.message;
 }
 
 /** The same error for a missing quiz, a closed quiz and a bad link, so they cannot be told apart. */

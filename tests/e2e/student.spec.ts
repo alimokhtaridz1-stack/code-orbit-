@@ -5,7 +5,7 @@ import { builtIn, closeQuiz, fixedQuestion, moveTryStart, readTries, seedQuiz } 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each time. Your teacher can see your nickname, scores, times and tries.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const SLOW = 'Still waiting. Check your internet. If this keeps happening, the quiz may have used up its free limit for today.';
+const SLOW = 'Still waiting. Check your internet. If this keeps happening, the quiz server may be busy. Try again in a few minutes.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const SERVER_COPY = 'Code Orbit saves your nickname, scores, stars, times and number of tries in Google Firebase. It also saves which questions were right or wrong. The quiz server marks your answers and keeps them with your try. Code Orbit does not show your answers to your teacher.';
 const DEVICE_COPY = 'This device stores your nickname and how many tries you started. It also stores the try you are doing, so you can continue it: its questions and your answers. In practice mode, it also stores which answers you checked, in order, and whether each was right. It never stores the correct answers. When the try is saved, only a short code for it stays, so your next try is different. Use Not you? on shared computers to remove everything.';
@@ -100,12 +100,12 @@ test.describe('opening the site', () => {
     await expect(page.getByRole('heading', { name: 'Connection quiz' })).toBeVisible({ timeout: 30_000 });
   });
 
-  test('the free daily limit shows its message, and Try again loads the quiz', async ({ page }) => {
+  test('a busy quiz server shows its message, and Try again loads the quiz', async ({ page }) => {
     // Firestore cannot be made to refuse for its daily limit, so the emulator build lets a test choose the error.
     const id = await seedQuiz({ name: 'Limit quiz' });
     await page.addInitScript(() => { (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault = 'limit'; });
     await open(page, id);
-    await expect(page.getByText('The quiz has used up its free limit for today. Try again tomorrow.')).toBeVisible();
+    await expect(page.getByText('The quiz server is busy right now. Try again in a few minutes.')).toBeVisible();
     await page.evaluate(() => { delete (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault; });
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Limit quiz' })).toBeVisible();

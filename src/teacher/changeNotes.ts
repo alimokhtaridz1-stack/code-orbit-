@@ -1,15 +1,16 @@
 // Messages for teacher changes that stopped partway, chosen without a page or Firebase.
 // Tested in tests/unit/changeNotes.test.ts.
-import type { AppError } from '../data/errors';
+import type { AppError, ErrorKind } from '../data/errors';
 
 /**
- * What to say when deleting a quiz stopped. `closed` says whether the first step (closing the link) worked:
- * if it did not, the link is still open and nothing was deleted.
+ * What to say when deleting a quiz stopped. `closed`: the link was closed before this delete started (a closed
+ * link, or Continue deleting) or closing worked; then results may already be deleted. Otherwise a connection
+ * error leaves the link's state unknown, and any other error means closing was refused, so nothing was deleted.
  */
-export function deleteStoppedNote(closed: boolean, reason: string): string {
-  return closed
-    ? `Deleting stopped partway. The link is closed, but some results are not deleted yet. ${reason}`
-    : `Deleting did not start. The link is still open. Nothing was deleted. ${reason}`;
+export function deleteStoppedNote(at: { closed: boolean; kind: ErrorKind }, reason: string): string {
+  if (at.closed) return `Deleting stopped partway. The link is closed, but some results are not deleted yet. ${reason}`;
+  if (at.kind === 'connection') return `Deleting could not continue. The link may still be open. ${reason}`;
+  return `Deleting did not start. The link is still open. Nothing was deleted. ${reason}`;
 }
 
 /**

@@ -66,8 +66,8 @@ Create them and accept their terms yourself. Turn on two-step sign-in for both.
 2. **Switch to Blaze.** The quiz server (Cloud Functions) marks tries on the
    server, so students never receive the answers. Cloud Functions need the Blaze
    (pay as you go) plan. In the console, open **Upgrade**, choose **Blaze** and
-   add a payment method. Blaze keeps the free daily and monthly amounts. At this
-   size the cost is very likely $0 a month.
+   add a payment method. Blaze keeps the free amounts. Use beyond them is
+   billed, not blocked. At this size the cost is very likely $0 a month.
 3. **Set a budget alert at $1.** Open
    [Google Cloud Billing > Budgets & alerts](https://console.cloud.google.com/billing/budgets),
    create a budget for this project with an amount of **$1**, and keep the email
@@ -239,8 +239,9 @@ and each month, 2 million function calls.
 - The quiz server runs at most 10 copies at once (`maxInstances: 10`) and
   none when idle (`minInstances: 0`), so it has no fixed cost. The first try
   after a quiet time can take a few seconds. The page says **Starting...**.
-- If a daily limit is reached, pages show a clear message. They never say a
-  result is saved when it is not.
+- If the quiz server is busy (a rate or quota limit), pages say so and ask
+  students to try again in a few minutes. They never say a result is saved
+  when it is not.
 - **Anyone with an open link can start many tries.** This costs reads, writes
   and function calls, but shows no answers. The $1 budget alert is the
   backstop. If it fires, close the link (or all links) and delete fake tries.
@@ -249,8 +250,8 @@ and each month, 2 million function calls.
 - **Parallel tries can show the answers of fixed questions.** When a link has
   **Show answers after finishing** or **Practice mode** on, someone can start a second try at
   the same time, see the correct answers there, and use them in the first try.
-  Changing-value questions get new values in every try, so this does not work
-  for them. Keep both settings off for links where this matters. Results are
+  Changing-value questions usually get new values in each try, so this rarely
+  works for them. Keep both settings off for links where this matters. Results are
   for practice, not official grades.
 
 ## 12. Pictures in questions

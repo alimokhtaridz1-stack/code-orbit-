@@ -7,9 +7,9 @@ import { fixedQuestion, readDoc, seedFinishedTry, seedOwner, seedQuiz, seedTeach
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NOT_LOGISCOOL = 'This is not a Logiscool login. Never enter your Logiscool password.';
 const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
-const REQUEST_SENT = 'Your request was sent. The owner has not approved it yet.';
-const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
-const OWNER_ONLY = 'Only the owner can open Settings.';
+const REQUEST_SENT = 'Your request was sent. The site owner has not approved it yet.';
+const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
+const OWNER_ONLY = 'Only the site owner can open Settings.';
 const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 

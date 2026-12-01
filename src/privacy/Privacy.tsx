@@ -1,12 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
-import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
+import { BOARD_SIZE, LATE_NO_STARS, RANKING_PRIVACY } from '../quiz/stars';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY } from './copy';
 import './privacy.css';
 
 /** Shown in place of a detail the trainer has not given yet (test builds only: production builds stop). */
-export const MISSING_DETAIL = 'The trainer has not added this yet.';
+export const MISSING_DETAIL = 'The site owner has not added this yet.';
 
 function Section({ id, title, children }: { id: string; title: string; children: ComponentChildren }) {
   return (
@@ -35,7 +35,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
     <Layout area="plain" title="Privacy">
       {!details && (
         <section class="panel stack">
-          <p class="message error" role="alert"><strong>{NOT_READY}</strong> Some privacy details are missing. Use only made-up nicknames until the trainer adds them.</p>
+          <p class="message error" role="alert"><strong>{NOT_READY}</strong> Some privacy details are missing. Use only made-up nicknames until the site owner adds them.</p>
         </section>
       )}
 
@@ -47,8 +47,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="saved" title="What is saved">
         <p>{SERVER_PRIVACY}</p>
-        <p>For each try, this means your nickname, when you started and finished, and how long you took. It also means what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
-        <p>The quiz server keeps the questions of each try and your answers. It needs them to mark your answers and to let you continue your try. The correct answers never reach your device before your results.</p>
+        <p>For each try, this means your nickname, when you started and finished, and how long you took. It also means what ended the try (you or the timer). It also means your score for each section, your blue stars, and which questions were right or wrong.</p>
+        <p>The quiz server keeps the questions of each try and your answers. It needs them to mark your answers and to let you continue your try. The correct answers never reach your device before your results. In practice mode, you see each correct answer after you check that question.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">
@@ -71,10 +71,11 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="ranking" title="The ranking">
         <p>{RANKING_PRIVACY}</p>
         <p>If you are in the top {BOARD_SIZE}, the ranking shows your nickname with your star count. It shows no scores, times or tries. It is only for that quiz link.</p>
+        <p>{LATE_NO_STARS}</p>
       </Section>
 
       <Section id="teachers" title="Teachers">
-        <p>Teachers sign in with Google. Code Orbit saves the teacher's Google name, email and user ID, and when the owner approved them.</p>
+        <p>Teachers sign in with Google. Code Orbit saves the teacher's Google name, email and user ID, and when the site owner approved them.</p>
         <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
         <p>This is not a Logiscool login. Never enter your Logiscool password.</p>
       </Section>

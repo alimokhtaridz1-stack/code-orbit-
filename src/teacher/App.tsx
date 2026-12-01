@@ -15,7 +15,7 @@ import './teacher.css';
 
 export const PAGES = ['home', 'create', 'results', 'questions', 'add', 'teachers', 'courses'] as const;
 export type PageId = (typeof PAGES)[number];
-export const OWNER_ONLY = 'Only the owner can open Settings.';
+export const OWNER_ONLY = 'Only the site owner can open Settings.';
 
 /** The page in the part of the address after #. Anything else is Home. */
 export function pageFromHash(hash: string): PageId {

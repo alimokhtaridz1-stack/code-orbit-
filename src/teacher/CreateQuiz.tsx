@@ -24,7 +24,7 @@ import {
 export const PER_TRY_HINT = 'Each try picks this many questions from the ones you selected, spread across the sections.';
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
 /** A save whose reply was lost had worked: that link is kept, without the changes made since. */
-export const ALREADY_SAVED = 'This link was already saved, before your last changes. Those changes are not in it. You can change its name and settings in Your quiz links.';
+export const ALREADY_SAVED = 'This link was already saved, before your last changes. Those changes are not in it. You can change its name and settings in Your quiz links. To change its questions, use Duplicate.';
 const UNSUPPORTED = 'This site cannot show this question type yet, so it cannot be used in a new link.';
 
 type Data = { courses: Course[]; bank: SavedQuestion[]; unsupported: UnsupportedQuestion[] };
@@ -227,7 +227,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   const duplicate = (quiz: Quiz) => {
     const c = active.find((x) => x.id === quiz.content.courseId);
     if (!c) {
-      setNote({ text: 'The course of this quiz is not available for new links. Ask the owner to make it active again.', error: true });
+      setNote({ text: 'The course of this quiz is not available for new links. Ask the site owner to make it active again.', error: true });
       formTop.current?.scrollIntoView({ block: 'start' });
       noteRef.current?.focus();
       return;
@@ -470,7 +470,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </>
         )}
         {load.kind === 'ready' && active.length === 0 && (
-          <p class="soft">There are no courses for new links yet. Ask the owner to add a course.</p>
+          <p class="soft">There are no courses for new links yet. Ask the site owner to add a course.</p>
         )}
         {load.kind === 'ready' && active.length > 0 && !done && formBody}
         {done && (

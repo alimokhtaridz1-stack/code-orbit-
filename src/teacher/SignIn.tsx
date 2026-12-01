@@ -7,9 +7,9 @@ import { Layout } from '../ui/Layout';
 
 export const NOT_LOGISCOOL = 'This is not a Logiscool login. Never enter your Logiscool password.';
 export const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
-export const REQUEST_SENT = 'Your request was sent. The owner has not approved it yet.';
+export const REQUEST_SENT = 'Your request was sent. The site owner has not approved it yet.';
 export { NAME_SHOWN } from '../privacy/copy';
-export const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
+export const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
 
@@ -101,7 +101,7 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         <p>You are signed in as <bdi>{person.email}</bdi>.</p>
         {requested
           ? <p class="message">{REQUEST_SENT}</p>
-          : <p>You do not have teacher access yet. Ask the owner for access. They see your Google name and email.</p>}
+          : <p>You do not have teacher access yet. Ask the site owner for access. They see your Google name and email.</p>}
         <div class="row">
           {requested ? (
             <>
@@ -125,7 +125,7 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
           <button type="button" class="btn alt small-btn" onClick={() => void copy()}>Copy user ID</button>
           <span role="status" class="small">{copied}</span>
         </div>
-        <p class="soft small">Setting up this site? The owner copies this user ID into an owner record in the Firebase console. The setup guide explains each step.</p>
+        <p class="soft small">Setting up this site? The site owner copies this user ID into an owner record in the Firebase console. The setup guide explains each step.</p>
         <PrivacyLink />
       </section>
     </Layout>

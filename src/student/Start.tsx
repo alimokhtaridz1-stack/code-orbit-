@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { toAppError } from '../data/errors';
+import { studentMessage, toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
@@ -15,7 +15,7 @@ export const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nicknam
 export const RANKING_HINT = "Your nickname may appear in this quiz's ranking. Don't use your real name.";
 export { RANKING_PRIVACY } from '../quiz/stars';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-export const SLOW_START = 'Still waiting. Check your internet. If this keeps happening, the quiz may have used up its free limit for today.';
+export const SLOW_START = 'Still waiting. Check your internet. If this keeps happening, the quiz server may be busy. Try again in a few minutes.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
 export { DEVICE_PRIVACY, SERVER_PRIVACY } from '../privacy/copy';
@@ -65,7 +65,7 @@ export const studentMenu = (quizId: string, current: 'start' | 'results', onResu
 export function startError(e: unknown): string {
   const err = toAppError(e);
   if (err.kind === 'denied' || err.kind === 'unavailable') return NOT_AVAILABLE;
-  return err.message;
+  return studentMessage(err);
 }
 
 /** Quiz details, nickname, privacy notice, and Continue for a try saved on this device. */

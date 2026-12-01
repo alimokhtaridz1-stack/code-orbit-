@@ -21,7 +21,7 @@ const ids = (g: ReturnType<typeof groupBank>) => g.map((c) => [c.id, c.sections.
 
 describe('authorName', () => {
   it('trims and joins spaces, and uses "A teacher" for an empty name', () => {
-    expect(authorName('  Ali   Hassan \n')).toBe('Ali Hassan');
+    expect(authorName('  Sam   Rivers \n')).toBe('Sam Rivers');
     expect(authorName('')).toBe(NO_NAME);
     expect(authorName('   ')).toBe(NO_NAME);
     expect(NO_NAME).toBe('A teacher');
@@ -36,7 +36,7 @@ describe('authorName', () => {
   });
 
   it('turns control characters into spaces', () => {
-    expect(authorName('Ali\u0000\u0007Hassan\u007f')).toBe('Ali Hassan');
+    expect(authorName('Sam\u0000\u0007Rivers\u007f')).toBe('Sam Rivers');
     expect(authorName('\u0001\u001f')).toBe(NO_NAME);
   });
 

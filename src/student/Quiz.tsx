@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Answer } from '../data/schema';
-import { toAppError } from '../data/errors';
+import { studentMessage } from '../data/errors';
 import type { CheckReply, Nickname, PublicQuiz, StudentQuestion } from '../data/student';
 import { currentStreak, milestoneReached } from '../quiz/streak';
 import { withAnswerKey } from '../quiz/studentView';
@@ -235,7 +235,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       setReplies((all) => ({ ...all, [questionId]: reply }));
       focusResult.current = true;
     } catch (e) {
-      if (mounted.current) setCheckError(toAppError(e).message);
+      if (mounted.current) setCheckError(studentMessage(e));
     } finally {
       checkBusy.current = false;
       if (mounted.current) setChecking(false);

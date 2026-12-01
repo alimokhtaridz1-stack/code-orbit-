@@ -175,7 +175,8 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     setNote(null);
     setProgress('Deleting...');
     noteRef.current?.focus();
-    let closed = false;
+    // A closed link, or one an earlier delete closed (Continue deleting), may already have lost results.
+    let closed = quiz.status === 'closed' || incomplete;
     void (async () => {
       try {
         await deleteQuiz(quiz.id, quiz.teacherId, (done, total) => {
@@ -185,9 +186,10 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
         onChanged('deleted');
       } catch (e) {
         setProgress(null);
+        const err = checkError(e);
         // Continue deleting is offered only once the link is closed; before that, Delete starts again.
         if (closed) setIncomplete(true);
-        say(deleteStoppedNote(closed, checkError(e).message), true);
+        say(deleteStoppedNote({ closed, kind: err.kind }, err.message), true);
         if (closed) onChanged('status');
       } finally {
         setBusy(false);

@@ -150,7 +150,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
         {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses...</p></section>}
         {!editor && problem}
         {!editor && state.kind === 'ready' && !hasCourse && (
-          <section class="panel"><p class="soft">There are no courses for new questions yet. Ask the owner to add a course.</p></section>
+          <section class="panel"><p class="soft">There are no courses for new questions yet. Ask the site owner to add a course.</p></section>
         )}
         {discardDialog}
       </div>
