@@ -586,6 +586,7 @@ describe('the ranking board', () => {
 
   it('with ranking off no board is written; turning it on writes it from the totals; deleting the quiz removes both', async () => {
     const quizId = await seedQuiz({ ranking: false });
+    expect((await start(quizId, 'Ann')).standing).toBeUndefined(); // no place is read or sent with the ranking off
     const res = await play(quizId, 'Ann', 4);
     expect(res.stars).toEqual({ earned: 3, limitReached: false, standing: { stars: 3, place: null, players: 0 } });
     await waitFor(() => totals(quizId), (t) => Array.isArray(t?.entries) && t.entries.length === 1);
@@ -601,5 +602,38 @@ describe('the ranking board', () => {
       await deleteDoc(doc(d, 'quizzes', quizId));
     });
     await waitFor(async () => [await board(quizId), await totals(quizId)], ([b, t]) => b === undefined && t === undefined);
+  });
+});
+
+describe('the ranking repairs itself', () => {
+  it('turning the ranking off and on builds it again from the tries, after a lost or wrong update', async () => {
+    const quizId = await seedQuiz();
+    await play(quizId, 'Ann', 4);
+    await play(quizId, 'Bo', 3);
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:3 Bo:1');
+    // As if an update had failed: wrong totals and a wrong board.
+    await admin(async (d) => {
+      await setDoc(doc(d, 'quizzes', quizId, 'private', 'ranking'), { entries: [{ key: 'ghost', nickname: 'Ghost', stars: 9, reachedAt: 1 }] });
+      await setDoc(doc(d, 'quizzes', quizId, 'public', 'board'), { top: [{ nickname: 'Ghost', stars: 9 }], players: 1, updatedAt: Timestamp.now() });
+    });
+    await admin(async (d) => { await updateDoc(doc(d, 'quizzes', quizId), { ranking: false }); });
+    await waitFor(() => board(quizId), (b) => b === undefined);
+    await admin(async (d) => { await updateDoc(doc(d, 'quizzes', quizId), { ranking: true }); });
+    const b = await waitFor(() => board(quizId), (x) => topOf(x) === 'Ann:3 Bo:1');
+    expect(b!.players).toBe(2);
+    const t = await totals(quizId);
+    expect((t!.entries as { key: string }[]).map((e) => e.key).sort()).toEqual(['ann', 'bo']);
+  });
+
+  it('a finish does not depend on the ranking totals: damaged totals still give the exact own total', async () => {
+    const quizId = await seedQuiz();
+    await admin(async (d) => { await setDoc(doc(d, 'quizzes', quizId, 'private', 'ranking'), { entries: 'damaged' }); });
+    const first = await play(quizId, 'Cy', 4);
+    expect(first.stars).toMatchObject({ earned: 3, standing: { stars: 3, place: 1 } });
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Cy:3');
+    await admin(async (d) => { await setDoc(doc(d, 'quizzes', quizId, 'private', 'ranking'), { entries: [{ key: 'cy', nickname: 'Cy', stars: 1, reachedAt: 1 }] }); });
+    const second = await play(quizId, 'Cy', 3);
+    // The own total comes from Cy's own tries, never from the (wrong) totals.
+    expect(second.stars).toMatchObject({ earned: 1, standing: { stars: 4, place: 1, players: 1 } });
   });
 });

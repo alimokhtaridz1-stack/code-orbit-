@@ -212,7 +212,7 @@ test.describe('practice follow-ups', () => {
     expect(resumes).toBe(1);
   });
 
-  test('the streak badge sits by the "In a row" chip, and on the results by the best streak, not over the score', async ({ page }) => {
+  test('the streak badge sits just above the "In a row" chip, and on the results just above the best streak, not over the score', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const id = await seedQuiz({ questions: five(), practiceMode: true, shuffle: false, ranking: false });
     await startQuiz(page, id, 'Badge Bo', 5);
@@ -227,8 +227,11 @@ test.describe('practice follow-ups', () => {
     // The badge pops (scales), so its place is measured on its live region, which does not move.
     const chip = await box(page, '.streak-count');
     const b = await box(page, '.celebration');
-    expect(Math.abs((b.y + b.height / 2) - (chip.y + chip.height / 2))).toBeLessThan(8);
+    // Just above the chip, lined up with its end: it covers neither the chip nor the "Answered" text.
+    expect(b.y + b.height).toBeLessThanOrEqual(chip.y + 1);
     expect(Math.abs((b.x + b.width) - (chip.x + chip.width))).toBeLessThan(2);
+    const answered = await box(page, '.progress-row .small');
+    expect(b.y + b.height).toBeLessThanOrEqual(answered.y + 1);
     // Out of the page flow: the question below does not move.
     expect(await page.locator('.celebration').evaluate((e) => getComputedStyle(e).position)).toBe('absolute');
 
@@ -239,8 +242,10 @@ test.describe('practice follow-ups', () => {
     const score = await box(page, '.score');
     const rb = await box(page, '.rewards .celebration');
     const pill = await box(page, '.best-streak');
+    // Just above the best-streak pill, never over it or the score.
+    expect(rb.y + rb.height).toBeLessThanOrEqual(pill.y + 1);
+    expect(Math.abs(rb.x - pill.x)).toBeLessThan(2);
     expect(rb.y).toBeGreaterThan(score.y + score.height);
-    expect(Math.abs((rb.y + rb.height / 2) - (pill.y + pill.height / 2))).toBeLessThan(8);
     await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();
   });
 });

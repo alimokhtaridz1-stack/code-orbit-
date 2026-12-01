@@ -36,7 +36,7 @@ function pieces() {
 
 /**
  * A short streak celebration: a badge such as "3 in a row!" and a burst of confetti and stars. It sits in a polite
- * live region anchored next to the thing it celebrates (out of the page flow, inside a `.celebrate-at` parent),
+ * live region anchored just above the thing it celebrates (out of the page flow, inside a `.celebrate-at` parent),
  * never takes clicks and never moves the keyboard. `align` says which edge of that parent the badge lines up
  * with; `delayMs` waits before it plays. With reduced motion only the badge fades in and out. Nothing keeps
  * running: the pieces are removed after CELEBRATION_MS.

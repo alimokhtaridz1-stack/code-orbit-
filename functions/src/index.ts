@@ -190,15 +190,16 @@ const runningReply = (tryId: string, t: LoadedTry, standing: Standing): Extract<
 
 /**
  * Finishes a try once, inside the transaction, and awards its stars (up to the daily limit). A finished try gives
- * its stored result. Either way the reply has the nickname's stars and place, from its own saved tries and the
- * ranking's totals for everyone else.
+ * its stored result. Either way the reply has the nickname's stars and place, from its own saved tries (read in
+ * the transaction, so exact) and `entries`, the ranking's totals for everyone else (read before the transaction,
+ * for display only, so the ranking doc never holds up or retries a finish).
  */
 async function finishIn(
   tx: Transaction, r: TryRef, t: LoadedTry, sent: Record<string, Answer>, endedBy: 'student' | 'timer', now: number,
+  entries: RankEntry[],
 ): Promise<FinishReply> {
   const key = String(t.attempt.nicknameKey ?? t.built.nicknameKey);
   const own = (await tx.get(triesOfKey(r.quizId, key))).docs.map((x) => tryStars(x.id, x.data()));
-  const entries = rankEntries((await tx.get(rankingRef(r.quizId))).data());
   const starsReply = (earned: number, raw: number, tries: TryStars[]): TryStarsReply => ({
     earned, limitReached: earned < raw, standing: standingFor(withKey(entries, key, tries), key, t.quiz.ranking),
   });
@@ -262,43 +263,87 @@ function rawStars(t: LoadedTry, totalScore: number): number {
   return starsForTry({ practice: t.quiz.practiceMode || checked > 0, score: totalScore, questionCount: t.built.attempt.questions.length, checked });
 }
 
-/**
- * Works out a nickname key's total again from its saved tries, and writes the totals and (with the ranking on)
- * the public top 10. Idempotent. A deleted quiz loses both.
- */
-async function recomputeRanking(quizId: string, keys: string[]): Promise<void> {
+/** The ranking's totals for display only, read outside any transaction. Missing or unreadable gives none. */
+async function displayTotals(quizId: string): Promise<RankEntry[]> {
+  try {
+    return rankEntries((await rankingRef(quizId).get()).data());
+  } catch (e) {
+    logger.warn('could not read the ranking totals', { quizId, error: e instanceof Error ? e.message : String(e) });
+    return [];
+  }
+}
+
+/** Writes the totals and, with the ranking on, the public top 10; a deleted quiz loses both. */
+function writeRanking(tx: Transaction, quizId: string, quiz: DocumentData | undefined, entries: RankEntry[]): void {
+  if (!quiz) {
+    tx.delete(rankingRef(quizId));
+    tx.delete(boardRef(quizId));
+    return;
+  }
+  tx.set(rankingRef(quizId), { entries });
+  if (quiz.ranking !== false) tx.set(boardRef(quizId), { ...boardOf(entries), updatedAt: FieldValue.serverTimestamp() });
+  else tx.delete(boardRef(quizId));
+}
+
+/** Works out these nickname keys' totals again from their saved tries, and writes the ranking. Idempotent. */
+async function recomputeKeys(quizId: string, keys: string[]): Promise<void> {
   await db.runTransaction(async (tx) => {
     const [quiz, totals] = await tx.getAll(quizRef(quizId), rankingRef(quizId));
     const tries = await Promise.all(keys.map(async (k) => (await tx.get(triesOfKey(quizId, k))).docs.map((x) => tryStars(x.id, x.data()))));
-    if (!quiz!.exists) {
-      tx.delete(rankingRef(quizId));
-      tx.delete(boardRef(quizId));
-      return;
-    }
     let entries = rankEntries(totals!.data());
     keys.forEach((k, i) => { entries = withKey(entries, k, tries[i]!); });
-    if (keys.length > 0) tx.set(rankingRef(quizId), { entries });
-    if (quiz!.get('ranking') !== false) tx.set(boardRef(quizId), { ...boardOf(entries), updatedAt: FieldValue.serverTimestamp() });
-    else tx.delete(boardRef(quizId));
+    writeRanking(tx, quizId, quiz!.data(), entries);
   });
 }
 
-/** A try was started, finished, renamed or merged by its teacher, or deleted: its nicknames' totals change. */
-export const rankOnTry = onDocumentWritten('quizzes/{quizId}/attempts/{tryId}', async (event) => {
+/**
+ * Builds the whole ranking again from every try with stars, so a missed or failed update repairs itself. Runs
+ * when the ranking is turned on or off.
+ */
+async function rebuildRanking(quizId: string): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const quiz = await tx.get(quizRef(quizId));
+    const starred = await tx.get(quizRef(quizId).collection('attempts').where('stars', '>', 0));
+    const byKey = new Map<string, TryStars[]>();
+    for (const x of starred.docs) {
+      const t = tryStars(x.id, x.data());
+      byKey.set(t.nicknameKey, [...(byKey.get(t.nicknameKey) ?? []), t]);
+    }
+    let entries: RankEntry[] = [];
+    for (const [k, tries] of byKey) entries = withKey(entries, k, tries);
+    writeRanking(tx, quizId, quiz.data(), entries);
+  });
+}
+
+/**
+ * A try was started, finished, renamed or merged by its teacher, or deleted: its nicknames' totals change.
+ * Retried on failure: recomputing is idempotent.
+ */
+export const rankOnTry = onDocumentWritten({ document: 'quizzes/{quizId}/attempts/{tryId}', retry: true }, async (event) => {
   const { quizId, tryId } = event.params;
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   const keys = rankingKeys(before ? tryStars(tryId, before) : undefined, after ? tryStars(tryId, after) : undefined);
-  if (keys.length > 0) await recomputeRanking(quizId, keys);
+  if (keys.length > 0) await recomputeKeys(quizId, keys);
 });
 
-/** The ranking was turned on or off: the board is written or removed. A deleted quiz loses its ranking. */
-export const rankOnQuiz = onDocumentWritten('quizzes/{quizId}', async (event) => {
+/**
+ * The ranking was turned on or off: the whole ranking is built again from the tries, and the board is written or
+ * removed. A deleted quiz loses its ranking.
+ */
+export const rankOnQuiz = onDocumentWritten({ document: 'quizzes/{quizId}', retry: true }, async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   if (!before) return; // a new quiz has no stars yet
-  if (after && (before.ranking !== false) === (after.ranking !== false)) return;
-  await recomputeRanking(event.params.quizId, []);
+  if (!after) {
+    const b = db.batch();
+    b.delete(rankingRef(event.params.quizId));
+    b.delete(boardRef(event.params.quizId));
+    await b.commit();
+    return;
+  }
+  if ((before.ranking !== false) === (after.ranking !== false)) return;
+  await rebuildRanking(event.params.quizId);
 });
 
 // ---------- Functions ----------
@@ -313,8 +358,7 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   const open = availability({ opensAt: quiz.opensAt, closesAt: quiz.closesAt }, now);
   if (open === 'notYet') throw fail('failed-precondition', MESSAGES.notYet);
   if (open === 'closed') throw fail('not-found', MESSAGES.notAvailable);
-  const [contentDoc, totals] = await db.getAll(contentRef(input.quizId), rankingRef(input.quizId));
-  const content = readContent(contentDoc!.data(), quiz);
+  const content = readContent((await contentRef(input.quizId).get()).data(), quiz);
 
   // The same nickname's previous try on this quiz: its questions count as seen and its values change.
   let previous: Attempt | undefined;
@@ -342,23 +386,26 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   });
   batch.create(builtRef(input.quizId, tryId), builtToDoc(made.built));
   await batch.commit();
-  return {
+  const reply: StartReply = {
     tryId, startedAt: now, endsAt: now + quiz.timeLimitMinutes * 60_000, questionCount: made.counts.questionCount,
     sectionCounts: made.counts.sectionCounts, questions: studentQuestions(made.built),
-    standing: standingFor(rankEntries(totals!.data()), nick.key, quiz.ranking),
   };
+  // Only a quiz with its ranking on reads and sends the place.
+  if (quiz.ranking) reply.standing = standingOf(await displayTotals(input.quizId), nick.key);
+  return reply;
 });
 
 /** Continues a running try. Once its time is over, it finishes it with the saved answers sent. */
-export const resumeTry = callable(parseResumeInput, (input, now) =>
-  db.runTransaction(async (tx): Promise<ResumeReply> => {
+export const resumeTry = callable(parseResumeInput, async (input, now) => {
+  const entries = await displayTotals(input.quizId);
+  return db.runTransaction(async (tx): Promise<ResumeReply> => {
     const t = await loadTry(tx, input);
     if (t.attempt.status === 'finished' || now >= t.endsAt) {
-      return { status: 'finished', result: await finishIn(tx, input, t, input.answers, 'timer', now) };
+      return { status: 'finished', result: await finishIn(tx, input, t, input.answers, 'timer', now, entries) };
     }
-    const entries = rankEntries((await tx.get(rankingRef(input.quizId))).data());
     return runningReply(input.tryId, t, standingFor(entries, String(t.attempt.nicknameKey ?? input.nicknameKey), t.quiz.ranking));
-  }));
+  });
+});
 
 /** Practice mode: marks one answer, once per question. Later calls give the stored result. */
 export const checkAnswer = callable(parseCheckInput, (input, now) =>
@@ -378,6 +425,9 @@ export const checkAnswer = callable(parseCheckInput, (input, now) =>
   }));
 
 /** Marks every question on the server and saves the result once. A repeated call gives the stored result. */
-export const finishTry = callable(parseFinishInput, (input, now) =>
-  db.runTransaction(async (tx): Promise<FinishReply> => finishIn(tx, input, await loadTry(tx, input), input.answers, input.endedBy, now)));
+export const finishTry = callable(parseFinishInput, async (input, now) => {
+  const entries = await displayTotals(input.quizId);
+  return db.runTransaction(async (tx): Promise<FinishReply> =>
+    finishIn(tx, input, await loadTry(tx, input), input.answers, input.endedBy, now, entries));
+});
 

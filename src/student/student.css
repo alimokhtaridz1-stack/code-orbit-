@@ -339,8 +339,8 @@
   font-weight: 600;
 }
 
-/* The streak celebration: anchored next to the streak it celebrates, out of the page flow, never in the way
-   of clicks. Particles that fly past the page edge are clipped, so the page never scrolls sideways. */
+/* The streak celebration: anchored just above the streak it celebrates (never over it or its neighbours),
+   out of the page flow, never in the way of clicks. Particles that fly past the page edge are clipped, so the page never scrolls sideways. */
 .content {
   overflow-x: clip;
 }
@@ -355,10 +355,9 @@
 .celebration {
   position: absolute;
   z-index: 50;
-  top: 50%;
+  bottom: calc(100% + 6px);
   display: grid;
   pointer-events: none;
-  transform: translateY(-50%);
 }
 .celebration.end {
   inset-inline-end: 0;
