@@ -651,3 +651,67 @@ describe('the ranking repairs itself', () => {
     expect(second.stars).toMatchObject({ earned: 1, standing: { stars: 4, place: 1, players: 1 } });
   });
 });
+
+// Security review (2026-12-01): what a student with devtools, or a script, can send. Each must be refused or ignored.
+describe('attacks on the quiz server', () => {
+  const tries = (quizId: string) => admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attempts'))).size);
+
+  it('a start that is refused writes nothing', async () => {
+    const closed = await seedQuiz({ status: 'closed' });
+    const later = await seedQuiz({ opensAt: new Date(Date.now() + 86_400_000) });
+    await refused('startTry', { quizId: closed, nickname: 'Star 7' }, 'NOT_FOUND');
+    await refused('startTry', { quizId: later, nickname: 'Star 7' }, 'FAILED_PRECONDITION');
+    await refused('startTry', { quizId: makeQuizId('fn-none'), nickname: 'Star 7' }, 'NOT_FOUND');
+    await refused('startTry', { quizId: closed, nickname: 'x' }, 'INVALID_ARGUMENT');
+    expect(await tries(closed)).toBe(0);
+    expect(await tries(later)).toBe(0);
+  });
+
+  it('paths and special keys in the request are refused before anything is read', async () => {
+    const quizId = await seedQuiz({ practiceMode: true });
+    const r = await start(quizId);
+    for (const bad of [`${quizId}/attempts`, '../quizzes', `${quizId}/../x`, '', 'A'.repeat(200)]) {
+      await refused('startTry', { quizId: bad, nickname: 'Star 7' }, 'INVALID_ARGUMENT');
+      await refused('finishTry', { ...ref(bad, r.tryId), answers: {}, endedBy: 'student' }, 'INVALID_ARGUMENT');
+    }
+    for (const bad of ['../built', `${r.tryId}/private/built`, r.tryId.toUpperCase(), 'f'.repeat(31)]) {
+      await refused('resumeTry', ref(quizId, bad), 'INVALID_ARGUMENT');
+    }
+    // Prototype and reserved keys, as JSON sends them.
+    const proto = JSON.parse('{"__proto__":{"type":"single","choiceId":"a"}}') as unknown;
+    await refused('finishTry', { ...ref(quizId, r.tryId), answers: proto, endedBy: 'student' }, 'INVALID_ARGUMENT');
+    await refused('checkAnswer', { ...ref(quizId, r.tryId), questionId: '__proto__', answer: { type: 'single', choiceId: 'a' } }, 'INVALID_ARGUMENT');
+    await refused('finishTry', { ...ref(quizId, r.tryId), answers: {}, endedBy: 'student', stars: 3 }, 'INVALID_ARGUMENT');
+    await refused('finishTry', { ...ref(quizId, r.tryId), answers: {}, endedBy: 'admin' }, 'INVALID_ARGUMENT');
+    // The try is still running and unchanged.
+    expect((await raw(`quizzes/${quizId}/attempts/${r.tryId}`))!.status).toBe('started');
+  });
+
+  it('a request over 64 KB is refused and changes nothing', async () => {
+    const quizId = await seedQuiz();
+    const r = await start(quizId);
+    const answers = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`q${i}`, { type: 'text', value: 'x'.repeat(1900) }]));
+    expect(await refused('finishTry', { ...ref(quizId, r.tryId), answers, endedBy: 'student' }, 'INVALID_ARGUMENT')).toMatch(/too big/);
+    expect((await raw(`quizzes/${quizId}/attempts/${r.tryId}`))!.status).toBe('started');
+  });
+
+  it("a try ID from another quiz, or another nickname's key, gives the same not-found answer and no result", async () => {
+    const quizA = await seedQuiz();
+    const quizB = await seedQuiz();
+    const r = await start(quizA);
+    const { questions } = await built(quizA, r.tryId);
+    const m1 = await refused('finishTry', { ...ref(quizB, r.tryId), answers: allRight(questions), endedBy: 'student' }, 'NOT_FOUND');
+    const m2 = await refused('finishTry', { ...ref(quizA, r.tryId, 'star 8'), answers: allRight(questions), endedBy: 'student' }, 'NOT_FOUND');
+    expect(m1).toBe(m2);
+    await refused('resumeTry', ref(quizB, r.tryId), 'NOT_FOUND');
+    expect((await raw(`quizzes/${quizA}/attempts/${r.tryId}`))!.status).toBe('started');
+  });
+
+  it('a started try never sends answer keys, even in practice mode or with show answers on', async () => {
+    const quizId = await seedQuiz({ practiceMode: true, showAnswers: true, questions: [...builtInQuestions(COURSE.id).slice(0, 6), ...FOUR] });
+    const r = await start(quizId);
+    expectNoSecrets(r);
+    const again = await ok<ResumeReply>('resumeTry', { ...ref(quizId, r.tryId), answers: {} });
+    expectNoSecrets(again);
+  });
+});

@@ -11,6 +11,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -980,6 +981,117 @@ describe('teachers and access', () => {
     await assertFails(updateDoc(doc(o, 'courses/c221'), { createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(o, 'courses/c221'), { sections: [{ id: 's1', title: 'Pen' }], updatedAt: serverTimestamp() })); // fewer sections
     await assertFails(deleteDoc(doc(o, 'courses/c221')));
+  });
+});
+
+// Security review (2026-12-01): one attack per line, by attacker. Each must be refused.
+describe('attacks', () => {
+  const question = (o: Record<string, unknown> = {}) => ({
+    teacherId: 'alice', teacherName: 'Alice A', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...o,
+  });
+
+  it('a student with devtools cannot read tries, answer copies or totals through collection group queries', async () => {
+    for (const who of ['student', 'rita', 'alice'] as const) {
+      const d = db(who);
+      await assertFails(getDocs(collectionGroup(d, 'attempts')));
+      await assertFails(getDocs(query(collectionGroup(d, 'attempts'), where('nicknameKey', '==', 'star7'))));
+      await assertFails(getDocs(collectionGroup(d, 'private')));
+      await assertFails(getDocs(collectionGroup(d, 'public')));
+    }
+    // A student cannot open a closed quiz again or change an open one.
+    const s = db('student');
+    await assertFails(updateDoc(doc(s, 'quizzes', ALICE_CLOSED), { status: 'open' }));
+    await assertFails(updateDoc(doc(s, 'quizzes', ALICE_QUIZ), { showAnswers: true, tryLimit: 0 }));
+    await assertFails(deleteDoc(doc(s, 'quizzes', ALICE_QUIZ)));
+  });
+
+  it('a verified stranger who signed up with email and password gets nothing teacher-side', async () => {
+    const nora = env.authenticatedContext('nora', password('nora@example.com')).firestore() as unknown as Firestore;
+    const id = 'nora-quiz-abcdefghjkmnpqrs';
+    await assertFails(createQuiz(nora, id, quizData(id, 'nora')));
+    await assertFails(setDoc(doc(nora, 'questions/qn1'), question({ teacherId: 'nora', teacherName: 'Nora' })));
+    await assertFails(getDoc(doc(nora, 'quizzes', ALICE_CLOSED)));
+    await assertFails(getDocs(query(collection(nora, 'quizSummaries'), where('teacherId', '==', 'nora'))));
+    await assertFails(getDocs(query(collection(nora, 'quizzes'), where('teacherId', '==', 'alice'))));
+    await assertFails(setDoc(doc(nora, 'teachers/nora'), { name: 'Nora', email: 'nora@example.com', approvedAt: serverTimestamp(), approvedBy: 'owner' }));
+    await assertFails(setDoc(doc(nora, 'owners/nora'), { createdAt: serverTimestamp() }));
+    // A request with a field that claims approval is refused; a plain request is fine.
+    const req = { name: 'Nora', email: 'nora@example.com', createdAt: serverTimestamp() };
+    await assertFails(setDoc(doc(nora, 'teacherRequests/nora'), { ...req, approved: true }));
+    await assertSucceeds(setDoc(doc(nora, 'teacherRequests/nora'), req));
+    // Still nothing until the owner approves.
+    await assertFails(getDocs(collection(nora, 'courses')));
+    await assertFails(getDoc(doc(nora, 'teacherRequests/rita')));
+  });
+
+  it('an unapproved requester cannot approve themselves or change their request', async () => {
+    const r = db('rita');
+    const b = writeBatch(r);
+    b.set(doc(r, 'teachers/rita'), { name: 'rita', email: 'rita@example.com', approvedAt: serverTimestamp(), approvedBy: 'rita' });
+    b.delete(doc(r, 'teacherRequests/rita'));
+    await assertFails(b.commit());
+    await assertFails(setDoc(doc(r, 'teacherRequests/rita'), { name: 'rita', email: 'rita@example.com', createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(r, 'teacherRequests/rita'), { email: 'owner@example.com' }));
+    await assertFails(getDocs(collection(r, 'quizSummaries')));
+    await assertFails(getDocs(collection(r, 'questions')));
+  });
+
+  it("an approved teacher cannot take another teacher's questions or write as them", async () => {
+    const a = db('alice');
+    await assertFails(setDoc(doc(a, 'questions/qa9'), question({ teacherId: 'bob', teacherName: 'Bob B' })));
+    await assertFails(updateDoc(doc(a, 'questions/qb1'), { teacherId: 'alice', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(a, 'questions/qb1'), { contentJson: '{"x":1}', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(a, 'questions/qb1'), question()));
+    await assertFails(deleteDoc(doc(a, 'questions/qb1')));
+    // Alice cannot hand her own question to Bob either.
+    await assertFails(updateDoc(doc(a, 'questions/qa1'), { teacherId: 'bob', updatedAt: serverTimestamp() }));
+  });
+
+  it("an approved teacher cannot read, change, close or replace another teacher's quiz", async () => {
+    const a = db('alice');
+    const id = 'alice-fake-abcdefghjkmnpqrs';
+    await assertFails(createQuiz(a, id, quizData(id, 'bob'))); // a quiz in Bob's name
+    await assertFails(getDoc(doc(a, 'quizzes', BOB_CLOSED)));
+    await assertFails(getDocs(query(collection(a, 'quizzes'), where('teacherId', '==', 'bob'))));
+    await assertFails(getDocs(query(collection(a, 'quizSummaries'), where('teacherId', '==', 'bob'))));
+    await assertFails(changeQuiz(a, BOB_QUIZ, { name: 'Hacked' }, { name: 'Hacked' }));
+    await assertFails(changeQuiz(a, BOB_QUIZ, { status: 'closed' }, { status: 'closed' }));
+    await assertFails(changeQuiz(a, BOB_QUIZ, { teacherId: 'alice' }, { teacherId: 'alice' }));
+    await assertFails(setDoc(copyRef(a, BOB_QUIZ), COPY)); // replace Bob's questions and answers
+    await assertFails(deleteDoc(copyRef(a, BOB_QUIZ)));
+    await assertFails(deleteDoc(doc(a, 'quizSummaries', BOB_QUIZ)));
+    await assertFails(getDocs(collection(a, 'quizzes', BOB_QUIZ, 'attempts')));
+    await assertFails(deleteDoc(tryRef(a, BOB_QUIZ)));
+    await assertFails(updateDoc(tryRef(a, BOB_QUIZ), { nickname: 'Hacked', nicknameKey: 'hacked' }));
+    await assertFails(deleteDoc(builtRef(a, BOB_QUIZ)));
+  });
+
+  it("an approved teacher cannot forge results, stars or the ranking on their own quiz", async () => {
+    const a = db('alice');
+    await assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'Ace', nicknameKey: 'ace', stars: 3 }));
+    await assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'Ace', nicknameKey: 'ace', totalScore: 4 }));
+    await assertFails(setDoc(copyRef(a, ALICE_QUIZ, 'ranking'), { entries: [] }));
+    await assertFails(setDoc(doc(a, 'quizzes', ALICE_QUIZ, 'public', 'board'), { top: [], players: 0 }));
+    // The private copy cannot be swapped after the quiz exists (students' answers are marked against it).
+    await assertFails(setDoc(copyRef(a, ALICE_QUIZ), { contentVersion: 1, contentJson: '{"v":2}' }));
+    await assertFails(updateDoc(copyRef(a, ALICE_QUIZ), { contentJson: '{"v":2}' }));
+  });
+
+  it('an approved teacher cannot use owner powers or see other teachers and requests', async () => {
+    for (const who of ['alice', 'pat'] as const) {
+      const d = db(who);
+      await assertFails(getDocs(collection(d, 'teachers')));
+      await assertFails(getDoc(doc(d, 'teachers/bob')));
+      await assertFails(getDocs(collection(d, 'teacherRequests')));
+      await assertFails(getDoc(doc(d, 'teacherRequests/rita')));
+      await assertFails(deleteDoc(doc(d, 'teachers/bob')));
+      await assertFails(deleteDoc(doc(d, 'teacherRequests/rita')));
+      await assertFails(getDocs(collection(d, 'quizSummaries')));
+      await assertFails(setDoc(doc(d, 'owners', who), { createdAt: serverTimestamp() }));
+      await assertFails(updateDoc(doc(d, 'courses/c221'), { name: 'Hacked', updatedAt: serverTimestamp() }));
+      await assertFails(deleteDoc(doc(d, 'courses/c221')));
+    }
   });
 });
 
