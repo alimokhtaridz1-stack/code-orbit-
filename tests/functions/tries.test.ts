@@ -355,16 +355,16 @@ describe('finishTry', () => {
     expect(res).toMatchObject({ endedBy: 'timer', secondsUsed: 300, totalScore: 4 });
   });
 
-  it('a late finish is marked and saved, but earns no stars; a repeated finish says the same', async () => {
+  it('a late finish is marked as a timer finish and still earns the normal stars; a repeated finish says the same', async () => {
     const quizId = await seedQuiz({ timeLimitMinutes: 5 });
     const r = await start(quizId);
     const { questions } = await built(quizId, r.tryId);
     await moveStart(quizId, r.tryId, (5 + 6) * MINUTE);
     const res = await ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId), answers: allRight(questions), endedBy: 'student' });
     expect(res).toMatchObject({ endedBy: 'timer', totalScore: 4 });
-    expect(res.stars).toMatchObject({ earned: 0, limitReached: false, standing: { stars: 0, place: null } });
+    expect(res.stars).toMatchObject({ earned: 3, limitReached: false });
     const saved = (await raw(`quizzes/${quizId}/attempts/${r.tryId}`))!;
-    expect(saved).toMatchObject({ status: 'finished', totalScore: 4, endedBy: 'timer', stars: 0 });
+    expect(saved).toMatchObject({ status: 'finished', totalScore: 4, endedBy: 'timer', stars: 3 });
     const again = await ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId), answers: {}, endedBy: 'student' });
     expect(again.stars).toEqual(res.stars);
   });

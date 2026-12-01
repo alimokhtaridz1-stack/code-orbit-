@@ -58,7 +58,6 @@ results. In practice mode, the answer is shown after each check.
 - Exam-style tries: 70% earns 1 star, 90% earns 2 stars, 100% earns 3 stars.
 - Practice tries: 1 star when every question is checked and at least 50% are right.
 - A link gives at most 6 stars per day.
-- Tries finished late earn no stars.
 
 **Ranking.** Each link has its own ranking. It shows the top 10 nicknames and
 "your place". Teachers can turn it off.

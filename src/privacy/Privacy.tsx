@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
-import { BOARD_SIZE, LATE_NO_STARS, RANKING_PRIVACY } from '../quiz/stars';
+import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY } from './copy';
 import './privacy.css';
@@ -71,7 +71,6 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="ranking" title="The ranking">
         <p>{RANKING_PRIVACY}</p>
         <p>If you are in the top {BOARD_SIZE}, the ranking shows your nickname with your star count. It shows no scores, times or tries. It is only for that quiz link.</p>
-        <p>{LATE_NO_STARS}</p>
       </Section>
 
       <Section id="teachers" title="Teachers">

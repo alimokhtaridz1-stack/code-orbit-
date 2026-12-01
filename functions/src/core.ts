@@ -30,7 +30,7 @@ export function buildForClient<T>(run: () => T, log: (e: unknown) => void): { ok
 /** A finish this long after the end counts as a timer finish. */
 export const LATE_FINISH_MS = 5 * 60_000;
 
-/** A finish more than 5 minutes after the try's end is late: it is still marked, but earns no stars. */
+/** A finish more than 5 minutes after the try's end is late: it is still marked as a timer finish. */
 export const isLateFinish = (endsAt: number, now: number): boolean => now > endsAt + LATE_FINISH_MS;
 
 /** Random numbers from the server's cryptographic source. */
