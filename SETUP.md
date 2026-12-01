@@ -82,7 +82,8 @@ change it later: you would need a new project.
 
 1. In the console, open **Build > Firestore Database > Create database**.
 2. Choose **Production mode** (everything refused until you publish the rules).
-3. Choose the location, for example `eur3 (Europe)` or `europe-west1 (Belgium)`.
+3. Choose the location, for example `eur3 (Europe)`, `europe-west1 (Belgium)`
+   or `me-central1 (Doha)`.
 
 Write down the location. It goes on the privacy page (`VITE_DATA_LOCATION`).
 
@@ -95,12 +96,16 @@ database triggers, and those must run in the database's region. Use:
 |---|---|
 | `eur3` (Europe) | `europe-west1` |
 | `nam5` (United States) | `us-central1` |
+| `me-central1` (Doha) | `me-central1` |
 | a single region, such as `europe-west2` | the same region, `europe-west2` |
 
 Use the same value in two places:
 
 - `FUNCTIONS_REGION` in `functions/.env.your-project` (the quiz server, section 8);
 - `VITE_FUNCTIONS_REGION` in the website settings (section 7).
+
+For example, with the database in `me-central1 (Doha)`:
+`FUNCTIONS_REGION=me-central1` and `VITE_FUNCTIONS_REGION=me-central1`.
 
 Production builds stop if `VITE_FUNCTIONS_REGION` is missing. The quiz
 server uses `europe-west1` if `FUNCTIONS_REGION` is missing, so set both.
@@ -165,8 +170,8 @@ The website needs these values when it is built:
 | `VITE_FIREBASE_APP_ID` | `appId` |
 | `VITE_FUNCTIONS_REGION` | the region from section 4 |
 | `VITE_PRIVACY_CONTACT` | a contact that is **safe to publish**, such as a centre email or a web page. Not your private email. |
-| `VITE_DATA_LOCATION` | the Firestore location, in words, for example `Belgium, Europe (europe-west1)` |
-| `VITE_RETENTION_PERIOD` | how long results are kept, for example `Until the end of each course. Teachers delete them then.` |
+| `VITE_DATA_LOCATION` | the Firestore location, in words, for example `Doha, Qatar (me-central1)` or `Belgium, Europe (europe-west1)` |
+| `VITE_RETENTION_PERIOD` | how long results are kept: `90 days after each try. Then it is deleted automatically.` (see section 13) |
 
 A production build **stops** if any of them is missing. Test builds show **Not ready for real students.** on
 the privacy page instead.
@@ -181,10 +186,10 @@ the privacy page instead.
   VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
   VITE_FIREBASE_PROJECT_ID=your-project
   VITE_FIREBASE_APP_ID=...
-  VITE_FUNCTIONS_REGION=europe-west1
+  VITE_FUNCTIONS_REGION=me-central1
   VITE_PRIVACY_CONTACT=...
-  VITE_DATA_LOCATION=...
-  VITE_RETENTION_PERIOD=...
+  VITE_DATA_LOCATION=Doha, Qatar (me-central1)
+  VITE_RETENTION_PERIOD=90 days after each try. Then it is deleted automatically.
   ```
 
 - **For the publish workflow:** in GitHub, open **Settings > Secrets and
@@ -200,8 +205,10 @@ GitHub never holds a key for this.
    ignores it) with the region from section 4:
 
    ```
-   FUNCTIONS_REGION=europe-west1
+   FUNCTIONS_REGION=me-central1
    ```
+
+   (Use your own region from section 4. `me-central1` is for a database in Doha.)
 
    Only deploys to that project read this file. The local emulators do not, so
    the tests keep working. In Notepad, save it with **All files**, so it does
@@ -217,10 +224,14 @@ GitHub never holds a key for this.
    This is `firebase deploy --only functions,firestore`. It publishes the
    database rules (`firestore.rules`), the indexes (`firestore.indexes.json`)
    and the quiz server (startTry, resumeTry, checkAnswer, finishTry, rankOnTry,
-   rankOnQuiz). The first deploy may ask to turn on some Google Cloud services.
+   rankOnQuiz). The indexes file also holds the two automatic deletion (TTL)
+   policies (section 13). The first deploy may ask to turn on some Google Cloud services.
    Say yes. It can take several minutes.
 
 3. Wait until **Firestore > Indexes** shows every index as **Enabled**.
+4. Open **Firestore > Time-to-live (TTL)**. It should list two policies on the
+   field `expireAt`: collection group `attempts` and collection group `private`,
+   both **Serving**. Creating them can take some minutes.
 
 Always publish rules, indexes and the quiz server **before** a website that
 needs them. Publish them again whenever `firestore.rules`,
@@ -294,15 +305,33 @@ a new name for a new version instead. Only upload pictures you may publish.
 
 ## 13. Deleting results
 
-- Teachers delete results in **Quizzes > Student results**: one try, all tries
-  of a nickname, or a whole quiz with its results.
-- Teachers should delete results at the **end of each course**. Nothing is
-  deleted automatically.
+**Tries are deleted automatically 90 days after they start.**
+
+- When a try starts, the quiz server saves a field `expireAt` (the start plus
+  90 days) on the try (`quizzes/{quiz}/attempts/{try}`) and on its built
+  questions (`.../private/built`). Firestore's time-to-live (TTL) policies
+  delete both documents after that time. Google usually deletes them within
+  24 hours after that day, not at the exact minute. Until then they still
+  appear in the teacher's results.
+- When a try is deleted (by TTL or by a teacher), the quiz server works out
+  that nickname's stars again, so the link's ranking (`private/ranking`) and
+  public top 10 (`public/board`) drop it too. Quiz summaries hold no student
+  data.
+- The 90 days are `RETENTION_DAYS` in `src/quiz/retention.ts`. If you change
+  it, change `VITE_RETENTION_PERIOD` too. A change applies only to tries
+  started after it.
+- Tries started before automatic deletion was added have no `expireAt` and
+  are never deleted automatically. Your project was created after this
+  change, so it has none. On an older project, delete such tries by hand.
+- Teachers can still delete results sooner in **Quizzes > Student results**:
+  one try, all tries of a nickname, or a whole quiz with its results.
 - Closing a link or removing a teacher does **not** delete results.
 - If someone asks for deletion through `VITE_PRIVACY_CONTACT`, ask the teacher
   of that quiz to delete the nickname's tries. As owner, you can also delete
   documents in the Firebase console: the try in
   `quizzes/{quiz}/attempts/{try}` and its `private/built` document.
+- The device a student used keeps only the nickname, the try count and a short
+  code for the last try (see the privacy page). **Not you?** removes it.
 - Keep any list that links nicknames to real students outside the app and
   outside GitHub.
 

@@ -12,6 +12,7 @@ import { buildContent, builtInQuestions, contentSummary, encodeContent, type Que
 import { makeQuizId } from '../../src/quiz/quizId';
 import type { FinishReply, ResumeReply, StartReply, CheckReply } from '../../src/quiz/studentView';
 import { utcDay } from '../../src/quiz/stars';
+import { expireAtMillis, RETENTION_DAYS } from '../../src/quiz/retention';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -165,6 +166,25 @@ describe('startTry', () => {
     const b = await built(quizId, r.tryId);
     expect(b.questions.map((q) => q.questionId)).toEqual(r.questions.map((q) => q.questionId));
     expect(b.doc.nicknameKey).toBe('star 7');
+  });
+
+  it('saves expireAt (the start plus 90 days) on the try and its built questions, for automatic deletion', async () => {
+    const quizId = await seedQuiz();
+    const r = await start(quizId);
+    const saved = await raw(`quizzes/${quizId}/attempts/${r.tryId}`);
+    const b = await built(quizId, r.tryId);
+    expect(saved!.expireAt).toBeInstanceOf(Timestamp);
+    expect(b.doc.expireAt).toBeInstanceOf(Timestamp);
+    const startedAt = (saved!.startedAt as Timestamp).toMillis();
+    expect((saved!.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(startedAt));
+    expect((b.doc.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(startedAt));
+    expect((saved!.expireAt as Timestamp).toMillis() - startedAt).toBe(RETENTION_DAYS * 86_400_000);
+    // A finish keeps it: the 90 days count from the start.
+    await ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId), answers: {}, endedBy: 'student' });
+    const finished = await raw(`quizzes/${quizId}/attempts/${r.tryId}`);
+    expect(finished!.status).toBe('finished');
+    expect((finished!.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(startedAt));
+    expect(((await built(quizId, r.tryId)).doc.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(startedAt));
   });
 
   it('draws questionsPerTry questions and saves the drawn counts and indexes', async () => {
@@ -616,6 +636,51 @@ describe('the ranking board', () => {
       await deleteDoc(doc(d, 'quizzes', quizId));
     });
     await waitFor(async () => [await board(quizId), await totals(quizId)], ([b, t]) => b === undefined && t === undefined);
+  });
+});
+
+// Firestore TTL deletes each expired document on its own, in any order, some hours after expireAt. The emulator
+// has no TTL, so these tests delete the documents as TTL would and check that the triggers clean up after them.
+describe('automatic deletion after 90 days (TTL, simulated)', () => {
+  const expire = (quizId: string, tryId: string, builtFirst: boolean) => admin(async (d) => {
+    const a = doc(d, 'quizzes', quizId, 'attempts', tryId);
+    const b = doc(d, 'quizzes', quizId, 'attempts', tryId, 'private', 'built');
+    for (const r of builtFirst ? [b, a] : [a, b]) await deleteDoc(r);
+  });
+
+  it("an expired try leaves the ranking totals and the board; a nickname with no tries left disappears", async () => {
+    const quizId = await seedQuiz();
+    const ann1 = await play(quizId, 'Ann', 4);
+    const ann2 = await play(quizId, 'Ann', 3);
+    const bo = await play(quizId, 'Bo', 4);
+    await play(quizId, 'Cy', 0);
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:4 Bo:3' && b?.players === 2);
+
+    await expire(quizId, ann1.tryId, false);
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Bo:3 Ann:1' && b?.players === 2);
+    await expire(quizId, bo.tryId, true);
+    const b = await waitFor(() => board(quizId), (x) => topOf(x) === 'Ann:1' && x?.players === 1);
+    expect(JSON.stringify(b)).not.toContain('Bo');
+    const t = await totals(quizId);
+    expect((t!.entries as { key: string; stars: number }[]).map((e) => `${e.key}:${e.stars}`)).toEqual(['ann:1']);
+
+    await expire(quizId, ann2.tryId, false);
+    await waitFor(async () => [await board(quizId), await totals(quizId)] as const,
+      ([x, y]) => x?.players === 0 && x.top.length === 0 && Array.isArray(y?.entries) && y.entries.length === 0);
+    // Nothing of the expired tries is left under the quiz.
+    const left = await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attempts'))).docs.map((x) => x.data().nickname));
+    expect(left).toEqual(['Cy']);
+    for (const id of [ann1.tryId, ann2.tryId, bo.tryId]) expect(await raw(`quizzes/${quizId}/attempts/${id}/private/built`)).toBeUndefined();
+  });
+
+  it("an expired try no longer counts in a nickname's own stars and place", async () => {
+    const quizId = await seedQuiz();
+    const old = await play(quizId, 'Dee', 4);
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Dee:3');
+    await expire(quizId, old.tryId, true);
+    await waitFor(() => board(quizId), (b) => b?.players === 0);
+    const again = await play(quizId, 'Dee', 3);
+    expect(again.stars).toMatchObject({ earned: 1, standing: { stars: 1, place: 1, players: 1 } });
   });
 });
 

@@ -120,6 +120,11 @@ export type StartedTryDoc<T> = {
   questionCount: number;
   sectionCounts: Record<string, number>;
   questionIndexes: number[];
+  /**
+   * When Firestore TTL deletes the try: startedAt plus RETENTION_DAYS (src/quiz/retention.ts). Its
+   * `private/built` doc has the same field. Tries saved before automatic deletion have none.
+   */
+  expireAt: T;
 };
 /** The fields added once, when a try finishes. */
 export type FinishTryFields<T> = {

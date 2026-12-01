@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
+import { AUTO_DELETE, AUTO_DELETE_DELAY } from '../quiz/retention';
 import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY, SIGN_IN_PROVIDER } from './copy';
@@ -94,7 +95,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="how-long" title="How long it is kept">
         <p>{details ? <span dir="auto">{details.retention}</span> : <Missing />}</p>
-        <p>Teachers should delete results at the end of each course. Nothing is deleted automatically. Closing a quiz link does not delete its results.</p>
+        <p><strong>{AUTO_DELETE}</strong> {AUTO_DELETE_DELAY}</p>
+        <p>Teachers can delete tries sooner, at any time. Closing a quiz link does not delete its results.</p>
       </Section>
 
       <Section id="deletion" title="Asking for deletion">

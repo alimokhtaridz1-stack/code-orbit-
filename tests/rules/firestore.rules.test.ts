@@ -13,6 +13,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -245,6 +246,28 @@ describe('students', () => {
       await assertFails(getDocs(collection(db(who), 'quizzes', ALICE_QUIZ, 'private')));
     }
     await assertFails(getDocs(collection(db('alice'), 'quizzes', ALICE_QUIZ, 'private')));
+  });
+
+  it('nobody on a client can add, change or remove expireAt (automatic deletion); a rename keeps it', async () => {
+    const expireAt = later(89 * DAY);
+    await seedTry(ALICE_QUIZ, TRY2, { expireAt });
+    await seed((d) => updateDoc(builtRef(d, ALICE_QUIZ, TRY2), { expireAt }));
+    for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
+      const d = db(who);
+      for (const v of [later(10 * 365 * DAY), ago(DAY), null, deleteField()]) {
+        await assertFails(updateDoc(tryRef(d, ALICE_QUIZ, TRY2), { expireAt: v }));
+        await assertFails(updateDoc(tryRef(d, ALICE_QUIZ, TRY2), { nickname: 'Kept', nicknameKey: 'kept', expireAt: v }));
+        await assertFails(updateDoc(builtRef(d, ALICE_QUIZ, TRY2), { expireAt: v }));
+      }
+      // A try saved without it (as before automatic deletion) cannot get one from a client either.
+      await assertFails(updateDoc(tryRef(d, ALICE_QUIZ), { expireAt: later(DAY) }));
+      await assertFails(setDoc(tryRef(d, ALICE_QUIZ, 'c'.repeat(32)), start({ questionIndexes: [0, 1, 2, 3], expireAt })));
+      await assertFails(setDoc(builtRef(d, ALICE_QUIZ, 'c'.repeat(32)), { nicknameKey: 'star7', attemptJson: '{}', expireAt }));
+    }
+    await assertSucceeds(updateDoc(tryRef(db('alice'), ALICE_QUIZ, TRY2), { nickname: 'Kept', nicknameKey: 'kept' }));
+    let saved: DocumentData | undefined;
+    await seed(async (d) => { saved = (await getDoc(tryRef(d, ALICE_QUIZ, TRY2))).data(); });
+    expect((saved!.expireAt as Timestamp).toMillis()).toBe(expireAt.toMillis());
   });
 
   it('teacher renames tries: accepts Arabic and rejects emoji and hidden nickname characters', async () => {

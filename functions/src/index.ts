@@ -12,6 +12,7 @@ import { contentSummary, decodeContent, InvalidContentError, isVersionError, UNS
 import { questionsPerTryOf } from '../../src/quiz/draw';
 import { isCorrect } from '../../src/quiz/marking';
 import { cleanNickname } from '../../src/quiz/nickname';
+import { expireAtMillis } from '../../src/quiz/retention';
 import { availability } from '../../src/quiz/settings';
 import {
   boardOf, capStars, rankingKeys, standingOf, starsForTry, starsToday, totalFor, type RankEntry, type Standing, type TryStars,
@@ -316,7 +317,8 @@ async function rebuildRanking(quizId: string): Promise<void> {
 }
 
 /**
- * A try was started, finished, renamed or merged by its teacher, or deleted: its nicknames' totals change.
+ * A try was started, finished, renamed or merged by its teacher, or deleted (by its teacher, or by Firestore TTL
+ * 90 days after it started): its nicknames' totals change, and a deleted try leaves the totals and the board.
  * Retried on failure: recomputing is idempotent.
  */
 export const rankOnTry = onDocumentWritten({ document: 'quizzes/{quizId}/attempts/{tryId}', retry: true }, async (event) => {
@@ -374,17 +376,20 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   if (!built.ok) throw fail('failed-precondition', built.message);
   const made = built.value;
   const tryId = newTryId();
+  // Firestore TTL deletes the try and its built questions at expireAt (firestore.indexes.json).
+  const expireAt = Timestamp.fromMillis(expireAtMillis(now));
   const batch = db.batch();
   batch.create(attemptRef(input.quizId, tryId), {
     nickname: nick.nickname,
     nicknameKey: nick.key,
     status: 'started',
     startedAt: Timestamp.fromMillis(now),
+    expireAt,
     questionCount: made.counts.questionCount,
     sectionCounts: made.counts.sectionCounts,
     questionIndexes: made.built.questionIndexes,
   });
-  batch.create(builtRef(input.quizId, tryId), builtToDoc(made.built));
+  batch.create(builtRef(input.quizId, tryId), { ...builtToDoc(made.built), expireAt });
   await batch.commit();
   const reply: StartReply = {
     tryId, startedAt: now, endsAt: now + quiz.timeLimitMinutes * 60_000, questionCount: made.counts.questionCount,
