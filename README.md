@@ -11,7 +11,7 @@ the answer.
 > **Status: built and tested. Not ready for real students** until the owner
 > finishes the checks in [SETUP.md](SETUP.md#before-real-students).
 
-## What it will do
+## What it does
 
 **For students**
 
@@ -19,26 +19,54 @@ the answer.
 - 28 question types: pen drawings, calculations, lists, signals, clones, text
   handling and more, shown in LEGO-style and Scratch-style blocks.
 - Every retry changes the values, so the answers change too.
-- Results show the score per section, which questions were right, and
-  (if the teacher allows it) the correct answers with explanations.
+- Each try draws a set number of questions (default 20) from the teacher's
+  list. They are spread across sections, and unseen questions come first.
+- **Practice mode** shows right or wrong after each question, with the
+  correct answer and the explanation. Streak bursts appear at 3, 5 and 10.
+- **Results** show the score per concept, highlight the weak concepts, and
+  show the best streak.
+- **Blue stars** are earned by good tries (see below).
+- A **ranking** per link shows the top 10 nicknames and "your place".
 - If the page is closed by mistake, the try continues on the same device.
   The timer keeps running, and changing the computer clock never adds time.
 
 **For teachers**
 
 - Sign in with Google. A site owner approves new teachers.
-- Build quizzes from ready-made courses or their own questions.
+- Build quizzes from ready-made courses or from the shared question bank.
+- The **shared question bank** is sorted by course and section. Each
+  question shows "Added by <name>". Only the author can edit a question.
 - Each quiz gets a readable link, for example `sam-221-week3-k7m2x9hq4rtz8bnc`:
   a name part plus 16 random characters, so links are practically impossible
   to guess. Anyone who is given the link can open the quiz while it is open.
-- Settings per quiz: opening and closing dates, a soft try limit, shuffling,
-  showing answers, and a time limit.
-- A home dashboard, per-question results and CSV downloads.
+- Per link, the teacher picks up to 60 questions and sets how many each try
+  draws (default 20).
+- Other settings per link: opening and closing dates, a soft try limit,
+  shuffling, showing answers, practice mode, the time limit, and the ranking.
+  Teachers can turn the ranking off.
+- A home dashboard and a **Student results** page with per-question results
+  and CSV downloads.
+
+## Marking, stars and ranking
+
+**Server marking.** The project uses the Firebase Blaze plan. Cloud Functions
+mark every try. Correct answers never reach the student's browser before the
+results. In practice mode, the answer is shown after each check.
+
+**Blue stars** are set by the server, never by the browser:
+
+- Exam-style tries: 70% earns 1 star, 90% earns 2 stars, 100% earns 3 stars.
+- Practice tries: 1 star when every question is checked and at least 50% are right.
+- A link gives at most 6 stars per day.
+- Tries finished late earn no stars.
+
+**Ranking.** Each link has its own ranking. It shows the top 10 nicknames and
+"your place". Teachers can turn it off.
 
 ## Privacy by design
 
-- Students never sign in. Only a nickname, the scores and right/wrong per
-  question are saved in the database.
+- Students never sign in. Only a nickname, the scores, the stars and
+  right/wrong per question are saved in the database.
 - No class lists, no real names, no personal links, no analytics, and no
   cookies set by Code Orbit. Teacher sign-in uses Google's own sign-in pages.
 - For each quiz, the student page keeps one item in the browser: the nickname,
@@ -49,10 +77,7 @@ the answer.
   database and the quiz server, and keeps nothing else in the browser.
 - The full privacy text is on `privacy.html`.
 
-**Answers never reach the student's browser.** A small quiz server (Firebase
-Cloud Functions) builds each try, marks it and saves the result, so a student
-with browser tools cannot read the answers or send a score they did not earn.
-Results are still for practice, not official grades.
+Results are for practice, not official grades.
 
 ## Tech
 
@@ -93,11 +118,17 @@ Pages while developing:
 
 ## Test it
 
+The **Tests** workflow (`.github/workflows/tests.yml`) runs every check on each
+push to `build/quiz-app` and `main`, and on pull requests. It never publishes
+the site. These are the suites:
+
 ```bash
-npm test             # unit tests (quiz engine, scoring, CSV, settings, device storage...)
-npm run typecheck    # TypeScript checks
+npm test             # unit tests (quiz engine, scoring, stars, CSV, settings, device storage...)
+npm run typecheck    # TypeScript checks (site and quiz server)
 npm run test:ui      # browser tests for the look and the review page
 npm run test:rules   # database security rules, against the local emulator
+npm run test:data    # data layer, against the Auth and Firestore emulators
+npm run test:functions  # quiz server (marking, stars, ranking), against the emulators
 npm run test:e2e     # browser tests against the emulators (Auth, Firestore, quiz server)
 npm run check        # every check, the production build and the build checks
 ```
@@ -118,7 +149,15 @@ Good to know:
 Follow [SETUP.md](SETUP.md). In short: create a Firebase project on the Blaze
 plan with a $1 budget alert, deploy the rules, indexes and quiz server from
 your own computer, add the public settings and privacy details, then start the
-**Publish site** workflow by hand. It publishes only the website.
+**Publish site** workflow by hand.
+
+- The **Publish site** workflow publishes only the static website. It holds no
+  Firebase key.
+- The owner deploys the quiz server and the rules from their own computer:
+  `firebase deploy --only functions,firestore`.
+- The website needs build values such as `VITE_FUNCTIONS_REGION`. They are
+  listed in [SETUP.md](SETUP.md#7-build-values). A production build stops if
+  one is missing.
 
 The site uses relative paths, so it works at any address. To check a build
 under a subfolder, like GitHub Pages does:
@@ -134,7 +173,7 @@ BASE_PATH=/code-orbit-/ node scripts/serve-subpath.mjs
 ```
 src/config.ts   app name and the "unofficial" notice
 src/quiz/       quiz engine: question types, random values, tries, scoring, timer, settings, link IDs
-src/data/       saved data types, results, CSV export, dashboard numbers
+src/data/       saved data types, results, stars and ranking, CSV export, dashboard numbers
 src/student/    student page, including the on-device resume store
 src/teacher/    teacher pages
 src/privacy/    privacy page
