@@ -3,6 +3,7 @@ import { NOT_READY, type PrivacyDetails } from '../config';
 import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY } from './copy';
+import './privacy.css';
 
 /** Shown in place of a detail the trainer has not given yet (test builds only: production builds stop). */
 export const MISSING_DETAIL = 'The trainer has not added this yet.';
@@ -81,7 +82,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="device" title="On this device">
         <p>{DEVICE_PRIVACY}</p>
         <p>On a shared computer, press <strong>Not you?</strong> on the quiz page to remove everything for that quiz.</p>
-        <p>{HEARTBEAT_PRIVACY} It holds only dates and the browser's name, not your nickname or answers.</p>
+        <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts it uses, not your nickname or answers.</p>
         <p>Code Orbit uses no cookies. Teacher sign-in stays only until the browser is closed.</p>
       </Section>
 

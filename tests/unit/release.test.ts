@@ -113,7 +113,6 @@ describe('checkBuild', () => {
     const shared = `const e={VITE_FIREBASE_API_KEY:\`k\`,VITE_FIREBASE_APP_ID:\`\`,VITE_FIREBASE_AUTH_DOMAIN:\`example.invalid\`,VITE_PRIVACY_CONTACT:\` \`,VITE_DATA_LOCATION:\`EU\`};export const a=e;`;
     const problems = await checkBuild(await folder(site({ 'assets/shared.js': shared })));
     expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT, VITE_RETENTION_PERIOD/);
-    expect(problems.join('\n')).not.toMatch(/VITE_FUNCTIONS_REGION/);
     expect(problems.join('\n')).toMatch(/index.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
     expect(problems.join('\n')).toMatch(/teacher.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
   });

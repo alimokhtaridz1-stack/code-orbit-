@@ -17,7 +17,19 @@ Use only made-up nicknames and results until every check in
 ## 1. Use it on your computer
 
 You need Node.js 22.12 or newer (22 or 24 LTS), npm, Java 21 (for the local
-Firebase emulators) and Google Chrome (for the browser tests).
+Firebase emulators), Git and Google Chrome (for the browser tests).
+
+**On Windows:**
+
+- Install [Node.js 22 LTS](https://nodejs.org/) (npm comes with it),
+  [Java 21](https://adoptium.net/temurin/releases/?version=21) (choose the
+  `.msi` and tick **Set JAVA_HOME**) and [Git](https://git-scm.com/download/win).
+  Keep the default options.
+- Get the code: open **Command Prompt**, go to a folder, and run
+  `git clone <your repository address>`, then `cd` into the new folder.
+- Use **Command Prompt**, not PowerShell. PowerShell may block `npx` and `npm`
+  with "running scripts is disabled". If you must use PowerShell, type
+  `npx.cmd` and `npm.cmd` instead.
 
 ```bash
 npm ci                    # install the exact versions
@@ -90,7 +102,8 @@ Use the same value in two places:
 - `FUNCTIONS_REGION` in `functions/.env.your-project` (the quiz server, section 8);
 - `VITE_FUNCTIONS_REGION` in the website settings (section 7).
 
-Both default to `europe-west1` when not set.
+Production builds stop if `VITE_FUNCTIONS_REGION` is missing. The quiz
+server uses `europe-west1` if `FUNCTIONS_REGION` is missing, so set both.
 
 ## 5. Google sign-in for teachers
 
@@ -130,11 +143,13 @@ The website needs these values when it is built:
 | `VITE_DATA_LOCATION` | the Firestore location, in words, for example `Belgium, Europe (europe-west1)` |
 | `VITE_RETENTION_PERIOD` | how long results are kept, for example `Until the end of each course. Teachers delete them then.` |
 
-A production build **stops** if any of them is missing, except
-`VITE_FUNCTIONS_REGION`. Test builds show **Not ready for real students.** on
+A production build **stops** if any of them is missing. Test builds show **Not ready for real students.** on
 the privacy page instead.
 
-- **On your computer:** put them in `.env.production.local` (Git ignores it):
+- **On your computer:** put them in `.env.production.local` (Git ignores it).
+  On Windows, Notepad adds `.txt` to the name. In **Save as**, choose
+  **Save as type: All files**, and turn on **View > File name extensions** in
+  File Explorer to check the name.
 
   ```
   VITE_FIREBASE_API_KEY=...
@@ -164,7 +179,8 @@ GitHub never holds a key for this.
    ```
 
    Only deploys to that project read this file. The local emulators do not, so
-   the tests keep working.
+   the tests keep working. In Notepad, save it with **All files**, so it does
+   not end in `.txt`.
 
 2. Sign in and deploy:
 

@@ -88,8 +88,19 @@ export function privacyDetails(env: Env = import.meta.env): PrivacyDetails | nul
   return { contact: get(PRIVACY_SETTING_NAMES.contact), location: get(PRIVACY_SETTING_NAMES.location), retention: get(PRIVACY_SETTING_NAMES.retention) };
 }
 
+/** Every build value a release sets (public web settings, quiz server region, privacy details). Tests with the emulators blank them. */
+export const RELEASE_SETTING_NAMES: readonly string[] = [
+  'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID',
+  'VITE_FUNCTIONS_REGION', 'VITE_PRIVACY_CONTACT', 'VITE_DATA_LOCATION', 'VITE_RETENTION_PERIOD',
+];
+
 /** The quiz server's region when none is set. The server (functions/src/index.ts) uses the same default. */
 export const DEFAULT_FUNCTIONS_REGION = 'europe-west1';
+
+/** True when VITE_FUNCTIONS_REGION is missing or empty. Production builds need it. */
+export function missingFunctionsRegion(env: Env): boolean {
+  return missingIn(env, ['VITE_FUNCTIONS_REGION']).length > 0;
+}
 
 /** The region of the quiz server (VITE_FUNCTIONS_REGION), next to the Firestore location chosen at setup. */
 export function functionsRegion(env: Env = import.meta.env): string {

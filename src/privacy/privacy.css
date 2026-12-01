@@ -1,0 +1,11 @@
+/* The privacy page's message box, in the same style as the student pages. */
+.message {
+  padding: 12px 16px;
+  border-inline-start: 5px solid var(--warn);
+  border-radius: 12px;
+  background: var(--warn-bg);
+}
+.message.error {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}

@@ -2,7 +2,8 @@
 // It refuses a build that:
 // - misses a page, or includes review.html (development only);
 // - misses privacy details (VITE_PRIVACY_CONTACT, VITE_DATA_LOCATION, VITE_RETENTION_PERIOD) on privacy.html;
-// - misses public Firebase settings (VITE_FIREBASE_*) on the student or teacher page;
+// - misses public Firebase settings (VITE_FIREBASE_*) on the student or teacher page, or the quiz server region
+//   (VITE_FUNCTIONS_REGION) on the student page;
 // - contains the emulator test sign-in, an emulator address or the emulator project, or private-key text;
 // - loads Firebase Auth (the sign-in code) in any file of the student page or the privacy page.
 // Pages read the build values from Vite's import.meta.env, which a build writes into the code as
@@ -15,7 +16,7 @@ const PAGES = ['index.html', 'teacher.html', 'privacy.html'];
 const FIREBASE = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'];
 const PRIVACY = ['VITE_PRIVACY_CONTACT', 'VITE_DATA_LOCATION', 'VITE_RETENTION_PERIOD'];
 /** Pages and the build values each one needs. */
-const NEEDS = { 'index.html': FIREBASE, 'teacher.html': FIREBASE, 'privacy.html': PRIVACY };
+const NEEDS = { 'index.html': [...FIREBASE, 'VITE_FUNCTIONS_REGION'], 'teacher.html': FIREBASE, 'privacy.html': PRIVACY };
 /** Pages that must not load the sign-in code. */
 const NO_AUTH = ['index.html', 'privacy.html'];
 
@@ -110,7 +111,7 @@ export async function checkBuild(dir) {
     const found = valuesIn(code, needs);
     const missing = needs.filter((n) => !found.has(n));
     if (missing.length > 0) {
-      const what = needs === PRIVACY ? 'privacy details are missing' : 'public Firebase settings are missing';
+      const what = needs === PRIVACY ? 'privacy details are missing' : 'public Firebase settings or the quiz server region are missing';
       problems.push(`${page}: ${what}: ${missing.join(', ')}. Add them before building.`);
     }
     if (NO_AUTH.includes(page)) {
