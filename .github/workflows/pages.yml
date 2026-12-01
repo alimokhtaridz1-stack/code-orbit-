@@ -1,0 +1,69 @@
+# Publishes the website (dist/) to GitHub Pages. It runs ONLY when started by hand:
+# Actions > Publish site > Run workflow. Uploading code never publishes the site.
+#
+# It publishes only the static website. It holds no Firebase deployment key and never deploys the quiz server,
+# the database rules or the indexes: the owner does that from their own computer (SETUP.md).
+#
+# Build values come from repository variables (Settings > Secrets and variables > Actions > Variables), not
+# secrets: the Firebase web settings and privacy details are public by design and end up in the website.
+# Every check (`npm run check`) must pass first; the tests use only the made-up project demo-code-orbit.
+name: Publish site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+      - name: Every check, then the production build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FUNCTIONS_REGION: ${{ vars.VITE_FUNCTIONS_REGION }}
+          VITE_PRIVACY_CONTACT: ${{ vars.VITE_PRIVACY_CONTACT }}
+          VITE_DATA_LOCATION: ${{ vars.VITE_DATA_LOCATION }}
+          VITE_RETENTION_PERIOD: ${{ vars.VITE_RETENTION_PERIOD }}
+        run: npm run check
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

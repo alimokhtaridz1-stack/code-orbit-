@@ -16,7 +16,10 @@
     "test:ui": "playwright test tests/e2e/review.spec.ts",
     "test:e2e": "node scripts/test-e2e.mjs",
     "build": "vite build",
-    "build:functions": "npm --prefix functions run build"
+    "build:functions": "npm --prefix functions run build",
+    "check:images": "node scripts/check-images.mjs",
+    "check:build": "node scripts/check-build.mjs",
+    "check": "npm run typecheck && npm test && npm run test:rules && npm run test:data && npm run test:functions && npm run test:e2e -- --trace off && npm run check:images && npm run build && npm run check:build"
   },
   "dependencies": {
     "firebase": "13.4.0",

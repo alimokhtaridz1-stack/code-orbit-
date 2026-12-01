@@ -3,6 +3,7 @@ import { toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
+import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, SERVER_PRIVACY } from '../privacy/copy';
 import { RANKING_PRIVACY } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
@@ -17,9 +18,7 @@ export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a
 export const SLOW_START = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
-export const SERVER_PRIVACY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server marks your answers and keeps them with your try. Code Orbit does not show your answers to your teacher.';
-/** Followed by "Use Not you? on shared computers to remove everything." */
-export const DEVICE_PRIVACY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions, your answers and, in practice mode, which answers you checked, in order, and whether each was right. It never stores the correct answers. When the try is saved, only its ID stays, so your next try is different.';
+export { DEVICE_PRIVACY, SERVER_PRIVACY } from '../privacy/copy';
 
 /** "20 questions from a bank of 28" when each try draws some of the questions, else the number of questions. */
 export function questionsText(quiz: Pick<PublicQuiz, 'questionCount' | 'questionsPerTry'>): string {
@@ -225,7 +224,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
         <p>{SERVER_PRIVACY}</p>
         {quiz.ranking && <p>{RANKING_PRIVACY} This quiz has its ranking on.</p>}
         {storageOk && <p>{DEVICE_PRIVACY} Use <strong>Not you?</strong> on shared computers to remove everything.</p>}
-        <p>The Firebase library also keeps a small technical record in this browser of the days it was used.</p>
+        <p>{HEARTBEAT_PRIVACY}</p>
         <p><a href="privacy.html">Read the privacy page</a></p>
       </section>
 

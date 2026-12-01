@@ -2,12 +2,13 @@ import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { cancelRequest, requestAccess, signIn, signOut, type Person } from '../data/auth';
 import { toAppError } from '../data/errors';
+import { NAME_SHOWN } from '../privacy/copy';
 import { Layout } from '../ui/Layout';
 
 export const NOT_LOGISCOOL = 'This is not a Logiscool login. Never enter your Logiscool password.';
 export const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
 export const REQUEST_SENT = 'Your request was sent. The owner has not approved it yet.';
-export const NAME_SHOWN = 'Your Google name is shown to other teachers next to questions you add.';
+export { NAME_SHOWN } from '../privacy/copy';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the owner if you think this is a mistake.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;

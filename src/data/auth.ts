@@ -4,9 +4,9 @@ import {
   onAuthStateChanged, signInWithCredential, signInWithPopup, signOut as firebaseSignOut, type Auth, type User,
 } from 'firebase/auth';
 import { deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
-import { emulatorHosts, usesEmulators } from '../config';
+import { emulatorHosts } from '../config';
 import { guard } from './errors';
-import { firebaseApp, firestore } from './firebase';
+import { EMULATORS, firebaseApp, firestore } from './firebase';
 import type { TeacherRequestDoc } from './schema';
 
 export type Person = { uid: string; name: string; email: string };
@@ -22,7 +22,7 @@ function getAuthOnce(): Auth {
   const a = initializeAuth(firebaseApp(), inBrowser
     ? { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver }
     : { persistence: inMemoryPersistence });
-  if (usesEmulators()) connectAuthEmulator(a, `http://${emulatorHosts().auth}`, { disableWarnings: true });
+  if (EMULATORS) connectAuthEmulator(a, `http://${emulatorHosts().auth}`, { disableWarnings: true });
   firestore(); // Start Firestore on the same app so requests carry the sign-in.
   auth = a;
   return a;
@@ -74,7 +74,7 @@ export function cancelRequest(uid: string): Promise<void> {
 /**
  * Emulator builds and tests only: signs in a made-up Google account with a verified email.
  * The Auth emulator chooses the user ID; the same email always gets the same one.
- * Production builds replace usesEmulators() with false, so this does nothing there and is removed.
+ * Production builds replace the emulator check with false, so this does nothing there and is removed.
  */
 export async function testSignIn(person: Partial<Person> & { email: string }): Promise<Person> {
   if (import.meta.env.VITE_USE_EMULATORS !== 'true') throw new Error('Test sign-in works only with the emulators.');

@@ -46,6 +46,20 @@ jobs:
         run: npm run test:functions
       - name: Browser tests
         run: npm run test:e2e -- --trace off
+      - name: Pictures
+        run: npm run check:images
+      - name: Production build and build checks, with made-up public settings
+        env:
+          VITE_FIREBASE_API_KEY: made-up-key
+          VITE_FIREBASE_AUTH_DOMAIN: example.invalid
+          VITE_FIREBASE_PROJECT_ID: made-up-project
+          VITE_FIREBASE_APP_ID: made-up-app
+          VITE_PRIVACY_CONTACT: Ask your teacher.
+          VITE_DATA_LOCATION: Made-up place
+          VITE_RETENTION_PERIOD: Until the end of the course.
+        run: |
+          npm run build
+          npm run check:build
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

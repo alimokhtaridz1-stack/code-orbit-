@@ -60,7 +60,7 @@ describe('checkImages', () => {
     const problems = await checkImages(dir);
     expect(problems).toHaveLength(5);
     expect(problems.find((p) => p.startsWith('logo.svg:'))).toMatch(/SVG/);
-    expect(problems.find((p) => p.startsWith('fake.png:'))).toMatch(/does not match/);
+    expect(problems.find((p) => p.startsWith('fake.png:'))).toMatch(/do not match its name/);
   });
 
   it('refuses pictures over 2 MB', async () => {
@@ -135,7 +135,7 @@ describe('checkBuild', () => {
       ['assets/later.js', '{"type":"service_account","private_key":"x"}'],
     ];
     for (const [file, text] of cases) {
-      const problems = await checkBuild(await folder(site({ [file]: text })));
+      const problems = await checkBuild(await folder(site({ [file]: `${site()[file] ?? ""}${text}` })));
       expect(problems.length, text).toBe(1);
       expect(problems[0]!.startsWith(`${file}:`), problems[0]).toBe(true);
     }
@@ -169,7 +169,8 @@ describe('the real build', () => {
   }, 120_000);
 
   it('an emulator build fails the checks', async () => {
-    const problems = await checkBuild(await buildSite({ VITE_USE_EMULATORS: 'true' }));
+    const blank = Object.fromEntries(Object.keys(MADE_UP).map((k) => [k, '']));
+    const problems = await checkBuild(await buildSite({ ...blank, VITE_USE_EMULATORS: 'true' }));
     expect(problems.join('\n')).toMatch(/__testSignIn/);
     expect(problems.join('\n')).toMatch(/emulator/);
     expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT/);

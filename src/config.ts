@@ -26,20 +26,16 @@ export function usesEmulators(env: Env = import.meta.env): boolean {
 
 /** The names of the public settings that are missing or empty. */
 export function missingFirebaseSettings(env: Env): string[] {
-  return Object.values(FIREBASE_SETTING_NAMES).filter((name) => {
-    const v = env[name];
-    return typeof v !== 'string' || v.trim() === '';
-  });
+  return missingIn(env, Object.values(FIREBASE_SETTING_NAMES));
 }
 
-/**
- * The settings to start Firebase with. With the emulators, the made-up project `demo-code-orbit`
- * (no real project is ever contacted). Otherwise the public settings, or a clear error if any is missing.
- */
-export function firebaseSettings(env: Env = import.meta.env): FirebaseSettings {
-  if (usesEmulators(env)) {
-    return { apiKey: 'demo-api-key', authDomain: `${EMULATOR_PROJECT}.firebaseapp.com`, projectId: EMULATOR_PROJECT, appId: 'demo-app' };
-  }
+/** The settings for the local emulators: the made-up project `demo-code-orbit` (no real project is ever contacted). */
+export function emulatorSettings(): FirebaseSettings {
+  return { apiKey: 'demo-api-key', authDomain: `${EMULATOR_PROJECT}.firebaseapp.com`, projectId: EMULATOR_PROJECT, appId: 'demo-app' };
+}
+
+/** The public settings of the real project, or a clear error if any is missing. */
+export function releaseSettings(env: Env): FirebaseSettings {
   const missing = missingFirebaseSettings(env);
   if (missing.length > 0) {
     throw new Error(`Firebase settings are missing: ${missing.join(', ')}. Add them before building the site, or set VITE_USE_EMULATORS=true to use the local emulators.`);
@@ -51,6 +47,45 @@ export function firebaseSettings(env: Env = import.meta.env): FirebaseSettings {
     projectId: get(FIREBASE_SETTING_NAMES.projectId),
     appId: get(FIREBASE_SETTING_NAMES.appId),
   };
+}
+
+/**
+ * The settings to start Firebase with: the emulator settings with VITE_USE_EMULATORS=true, otherwise the public
+ * settings. Pages use emulatorSettings() and releaseSettings() behind a check of import.meta.env.VITE_USE_EMULATORS
+ * instead, so a production build leaves out every emulator address (scripts/check-build.mjs checks this).
+ */
+export function firebaseSettings(env: Env = import.meta.env): FirebaseSettings {
+  return usesEmulators(env) ? emulatorSettings() : releaseSettings(env);
+}
+
+/** Shown on the privacy page while any privacy detail is missing. Production builds stop instead. */
+export const NOT_READY = 'Not ready for real students.';
+
+/** Privacy details the trainer gives before real use (design section 11). Public: they are shown on the privacy page. */
+export const PRIVACY_SETTING_NAMES = {
+  contact: 'VITE_PRIVACY_CONTACT',
+  location: 'VITE_DATA_LOCATION',
+  retention: 'VITE_RETENTION_PERIOD',
+} as const;
+
+export type PrivacyDetails = { contact: string; location: string; retention: string };
+
+const missingIn = (env: Env, names: readonly string[]): string[] =>
+  names.filter((name) => {
+    const v = env[name];
+    return typeof v !== 'string' || v.trim() === '';
+  });
+
+/** The names of the privacy details that are missing or empty. */
+export function missingPrivacySettings(env: Env): string[] {
+  return missingIn(env, Object.values(PRIVACY_SETTING_NAMES));
+}
+
+/** The privacy details, or null while any is missing. */
+export function privacyDetails(env: Env = import.meta.env): PrivacyDetails | null {
+  if (missingPrivacySettings(env).length > 0) return null;
+  const get = (name: string) => String(env[name]).trim();
+  return { contact: get(PRIVACY_SETTING_NAMES.contact), location: get(PRIVACY_SETTING_NAMES.location), retention: get(PRIVACY_SETTING_NAMES.retention) };
 }
 
 /** The quiz server's region when none is set. The server (functions/src/index.ts) uses the same default. */

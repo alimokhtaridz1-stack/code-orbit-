@@ -8,15 +8,8 @@ with a class. Students open the link, type a nickname and answer exam-style
 questions. Every retry gets new numbers, so students practise the idea, not
 the answer.
 
-> **Status: in development. Not ready for real students.**
->
-> | Part | State |
-> |---|---|
-> | Quiz engine: 28 question types, random values, tries, scoring, timer | Built and tested |
-> | Look, shared parts and the question review page | Built and tested |
-> | Settings, on-device resume, CSV export, dashboard numbers (logic only) | Built and tested |
-> | Database security rules | Built and tested against the local emulator |
-> | Data layer, student pages, teacher pages, privacy page, `SETUP.md` | Being built |
+> **Status: built and tested. Not ready for real students** until the owner
+> finishes the checks in [SETUP.md](SETUP.md#before-real-students).
 
 ## What it will do
 
@@ -52,23 +45,23 @@ the answer.
   the running try and the last finished try, so it can resume and apply the
   retry rules. The Firebase library may keep its own small technical data in
   the browser. Nothing else is stored.
-- Planned, and to be checked by a browser test: the student page talks only to
-  this site and the database.
-- The full privacy text will be on `privacy.html`. It is a placeholder for now.
+- A browser test checks that the student page talks only to this site, the
+  database and the quiz server, and keeps nothing else in the browser.
+- The full privacy text is on `privacy.html`.
 
-**This is a practice tool, not a secure exam.** An open quiz, including its
-answers, can be read by anyone who has its link, and scores are worked out in
-the student's browser. The database rules check that a result is complete and
-adds up, not that it was earned honestly. Do not use Code Orbit for marks that
-matter.
+**Answers never reach the student's browser.** A small quiz server (Firebase
+Cloud Functions) builds each try, marks it and saves the result, so a student
+with browser tools cannot read the answers or send a score they did not earn.
+Results are still for practice, not official grades.
 
 ## Tech
 
 | Part | Choice |
 |---|---|
 | Pages | [Preact](https://preactjs.com/) + TypeScript (strict), built with [Vite](https://vite.dev/) |
-| Database and sign-in | Firebase free plan (Firestore + Google sign-in), no paid services |
-| Hosting | GitHub Pages (static files only, no server code) |
+| Database and sign-in | Firebase (Firestore + Google sign-in) |
+| Quiz server | Firebase Cloud Functions on the Blaze plan (very likely $0 a month at this size) |
+| Hosting | GitHub Pages (static files only) |
 | Unit tests | [Vitest](https://vitest.dev/) |
 | Browser tests | [Playwright](https://playwright.dev/) |
 | Database rule tests | Firebase Emulator Suite with `@firebase/rules-unit-testing` |
@@ -94,8 +87,9 @@ Pages while developing:
 - **`/review.html` is the main page to look at today.** It shows every question
   type with **New values**, the answer and the explanation. Development only,
   never published.
-- `/`, `/teacher.html` and `/privacy.html` are placeholders until the student,
-  teacher and privacy pages are built.
+- `/?quiz=...` is the student page, `/teacher.html` the teacher pages and
+  `/privacy.html` the privacy page. They need the Firebase emulators
+  (`npm run test:e2e` starts them for the browser tests).
 
 ## Test it
 
@@ -104,7 +98,8 @@ npm test             # unit tests (quiz engine, scoring, CSV, settings, device s
 npm run typecheck    # TypeScript checks
 npm run test:ui      # browser tests for the look and the review page
 npm run test:rules   # database security rules, against the local emulator
-npm run build        # production build into dist/ (does not type-check: run typecheck first)
+npm run test:e2e     # browser tests against the emulators (Auth, Firestore, quiz server)
+npm run check        # every check, the production build and the build checks
 ```
 
 Good to know:
@@ -120,10 +115,10 @@ Good to know:
 
 ## Publish it
 
-`SETUP.md` is not written yet, and the site cannot be published until the
-remaining pages are built. The plan in short: create a free Firebase project,
-publish the tested rules, put the public Firebase settings in the site build,
-and turn on GitHub Pages.
+Follow [SETUP.md](SETUP.md). In short: create a Firebase project on the Blaze
+plan with a $1 budget alert, deploy the rules, indexes and quiz server from
+your own computer, add the public settings and privacy details, then start the
+**Publish site** workflow by hand. It publishes only the website.
 
 The site uses relative paths, so it works at any address. To check a build
 under a subfolder, like GitHub Pages does:
@@ -148,7 +143,8 @@ src/review/     question review page (development only)
 tests/unit/     unit tests
 tests/e2e/      browser tests
 tests/rules/    database rule tests
-scripts/        serve-subpath.mjs: serve dist/ under a subfolder, like GitHub Pages
+functions/      the quiz server (Cloud Functions)
+scripts/        serving dist/ under a subfolder, the browser test runner, picture and build checks
 public/fonts/   Poppins font files and licence (served by the site itself)
 firestore.rules database security rules
 ```

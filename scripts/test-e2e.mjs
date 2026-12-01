@@ -29,7 +29,12 @@ function run(command, args, env) {
 }
 
 const names = process.argv.slice(2);
-const emulatorBuild = { VITE_USE_EMULATORS: 'true' };
+// Release values are blanked, so the emulator build is the same everywhere (its privacy page says it is not ready).
+const RELEASE_VALUES = [
+  'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID',
+  'VITE_FUNCTIONS_REGION', 'VITE_PRIVACY_CONTACT', 'VITE_DATA_LOCATION', 'VITE_RETENTION_PERIOD',
+];
+const emulatorBuild = { VITE_USE_EMULATORS: 'true', ...Object.fromEntries(RELEASE_VALUES.map((name) => [name, ''])) };
 
 let code = await run(bin('vite'), ['build', '--logLevel', 'warn'], emulatorBuild);
 if (code === 0) code = await run('npm', ['--prefix', 'functions', 'run', 'build']);

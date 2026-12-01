@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectFirestoreEmulator, initializeFirestore, memoryLocalCache, type Firestore } from 'firebase/firestore';
-import { emulatorHosts, firebaseSettings, usesEmulators } from '../config';
+import { emulatorHosts, emulatorSettings, releaseSettings } from '../config';
 
 /**
  * The one Firebase app and Firestore of the page. Started on first use.
@@ -9,14 +9,20 @@ import { emulatorHosts, firebaseSettings, usesEmulators } from '../config';
  */
 let db: Firestore | undefined;
 
+/**
+ * True in emulator builds. Written as a direct check of the build value, so a production build replaces it with
+ * false and leaves out every emulator address and the test sign-in.
+ */
+export const EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true';
+
 export function firebaseApp(): FirebaseApp {
-  return getApps().length > 0 ? getApp() : initializeApp(firebaseSettings());
+  return getApps().length > 0 ? getApp() : initializeApp(EMULATORS ? emulatorSettings() : releaseSettings(import.meta.env));
 }
 
 export function firestore(): Firestore {
   if (db) return db;
   const store = initializeFirestore(firebaseApp(), { localCache: memoryLocalCache() });
-  if (usesEmulators()) {
+  if (EMULATORS) {
     const [host, port] = splitHost(emulatorHosts().firestore);
     connectFirestoreEmulator(store, host, port);
   }

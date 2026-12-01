@@ -1,17 +1,6 @@
 import { render } from 'preact';
-import { Layout } from '../ui/Layout';
-import { RANKING_PRIVACY } from '../quiz/stars';
+import { privacyDetails } from '../config';
+import { PrivacyPage } from './Privacy';
 
-function Page() {
-  return (
-    <Layout area="plain" title="Privacy">
-      <section class="panel"><p>Privacy</p></section>
-      <section class="panel stack" aria-labelledby="privacy-ranking">
-        <h2 id="privacy-ranking">Ranking</h2>
-        <p>{RANKING_PRIVACY} The ranking shows only nicknames and star counts for that link: no scores, times or tries.</p>
-      </section>
-    </Layout>
-  );
-}
-
-render(<Page />, document.getElementById('app')!);
+// The build writes its values into import.meta.env; scripts/check-build.mjs checks that the privacy details are there.
+render(<PrivacyPage details={privacyDetails(import.meta.env)} />, document.getElementById('app')!);

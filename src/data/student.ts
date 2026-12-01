@@ -3,13 +3,13 @@
 // (Cloud Functions, functions/src/index.ts), so the browser never receives an answer key before the results.
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
-import { emulatorHosts, functionsRegion, usesEmulators } from '../config';
+import { emulatorHosts, functionsRegion } from '../config';
 import { cleanNickname } from '../quiz/nickname';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
 import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../quiz/studentView';
 import type { BoardRow } from '../quiz/stars';
 import { AppError, toAppError, unavailable } from './errors';
-import { firebaseApp, firestore, splitHost } from './firebase';
+import { EMULATORS, firebaseApp, firestore, splitHost } from './firebase';
 import { parsePublicQuiz, type PublicQuiz } from './quizDoc';
 import type { Answer } from './schema';
 
@@ -33,7 +33,7 @@ let server: Functions | undefined;
 function quizServer(): Functions {
   if (server) return server;
   const fns = getFunctions(firebaseApp(), functionsRegion());
-  if (usesEmulators()) {
+  if (EMULATORS) {
     const [host, port] = splitHost(emulatorHosts().functions);
     connectFunctionsEmulator(fns, host, port);
   }
