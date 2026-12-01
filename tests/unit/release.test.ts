@@ -1,0 +1,182 @@
+// Release checks: the picture checker (scripts/check-images.mjs), the build checker (scripts/check-build.mjs),
+// and the privacy details a production build needs.
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { build } from 'vite';
+import { checkImages, PICTURE_NAME } from '../../scripts/check-images.mjs';
+import { checkBuild } from '../../scripts/check-build.mjs';
+import { missingPrivacySettings, NOT_READY, privacyDetails, PRIVACY_SETTING_NAMES } from '../../src/config';
+import { PICTURE_FILE } from '../../src/quiz/validate';
+
+const root = resolve(import.meta.dirname, '../..');
+let work: string;
+beforeAll(async () => { work = await mkdtemp(join(tmpdir(), 'code-orbit-release-')); });
+afterAll(async () => { await rm(work, { recursive: true, force: true }); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+let n = 0;
+/** A new folder with these files (name -> contents). */
+async function folder(files: Record<string, string | Uint8Array>): Promise<string> {
+  const dir = join(work, `f${++n}`);
+  await mkdir(dir, { recursive: true });
+  for (const [name, body] of Object.entries(files)) {
+    await mkdir(join(dir, name, '..'), { recursive: true });
+    await writeFile(join(dir, name), body);
+  }
+  return dir;
+}
+
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+const WEBP = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+
+describe('checkImages', () => {
+  it('uses the same name rule as the question checks', () => {
+    expect(PICTURE_NAME.source).toBe(PICTURE_FILE.source);
+  });
+
+  it('accepts PNG, JPEG and WebP pictures with safe names, and a missing folder', async () => {
+    const dir = await folder({ 'loop-example.png': PNG, 'pen2.jpg': JPEG, 'cat.jpeg': JPEG, 'robot-3.webp': WEBP });
+    expect(await checkImages(dir)).toEqual([]);
+    expect(await checkImages(join(work, 'no-such-folder'))).toEqual([]);
+  });
+
+  it('refuses unsafe names', async () => {
+    const dir = await folder({ 'Big Cat.png': PNG, 'UPPER.png': PNG, 'a--b.png': PNG, '.hidden.png': PNG, 'x.gif': PNG, 'more/inner.png': PNG });
+    const problems = await checkImages(dir);
+    for (const name of ['Big Cat.png', 'UPPER.png', 'a--b.png', '.hidden.png', 'x.gif', 'more']) {
+      expect(problems.some((p) => p.startsWith(`${name}:`)), name).toBe(true);
+    }
+    expect(problems).toHaveLength(6);
+  });
+
+  it('refuses contents that do not match the name, and SVG files', async () => {
+    const dir = await folder({
+      'fake.png': JPEG, 'text.jpg': 'hello', 'short.webp': Uint8Array.from([0x52, 0x49]), 'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      'sneaky.png': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    });
+    const problems = await checkImages(dir);
+    expect(problems).toHaveLength(5);
+    expect(problems.find((p) => p.startsWith('logo.svg:'))).toMatch(/SVG/);
+    expect(problems.find((p) => p.startsWith('fake.png:'))).toMatch(/does not match/);
+  });
+
+  it('refuses pictures over 2 MB', async () => {
+    const big = new Uint8Array(2 * 1024 * 1024 + 1);
+    big.set(PNG);
+    const exact = new Uint8Array(2 * 1024 * 1024);
+    exact.set(PNG);
+    const problems = await checkImages(await folder({ 'big.png': big, 'exact.png': exact }));
+    expect(problems).toEqual([expect.stringMatching(/^big\.png: .*2 MB/)]);
+  });
+});
+
+describe('privacy details', () => {
+  const ALL = { VITE_PRIVACY_CONTACT: 'Ask your teacher, or write to privacy@example.invalid', VITE_DATA_LOCATION: 'Belgium (europe-west1)', VITE_RETENTION_PERIOD: 'until the end of the course' };
+
+  it('needs a contact, a data location and a retention period', () => {
+    expect(PRIVACY_SETTING_NAMES).toEqual({ contact: 'VITE_PRIVACY_CONTACT', location: 'VITE_DATA_LOCATION', retention: 'VITE_RETENTION_PERIOD' });
+    expect(privacyDetails(ALL)).toEqual({ contact: ALL.VITE_PRIVACY_CONTACT, location: ALL.VITE_DATA_LOCATION, retention: ALL.VITE_RETENTION_PERIOD });
+    expect(privacyDetails({ ...ALL, VITE_DATA_LOCATION: ' ' })).toBeNull();
+    expect(missingPrivacySettings({ VITE_DATA_LOCATION: 'x' })).toEqual(['VITE_PRIVACY_CONTACT', 'VITE_RETENTION_PERIOD']);
+    expect(NOT_READY).toBe('Not ready for real students.');
+  });
+});
+
+const FIREBASE_ENV = 'VITE_FIREBASE_API_KEY:`k`,VITE_FIREBASE_APP_ID:`a`,VITE_FIREBASE_AUTH_DOMAIN:`example.invalid`,VITE_FIREBASE_PROJECT_ID:`p`';
+const PRIVACY_ENV = 'VITE_PRIVACY_CONTACT:`Ask your teacher`,VITE_DATA_LOCATION:`EU`,VITE_RETENTION_PERIOD:`one year`';
+const page = (script: string) => `<!doctype html><html><head><script type="module" crossorigin src="./assets/${script}"></script></head><body></body></html>`;
+
+/** A small built site that passes every check, with some files replaced. */
+function site(change: Record<string, string> = {}): Record<string, string> {
+  return {
+    'index.html': page('index.js').replace('</head>', '<link rel="modulepreload" crossorigin href="./assets/shared.js"></head>'),
+    'teacher.html': page('teacher.js'),
+    'privacy.html': page('privacy.js'),
+    'assets/index.js': 'import{a}from"./shared.js";const q=()=>import("./later.js");',
+    'assets/later.js': 'export const later=1;',
+    'assets/shared.js': `const e={${FIREBASE_ENV},${PRIVACY_ENV}};export const a=e;`,
+    'assets/teacher.js': 'import{a}from"./shared.js";const u="https://identitytoolkit.googleapis.com/v1";',
+    'assets/privacy.js': 'import{a}from"./shared.js";',
+    ...change,
+  };
+}
+
+describe('checkBuild', () => {
+  it('accepts a complete build', async () => {
+    expect(await checkBuild(await folder(site()))).toEqual([]);
+  });
+
+  it('refuses missing privacy details and missing public Firebase settings', async () => {
+    const shared = `const e={VITE_FIREBASE_API_KEY:\`k\`,VITE_FIREBASE_APP_ID:\`\`,VITE_FIREBASE_AUTH_DOMAIN:\`example.invalid\`,VITE_PRIVACY_CONTACT:\` \`,VITE_DATA_LOCATION:\`EU\`};export const a=e;`;
+    const problems = await checkBuild(await folder(site({ 'assets/shared.js': shared })));
+    expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT, VITE_RETENTION_PERIOD/);
+    expect(problems.join('\n')).toMatch(/index.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
+    expect(problems.join('\n')).toMatch(/teacher.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
+  });
+
+  it('refuses a missing page and review.html', async () => {
+    const dir = await folder({ ...site(), 'review.html': page('review.js'), 'assets/review.js': '' });
+    await rm(join(dir, 'privacy.html'));
+    const problems = await checkBuild(dir);
+    expect(problems).toContain('review.html: the review page is for development only and must not be published.');
+    expect(problems).toContain('privacy.html: this page is missing.');
+  });
+
+  it('refuses the test sign-in, emulator addresses and private-key text in any file', async () => {
+    const cases: [string, string][] = [
+      ['assets/teacher.js', 'window.__testSignIn=1;'],
+      ['assets/later.js', 'const h=`127.0.0.1:8080`;'],
+      ['assets/later.js', 'const h=`localhost:9099`;'],
+      ['assets/later.js', 'const p=`demo-code-orbit`;'],
+      ['fonts/notes.txt', '-----BEGIN PRIVATE KEY-----\nabc'],
+      ['assets/later.js', '{"type":"service_account","private_key":"x"}'],
+    ];
+    for (const [file, text] of cases) {
+      const problems = await checkBuild(await folder(site({ [file]: text })));
+      expect(problems.length, text).toBe(1);
+      expect(problems[0]!.startsWith(`${file}:`), problems[0]).toBe(true);
+    }
+  });
+
+  it('refuses Firebase Auth in any file the student page loads, even later', async () => {
+    for (const file of ['assets/index.js', 'assets/shared.js', 'assets/later.js']) {
+      const problems = await checkBuild(await folder(site({ [file]: `${site()[file]}const u="https://identitytoolkit.googleapis.com/v1";` })));
+      expect(problems.some((p) => p.startsWith('index.html:') && p.includes('Firebase Auth')), file).toBe(true);
+    }
+  });
+});
+
+const MADE_UP = {
+  VITE_FIREBASE_API_KEY: 'made-up-key', VITE_FIREBASE_AUTH_DOMAIN: 'example.invalid', VITE_FIREBASE_PROJECT_ID: 'made-up-project', VITE_FIREBASE_APP_ID: 'made-up-app',
+  VITE_PRIVACY_CONTACT: 'Ask your teacher.', VITE_DATA_LOCATION: 'Made-up place', VITE_RETENTION_PERIOD: 'Until the end of the course.',
+};
+
+/** Builds the real site into a new folder with these build values. */
+async function buildSite(env: Record<string, string>): Promise<string> {
+  for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+  const outDir = join(work, `dist${++n}`);
+  await build({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'silent', mode: 'production', build: { outDir, emptyOutDir: true } });
+  return outDir;
+}
+
+describe('the real build', () => {
+  it('a production build with made-up public settings passes every check', async () => {
+    vi.stubEnv('VITE_USE_EMULATORS', '');
+    expect(await checkBuild(await buildSite(MADE_UP))).toEqual([]);
+  }, 120_000);
+
+  it('an emulator build fails the checks', async () => {
+    const problems = await checkBuild(await buildSite({ VITE_USE_EMULATORS: 'true' }));
+    expect(problems.join('\n')).toMatch(/__testSignIn/);
+    expect(problems.join('\n')).toMatch(/emulator/);
+    expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT/);
+  }, 120_000);
+
+  it('a production build stops when privacy details are missing', async () => {
+    vi.stubEnv('VITE_USE_EMULATORS', '');
+    await expect(buildSite({ ...MADE_UP, VITE_RETENTION_PERIOD: '' })).rejects.toThrow(/Privacy details are missing: VITE_RETENTION_PERIOD/);
+  }, 120_000);
+});
