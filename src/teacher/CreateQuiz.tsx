@@ -23,6 +23,8 @@ import {
 
 export const PER_TRY_HINT = 'Each try picks this many questions from the ones you selected, spread across the sections.';
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
+/** A save whose reply was lost had worked: that link is kept, without the changes made since. */
+export const ALREADY_SAVED = 'This link was already saved, before your last changes. Those changes are not in it. You can change its name and settings in Your quiz links.';
 const UNSUPPORTED = 'This question type is not supported by this version of the site, so it cannot be used in a new link.';
 
 type Data = { courses: Course[]; bank: SavedQuestion[]; unsupported: UnsupportedQuestion[] };
@@ -77,7 +79,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [note, setNote] = useState<Note | null>(null);
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<{ id: string; link: string; name: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; link: string; name: string; alreadySaved: boolean } | null>(null);
   const [copyNote, setCopyNote] = useState<Note | null>(null);
   const [open, setOpen] = useState<string | null>(null); // the shown preview
   const [checkedNewer, setCheckedNewer] = useState<Set<string>>(new Set());
@@ -193,11 +195,11 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     if (!idRef.current || idRef.current.label !== label) idRef.current = { id: newQuizId(label), label };
     const settings = settingsOf();
     try {
-      const id = await createOnce(idRef.current.id, () => newQuizId(label), async (id) => {
+      const { id, alreadySaved } = await createOnce(idRef.current.id, () => newQuizId(label), async (id) => {
         idRef.current = { id, label };
         await createQuiz(id, person.uid, name, label, course, chosen, settings);
-      }, (err) => err instanceof IdTakenError);
-      setDone({ id, link: quizLink(id, window.location.href), name });
+      }, (err) => (err instanceof IdTakenError ? (err.mine ? 'mine' : 'other') : false));
+      setDone({ id, link: quizLink(id, window.location.href), name, alreadySaved });
       setCopyNote(null);
       setListVersion((v) => v + 1);
       requestAnimationFrame(() => doneRef.current?.focus());
@@ -475,7 +477,11 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           <div class="stack link-done">
             <div class="message" tabIndex={-1} ref={doneRef}>
               <Icon name="check" />
-              <span>The link for <strong dir="auto">{done.name}</strong> is ready. Share it with your students.</span>
+              {done.alreadySaved ? (
+                <span>{ALREADY_SAVED}</span>
+              ) : (
+                <span>The link for <strong dir="auto">{done.name}</strong> is ready. Share it with your students.</span>
+              )}
             </div>
             <div class="stack tight">
               <label for={`${u}-link`}>Quiz link</label>

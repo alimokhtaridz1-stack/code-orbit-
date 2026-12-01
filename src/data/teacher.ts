@@ -35,15 +35,19 @@ const db = () => firestore();
 const invalid = (message: string) => new AppError('invalid', message);
 
 /**
- * createQuiz found a different quiz of this teacher already saved under the ID. Nothing was overwritten.
- * The page makes a new code once (newQuizId) and tries again.
- * A clash with another teacher's quiz cannot be told apart from missing access: it gives `denied`.
+ * createQuiz found a different quiz already saved under the ID. Nothing was overwritten.
+ * `mine` is true when that quiz is this teacher's own: an earlier save worked but its reply was lost, and the form
+ * changed since. The page then keeps that link and makes no second one. Otherwise the page makes a new code once
+ * (newQuizId) and tries again.
+ * A clash with another teacher's closed quiz cannot be told apart from missing access: it gives `denied`.
  * That needs the same label and one of 31^16 codes, so it is not expected to happen.
  */
 export class IdTakenError extends AppError {
-  constructor() {
-    super('invalid', 'A different quiz already uses this link ID. Create the link again.');
+  readonly mine: boolean;
+  constructor(mine: boolean) {
+    super('invalid', 'A different quiz already uses this link code. Create the link again.');
     this.name = 'IdTakenError';
+    this.mine = mine;
   }
 }
 
@@ -217,7 +221,7 @@ export async function createQuiz(
       && d.timeLimitMinutes === settings.timeLimitMinutes && d.tryLimit === settings.tryLimit
       && d.shuffle === settings.shuffle && d.showAnswers === settings.showAnswers
       && (d.opensAt?.toMillis?.() ?? null) === settings.opensAt && (d.closesAt?.toMillis?.() ?? null) === settings.closesAt;
-    if (!same) throw new IdTakenError();
+    if (!same) throw new IdTakenError(d.teacherId === uid);
   }
 }
 
@@ -286,13 +290,15 @@ const deleteTryIn = (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => {
 /**
  * Deletes a quiz with all its tries (each with its built questions). Closes it first, deletes tries in groups of
  * 200, then deletes the quiz, its question copy and its summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
- * calling it again continues. `onProgress(deleted, total)` runs after each group.
+ * calling it again continues. `onClosed()` runs once the quiz is closed, so the page can say whether it is.
+ * `onProgress(deleted, total)` runs after each group.
  * If the quiz is already gone (for example the reply to the final delete was lost), it reports success.
  * `uid` is the signed-in teacher: it is needed to check that, because a teacher cannot read a missing quiz.
  */
-export async function deleteQuiz(id: string, uid: string, onProgress: Progress): Promise<void> {
+export async function deleteQuiz(id: string, uid: string, onProgress: Progress, onClosed: () => void = () => undefined): Promise<void> {
   try {
     await setQuizStatus(id, 'closed');
+    onClosed();
   } catch (e) {
     const err = toAppError(e);
     if (err.kind !== 'denied' && err.kind !== 'unavailable') throw err;

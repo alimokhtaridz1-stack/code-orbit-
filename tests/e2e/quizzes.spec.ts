@@ -309,6 +309,7 @@ test.describe('quiz actions', () => {
 
     // Rename keeps the link.
     await card.getByRole('button', { name: 'Rename: Action quiz' }).click();
+    await expect(page.getByLabel('New name')).toBeFocused();
     await page.getByLabel('New name').fill('Renamed quiz');
     await page.getByRole('button', { name: 'Save name' }).click();
     await expect(page.getByText('The quiz was renamed.')).toBeVisible();
@@ -341,6 +342,7 @@ test.describe('quiz actions', () => {
 
     // Settings that can change later.
     await renamed.getByRole('button', { name: 'Settings: Renamed quiz' }).click();
+    await expect(renamed.getByRole('form', { name: 'Link settings: Renamed quiz' })).toBeFocused();
     const settings = renamed.getByRole('group', { name: 'Link settings' });
     await expect(settings.getByText('Questions per try: 3 (fixed when the link was made)')).toBeVisible();
     await settings.getByLabel('Try limit').selectOption({ label: '2 tries' });
@@ -383,7 +385,7 @@ test.describe('quiz actions', () => {
     await quizCard(page, 'Half deleted').getByRole('button', { name: 'Delete: Half deleted' }).click();
     await page.getByRole('dialog', { name: 'Delete this quiz?' }).getByRole('button', { name: 'Delete quiz' }).click();
     const card = quizCard(page, 'Half deleted');
-    await expect(card.getByText('Deleting is incomplete. The link is closed, and some results are not deleted yet.')).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByText('Deleting stopped partway. The link is closed, but some results are not deleted yet.', { exact: false })).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText('Closed', { exact: true })).toBeVisible();
     expect((await readDoc(`quizzes/${id}`))?.status).toBe('closed');
     expect(await readTries(id)).toHaveLength(3);
@@ -392,6 +394,23 @@ test.describe('quiz actions', () => {
     await expect(page.getByText('The quiz and its results were deleted.')).toBeVisible({ timeout: 30_000 });
     expect(await readDoc(`quizzes/${id}`)).toBeUndefined();
     expect(await readTries(id)).toHaveLength(0);
+  });
+
+  test('if the link cannot be closed, deleting says the link is still open and nothing was deleted', async ({ page }, info) => {
+    const t = await signInTeacher(page, info);
+    const id = await seedQuiz({ teacherId: t.uid, name: 'Not closable' });
+    await seedFinishedTry(id, { nickname: 'Kim Kid', total: 1, questionResults: [1, 0, 0] });
+    await page.reload();
+    // The quiz now belongs to someone else, so this teacher cannot close it.
+    await admin((d) => updateDoc(doc(d, 'quizzes', id), { teacherId: 'someone-else' }));
+    const card = quizCard(page, 'Not closable');
+    await card.getByRole('button', { name: 'Delete: Not closable' }).click();
+    await page.getByRole('dialog', { name: 'Delete this quiz?' }).getByRole('button', { name: 'Delete quiz' }).click();
+    await expect(card.getByText('Deleting did not start. The link is still open. Nothing was deleted.', { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByText('The link is closed', { exact: false })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Continue deleting: Not closable' })).toHaveCount(0);
+    expect((await readDoc(`quizzes/${id}`))?.status).toBe('open');
+    expect(await readTries(id)).toHaveLength(1);
   });
 
   test('duplicating uses the saved question until the teacher previews and chooses the newer one', async ({ page }, info) => {

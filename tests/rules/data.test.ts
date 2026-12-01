@@ -481,6 +481,8 @@ describe('teacher questions and quizzes', () => {
       await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, { ...s, ranking: false }), 'invalid'),
     ];
     for (const e of taken) expect(e).toBeInstanceOf(IdTakenError);
+    // The quiz under the ID is Alice's own (a lost reply, then she changed the form): the page keeps that link.
+    for (const e of taken) expect((e as IdTakenError).mine).toBe(true);
     // Content that is not valid is invalid too, but not a taken ID.
     expect(await expectKind(createQuiz(newQuizId('alice-x'), alice.uid, 'W', 'alice-x', COURSE, [], s), 'invalid')).not.toBeInstanceOf(IdTakenError);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes'))).size)).toBe(1);
@@ -488,6 +490,15 @@ describe('teacher questions and quizzes', () => {
     expect(await rawDoc(`quizzes/${id}/private/content`)).toBeDefined();
     const quiz = await getQuiz(id);
     expect(quiz).toMatchObject({ name: 'Week 2', status: 'open', tryLimit: 2, shuffle: false, showAnswers: true, timeLimitMinutes: 10 });
+  });
+
+  it('says the ID is taken by another teacher when another teacher\'s open quiz has it', async () => {
+    const ID = 'alice-221-clash-abcdefghjkmnpqrs';
+    await seedQuiz(ID, 'bob');
+    await asAlice();
+    const e = await expectKind(createQuiz(ID, alice.uid, 'Week 2', 'alice-221-clash', COURSE, SMALL, settings()), 'invalid');
+    expect(e).toBeInstanceOf(IdTakenError);
+    expect((e as IdTakenError).mine).toBe(false);
   });
 
   it('checks the quiz before saving', async () => {
@@ -578,10 +589,12 @@ describe('tries', () => {
     await asAlice();
     const progress: [number, number][] = [];
     let calls = 0;
+    let closed = 0;
     await expect(deleteQuiz(ID, alice.uid, (done, total) => {
       progress.push([done, total]);
       if (++calls === 2) throw new Error('Connection lost');
-    })).rejects.toThrow();
+    }, () => { closed++; })).rejects.toThrow();
+    expect(closed).toBe(1);
     expect(await rawDoc(`quizzes/${ID}`)).toMatchObject({ status: 'closed' });
     expect(await rawDoc(`quizSummaries/${ID}`)).toMatchObject({ status: 'closed' });
     expect(await countTries(ID)).toBe(601);
@@ -603,7 +616,10 @@ describe('tries', () => {
     await deleteQuiz(ID, alice.uid, () => {});
     // But a quiz that exists and cannot be closed still fails.
     await seedQuiz('bob-keep-abcdefghjkmnpqrs', bob.uid);
-    await expectKind(deleteQuiz('bob-keep-abcdefghjkmnpqrs', alice.uid, () => {}), 'denied');
+    // Closing failed, so the page must not say the link is closed.
+    let bobClosed = false;
+    await expectKind(deleteQuiz('bob-keep-abcdefghjkmnpqrs', alice.uid, () => {}, () => { bobClosed = true; }), 'denied');
+    expect(bobClosed).toBe(false);
     expect(await rawDoc('quizzes/bob-keep-abcdefghjkmnpqrs')).toMatchObject({ status: 'open' });
   });
 

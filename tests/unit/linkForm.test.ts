@@ -35,29 +35,36 @@ describe('defaultPick', () => {
 
 describe('createOnce', () => {
   const taken = new Error('taken');
-  const isTaken = (e: unknown) => e === taken;
+  const mine = new Error('mine');
+  const takenBy = (e: unknown) => (e === taken ? 'other' : e === mine ? 'mine' : false) as 'other' | 'mine' | false;
 
   it('saves with the given ID', async () => {
     const calls: string[] = [];
-    expect(await createOnce('id1', () => 'id2', async (id) => { calls.push(id); }, isTaken)).toBe('id1');
+    expect(await createOnce('id1', () => 'id2', async (id) => { calls.push(id); }, takenBy)).toEqual({ id: 'id1', alreadySaved: false });
     expect(calls).toEqual(['id1']);
   });
 
-  it('makes a new ID once when the ID is taken, and stops after a second clash', async () => {
+  it('makes a new ID once when another quiz has the ID, and stops after a second clash', async () => {
     const calls: string[] = [];
     let n = 0;
     const fresh = () => `new${++n}`;
-    expect(await createOnce('id1', fresh, async (id) => { calls.push(id); if (id === 'id1') throw taken; }, isTaken)).toBe('new1');
+    expect(await createOnce('id1', fresh, async (id) => { calls.push(id); if (id === 'id1') throw taken; }, takenBy)).toEqual({ id: 'new1', alreadySaved: false });
     expect(calls).toEqual(['id1', 'new1']);
     calls.length = 0;
-    await expect(createOnce('id1', fresh, async (id) => { calls.push(id); throw taken; }, isTaken)).rejects.toBe(taken);
+    await expect(createOnce('id1', fresh, async (id) => { calls.push(id); throw taken; }, takenBy)).rejects.toBe(taken);
     expect(calls).toEqual(['id1', 'new2']);
+  });
+
+  it('keeps the link already saved by this teacher (a lost reply, then changes) and makes no second link', async () => {
+    const calls: string[] = [];
+    expect(await createOnce('id1', () => 'id2', async (id) => { calls.push(id); throw mine; }, takenBy)).toEqual({ id: 'id1', alreadySaved: true });
+    expect(calls).toEqual(['id1']);
   });
 
   it('does not retry other errors', async () => {
     const calls: string[] = [];
     const other = new Error('offline');
-    await expect(createOnce('id1', () => 'x', async (id) => { calls.push(id); throw other; }, isTaken)).rejects.toBe(other);
+    await expect(createOnce('id1', () => 'x', async (id) => { calls.push(id); throw other; }, takenBy)).rejects.toBe(other);
     expect(calls).toEqual(['id1']);
   });
 });

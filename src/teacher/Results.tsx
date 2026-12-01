@@ -10,6 +10,7 @@ import {
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
+import { stoppedChange } from './changeNotes';
 import { handOffDuplicate } from './CreateQuiz';
 import { LiveMessages, type Note } from './LiveMessages';
 import { NicknameDetails, scoreOf, withCount } from './NicknameDetails';
@@ -17,8 +18,6 @@ import { DELETED, QuizActions, type QuizChange } from './QuizActions';
 
 export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
 export const DELETE_REMINDER = 'Delete the results at the end of the course.';
-const MERGE_INCOMPLETE = 'Merging is incomplete. Some tries were not moved yet. The results were loaded again.';
-const DELETE_INCOMPLETE = 'Deleting is incomplete. Some tries are not deleted yet. The results were loaded again.';
 
 type ListState = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; quizzes: QuizSummary[] };
 /**
@@ -165,6 +164,8 @@ export function Results({ person }: TeacherPageProps) {
       return;
     }
     void loadList(true);
+    // A new name or settings change the loaded quiz too (the name is in the CSV file names).
+    if ((change === 'renamed' || change === 'settings') && chosenRef.current) void loadResults(chosenRef.current, true);
   };
 
   const data = state.kind === 'ready' ? state.data : null;
@@ -219,8 +220,9 @@ export function Results({ person }: TeacherPageProps) {
         if (change.kind === 'deleteTry') {
           say(err.message, true);
         } else {
-          setResume(change);
-          say(`${change.kind === 'merge' ? MERGE_INCOMPLETE : DELETE_INCOMPLETE} ${err.message}`, true);
+          const stopped = stoppedChange(change.kind, err);
+          if (stopped.resume) setResume(change);
+          say(stopped.text, true);
         }
       } finally {
         setBusy(false);
@@ -282,7 +284,7 @@ export function Results({ person }: TeacherPageProps) {
                 {list.quizzes.map((q) => <option key={q.id} value={q.id}>{q.status === 'closed' ? `${q.name} (closed)` : q.name}</option>)}
               </select>
             </div>
-            {current && <QuizActions key={current.id} quiz={current} onChanged={quizChanged} onDuplicate={handOffDuplicate} />}
+            {current && <QuizActions key={current.id} quiz={current} onChanged={quizChanged} onDuplicate={handOffDuplicate} locked={busy} />}
             {toolbar}
           </>
         )}

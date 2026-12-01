@@ -38,6 +38,7 @@ async function openResults(page: Page): Promise<void> {
 type Try = {
   id?: string; nickname: string; start: number; finish?: number; indexes: number[]; results?: (0 | 1)[];
   sectionCounts: Record<string, number>; sectionScores?: Record<string, number>; seconds?: number; by?: 'student' | 'timer'; stars?: number;
+  key?: string;
 };
 let seq = 0;
 /** One try as the quiz server saves it. Times are milliseconds since 1970. */
@@ -45,7 +46,7 @@ async function seedTry(quizId: string, t: Try): Promise<string> {
   const id = t.id ?? `${Date.now().toString(16)}${(++seq).toString(16)}`.padEnd(32, '0');
   const total = (t.results ?? []).reduce<number>((a, b) => a + b, 0);
   await admin((d) => setDoc(doc(d, 'quizzes', quizId, 'attempts', id), {
-    nickname: t.nickname, nicknameKey: t.nickname.toLowerCase(), status: t.finish ? 'finished' : 'started',
+    nickname: t.nickname, nicknameKey: t.key ?? t.nickname.toLowerCase(), status: t.finish ? 'finished' : 'started',
     startedAt: Timestamp.fromMillis(t.start), questionCount: t.indexes.length, sectionCounts: t.sectionCounts, questionIndexes: t.indexes,
     ...(t.finish ? {
       finishedAt: Timestamp.fromMillis(t.finish), totalScore: total, sectionScores: t.sectionScores ?? {}, secondsUsed: t.seconds ?? 60,
@@ -289,7 +290,7 @@ test('deletes one try, then a nickname after an interrupted delete, then the who
   const d2 = page.getByRole('dialog', { name: 'Delete this nickname\'s tries?' });
   await expect(d2).toContainText('Eve Kid (2 tries)');
   await d2.getByRole('button', { name: 'Delete tries' }).click();
-  await expect(page.getByText('Deleting is incomplete. Some tries are not deleted yet. The results were loaded again.', { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Deleting stopped partway. Some tries are not deleted yet. The results were loaded again.', { exact: false })).toBeVisible({ timeout: 30_000 });
   await expect(nickRow(page, 'Eve Kid').getByRole('cell').nth(1)).toHaveText('2');
   await page.unroute(COUNT);
   await page.getByRole('button', { name: 'Continue deleting' }).click();
@@ -305,6 +306,60 @@ test('deletes one try, then a nickname after an interrupted delete, then the who
   expect(await readTries(quiz)).toHaveLength(0);
   await expect(chooser(page).locator('option')).toHaveText(['Keep quiz']);
   expect(await readDoc(`quizzes/${other}`)).toBeDefined();
+});
+
+test('a merge that fails its check before any change shows a plain error, with nothing to continue', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Odd merge', questions: QUESTIONS, questionsPerTry: 2 });
+  const now = Date.now();
+  const one = { indexes: [0, 1], results: [1, 0] as (0 | 1)[], sectionCounts: { s1: 2 }, sectionScores: { s1: 1 } };
+  await seedTry(quiz, { nickname: 'Sammy', start: now - 30 * MIN, finish: now - 29 * MIN, ...one });
+  // A saved key that does not match its nickname: the merge check refuses it before changing anything.
+  await seedTry(quiz, { nickname: 'Sam Kid', key: 'old-key', start: now - 20 * MIN, finish: now - 19 * MIN, ...one });
+  await openResults(page);
+  await nickRow(page, 'Sammy').getByRole('button', { name: 'Show tries: Sammy' }).click();
+  await details(page, 'Sammy').getByLabel('Merge into').selectOption({ label: 'Sam Kid (1 try)' });
+  await details(page, 'Sammy').getByRole('button', { name: 'Merge' }).click();
+  await page.getByRole('dialog', { name: 'Merge nicknames?' }).getByRole('button', { name: 'Merge nicknames' }).click();
+  await expect(page.getByText('The nickname is not valid.', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Merging stopped', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue merging' })).toHaveCount(0);
+  expect((await readTries(quiz)).map((r) => r.nicknameKey).sort()).toEqual(['old-key', 'sammy']);
+});
+
+test('renaming on this page loads the quiz again, so the CSV files get the new name; actions wait while tries change', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Old name', questions: QUESTIONS, questionsPerTry: 2 });
+  const now = Date.now();
+  const one = { indexes: [0, 1], results: [1, 0] as (0 | 1)[], sectionCounts: { s1: 2 }, sectionScores: { s1: 1 } };
+  await seedTry(quiz, { nickname: 'Ann Kid', start: now - 30 * MIN, finish: now - 29 * MIN, ...one });
+  await seedTry(quiz, { nickname: 'Bo Kid', start: now - 20 * MIN, finish: now - 19 * MIN, ...one });
+  await openResults(page);
+  await expect(nickRow(page, 'Ann Kid')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Rename: Old name' }).click();
+  await expect(page.getByLabel('New name')).toBeFocused();
+  await page.getByLabel('New name').fill('Fresh name');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('The quiz was renamed.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rename: Fresh name' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download tries CSV' })).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download tries CSV' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^fresh-name-tries-/);
+
+  // While a nickname's tries are deleted, the quiz actions are off.
+  await nickRow(page, 'Bo Kid').getByRole('button', { name: 'Show tries: Bo Kid' }).click();
+  await page.route(COUNT, async (route) => {
+    await new Promise((r) => setTimeout(r, 2500));
+    await route.continue().catch(() => undefined);
+  });
+  await details(page, 'Bo Kid').getByRole('button', { name: 'Delete all tries of Bo Kid' }).click();
+  await page.getByRole('dialog', { name: 'Delete this nickname\'s tries?' }).getByRole('button', { name: 'Delete tries' }).click();
+  await expect(page.getByRole('button', { name: 'Rename: Fresh name' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete: Fresh name' })).toBeDisabled();
+  await expect(page.getByText('The tries of Bo Kid were deleted.')).toBeVisible({ timeout: 30_000 });
+  await page.unroute(COUNT);
+  await expect(page.getByRole('button', { name: 'Rename: Fresh name' })).toBeEnabled();
 });
 
 test('Duplicate opens Create link with the form filled from the quiz', async ({ page }, info) => {

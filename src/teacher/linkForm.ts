@@ -18,21 +18,25 @@ export function quizLink(id: string, pageHref: string): string {
 export const defaultPick = (courseId: string): Set<string> => new Set(builtInQuestions(courseId).map((q) => q.id));
 
 /**
- * Saves a new link with `id`. If that ID is taken by a different quiz (`isTaken`), makes one new ID and tries once
- * more; never overwrites. Returns the ID that was saved.
+ * Saves a new link with `id`. `takenBy` says who has the ID when saving fails because it is taken: `'mine'` means
+ * this teacher saved it already (a reply was lost, then the form changed), so that link is kept and no second link
+ * is made (`alreadySaved`). `'other'` means a different quiz has it: one new ID is made and saving is tried once
+ * more. Nothing is ever overwritten. Returns the ID of the saved link.
  */
 export async function createOnce(
-  id: string, freshId: () => string, create: (id: string) => Promise<void>, isTaken: (e: unknown) => boolean,
-): Promise<string> {
+  id: string, freshId: () => string, create: (id: string) => Promise<void>, takenBy: (e: unknown) => 'mine' | 'other' | false,
+): Promise<{ id: string; alreadySaved: boolean }> {
   try {
     await create(id);
-    return id;
+    return { id, alreadySaved: false };
   } catch (e) {
-    if (!isTaken(e)) throw e;
+    const who = takenBy(e);
+    if (who === 'mine') return { id, alreadySaved: true };
+    if (who !== 'other') throw e;
   }
   const next = freshId();
   await create(next);
-  return next;
+  return { id: next, alreadySaved: false };
 }
 
 /** True when the bank question differs from the copy saved in an old link. */

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import {
   deleteQuiz, getPublicQuiz, getQuiz, renameQuiz, setQuizStatus, updateQuizSettings,
   type PublicQuiz, type Quiz, type QuizPatch, type QuizSummary,
@@ -7,6 +7,7 @@ import { TRY_LIMITS, type QuizSettings } from '../quiz/settings';
 import { LIMITS, textLength } from '../quiz/validate';
 import { Dialog } from '../ui/Dialog';
 import { useErrorCheck, when } from './access';
+import { deleteStoppedNote } from './changeNotes';
 import { quizLink } from './linkForm';
 import { LiveMessages, type Note } from './LiveMessages';
 
@@ -19,7 +20,6 @@ export const RANKING_HINT = 'Students see the top 10 nicknames and star counts f
 export const SHUFFLE_HINT = 'Each try mixes the questions inside each section, and the choices.';
 export const ANSWERS_HINT = 'After finishing, students see the correct answers and explanations.';
 export const DELETED = 'The quiz and its results were deleted.';
-const INCOMPLETE = 'Deleting is incomplete. The link is closed, and some results are not deleted yet.';
 
 export const tryLimitLabel = (n: QuizSettings['tryLimit']): string => (n === 0 ? 'Unlimited' : n === 1 ? '1 try' : `${n} tries`);
 
@@ -45,11 +45,15 @@ type SettingsState = { kind: 'loading' } | { kind: 'error'; message: string } | 
  * The actions of one quiz link: its address with Copy link, Rename, Close or Reopen (closing asks first), Settings
  * (what may change after creating), Duplicate (loads the saved questions for the Create link form) and Delete
  * (asks first; closes the link, deletes the results in groups, then the quiz; if it stops partway it says so
- * and offers to continue). `quiz` is the summary, or a whole Quiz (Results uses this too).
+ * and offers to continue). `quiz` is the summary, or a whole Quiz (Results uses this too). `locked` turns the
+ * actions off while the page makes another change (Results, while merging or deleting tries).
  */
-export function QuizActions({ quiz, onChanged, onDuplicate }: { quiz: QuizSummary; onChanged: (change: QuizChange) => void; onDuplicate: (quiz: Quiz) => void }) {
+export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
+  quiz: QuizSummary; onChanged: (change: QuizChange) => void; onDuplicate: (quiz: Quiz) => void; locked?: boolean;
+}) {
   const [note, setNote] = useState<Note | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
+  const busy = working || locked;
   const [panel, setPanel] = useState<Panel>(null);
   const [confirm, setConfirm] = useState<null | 'close' | 'delete'>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -59,11 +63,19 @@ export function QuizActions({ quiz, onChanged, onDuplicate }: { quiz: QuizSummar
   const [settings, setSettings] = useState<SettingsState>({ kind: 'loading' });
   const linkRef = useRef<HTMLSpanElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const settingsRef = useRef<HTMLFormElement>(null);
   const checkError = useErrorCheck();
   const u = useId();
   const link = quizLink(quiz.id, window.location.href);
   const closed = quiz.status === 'closed';
   const named = (action: string) => `${action}: ${quiz.name}`;
+
+  // An opened panel gets the focus: the name field, or the settings form.
+  useEffect(() => {
+    if (panel === 'rename') nameRef.current?.focus();
+    else if (panel === 'settings') settingsRef.current?.focus();
+  }, [panel]);
 
   const say = (text: string, error = false, focus = true) => {
     setNote({ text, error });
@@ -163,18 +175,20 @@ export function QuizActions({ quiz, onChanged, onDuplicate }: { quiz: QuizSummar
     setNote(null);
     setProgress('Deleting...');
     noteRef.current?.focus();
+    let closed = false;
     void (async () => {
       try {
         await deleteQuiz(quiz.id, quiz.teacherId, (done, total) => {
           setProgress(`Deleting... ${done} of ${total} results deleted.`);
-        });
+        }, () => { closed = true; });
         setProgress(null);
         onChanged('deleted');
       } catch (e) {
         setProgress(null);
-        setIncomplete(true);
-        say(`${INCOMPLETE} ${checkError(e).message}`, true);
-        onChanged('status');
+        // Continue deleting is offered only once the link is closed; before that, Delete starts again.
+        if (closed) setIncomplete(true);
+        say(deleteStoppedNote(closed, checkError(e).message), true);
+        if (closed) onChanged('status');
       } finally {
         setBusy(false);
       }
@@ -218,7 +232,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate }: { quiz: QuizSummar
       {panel === 'rename' && (
         <form class="stack tight inline-form" onSubmit={saveName}>
           <label for={`${u}-name`}>New name</label>
-          <input id={`${u}-name`} type="text" value={newName} dir="auto" disabled={busy} maxLength={200}
+          <input id={`${u}-name`} ref={nameRef} type="text" value={newName} dir="auto" disabled={busy} maxLength={200}
             aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? `${u}-name-error` : undefined}
             onInput={(e) => setNewName(e.currentTarget.value)} />
           {nameError && <p id={`${u}-name-error`} class="field-error small">{nameError}</p>}
@@ -231,7 +245,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate }: { quiz: QuizSummar
       )}
 
       {panel === 'settings' && (
-        <form class="inline-form" onSubmit={saveSettings}>
+        <form class="inline-form" ref={settingsRef} tabIndex={-1} aria-label={named('Link settings')} onSubmit={saveSettings}>
           <fieldset class="stack" disabled={busy}>
             <legend>Link settings</legend>
             {settings.kind === 'loading' && <p class="soft" role="status">Loading the settings...</p>}
