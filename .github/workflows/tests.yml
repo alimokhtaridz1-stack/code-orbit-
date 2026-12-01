@@ -1,0 +1,57 @@
+# Runs every automated check on each push to the build branch and on pull requests.
+# It only tests: it never publishes the site and never contacts a real Firebase project
+# (all emulator runs use the made-up project demo-code-orbit).
+name: Tests
+
+on:
+  push:
+    branches: [build/quiz-app, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+      - name: Type checks
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Database rules
+        run: npm run test:rules
+      - name: Data layer
+        run: npm run test:data
+      - name: Quiz server
+        run: npm run test:functions
+      - name: Browser tests
+        run: npm run test:e2e -- --trace off
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
