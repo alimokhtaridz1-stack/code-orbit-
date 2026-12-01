@@ -416,3 +416,27 @@ fieldset.lock:disabled {
 .inline-form select {
   max-width: 320px;
 }
+
+/* Student results */
+.data-table .wrap {
+  min-width: 12ch;
+  white-space: normal;
+}
+.late-note {
+  min-width: 20ch;
+  max-width: 28ch;
+  color: var(--warn-text);
+  white-space: normal;
+}
+.merge-row select {
+  width: auto;
+  max-width: 100%;
+}
+/* The nickname stays in view while a wide table scrolls sideways. */
+.sticky-first th:first-child,
+.sticky-first td:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--panel);
+}

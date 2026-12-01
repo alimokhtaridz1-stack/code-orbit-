@@ -43,6 +43,48 @@ function needsPractice(finished: AttemptRecord[], sectionIds: string[]): string 
   return worst && worst.earned < worst.possible ? worst.id : 'none';
 }
 
+/** Whole stars 0-3 on a finished try; anything else counts 0. */
+const starsOf = (r: AttemptRecord): number =>
+  r.status === 'finished' && Number.isInteger(r.stars) && r.stars! >= 0 && r.stars! <= 3 ? r.stars! : 0;
+
+export type TryStatus = 'finished' | 'inProgress' | 'unfinished';
+
+/** A started try is in progress until MORE than the time limit + 5 minutes have passed since its start. */
+export function tryStatus(r: AttemptRecord, limitMinutes: number, now: Date): TryStatus {
+  if (r.status === 'finished') return 'finished';
+  return now.getTime() - r.startedAt.getTime() > (limitMinutes + 5) * MINUTE ? 'unfinished' : 'inProgress';
+}
+
+/**
+ * A finished try that took more than the time limit + 5 minutes from its server start: the page was closed and
+ * finished later, or the device's time was changed.
+ */
+export function finishedLate(r: AttemptRecord, limitMinutes: number): boolean {
+  if (r.status !== 'finished' || !r.finishedAt) return false;
+  return r.finishedAt.getTime() - r.startedAt.getTime() > (limitMinutes + 5) * MINUTE;
+}
+
+export type QuestionStat = { seen: number; right: number; percent: number | null };
+
+/**
+ * For each question of the quiz (content order), how many finished tries drew it, how many got it right, and the
+ * rounded percentage correct (null when no finished try drew it).
+ */
+export function questionStats(records: AttemptRecord[], questionCount: number): QuestionStat[] {
+  const out: QuestionStat[] = Array.from({ length: questionCount }, () => ({ seen: 0, right: 0, percent: null }));
+  for (const r of records) {
+    if (r.status !== 'finished' || !r.questionResults) continue;
+    out.forEach((q, i) => {
+      const v = resultFor(r, i);
+      if (v === null) return;
+      q.seen += 1;
+      q.right += v;
+    });
+  }
+  for (const q of out) q.percent = q.seen ? Math.round((q.right / q.seen) * 100) : null;
+  return out;
+}
+
 /** Groups tries by nickname key and sums them up for the teacher. Does not change the records. */
 export function summarizeResults(
   records: AttemptRecord[], sectionIds: string[], limitMinutes: number, now: Date,
@@ -74,6 +116,7 @@ export function summarizeResults(
       best: scores.length ? Math.max(...scores) : null,
       latest: scores.length ? scores[scores.length - 1]! : null,
       needsPractice: needsPractice(finished, sectionIds),
+      stars: finished.reduce((n, r) => n + starsOf(r), 0),
       lastActive: new Date(lastActive),
       records: sorted,
     });

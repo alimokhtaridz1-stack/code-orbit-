@@ -181,6 +181,7 @@ export function parseAttempt(id: string, d: DocumentData): AttemptRecord {
     if (typeof d.secondsUsed === 'number') r.secondsUsed = d.secondsUsed;
     if (d.endedBy === 'student' || d.endedBy === 'timer') r.endedBy = d.endedBy;
     if (Array.isArray(d.questionResults)) r.questionResults = d.questionResults.map((x: unknown) => (x === 1 ? 1 : 0));
+    if (Number.isInteger(d.stars) && d.stars >= 0 && d.stars <= 3) r.stars = d.stars;
   }
   return r;
 }

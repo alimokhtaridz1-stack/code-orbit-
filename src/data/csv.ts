@@ -1,4 +1,4 @@
-import { resultFor } from './results';
+import { finishedLate, resultFor, tryStatus } from './results';
 import type { AttemptRecord, ResultsSummary } from './schema';
 
 type Section = { id: string; name: string };
@@ -35,12 +35,15 @@ const own = (o: Record<string, number> | undefined, id: string): number | null =
 /**
  * One row per try, with one column per section and per question of the quiz. Unfinished tries leave scores
  * blank, and so does a question the try did not draw. The percentage is out of the try's own question count.
+ * With `timing` (the quiz's time limit and now), an open try's status is "in progress" or "unfinished" (as on the
+ * results page), and Late says "yes" for a try finished after the time limit + 5 minutes.
  */
 export function triesCsv(
   _quizName: string, sectionNames: Section[], questionTitles: string[], tries: AttemptRecord[], timeZone?: string,
+  timing?: { limitMinutes: number; now: Date },
 ): string {
   const header = [
-    'Nickname', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage',
+    'Nickname', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage', 'Late', 'Stars',
     ...sectionNames.map((s) => s.name), ...questionTitles,
   ];
   // Try number counts the nickname's tries by start time.
@@ -60,13 +63,17 @@ export function triesCsv(
   for (const r of tries) {
     const done = r.status === 'finished';
     const total = done && typeof r.totalScore === 'number' ? r.totalScore : null;
+    const status = !timing ? r.status
+      : ({ finished: 'finished', inProgress: 'in progress', unfinished: 'unfinished' } as const)[tryStatus(r, timing.limitMinutes, timing.now)];
     out += line([
-      r.nickname, tryNo.get(r.id) ?? 1, r.status, localIso(r.startedAt, timeZone),
+      r.nickname, tryNo.get(r.id) ?? 1, status, localIso(r.startedAt, timeZone),
       done ? localIso(r.finishedAt, timeZone) : '',
       done && typeof r.secondsUsed === 'number' ? Math.round(r.secondsUsed / 6) / 10 : null,
       done ? (r.endedBy ?? '') : '',
       total,
       total !== null && r.questionCount > 0 ? Math.round((total / r.questionCount) * 100) : null,
+      timing && finishedLate(r, timing.limitMinutes) ? 'yes' : '',
+      done && Number.isInteger(r.stars) ? r.stars! : null,
       ...sectionNames.map((s) => (done ? own(r.sectionScores, s.id) : null)),
       ...questionTitles.map((_, i) => (done ? resultFor(r, i) : null)),
     ]);
@@ -78,12 +85,12 @@ export function triesCsv(
 export function nicknamesCsv(summary: ResultsSummary, sectionNames: Section[]): string {
   const sectionName = (id: string) => sectionNames.find((s) => s.id === id)?.name ?? id;
   let out = BOM + line([
-    'Nickname', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Last active',
+    'Nickname', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Stars', 'Last active',
   ]);
   for (const g of summary.groups) {
     out += line([
       g.nickname, g.tries, g.finished, g.unfinished, g.inProgress, g.best, g.latest,
-      g.needsPractice === null ? '' : g.needsPractice === 'none' ? 'none' : sectionName(g.needsPractice),
+      g.needsPractice === null ? '' : g.needsPractice === 'none' ? 'none' : sectionName(g.needsPractice), g.stars,
       localIso(g.lastActive),
     ]);
   }

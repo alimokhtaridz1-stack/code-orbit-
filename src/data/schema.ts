@@ -31,6 +31,8 @@ export type AttemptRecord = {
   questionIndexes?: number[];
   /** 1 right, 0 wrong, one per drawn question, in the order of questionIndexes. Saved on finish. */
   questionResults?: (0 | 1)[];
+  /** Blue stars the quiz server gave this try when it finished (0-3). Tries finished before stars existed have none. */
+  stars?: number;
 };
 
 export type NicknameGroup = {
@@ -43,6 +45,8 @@ export type NicknameGroup = {
   best: number | null;
   latest: number | null;
   needsPractice: string | 'none' | null;
+  /** Stars on the finished tries. */
+  stars: number;
   lastActive: Date;
   records: AttemptRecord[];
 };

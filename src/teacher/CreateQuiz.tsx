@@ -59,6 +59,14 @@ const wholeNumber = (v: string): number | undefined => (/^\d+$/.test(v.trim()) ?
 /** Cuts text to `max` characters without splitting one. */
 const cut = (s: string, max: number) => [...s].slice(0, max).join('');
 
+/** A quiz to duplicate, handed over from another page (Student results). */
+let handedOver: Quiz | null = null;
+/** Opens Create link with the form filled from this quiz, as its own Duplicate button does. */
+export function handOffDuplicate(quiz: Quiz): void {
+  handedOver = quiz;
+  window.location.hash = '#create';
+}
+
 /**
  * Quizzes > Create link: the form for a new quiz link (name, course, label, questions from the shared bank,
  * settings), the link once it is saved, and the teacher's quiz links with their actions.
@@ -242,6 +250,12 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     formTop.current?.scrollIntoView({ block: 'start' });
     focusName.current = true;
   };
+  useEffect(() => {
+    if (load.kind !== 'ready' || !handedOver) return;
+    const quiz = handedOver;
+    handedOver = null;
+    duplicate(quiz);
+  }, [load.kind]);
 
   const copy = async () => {
     if (!done) return;

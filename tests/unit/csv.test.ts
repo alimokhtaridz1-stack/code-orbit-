@@ -43,11 +43,11 @@ describe('triesCsv', () => {
   });
   it('has one column per section and per question, blanks for unfinished', () => {
     expect(lines[0]).toBe(
-      '"Nickname","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Loops","Variables","Q ""one""","\'=Q2"',
+      '"Nickname","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Late","Stars","Loops","Variables","Q ""one""","\'=Q2"',
     );
     expect(lines[1]).toContain('"Ali","1","finished"');
     expect(lines[1]!.endsWith('"1","0"')).toBe(true);
-    expect(lines[2]).toBe('"Ali","2","started","2026-11-30T13:00:00","","","","","","","","",""');
+    expect(lines[2]).toBe('"Ali","2","started","2026-11-30T13:00:00","","","","","","","","","","",""');
   });
   it('dates are local ISO without milliseconds', () => {
     expect(lines[1]).toContain('"2026-11-30T12:00:00","2026-11-30T12:10:05"');
@@ -55,6 +55,19 @@ describe('triesCsv', () => {
   });
   it('gives time, reason and percentage', () => {
     expect(lines[1]).toContain('"10.1","timer","1","50"');
+  });
+  it('with the time limit and now, says in progress, unfinished, finished late, and gives stars', () => {
+    const late = rec({
+      id: 'l', status: 'finished', startedAt: new Date('2026-11-30T08:00:00Z'), finishedAt: new Date('2026-11-30T08:40:00Z'),
+      totalScore: 2, sectionScores: { s1: 1, s2: 1 }, secondsUsed: 600, endedBy: 'student', questionResults: [1, 1], stars: 3,
+    });
+    const recent = rec({ id: 'm', nickname: 'Sam', nicknameKey: 'sam', startedAt: new Date('2026-11-30T09:50:00Z') });
+    const old = rec({ id: 'n', nickname: 'Sam', nicknameKey: 'sam', startedAt: new Date('2026-11-30T09:00:00Z') });
+    const t = triesCsv('Q', sections, [], [late, old, recent], 'UTC', { limitMinutes: 10, now: new Date('2026-11-30T10:00:00Z') });
+    const rows = t.slice(1).split('\r\n');
+    expect(rows[1]).toContain('"Ali","1","finished","2026-11-30T08:00:00","2026-11-30T08:40:00","10","student","2","100","yes","3"');
+    expect(rows[2]).toContain('"Sam","1","unfinished"');
+    expect(rows[3]).toContain('"Sam","2","in progress"');
   });
   it('neutralises hostile nicknames', () => {
     const t = triesCsv('Q', [], [], [rec({ nickname: '=HYPERLINK("x")' })], 'UTC');
@@ -64,14 +77,14 @@ describe('triesCsv', () => {
 
 describe('nicknamesCsv', () => {
   it('has one row per nickname', () => {
-    const f = rec({ status: 'finished', totalScore: 2, sectionScores: { s1: 1, s2: 1 }, finishedAt: new Date(1000) });
+    const f = rec({ status: 'finished', totalScore: 2, sectionScores: { s1: 1, s2: 1 }, finishedAt: new Date(1000), stars: 2 });
     const g = rec({ id: 'z', nickname: 'Sam', nicknameKey: 'sam', status: 'finished', totalScore: 1, sectionScores: { s1: 0, s2: 1 }, finishedAt: new Date(2000) });
     const s = summarizeResults([f, g], ['s1', 's2'], 30, new Date('2030-01-01'));
     const lines = nicknamesCsv(s, sections).slice(1).split('\r\n');
-    expect(lines[0]).toBe('"Nickname","Tries","Finished","Unfinished","In progress","Best","Latest","Needs practice","Last active"');
+    expect(lines[0]).toBe('"Nickname","Tries","Finished","Unfinished","In progress","Best","Latest","Needs practice","Stars","Last active"');
     expect(lines).toHaveLength(4);
-    expect(lines.some((l) => l.startsWith('"Sam","1","1","0","0","1","1","Loops"'))).toBe(true);
-    expect(lines.some((l) => l.startsWith('"Ali","1","1","0","0","2","2","none"'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('"Sam","1","1","0","0","1","1","Loops","0"'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('"Ali","1","1","0","0","2","2","none","2"'))).toBe(true);
   });
 });
 

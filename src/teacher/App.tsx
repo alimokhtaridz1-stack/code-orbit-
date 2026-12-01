@@ -8,6 +8,7 @@ import { CreateQuiz } from './CreateQuiz';
 import { Home } from './Home';
 import { EditorContext, LockedDrafts, type Editors, type EditorStore } from './QuestionForm';
 import { Questions } from './Questions';
+import { Results } from './Results';
 import { AccessRequest, SignIn, SignOutButton } from './SignIn';
 import { Teachers } from './Teachers';
 import './teacher.css';
@@ -170,8 +171,8 @@ function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageI
   else if (page === 'teachers') body = <Teachers {...props} />;
   else if (page === 'courses') body = <Courses {...props} />;
   else if (page === 'create') body = <CreateQuiz {...props} />;
-  else if (page === 'questions' || page === 'add') body = <Questions {...props} page={page} />;
-  else body = <section class="panel"><p class="soft">This page is not ready yet.</p></section>;
+  else if (page === 'results') body = <Results {...props} />;
+  else body = <Questions {...props} page={page} />;
   return (
     <Layout
       area="teacher"

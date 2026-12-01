@@ -307,6 +307,19 @@ test('deletes one try, then a nickname after an interrupted delete, then the who
   expect(await readDoc(`quizzes/${other}`)).toBeDefined();
 });
 
+test('Duplicate opens Create link with the form filled from the quiz', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  await admin((d) => setDoc(doc(d, 'courses', COURSE.id), {
+    name: COURSE.name, sections: COURSE.sections.map((s) => ({ id: s.id, title: s.title })), active: true, createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+  }));
+  await seedQuiz({ teacherId: t.uid, name: 'Copy me', questions: QUESTIONS, questionsPerTry: 2 });
+  await openResults(page);
+  await page.getByRole('button', { name: 'Duplicate: Copy me' }).click();
+  await expect(page.getByRole('link', { name: 'Create link' }).first()).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByLabel('Quiz name')).toHaveValue('Copy me (copy)');
+  await expect(page.getByText('The form has the questions and settings of "Copy me".')).toBeVisible();
+});
+
 test('another teacher cannot see any of these results', async ({ page, browser }, info) => {
   const t = await signInTeacher(page, info);
   const quiz = await seedQuiz({ teacherId: t.uid, name: 'Private quiz', questions: QUESTIONS, questionsPerTry: 2 });

@@ -135,6 +135,47 @@ async function studentRun(page: Page, id: string, nickname: string, size: string
   await shot(page, `student-results-${size}`, true);
 }
 
+test('teacher: student results with try details, desktop and 360 px', async ({ browser }, info) => {
+  const page = await newPage(browser, info, DESKTOP);
+  const t = await signInTeacher(page, '#results');
+  const questions = [titled('w1', 's1', 'Loop count', 'How many times?'), titled('w2', 's1', 'Repeat block', 'What repeats?'),
+    titled('w3', 's2', 'Variable value', 'What is x?'), titled('w4', 's2', 'Change by', 'What is y?')];
+  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Week 4 practice', questions, questionsPerTry: 2, timeLimitMinutes: 10 });
+  const now = Date.now();
+  const rows: [string, number, (0 | 1)[], number[], number][] = [
+    ['Rocket Sam', 50, [1, 0], [0, 2], 1], ['Rocket Sam', 30, [1, 1], [1, 3], 3], ['Nova', 25, [0, 1], [0, 3], 1],
+    ['Comet Lee', 20, [1, 1], [2, 3], 3], ['نجمة', 12, [0, 0], [1, 2], 0],
+  ];
+  await admin(async (d) => {
+    for (const [nickname, ago, results, indexes, stars] of rows) {
+      const counts: Record<string, number> = {};
+      const scores: Record<string, number> = {};
+      indexes.forEach((i, k) => { const s = i < 2 ? 's1' : 's2'; counts[s] = (counts[s] ?? 0) + 1; scores[s] = (scores[s] ?? 0) + results[k]!; });
+      await setDoc(doc(d, 'quizzes', quiz, 'attempts', `${ago}`.padStart(32, 'a')), {
+        nickname, nicknameKey: nickname.toLowerCase(), status: 'finished', startedAt: Timestamp.fromMillis(now - ago * 60_000),
+        questionCount: 2, sectionCounts: counts, questionIndexes: indexes, finishedAt: Timestamp.fromMillis(now - (ago - (ago === 50 ? 30 : 4)) * 60_000),
+        totalScore: results[0]! + results[1]!, sectionScores: scores, secondsUsed: 240, endedBy: ago === 50 ? 'timer' : 'student', questionResults: results, stars,
+      });
+    }
+    await setDoc(doc(d, 'quizzes', quiz, 'attempts', 'f'.repeat(32)), {
+      nickname: 'Nova', nicknameKey: 'nova', status: 'started', startedAt: Timestamp.fromMillis(now - 2 * 60_000), questionCount: 2, sectionCounts: { s1: 1, s2: 1 }, questionIndexes: [1, 2],
+    });
+  });
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Nicknames' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show tries: Rocket Sam' }).click();
+  const home = () => page.locator('.table-scroll').evaluateAll((els) => els.forEach((e) => { e.scrollLeft = 0; }));
+  await home();
+  await shot(page, 'teacher-results-1280', true);
+  // The same signed-in page at phone width.
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Nicknames' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show tries: Rocket Sam' }).click();
+  await home();
+  await shot(page, 'teacher-results-360', true);
+});
+
 test('student: start, quiz and results with stars and ranking, desktop and 360 px', async ({ browser }, info) => {
   const id = await seedQuiz({ shuffle: false, name: 'Week 3 practice' });
   await seedPlayers(id, [['Nova Fox', 7], ['Pixel Pip', 4], ['Luna Bot', 2]]);

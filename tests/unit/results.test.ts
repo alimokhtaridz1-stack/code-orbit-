@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeResults } from '../../src/data/results';
+import { finishedLate, questionStats, summarizeResults, tryStatus } from '../../src/data/results';
 import type { AttemptRecord } from '../../src/data/schema';
 
 const SECTIONS = ['s1', 's2', 's3'];
@@ -152,5 +152,54 @@ describe('summarizeResults with drawn questions', () => {
     ]);
     // s1 2/2, s2 1/2, s3 0/2: s3 is the weakest, not s1 (never drawn by try 2).
     expect(r.groups[0]!.needsPractice).toBe('s3');
+  });
+});
+
+describe('stars, lateness and status of tries', () => {
+  it('a nickname\'s stars are the sum over its finished tries; missing or odd values count 0', () => {
+    const r = [
+      rec(fin(0, { s1: 2 }, { stars: 3 })),
+      rec(fin(10, { s1: 1 }, { stars: 2 })),
+      rec(fin(20, { s1: 1 }, { stars: 1.5 })),
+      rec(fin(30, { s1: 1 })),
+      rec({ start: 40, stars: 3 }),
+      rec({ nickname: 'Moon', ...fin(0, { s1: 1 }) }),
+    ];
+    const s = sum(r);
+    expect(s.groups.find((g) => g.key === 'star')!.stars).toBe(5);
+    expect(s.groups.find((g) => g.key === 'moon')!.stars).toBe(0);
+  });
+
+  it('a finished try is late when it took more than the time limit + 5 minutes', () => {
+    const t = (minutes: number) => rec({ ...fin(0, { s1: 1 }), finishedAt: new Date(T0 + minutes * MIN) });
+    expect(finishedLate(t(15), 10)).toBe(false);
+    expect(finishedLate(rec({ ...fin(0, { s1: 1 }), finishedAt: new Date(T0 + 15 * MIN + 1) }), 10)).toBe(true);
+    expect(finishedLate(t(40), 10)).toBe(true);
+    expect(finishedLate(rec({ start: 0 }), 10)).toBe(false);
+    expect(finishedLate(rec({ ...fin(0, { s1: 1 }), finishedAt: undefined }), 10)).toBe(false);
+  });
+
+  it('status: finished, in progress until the limit + 5 minutes, then unfinished', () => {
+    const open = rec({ start: 0 });
+    expect(tryStatus(open, 10, at(15))).toBe('inProgress');
+    expect(tryStatus(open, 10, new Date(T0 + 15 * MIN + 1))).toBe('unfinished');
+    expect(tryStatus(rec(fin(0, { s1: 1 })), 10, at(100))).toBe('finished');
+  });
+});
+
+describe('questionStats', () => {
+  it('counts only finished tries that drew each question', () => {
+    const a = rec({ ...fin(0, { s1: 1 }), questionIndexes: [0, 2], questionResults: [1, 0] });
+    const b = rec({ ...fin(5, { s1: 1 }), questionIndexes: [1, 2], questionResults: [0, 1] });
+    const c = rec({ ...fin(9, { s1: 1 }), questionIndexes: [0, 1], questionResults: [1, 1] });
+    const open = rec({ start: 3, questionIndexes: [0, 1] });
+    const old = rec({ ...fin(7, { s1: 1 }), questionResults: [0, 0, 0, 1] }); // saved before draws: every question
+    expect(questionStats([a, b, c, open, old], 5)).toEqual([
+      { seen: 3, right: 2, percent: 67 },
+      { seen: 3, right: 1, percent: 33 },
+      { seen: 3, right: 1, percent: 33 },
+      { seen: 1, right: 1, percent: 100 },
+      { seen: 0, right: 0, percent: null },
+    ]);
   });
 });

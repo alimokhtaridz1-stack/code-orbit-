@@ -88,6 +88,13 @@ describe('parseAttempt', () => {
     expect(parseAttempt('x', { ...base, questionIndexes: [3, 7], questionResults: [1, 0] })).toMatchObject({ questionIndexes: [3, 7], questionResults: [1, 0] });
     expect(parseAttempt('x', { ...base, status: 'started', questionIndexes: [3, 7] }).questionIndexes).toEqual([3, 7]);
   });
+  it('reads the stars of a finished try, whole numbers 0-3 only', () => {
+    expect(parseAttempt('x', { ...base, stars: 2 }).stars).toBe(2);
+    expect(parseAttempt('x', { ...base, stars: 0 }).stars).toBe(0);
+    expect(parseAttempt('x', { ...base, stars: 4 }).stars).toBeUndefined();
+    expect(parseAttempt('x', { ...base, stars: '3' }).stars).toBeUndefined();
+    expect(parseAttempt('x', { ...base }).stars).toBeUndefined();
+  });
   it('leaves out indexes that are not whole numbers 0-59', () => {
     expect(parseAttempt('x', { ...base, questionIndexes: [1, 'a'] }).questionIndexes).toBeUndefined();
     expect(parseAttempt('x', { ...base, questionIndexes: [1, 60] }).questionIndexes).toBeUndefined();
