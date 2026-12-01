@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { AppError, toAppError } from '../data/errors';
 import type { Answer } from '../data/schema';
 import {
-  checkAnswer, finishTry, loadQuiz, resumeTry, startTry, type CheckReply, type FinishReply, type Nickname, type PublicQuiz,
+  checkAnswer, finishTry, loadBoard, loadQuiz, resumeTry, startTry, type CheckReply, type FinishReply, type Nickname, type PublicQuiz,
   type StudentQuestion,
 } from '../data/student';
+import type { Standing } from '../quiz/stars';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { QuizTimer } from '../quiz/timer';
 import { Layout } from '../ui/Layout';
 import { checksInOrder, DeviceStore, type FinishReason, type SavedTry } from './deviceStore';
 import { Quiz, type CheckedQuestion, type PracticeProps } from './Quiz';
+import type { RankingView } from './Ranking';
 import { Results } from './Results';
 import { rejectedSave, type Save } from './saveState';
 import { NOT_AVAILABLE, opensMessage, Start, TRY_LIMIT_REACHED, type RunningTry } from './Start';
@@ -98,6 +100,25 @@ export function App({ quizId }: { quizId: string | null }) {
   const lastTry = useRef<{ tryId: string; nicknameKey: string } | undefined>(undefined); // the previous try when the device cannot remember
   const sending = useRef(new Map<string, Promise<SendResult>>()); // finishes waiting for the quiz server
   const checkLog = useRef(new Map<string, CheckedQuestion[]>()); // practice checks by try, in order (also when the device cannot remember)
+  // The link's ranking: read when the page opens and after each finish, never live. Stars and places by nickname key.
+  const [board, setBoard] = useState<RankingView['board']>({ state: 'loading' });
+  const [standings, setStandings] = useState<Record<string, Standing>>({});
+  const keepStanding = (key: string, s: Standing | undefined) => {
+    if (s && Number.isInteger(s.stars)) setStandings((all) => ({ ...all, [key]: s }));
+  };
+  const refreshBoard = (quiz: PublicQuiz) => {
+    if (!quiz.ranking) return;
+    loadBoard(quiz.id).then(
+      (b) => setBoard({ state: 'ready', board: b }),
+      // A board already shown stays; it is only a moment old.
+      () => setBoard((now) => (now.state === 'ready' ? now : { state: 'failed' })),
+    );
+  };
+  const rankingFor = (quiz: PublicQuiz, nickname: Nickname): RankingView | undefined => {
+    if (!quiz.ranking) return undefined;
+    const standing = standings[nickname.key];
+    return { board, me: { nickname: nickname.nickname, key: nickname.key, ...(standing ? { standing } : {}) } };
+  };
 
   const setSave = (tryId: string, s: Save) => setSaves((all) => ({ ...all, [tryId]: s }));
 
@@ -134,6 +155,8 @@ export function App({ quizId }: { quizId: string | null }) {
       .then((reply): SendResult => {
         doneOnDevice(loaded, s.tryId);
         setReplies((all) => ({ ...all, [s.tryId]: reply }));
+        keepStanding(s.nicknameKey, reply.stars?.standing);
+        refreshBoard(loaded.quiz);
         setSave(s.tryId, { state: 'saved', again: false });
         return { save: { state: 'saved', again: false } };
       })
@@ -192,8 +215,9 @@ export function App({ quizId }: { quizId: string | null }) {
   };
 
   /**
-   * Practice mode, when the quiz has it. A resumed try asks resumeTry for the correct answers and explanations of
-   * its earlier checks, because the device keeps only right or wrong.
+   * Practice mode, when the quiz has it. A resumed try always asks resumeTry for the correct answers and
+   * explanations of its earlier checks, because the device keeps only right or wrong (and may have missed a check
+   * whose reply was lost, even when it has none).
    */
   const practiceFor = (loaded: Loaded, run: Running): PracticeProps | undefined => {
     if (!loaded.quiz.practiceMode) return undefined;
@@ -207,11 +231,12 @@ export function App({ quizId }: { quizId: string | null }) {
         return reply;
       },
     };
-    if (run.resumed && checks.length > 0) {
+    if (run.resumed) {
       props.details = async (): Promise<Record<string, CheckReply>> => {
         const saved = loaded.store.load().current;
         const reply = await resumeTry(loaded.quiz.id, ref, saved?.tryId === run.tryId ? saved.answers : run.answers);
         if (reply.status !== 'running') return {};
+        keepStanding(run.nickname.key, reply.standing);
         // Checks the server kept whose reply never arrived, in question order.
         for (const q of run.questions) {
           const c = Object.hasOwn(reply.checks, q.questionId) ? reply.checks[q.questionId] : undefined;
@@ -254,6 +279,7 @@ export function App({ quizId }: { quizId: string | null }) {
       const quiz = await loadQuiz(id);
       const store = new DeviceStore(quiz.id, deviceStorage());
       const loaded: Loaded = { quiz, store };
+      refreshBoard(quiz);
       const current = store.load().current;
       if (current) {
         const r = store.resumable(current.nicknameKey, Date.now(), limitMs(quiz));
@@ -317,6 +343,7 @@ export function App({ quizId }: { quizId: string | null }) {
     });
     sessionTries.current.set(nickname.key, (sessionTries.current.get(nickname.key) ?? 0) + 1);
     lastTry.current = { tryId: reply.tryId, nicknameKey: nickname.key };
+    keepStanding(nickname.key, reply.standing);
     checkLog.current.set(reply.tryId, []);
     setView({ kind: 'quiz', loaded, run: { tryId: reply.tryId, nickname, questions: reply.questions, timer, answers: {} } });
   };
@@ -436,6 +463,7 @@ export function App({ quizId }: { quizId: string | null }) {
   if (view.kind === 'quiz') {
     const { loaded, run } = view;
     const practice = practiceFor(loaded, run);
+    const ranking = rankingFor(loaded.quiz, run.nickname);
     return (
       <Quiz
         key={run.tryId}
@@ -447,12 +475,14 @@ export function App({ quizId }: { quizId: string | null }) {
         onSave={(answers) => loaded.store.saveAnswers(answers, Date.now())}
         onFinish={(answers, reason) => finish(loaded, run, answers, reason)}
         {...(practice ? { practice } : {})}
+        {...(ranking ? { ranking } : {})}
       />
     );
   }
   const { loaded, result, sent } = view;
   const save = saves[result.tryId] ?? { state: 'saving', again: false };
   const reply = replies[result.tryId];
+  const ranking = rankingFor(loaded.quiz, result.nickname);
   return (
     <Results
       key={result.tryId}
@@ -465,6 +495,7 @@ export function App({ quizId }: { quizId: string | null }) {
       {...(reply ? { reply } : {})}
       saveState={save.state}
       limitReached={loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}
+      {...(ranking ? { ranking } : {})}
       onRetry={() => retry(loaded, result.nickname)}
       {...(save.state === 'failed' && save.again ? { onSaveAgain: () => { void send(loaded, sent); } } : {})}
     />

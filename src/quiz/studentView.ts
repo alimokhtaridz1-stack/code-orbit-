@@ -1,4 +1,5 @@
 import type { QuestionInstance } from '../data/schema';
+import type { Standing } from './stars';
 import type { AnswerKey, AnswerType, QuestionBody, TemplateId } from './types';
 
 /**
@@ -56,6 +57,8 @@ export type StartReply = {
   questionCount: number;
   sectionCounts: Record<string, number>;
   questions: StudentQuestion[];
+  /** This nickname's stars and place on this link, as the ranking last saw them. */
+  standing?: Standing;
 };
 /** checkAnswer's reply (practice mode). */
 export type CheckReply = { right: boolean; correct: CorrectAnswer; explanation: string[] };
@@ -73,7 +76,14 @@ export type FinishReply = {
   endedBy: 'student' | 'timer';
   results: { questionId: string; right: boolean }[];
   answers?: { questionId: string; correct: CorrectAnswer; explanation: string[] }[];
+  /** Blue stars, from the quiz server. Missing in replies from before stars existed. */
+  stars?: TryStarsReply;
 };
+/**
+ * The stars a try earned (after the daily limit), whether the limit held some back, and the nickname's total and
+ * place on this link. With the ranking off, `place` is null and `players` 0.
+ */
+export type TryStarsReply = { earned: number; limitReached: boolean; standing: Standing };
 /** resumeTry's reply: the running try, or the result when it has finished (also when its time ran out). */
 export type ResumeReply =
   | (StartReply & { status: 'running'; checks: Record<string, CheckReply> })

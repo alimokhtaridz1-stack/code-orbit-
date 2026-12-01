@@ -4,6 +4,7 @@ import type { FinishReply, PublicQuiz, StudentQuestion } from '../data/student';
 import { withAnswerKey } from '../quiz/studentView';
 import { conceptGroups, conceptScores, isWeak, weakConcepts } from '../quiz/concepts';
 import { bestStreak } from '../quiz/streak';
+import { ordinal, type Standing } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
@@ -11,6 +12,7 @@ import { plainText } from '../ui/plainText';
 import { Question } from '../ui/Question';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
+import { FIRST_STAR, StarCount, WithRanking, type RankingView } from './Ranking';
 import type { FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
@@ -23,6 +25,10 @@ export const WEAK_LABEL = 'Needs practice';
 export const SCORE_PENDING = 'Your score shows here once the quiz server has marked your answers.';
 export const SCORE_MISSING = 'Your score could not be shown here.';
 const SLOW_AFTER_MS = 15_000;
+export const NO_STAR = 'No star this time. Practise the concepts above and try again!';
+export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
+/** The stars and the streak celebration start once the score has shown for a moment. */
+export const REWARD_DELAY_MS = 600;
 
 export type ResultsProps = {
   quiz: PublicQuiz;
@@ -45,6 +51,8 @@ export type ResultsProps = {
   onSaveAgain?: () => void;
   /** The soft try limit is used up on this device, so there is no Retry. */
   limitReached: boolean;
+  /** The link's ranking, when the quiz has it on. */
+  ranking?: RankingView;
 };
 
 /**
@@ -52,7 +60,7 @@ export type ResultsProps = {
  * Everything about the score comes from the quiz server's reply; the correct answers and explanations only
  * when the reply has them (the quiz shows answers).
  */
-export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onSaveAgain, limitReached }: ResultsProps) {
+export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onSaveAgain, limitReached, ranking }: ResultsProps) {
   const id = useId();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,14 +133,12 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
 
   return (
     <Layout area="student" title="Quiz finished" user={{ name: nickname, detail: 'Student' }} menu={menu}>
+      <WithRanking {...(ranking ? { view: ranking } : {})}>
       <section class="panel stack" aria-labelledby={`${id}-name`}>
         {endedBy === 'timer' && <p class="message">Time is up.</p>}
         <h2 id={`${id}-name`} dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
         {reply ? (
-          <>
-            <p class="score">You scored {reply.totalScore} of {reply.questionCount}.</p>
-            <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>
-          </>
+          <p class="score">You scored {reply.totalScore} of {reply.questionCount}.</p>
         ) : (
           <p class="soft score-pending">{saveState === 'saving' || saveState === 'failed' ? SCORE_PENDING : SCORE_MISSING}</p>
         )}
@@ -153,6 +159,15 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               ))}
             </ul>
           </section>
+        )}
+        {reply && (
+          <div class="rewards">
+            <span class="celebrate-at">
+              <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>
+              <Celebration burst={burst} align="start" delayMs={REWARD_DELAY_MS} />
+            </span>
+            {reply.stars && <StarsEarned earned={reply.stars.earned} limitReached={reply.stars.limitReached} standing={reply.stars.standing} ranking={quiz.ranking} />}
+          </div>
         )}
         <div class="row">
           <p role="status" class={`save-state ${saveState}`}>{SAVE_TEXT[saveState]}</p>
@@ -217,7 +232,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         </section>
       )}
 
-      <Celebration burst={burst} />
+      </WithRanking>
       {confirming && (
         <Dialog
           title="Continue without saving?"
@@ -241,5 +256,28 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         </Dialog>
       )}
     </Layout>
+  );
+}
+
+/**
+ * The blue stars of this try: "You earned ★★ 2 stars!" with a short pop once the score has shown (static with
+ * reduced motion), or the encouraging line, the daily limit line, and the total with the place.
+ */
+function StarsEarned({ earned, limitReached, standing, ranking }: { earned: number; limitReached: boolean; standing: Standing; ranking: boolean }) {
+  return (
+    <div class="stars-earned">
+      {earned > 0 ? (
+        <p class="stars-won">
+          You earned <span class="star-signs" aria-hidden="true">{'★'.repeat(earned)}</span> {earned === 1 ? '1 star' : `${earned} stars`}!
+        </p>
+      ) : !limitReached && <p class="stars-none">{NO_STAR}</p>}
+      {limitReached && <p class="stars-limit">{STAR_LIMIT}</p>}
+      {standing.stars > 0 ? (
+        <p class="stars-total">
+          Your stars on this link: <StarCount n={standing.stars} />
+          {ranking && standing.place !== null && <> · {ordinal(standing.place)} of {standing.players}</>}
+        </p>
+      ) : ranking && <p class="stars-total soft">{FIRST_STAR}</p>}
+    </div>
   );
 }

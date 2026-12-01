@@ -232,14 +232,15 @@ service cloud.firestore {
         && d.tryLimit is int && d.tryLimit in [0, 1, 2, 3, 5]
         && d.shuffle is bool
         && d.showAnswers is bool
-        && d.practiceMode is bool;
+        && d.practiceMode is bool
+        && d.ranking is bool;
     }
 
     // The public part only: no question copy (that is in private/content, created in the same batch).
     // Section titles: one per section ID; the rules check the list size, the app checks each title.
     function validNewQuiz(quizId, d) {
       return exactKeys(d, ['teacherId', 'label', 'name', 'status', 'createdAt', 'contentVersion', 'courseName',
-          'sectionTitles', 'questionCount', 'sectionIds', 'sectionCounts', 'questionsPerTry', 'practiceMode',
+          'sectionTitles', 'questionCount', 'sectionIds', 'sectionCounts', 'questionsPerTry', 'practiceMode', 'ranking',
           'timeLimitMinutes', 'opensAt', 'closesAt', 'tryLimit', 'shuffle', 'showAnswers'])
         && d.teacherId == request.auth.uid
         && validQuizId(quizId, d.label)
@@ -293,10 +294,10 @@ service cloud.firestore {
         && getAfter(summaryPath(quizId)).data == summaryOf(request.resource.data)
         && existsAfter(contentPath(quizId));
 
-      // The teacher changes only name, status, try limit, shuffle, show answers and practice mode, with the
-      // summary. The owner can only close any quiz, with the summary, without reading it.
+      // The teacher changes only name, status, try limit, shuffle, show answers, practice mode and ranking, with
+      // the summary. The owner can only close any quiz, with the summary, without reading it.
       allow update: if (isQuizTeacher()
-          && changedOnly(['name', 'status', 'tryLimit', 'shuffle', 'showAnswers', 'practiceMode'])
+          && changedOnly(['name', 'status', 'tryLimit', 'shuffle', 'showAnswers', 'practiceMode', 'ranking'])
           && validSettings(request.resource.data)
           && matchesAfter(summaryPath(quizId), request.resource.data))
         || (isOwner()
@@ -330,6 +331,15 @@ service cloud.firestore {
           && request.resource.data.contentVersion is int && request.resource.data.contentVersion == 1
           && validText(request.resource.data.contentJson, 1, 900000);
         allow delete: if name == 'content' && isTryTeacher() && !existsAfter(quizPath(quizId));
+      }
+
+      // ---------- The ranking ----------
+
+      // The top 10 nicknames and star counts. Only the quiz server writes it. Anyone with the link reads it while
+      // the quiz is open and its ranking is on (a quiz saved before the setting has it on); its teacher always.
+      match /public/{name} {
+        allow get: if name == 'board'
+          && ((quiz().status == 'open' && quiz().get('ranking', true) == true) || isTryTeacher());
       }
 
       // Nicknames: 2-16 letters, marks, numbers, spaces, _ and -, cleaned (no outside or double spaces),

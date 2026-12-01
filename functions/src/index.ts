@@ -3,16 +3,20 @@
 // (payload.ts); every error is a plain sentence the page can show.
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import * as logger from 'firebase-functions/logger';
 import { initializeApp } from 'firebase-admin/app';
-import { getFirestore, Timestamp, type DocumentData, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp, type DocumentData, type Transaction } from 'firebase-admin/firestore';
 import type { Answer, Attempt } from '../../src/data/schema';
 import { contentSummary, decodeContent, InvalidContentError, isVersionError, UNSUPPORTED_MESSAGE, type QuizContent } from '../../src/quiz/content';
 import { questionsPerTryOf } from '../../src/quiz/draw';
 import { isCorrect } from '../../src/quiz/marking';
 import { cleanNickname } from '../../src/quiz/nickname';
 import { availability } from '../../src/quiz/settings';
-import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../../src/quiz/studentView';
+import {
+  boardOf, capStars, rankingKeys, standingOf, starsForTry, starsToday, totalFor, type RankEntry, type Standing, type TryStars,
+} from '../../src/quiz/stars';
+import type { CheckReply, FinishReply, ResumeReply, StartReply, TryStarsReply } from '../../src/quiz/studentView';
 import type { TemplateId } from '../../src/quiz/types';
 import {
   BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
@@ -76,12 +80,18 @@ type QuizInfo = {
   shuffle: boolean;
   showAnswers: boolean;
   practiceMode: boolean;
+  /** Students see the link's ranking. A quiz saved before the setting has it on. */
+  ranking: boolean;
 };
 
 const quizRef = (quizId: string) => db.collection('quizzes').doc(quizId);
 const contentRef = (quizId: string) => quizRef(quizId).collection('private').doc('content');
 const attemptRef = (quizId: string, tryId: string) => quizRef(quizId).collection('attempts').doc(tryId);
 const builtRef = (quizId: string, tryId: string) => attemptRef(quizId, tryId).collection('private').doc('built');
+/** Every nickname key's star total on the link (server only), and the public top 10 (`public/board`). */
+const rankingRef = (quizId: string) => quizRef(quizId).collection('private').doc('ranking');
+const boardRef = (quizId: string) => quizRef(quizId).collection('public').doc('board');
+const triesOfKey = (quizId: string, key: string) => quizRef(quizId).collection('attempts').where('nicknameKey', '==', key);
 
 const ms = (v: unknown): number | null => (v instanceof Timestamp ? v.toMillis() : null);
 
@@ -100,6 +110,7 @@ function quizInfo(d: DocumentData): QuizInfo {
     shuffle: d.shuffle !== false,
     showAnswers: d.showAnswers === true,
     practiceMode: d.practiceMode === true,
+    ranking: d.ranking !== false,
   };
 }
 
@@ -165,7 +176,7 @@ const storedFields = (a: DocumentData): FinishFields => ({
 
 const sectionCountsOf = (a: DocumentData): Record<string, number> => ({ ...(a.sectionCounts ?? {}) });
 
-const runningReply = (tryId: string, t: LoadedTry): Extract<ResumeReply, { status: 'running' }> => {
+const runningReply = (tryId: string, t: LoadedTry, standing: Standing): Extract<ResumeReply, { status: 'running' }> => {
   const checks: Record<string, CheckReply> = {};
   for (const q of t.built.attempt.questions) {
     const c = Object.hasOwn(t.built.checks, q.questionId) ? t.built.checks[q.questionId] : undefined;
@@ -173,23 +184,122 @@ const runningReply = (tryId: string, t: LoadedTry): Extract<ResumeReply, { statu
   }
   return {
     status: 'running', tryId, startedAt: t.startedAt, endsAt: t.endsAt, questionCount: t.built.attempt.questions.length,
-    sectionCounts: sectionCountsOf(t.attempt), questions: studentQuestions(t.built), checks,
+    sectionCounts: sectionCountsOf(t.attempt), questions: studentQuestions(t.built), checks, standing,
   };
 };
 
-/** Finishes a try once, inside the transaction. A finished try gives its stored result. */
-function finishIn(
+/**
+ * Finishes a try once, inside the transaction, and awards its stars (up to the daily limit). A finished try gives
+ * its stored result. Either way the reply has the nickname's stars and place, from its own saved tries and the
+ * ranking's totals for everyone else.
+ */
+async function finishIn(
   tx: Transaction, r: TryRef, t: LoadedTry, sent: Record<string, Answer>, endedBy: 'student' | 'timer', now: number,
-): FinishReply {
+): Promise<FinishReply> {
+  const key = String(t.attempt.nicknameKey ?? t.built.nicknameKey);
+  const own = (await tx.get(triesOfKey(r.quizId, key))).docs.map((x) => tryStars(x.id, x.data()));
+  const entries = rankEntries((await tx.get(rankingRef(r.quizId))).data());
+  const starsReply = (earned: number, raw: number, tries: TryStars[]): TryStarsReply => ({
+    earned, limitReached: earned < raw, standing: standingFor(withKey(entries, key, tries), key, t.quiz.ranking),
+  });
   if (t.attempt.status === 'finished') {
-    return finishReply(r.tryId, t.built, storedFields(t.attempt), sectionCountsOf(t.attempt), t.quiz.showAnswers);
+    const fields = storedFields(t.attempt);
+    const reply = finishReply(r.tryId, t.built, fields, sectionCountsOf(t.attempt), t.quiz.showAnswers);
+    const saved = Number.isInteger(t.attempt.stars) ? t.attempt.stars as number : null;
+    // A try finished before stars existed has none, and no limit message.
+    reply.stars = starsReply(saved ?? 0, saved === null ? 0 : rawStars(t, fields.totalScore), own);
+    return reply;
   }
   const sectionIds = [...new Set(t.built.attempt.questions.map((q) => q.sectionId))];
   const { fields, answers } = markTry(t.built, sent, { startedAt: t.startedAt, now, limitMinutes: t.quiz.timeLimitMinutes, endedBy, sectionIds });
-  tx.update(attemptRef(r.quizId, r.tryId), { status: 'finished', finishedAt: Timestamp.fromMillis(now), ...fields });
+  const raw = rawStars(t, fields.totalScore);
+  const stars = capStars(raw, starsToday(own, now, r.tryId));
+  tx.update(attemptRef(r.quizId, r.tryId), { status: 'finished', finishedAt: Timestamp.fromMillis(now), ...fields, stars });
   tx.update(builtRef(r.quizId, r.tryId), { finalAnswersJson: JSON.stringify(answers) });
-  return finishReply(r.tryId, { ...t.built, finalAnswers: answers }, fields, sectionCountsOf(t.attempt), t.quiz.showAnswers);
+  const mine = own.filter((x) => x.id !== r.tryId);
+  mine.push({ id: r.tryId, nicknameKey: key, nickname: String(t.attempt.nickname ?? ''), stars, startedAt: t.startedAt, finishedAt: now });
+  const reply = finishReply(r.tryId, { ...t.built, finalAnswers: answers }, fields, sectionCountsOf(t.attempt), t.quiz.showAnswers);
+  reply.stars = starsReply(stars, raw, mine);
+  return reply;
 }
+
+// ---------- Stars and the ranking ----------
+
+/** A saved try as the stars rules read it. */
+function tryStars(id: string, d: DocumentData): TryStars & { id: string } {
+  const t: TryStars & { id: string } = {
+    id, nicknameKey: String(d.nicknameKey ?? ''), nickname: String(d.nickname ?? ''), stars: d.stars, startedAt: ms(d.startedAt) ?? 0,
+  };
+  const f = d.status === 'finished' ? ms(d.finishedAt) : null;
+  if (f !== null) t.finishedAt = f;
+  return t;
+}
+
+/** The totals the ranking keeps (`private/ranking`), checked. */
+function rankEntries(d: DocumentData | undefined): RankEntry[] {
+  const list: unknown = d?.entries;
+  if (!Array.isArray(list)) return [];
+  return list.filter((e): e is RankEntry => typeof e === 'object' && e !== null && typeof e.key === 'string' && typeof e.nickname === 'string'
+    && Number.isInteger(e.stars) && e.stars > 0 && typeof e.reachedAt === 'number');
+}
+
+/** A nickname key's standing; with the ranking off only its total. */
+function standingFor(entries: RankEntry[], key: string, ranking: boolean): Standing {
+  const s = standingOf(entries, key);
+  return ranking ? s : { stars: s.stars, place: null, players: 0 };
+}
+
+/** The totals with one key's entry worked out again from its tries. */
+function withKey(entries: RankEntry[], key: string, tries: readonly TryStars[]): RankEntry[] {
+  const t = totalFor(tries);
+  const rest = entries.filter((e) => e.key !== key);
+  return t.stars > 0 ? [...rest, { key, ...t }] : rest;
+}
+
+/** The stars of a try marked with these fields: practice when the quiz has it or the try has checks. */
+function rawStars(t: LoadedTry, totalScore: number): number {
+  const checked = t.built.attempt.questions.filter((q) => Object.hasOwn(t.built.checks, q.questionId)).length;
+  return starsForTry({ practice: t.quiz.practiceMode || checked > 0, score: totalScore, questionCount: t.built.attempt.questions.length, checked });
+}
+
+/**
+ * Works out a nickname key's total again from its saved tries, and writes the totals and (with the ranking on)
+ * the public top 10. Idempotent. A deleted quiz loses both.
+ */
+async function recomputeRanking(quizId: string, keys: string[]): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const [quiz, totals] = await tx.getAll(quizRef(quizId), rankingRef(quizId));
+    const tries = await Promise.all(keys.map(async (k) => (await tx.get(triesOfKey(quizId, k))).docs.map((x) => tryStars(x.id, x.data()))));
+    if (!quiz!.exists) {
+      tx.delete(rankingRef(quizId));
+      tx.delete(boardRef(quizId));
+      return;
+    }
+    let entries = rankEntries(totals!.data());
+    keys.forEach((k, i) => { entries = withKey(entries, k, tries[i]!); });
+    if (keys.length > 0) tx.set(rankingRef(quizId), { entries });
+    if (quiz!.get('ranking') !== false) tx.set(boardRef(quizId), { ...boardOf(entries), updatedAt: FieldValue.serverTimestamp() });
+    else tx.delete(boardRef(quizId));
+  });
+}
+
+/** A try was started, finished, renamed or merged by its teacher, or deleted: its nicknames' totals change. */
+export const rankOnTry = onDocumentWritten('quizzes/{quizId}/attempts/{tryId}', async (event) => {
+  const { quizId, tryId } = event.params;
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  const keys = rankingKeys(before ? tryStars(tryId, before) : undefined, after ? tryStars(tryId, after) : undefined);
+  if (keys.length > 0) await recomputeRanking(quizId, keys);
+});
+
+/** The ranking was turned on or off: the board is written or removed. A deleted quiz loses its ranking. */
+export const rankOnQuiz = onDocumentWritten('quizzes/{quizId}', async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before) return; // a new quiz has no stars yet
+  if (after && (before.ranking !== false) === (after.ranking !== false)) return;
+  await recomputeRanking(event.params.quizId, []);
+});
 
 // ---------- Functions ----------
 
@@ -203,7 +313,8 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   const open = availability({ opensAt: quiz.opensAt, closesAt: quiz.closesAt }, now);
   if (open === 'notYet') throw fail('failed-precondition', MESSAGES.notYet);
   if (open === 'closed') throw fail('not-found', MESSAGES.notAvailable);
-  const content = readContent((await contentRef(input.quizId).get()).data(), quiz);
+  const [contentDoc, totals] = await db.getAll(contentRef(input.quizId), rankingRef(input.quizId));
+  const content = readContent(contentDoc!.data(), quiz);
 
   // The same nickname's previous try on this quiz: its questions count as seen and its values change.
   let previous: Attempt | undefined;
@@ -234,6 +345,7 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   return {
     tryId, startedAt: now, endsAt: now + quiz.timeLimitMinutes * 60_000, questionCount: made.counts.questionCount,
     sectionCounts: made.counts.sectionCounts, questions: studentQuestions(made.built),
+    standing: standingFor(rankEntries(totals!.data()), nick.key, quiz.ranking),
   };
 });
 
@@ -242,9 +354,10 @@ export const resumeTry = callable(parseResumeInput, (input, now) =>
   db.runTransaction(async (tx): Promise<ResumeReply> => {
     const t = await loadTry(tx, input);
     if (t.attempt.status === 'finished' || now >= t.endsAt) {
-      return { status: 'finished', result: finishIn(tx, input, t, input.answers, 'timer', now) };
+      return { status: 'finished', result: await finishIn(tx, input, t, input.answers, 'timer', now) };
     }
-    return runningReply(input.tryId, t);
+    const entries = rankEntries((await tx.get(rankingRef(input.quizId))).data());
+    return runningReply(input.tryId, t, standingFor(entries, String(t.attempt.nicknameKey ?? input.nicknameKey), t.quiz.ranking));
   }));
 
 /** Practice mode: marks one answer, once per question. Later calls give the stored result. */

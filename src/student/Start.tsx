@@ -3,12 +3,16 @@ import { toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
+import { RANKING_PRIVACY } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout, type MenuItem } from '../ui/Layout';
 import { clock } from './Quiz';
 
 export const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each time. Your teacher can see your nickname, scores, times and tries.';
+/** Under the nickname when the quiz has its ranking on. */
+export const RANKING_HINT = "Your nickname may appear in this quiz's ranking. Don't use your real name.";
+export { RANKING_PRIVACY } from '../quiz/stars';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 export const SLOW_START = 'Still waiting. Check your connection. If this continues, the free daily limit may have been reached.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
@@ -193,11 +197,12 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
               <label for={`${id}-nickname`}>Nickname</label>
               <input
                 id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
-                ref={nicknameBox} value={nickname} readOnly={busy} aria-describedby={`${id}-hint`}
+                ref={nicknameBox} value={nickname} readOnly={busy} aria-describedby={quiz.ranking ? `${id}-hint ${id}-ranking` : `${id}-hint`}
                 aria-invalid={error !== '' && !clean.ok ? true : undefined}
                 onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
               />
               <p id={`${id}-hint`} class="soft small">{NICKNAME_MESSAGE}</p>
+              {quiz.ranking && <p id={`${id}-ranking`} class="small ranking-hint"><span class="star-sign" aria-hidden="true">★</span>{RANKING_HINT}</p>}
             </div>
             {limitReached && <p class="message" role="status">{TRY_LIMIT_REACHED}</p>}
             {error && <p class="message error" role="alert">{error}</p>}
@@ -218,6 +223,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
       <section class="panel stack" aria-labelledby={`${id}-privacy`}>
         <h2 id={`${id}-privacy`}>Privacy</h2>
         <p>{SERVER_PRIVACY}</p>
+        {quiz.ranking && <p>{RANKING_PRIVACY} This quiz has its ranking on.</p>}
         {storageOk && <p>{DEVICE_PRIVACY} Use <strong>Not you?</strong> on shared computers to remove everything.</p>}
         <p>The Firebase library also keeps a small technical record in this browser of the days it was used.</p>
         <p><a href="privacy.html">Read the privacy page</a></p>

@@ -78,7 +78,7 @@ async function seedQuiz(id: string, teacherId: string, o: Record<string, unknown
   const q = {
     teacherId, label: id.slice(0, -17), name: 'Seeded', status: 'open', createdAt: Timestamp.fromMillis(Date.now() - 86_400_000),
     contentVersion: 1, courseName: content.courseName, sectionTitles: content.sections.map((s) => s.title), ...contentSummary(content),
-    questionsPerTry: 4, practiceMode: false, timeLimitMinutes: 10,
+    questionsPerTry: 4, practiceMode: false, ranking: true, timeLimitMinutes: 10,
     opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true, ...o,
   };
   await admin(async (d) => {
@@ -215,12 +215,12 @@ describe('student', () => {
 
   it('loads the public part of an open quiz with its settings, but never its questions', async () => {
     const opensAt = Date.now() + 86_400_000;
-    await seedQuiz(ID, alice.uid, { opensAt: Timestamp.fromMillis(opensAt), tryLimit: 3, shuffle: false, showAnswers: false, questionsPerTry: 2, practiceMode: true });
+    await seedQuiz(ID, alice.uid, { opensAt: Timestamp.fromMillis(opensAt), tryLimit: 3, shuffle: false, showAnswers: false, questionsPerTry: 2, practiceMode: true, ranking: false });
     const q = await loadQuiz(ID);
     expect(q).toMatchObject({
       id: ID, teacherId: alice.uid, label: 'alice-221-week3', name: 'Seeded', status: 'open', questionCount: 4,
       sectionIds: ['s1', 's2'], sectionCounts: { s1: 3, s2: 1 }, timeLimitMinutes: 10, tryLimit: 3, shuffle: false, showAnswers: false,
-      closesAt: null, questionsPerTry: 2, practiceMode: true, courseName: COURSE.name,
+      closesAt: null, questionsPerTry: 2, practiceMode: true, ranking: false, courseName: COURSE.name,
       sectionTitles: COURSE.sections.slice(0, 2).map((s) => s.title),
     });
     expect(q.opensAt?.getTime()).toBe(opensAt);
@@ -237,6 +237,7 @@ describe('student', () => {
       { sectionTitles: ['Only one'] },
       { questionsPerTry: 5 },
       { practiceMode: 'yes' },
+      { ranking: 'yes' },
       { timeLimitMinutes: 7 },
       { timeLimitMinutes: 0 },
       { timeLimitMinutes: 125 },
@@ -389,7 +390,7 @@ describe('teacher questions and quizzes', () => {
     const pub = (await rawDoc(`quizzes/${id}`))!;
     expect(pub).not.toHaveProperty('contentJson');
     expect(pub).toMatchObject({
-      questionCount: 28, questionsPerTry: 20, practiceMode: false, contentVersion: 1, courseName: COURSE.name,
+      questionCount: 28, questionsPerTry: 20, practiceMode: false, ranking: true, contentVersion: 1, courseName: COURSE.name,
       sectionTitles: COURSE.sections.map((s) => s.title),
     });
     const priv = (await rawDoc(`quizzes/${id}/private/content`))!;
@@ -405,8 +406,8 @@ describe('teacher questions and quizzes', () => {
     await createQuiz(small, alice.uid, 'Small', 'alice-small', COURSE, SMALL, settings());
     expect((await getQuiz(small)).questionsPerTry).toBe(4);
     const chosen = newQuizId('alice-chosen');
-    await createQuiz(chosen, alice.uid, 'Chosen', 'alice-chosen', COURSE, BUILT_IN, settings({ questionsPerTry: 7, practiceMode: true }));
-    expect(await getQuiz(chosen)).toMatchObject({ questionsPerTry: 7, practiceMode: true });
+    await createQuiz(chosen, alice.uid, 'Chosen', 'alice-chosen', COURSE, BUILT_IN, settings({ questionsPerTry: 7, practiceMode: true, ranking: false }));
+    expect(await getQuiz(chosen)).toMatchObject({ questionsPerTry: 7, practiceMode: true, ranking: false });
     for (const n of [0, 29, 2.5]) {
       await expectKind(createQuiz(newQuizId('alice-bad'), alice.uid, 'Bad', 'alice-bad', COURSE, BUILT_IN, settings({ questionsPerTry: n })), 'invalid');
     }
@@ -452,6 +453,7 @@ describe('teacher questions and quizzes', () => {
       await expectKind(createQuiz(id, alice.uid, 'Other name', 'alice-221-week2', COURSE, SMALL, s), 'invalid'),
       await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, BUILT_IN, s), 'invalid'),
       await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, { ...s, tryLimit: 3 }), 'invalid'),
+      await expectKind(createQuiz(id, alice.uid, 'Week 2', 'alice-221-week2', COURSE, SMALL, { ...s, ranking: false }), 'invalid'),
     ];
     for (const e of taken) expect(e).toBeInstanceOf(IdTakenError);
     // Content that is not valid is invalid too, but not a taken ID.
@@ -489,9 +491,9 @@ describe('teacher questions and quizzes', () => {
 
     await renameQuiz(id, '  Week one  ');
     await setQuizStatus(id, 'closed');
-    await updateQuizSettings(id, { tryLimit: 5, shuffle: false, showAnswers: false, practiceMode: true });
+    await updateQuizSettings(id, { tryLimit: 5, shuffle: false, showAnswers: false, practiceMode: true, ranking: false });
     quiz = await getQuiz(id);
-    expect(quiz).toMatchObject({ name: 'Week one', status: 'closed', tryLimit: 5, shuffle: false, showAnswers: false, practiceMode: true });
+    expect(quiz).toMatchObject({ name: 'Week one', status: 'closed', tryLimit: 5, shuffle: false, showAnswers: false, practiceMode: true, ranking: false });
     expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Week one', status: 'closed' });
     await updateQuizSettings(id, { status: 'open', name: 'Week 1' });
     expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Week 1', status: 'open' });
@@ -500,6 +502,7 @@ describe('teacher questions and quizzes', () => {
     await expectKind(updateQuizSettings(id, { timeLimitMinutes: 20 } as never), 'invalid');
     await expectKind(updateQuizSettings(id, { questionsPerTry: 2 } as never), 'invalid');
     await expectKind(updateQuizSettings(id, { practiceMode: 'yes' as never }), 'invalid');
+    await expectKind(updateQuizSettings(id, { ranking: 'yes' as never }), 'invalid');
     await expectKind(renameQuiz(id, ''), 'invalid');
     await asBob();
     await expectKind(renameQuiz(id, 'Mine'), 'denied');

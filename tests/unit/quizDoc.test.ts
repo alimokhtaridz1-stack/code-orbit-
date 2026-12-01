@@ -11,7 +11,7 @@ const content = buildContent(STARTER_COURSES[0]!, builtInQuestions('221').slice(
 const saved = (o: Record<string, unknown> = {}) => ({
   teacherId: 't1', label: 'class-a', name: 'Quiz', status: 'open', createdAt: Timestamp.now(), contentVersion: 1,
   courseName: content.courseName, sectionTitles: content.sections.map((s) => s.title),
-  ...contentSummary(content), questionsPerTry: 3, practiceMode: false, timeLimitMinutes: 10, opensAt: null, closesAt: null,
+  ...contentSummary(content), questionsPerTry: 3, practiceMode: false, ranking: false, timeLimitMinutes: 10, opensAt: null, closesAt: null,
   tryLimit: 0, shuffle: true, showAnswers: true, ...o,
 });
 /** The private copy, `quizzes/{id}/private/content`. */
@@ -25,14 +25,14 @@ describe('parsePublicQuiz', () => {
   it('reads the public part with course and section titles, questions per try and practice mode', () => {
     const q = parsePublicQuiz(ID, saved());
     expect(q).toMatchObject({
-      questionCount: 4, questionsPerTry: 3, practiceMode: false, courseName: content.courseName,
+      questionCount: 4, questionsPerTry: 3, practiceMode: false, ranking: false, courseName: content.courseName,
       sectionIds: content.sections.map((s) => s.id), sectionTitles: content.sections.map((s) => s.title),
     });
     expect('content' in q).toBe(false);
   });
-  it('an older quiz without questionsPerTry or practiceMode uses every question, without practice', () => {
-    const { questionsPerTry: _a, practiceMode: _b, ...old } = saved();
-    expect(parsePublicQuiz(ID, old)).toMatchObject({ questionsPerTry: 4, practiceMode: false });
+  it('an older quiz without questionsPerTry, practiceMode or ranking uses every question, without practice, with the ranking', () => {
+    const { questionsPerTry: _a, practiceMode: _b, ranking: _c, ...old } = saved();
+    expect(parsePublicQuiz(ID, old)).toMatchObject({ questionsPerTry: 4, practiceMode: false, ranking: true });
   });
   it('refuses section counts the rules let through: zero or negative counts that still add up (ruling G1)', () => {
     const ids = content.sections.map((s) => s.id);
@@ -41,7 +41,7 @@ describe('parsePublicQuiz', () => {
     expect(error(() => parsePublicQuiz(ID, saved({ sectionCounts: counts, questionCount: total, questionsPerTry: total }))).message).toMatch(/section counts/);
   });
   it('refuses a bad questionsPerTry, practiceMode or titles', () => {
-    for (const o of [{ questionsPerTry: 5 }, { questionsPerTry: 0 }, { questionsPerTry: 1.5 }, { practiceMode: 'yes' },
+    for (const o of [{ questionsPerTry: 5 }, { questionsPerTry: 0 }, { questionsPerTry: 1.5 }, { practiceMode: 'yes' }, { ranking: 'yes' }, { ranking: 1 },
       { courseName: 3 }, { sectionTitles: ['only one'] }, { sectionTitles: [1, 2] }]) {
       expect(error(() => parsePublicQuiz(ID, saved(o))).kind).toBe('invalid');
     }

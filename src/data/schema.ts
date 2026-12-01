@@ -72,7 +72,7 @@ export type QuizStatus = 'open' | 'closed';
 /**
  * `quizzes/{label}-{code}`: the public part, which anyone with the ID can read while it is open. It has no
  * question copy (see QuizContentDoc). After creating, a teacher can change only name, status, tryLimit, shuffle,
- * showAnswers and practiceMode.
+ * showAnswers, practiceMode and ranking.
  */
 export type QuizDoc<T> = {
   teacherId: string;
@@ -88,6 +88,8 @@ export type QuizDoc<T> = {
   /** Questions drawn for each try, 1 to questionCount. Fixed after creating. */
   questionsPerTry: number;
   practiceMode: boolean;
+  /** Students see the link's ranking. */
+  ranking: boolean;
   sectionIds: string[];
   sectionCounts: Record<string, number>;
   timeLimitMinutes: number;
@@ -125,4 +127,9 @@ export type FinishTryFields<T> = {
   endedBy: 'student' | 'timer';
   questionResults: (0 | 1)[];
 };
+/**
+ * `quizzes/{quizId}/public/board`: the link's ranking, written only by the quiz server, readable while the quiz is
+ * open with ranking on. Nicknames and star counts only: no times, scores or try counts.
+ */
+export type BoardDoc<T> = { top: { nickname: string; stars: number }[]; players: number; updatedAt: T };
 export type FinishedTryDoc<T> = Omit<StartedTryDoc<T>, 'status'> & FinishTryFields<T>;

@@ -70,6 +70,14 @@ describe('deviceStore', () => {
     b.saveCheck(T1, 'q1', { right: false });
     expect(b.load().current?.checks).toEqual({ q1: check });
   });
+  it('saveCheck never changes a try that is already finishing (a late Check reply)', () => {
+    const b = fresh(); b.startTry(mkTry());
+    b.markFinishing(T1, 'timer', { q1: { type: 'single', choiceId: 'c1' } });
+    const before = b.load().current;
+    b.saveCheck(T1, 'q2', check);
+    expect(b.load().current).toEqual(before);
+    expect(b.load().current?.checks).toEqual({});
+  });
   it('saveCheck keeps only right or wrong from the server\'s check reply', () => {
     const mem = new MemStorage(); const b = fresh(mem); b.startTry(mkTry());
     const reply: CheckReply = { right: false, correct: { type: 'single', choiceId: 'c1' }, explanation: ['Because.'] };

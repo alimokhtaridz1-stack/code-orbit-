@@ -21,7 +21,7 @@ export type { Quiz, QuizSummary } from './quizDoc';
 /** A saved question. `teacherName` is its author's Google name, shown to every teacher. */
 export type SavedQuestion = { id: string; teacherId: string; teacherName: string; courseId: string; question: QuestionDef };
 /** The settings a teacher can change after creating a quiz. */
-export type QuizPatch = Partial<{ name: string; status: QuizStatus; practiceMode: boolean } & Pick<QuizSettings, 'tryLimit' | 'shuffle' | 'showAnswers'>>;
+export type QuizPatch = Partial<{ name: string; status: QuizStatus; practiceMode: boolean; ranking: boolean } & Pick<QuizSettings, 'tryLimit' | 'shuffle' | 'showAnswers'>>;
 export type Progress = (done: number, total: number) => void | Promise<void>;
 
 /** Tries per loaded group, and the most a dashboard reads before it stops. */
@@ -164,11 +164,13 @@ export async function createQuiz(
   }
   const practiceMode = settings.practiceMode ?? false;
   if (typeof practiceMode !== 'boolean') throw invalid('Practice mode must be on or off.');
+  const ranking = settings.ranking ?? true;
+  if (typeof ranking !== 'boolean') throw invalid('Ranking must be on or off.');
   const opensAt = tsOrNull(settings.opensAt);
   const closesAt = tsOrNull(settings.closesAt);
   const quiz: QuizDoc<Ts> = {
     teacherId: uid, label, name: cleanedName, status: 'open', createdAt: serverTimestamp(), contentVersion: 1,
-    ...titles, ...summary, questionsPerTry: perTry, practiceMode, timeLimitMinutes: settings.timeLimitMinutes, opensAt, closesAt,
+    ...titles, ...summary, questionsPerTry: perTry, practiceMode, ranking, timeLimitMinutes: settings.timeLimitMinutes, opensAt, closesAt,
     tryLimit: settings.tryLimit, shuffle: settings.shuffle, showAnswers: settings.showAnswers,
   };
   const privateCopy: QuizContentDoc = { contentVersion: 1, contentJson };
@@ -195,7 +197,7 @@ export async function createQuiz(
     const d = saved.data();
     if (!d) throw first;
     const same = d.teacherId === uid && d.label === label && d.name === cleanedName && savedCopy.get('contentJson') === contentJson
-      && d.questionsPerTry === perTry && d.practiceMode === practiceMode
+      && d.questionsPerTry === perTry && d.practiceMode === practiceMode && d.ranking === ranking
       && d.timeLimitMinutes === settings.timeLimitMinutes && d.tryLimit === settings.tryLimit
       && d.shuffle === settings.shuffle && d.showAnswers === settings.showAnswers
       && (d.opensAt?.toMillis?.() ?? null) === settings.opensAt && (d.closesAt?.toMillis?.() ?? null) === settings.closesAt;
@@ -217,12 +219,12 @@ export async function getQuiz(id: string): Promise<Quiz> {
   return parseQuiz(id, snap.data(), copy.data());
 }
 
-/** Changes name, status, try limit, shuffle, show answers or practice mode, and the summary, in one batch. */
+/** Changes name, status, try limit, shuffle, show answers, practice mode or ranking, and the summary, in one batch. */
 export async function updateQuizSettings(id: string, patch: QuizPatch): Promise<void> {
-  const allowed = ['name', 'status', 'tryLimit', 'shuffle', 'showAnswers', 'practiceMode'];
+  const allowed = ['name', 'status', 'tryLimit', 'shuffle', 'showAnswers', 'practiceMode', 'ranking'];
   const keys = Object.keys(patch);
   if (keys.length === 0) return;
-  if (keys.some((k) => !allowed.includes(k))) throw invalid('Only the name, status, try limit, shuffle, show answers and practice mode can change.');
+  if (keys.some((k) => !allowed.includes(k))) throw invalid('Only the name, status, try limit, shuffle, show answers, practice mode and ranking can change.');
   const quiz: Record<string, unknown> = {};
   const summary: Record<string, unknown> = {};
   if ('name' in patch) quiz.name = summary.name = cleanName(patch.name!);
@@ -234,7 +236,7 @@ export async function updateQuizSettings(id: string, patch: QuizPatch): Promise<
     if (!TRY_LIMITS.includes(patch.tryLimit!)) throw invalid('Try limit must be unlimited, 1, 2, 3 or 5.');
     quiz.tryLimit = patch.tryLimit;
   }
-  for (const k of ['shuffle', 'showAnswers', 'practiceMode'] as const) {
+  for (const k of ['shuffle', 'showAnswers', 'practiceMode', 'ranking'] as const) {
     if (k in patch) {
       if (typeof patch[k] !== 'boolean') throw invalid(`${k} must be on or off.`);
       quiz[k] = patch[k];

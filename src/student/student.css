@@ -339,16 +339,34 @@
   font-weight: 600;
 }
 
-/* The streak celebration: over the page, never in the way of clicks. */
+/* The streak celebration: anchored next to the streak it celebrates, out of the page flow, never in the way
+   of clicks. Particles that fly past the page edge are clipped, so the page never scrolls sideways. */
+.content {
+  overflow-x: clip;
+}
+.celebrate-at {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.streak-at {
+  margin-inline-start: auto;
+}
 .celebration {
-  position: fixed;
-  inset: 0;
+  position: absolute;
   z-index: 50;
+  top: 50%;
   display: grid;
-  place-items: start center;
-  padding-top: 18vh;
-  overflow: hidden;
   pointer-events: none;
+  transform: translateY(-50%);
+}
+.celebration.end {
+  inset-inline-end: 0;
+  justify-items: end;
+}
+.celebration.start {
+  inset-inline-start: 0;
+  justify-items: start;
 }
 .celebration-play {
   position: relative;
@@ -365,10 +383,13 @@
   background: var(--panel);
   box-shadow: 0 4px 0 var(--orange), var(--shadow);
   color: var(--heading);
-  font-size: clamp(1.25rem, 5vw, 1.6rem);
+  font-size: clamp(1.05rem, 4vw, 1.3rem);
   font-weight: 700;
   white-space: nowrap;
   animation: badge-pop 1.5s ease-out both;
+}
+.streak-badge {
+  padding: 6px 18px;
 }
 .streak-badge .icon {
   width: 1.2em;
@@ -451,4 +472,205 @@
   .streak-badge {
     animation-name: badge-fade;
   }
+}
+
+/* Blue stars and the link's ranking. Blue tokens only: --blue for the stars, --cyan for their glow and edges. */
+.star-sign,
+.star-signs {
+  color: var(--blue);
+  text-shadow: 0 2px 0 var(--cyan);
+}
+.star-count {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  color: var(--heading);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.star-count .star-sign {
+  font-size: 1.1em;
+}
+.rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: flex-start;
+}
+.stars-earned {
+  display: grid;
+  gap: 6px;
+}
+.stars-won {
+  justify-self: start;
+  padding: 8px 18px;
+  border: 3px solid var(--cyan);
+  border-radius: 99px;
+  background: var(--deep);
+  box-shadow: 0 3px 0 var(--blue);
+  color: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  animation: stars-pop 0.7s ease-out 600ms both;
+}
+.stars-won .star-signs {
+  font-size: 1.35em;
+  letter-spacing: 0.04em;
+}
+.stars-none,
+.stars-limit {
+  justify-self: start;
+  padding: 8px 16px;
+  border-inline-start: 5px solid var(--cyan);
+  border-radius: 12px;
+  background: var(--deep);
+  color: var(--heading);
+  font-weight: 600;
+}
+.stars-total {
+  font-weight: 500;
+}
+@keyframes stars-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stars-won {
+    animation: none;
+  }
+}
+.ranking-hint {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: var(--heading);
+  font-weight: 500;
+}
+
+.ranked {
+  display: grid;
+  grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.ranked-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  min-width: 0;
+}
+.ranking {
+  padding: 20px 14px;
+  position: sticky;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  top: 16px;
+  gap: 10px;
+  border-top: 5px solid var(--blue);
+}
+.ranking h2 {
+  font-size: 1.1rem;
+}
+.ranking-fold summary {
+  color: var(--heading);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ranking-fold[open] summary {
+  margin-bottom: 10px;
+}
+.ranking-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ranking-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-inline-start: 4px solid transparent;
+  border-radius: 10px;
+  background: var(--deep);
+}
+.ranking-row.you {
+  border-color: var(--blue);
+  background: var(--raised);
+  font-weight: 600;
+}
+.ranking-place {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  min-width: 3.1em;
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.ranking-row.top1 .ranking-place,
+.ranking-row.top2 .ranking-place,
+.ranking-row.top3 .ranking-place {
+  color: var(--heading);
+  font-weight: 600;
+}
+.ranking-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ranking-you {
+  flex: none;
+  padding: 0 8px;
+  white-space: nowrap;
+  border-radius: 99px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.medal {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.medal-ribbon {
+  fill: var(--blue);
+}
+.medal-disc {
+  fill: var(--cyan);
+  stroke: var(--blue);
+  stroke-width: 1.5;
+}
+.ranking-me {
+  padding: 8px 10px;
+  border: 2px dashed var(--edge);
+  border-radius: 10px;
+  font-weight: 600;
+}
+@media (max-width: 1023px) {
+  .ranked {
+    display: block;
+  }
+}
+
+.ranking-row .star-count {
+  flex: none;
 }

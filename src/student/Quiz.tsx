@@ -12,6 +12,7 @@ import { Guide, guideStyles } from './Guide';
 import { Icon } from '../ui/icons';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
+import { WithRanking, type RankingView } from './Ranking';
 import type { FinishReason } from './deviceStore';
 
 export type { FinishReason } from './deviceStore';
@@ -50,6 +51,8 @@ export type QuizProps = {
   onFinish: (answers: Record<string, Answer>, reason: FinishReason) => void;
   /** Practice mode, when the quiz has it. */
   practice?: PracticeProps;
+  /** The link's ranking, when the quiz has it on (shown on the left on wide screens only). */
+  ranking?: RankingView;
 };
 
 const HEARTBEAT_MS = 15_000;
@@ -68,7 +71,7 @@ export const clock = (seconds: number): string => {
 };
 
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
-export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, onFinish, practice }: QuizProps) {
+export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, onFinish, practice, ranking }: QuizProps) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [left, setLeft] = useState(() => timer.remaining());
@@ -253,6 +256,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   return (
     <Layout area="plain" title={quiz.name} user={{ name: nickname.nickname }} extra={timerChip}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
+      <WithRanking narrow="hide" {...(ranking ? { view: ranking } : {})}>
       <nav class="question-nav" aria-label="Questions">
         {questions.map((x, i) => {
           const done = isAnswered(answers[x.questionId]);
@@ -282,7 +286,12 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
         <div class="progress-row">
           <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
           <span class="small soft">Answered {answeredCount} of {questions.length}</span>
-          {practice && <span class="streak-count"><Icon name="star" />In a row: {streak}</span>}
+          {practice && (
+            <span class="celebrate-at streak-at">
+              <span class="streak-count"><Icon name="star" />In a row: {streak}</span>
+              <Celebration burst={burst} align="end" />
+            </span>
+          )}
         </div>
         {guideOpen && styles.map((s) => <Guide key={s} style={s} onClose={closeGuide} />)}
         {shownCheck ? (
@@ -328,10 +337,11 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
             <button type="button" class="btn alt" disabled={index === 0} onClick={() => go(index - 1)}>Previous</button>
             <button type="button" class="btn alt" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
           </div>
-          <button type="button" class="btn" onClick={() => setConfirming(true)}>Finish quiz</button>
+          {/* Not while a Check waits for the quiz server, so the results always include that check. */}
+          <button type="button" class="btn" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
         </div>
       </section>
-      {practice && <Celebration burst={burst} />}
+      </WithRanking>
       {confirming && (
         <Dialog
           title="Finish the quiz?"

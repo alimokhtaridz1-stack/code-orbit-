@@ -76,6 +76,8 @@ export type SeedOptions = {
   /** Questions drawn for each try (every question if not given). */
   questionsPerTry?: number;
   practiceMode?: boolean;
+  /** The link's ranking (on if not given, as for a new quiz). */
+  ranking?: boolean;
   /** Replaces the saved question copy, for damaged or unsupported quizzes. */
   contentJson?: (json: string) => string;
   teacherId?: string;
@@ -97,7 +99,7 @@ export async function seedQuiz(o: SeedOptions = {}): Promise<string> {
     teacherId: o.teacherId ?? 'teacher-e2e', label: id.slice(0, -17), name: o.name ?? 'Practice quiz', status: o.status ?? 'open',
     createdAt: Timestamp.fromMillis(Date.now() - 86_400_000), contentVersion: 1,
     courseName: content.courseName, sectionTitles: content.sections.map((s) => s.title), ...summary,
-    questionsPerTry: o.questionsPerTry ?? summary.questionCount, practiceMode: o.practiceMode ?? false,
+    questionsPerTry: o.questionsPerTry ?? summary.questionCount, practiceMode: o.practiceMode ?? false, ranking: o.ranking ?? true,
     timeLimitMinutes: o.timeLimitMinutes ?? 10, opensAt: ts(o.opensAt), closesAt: ts(o.closesAt),
     tryLimit: o.tryLimit ?? 0, shuffle: o.shuffle ?? true, showAnswers: o.showAnswers ?? true,
   };
@@ -191,7 +193,7 @@ export async function readDoc(path: string): Promise<DocumentData | undefined> {
  * A finished try with question results, saved with the rules off as the quiz server saves it. `questionIndexes`
  * (the drawn questions) defaults to the first questionResults.length questions of the quiz.
  */
-export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; questionIndexes?: number[]; finishedAt?: Date }): Promise<void> {
+export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; questionIndexes?: number[]; finishedAt?: Date; stars?: number }): Promise<void> {
   const finishedAt = o.finishedAt ?? new Date();
   const key = o.nickname.toLowerCase();
   await admin(async (d) => {
@@ -203,6 +205,29 @@ export async function seedFinishedTry(quizId: string, o: { nickname: string; tot
       questionCount: q.questionCount, sectionCounts: q.sectionCounts, finishedAt: Timestamp.fromDate(finishedAt),
       totalScore: o.total, sectionScores: {}, secondsUsed: 60, endedBy: 'student', questionResults: o.questionResults,
       questionIndexes: o.questionIndexes ?? o.questionResults.map((_, i) => i),
+      ...(o.stars !== undefined ? { stars: o.stars } : {}),
     });
   });
+}
+
+/** Made-up players with star totals, saved as finished tries (one per 3 stars), oldest first. The quiz server's trigger builds the ranking from them. */
+export async function seedPlayers(quizId: string, players: [nickname: string, stars: number][]): Promise<void> {
+  let at = Date.now() - 3_600_000;
+  for (const [nickname, stars] of players) {
+    for (let left = stars; left > 0; left -= 3) {
+      at += 1000;
+      await seedFinishedTry(quizId, { nickname, total: 3, questionResults: [1, 1, 1], finishedAt: new Date(at), stars: Math.min(3, left) });
+    }
+  }
+}
+
+/** Waits until the quiz server's ranking for this quiz has this many players. */
+export async function waitForBoard(quizId: string, players: number): Promise<void> {
+  const until = Date.now() + 30_000;
+  for (;;) {
+    const b = await readDoc(`quizzes/${quizId}/public/board`);
+    if (b && b.players === players) return;
+    if (Date.now() > until) throw new Error(`The ranking of ${quizId} has ${JSON.stringify(b?.players)} players, not ${players}.`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
 }

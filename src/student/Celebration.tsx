@@ -36,20 +36,28 @@ function pieces() {
 
 /**
  * A short streak celebration: a badge such as "3 in a row!" and a burst of confetti and stars. It sits in a polite
- * live region over the page, never takes clicks and never moves the keyboard. With reduced motion only the badge
- * fades in and out. Nothing keeps running: the pieces are removed after CELEBRATION_MS.
+ * live region anchored next to the thing it celebrates (out of the page flow, inside a `.celebrate-at` parent),
+ * never takes clicks and never moves the keyboard. `align` says which edge of that parent the badge lines up
+ * with; `delayMs` waits before it plays. With reduced motion only the badge fades in and out. Nothing keeps
+ * running: the pieces are removed after CELEBRATION_MS.
  */
-export function Celebration({ burst }: { burst: Burst | null }) {
+export function Celebration({ burst, align = 'end', delayMs = 0 }: { burst: Burst | null; align?: 'start' | 'end'; delayMs?: number }) {
   const [shown, setShown] = useState<Burst | null>(null);
   useEffect(() => {
     if (!burst) return undefined;
-    setShown(burst);
-    const timer = setTimeout(() => setShown(null), CELEBRATION_MS);
-    return () => clearTimeout(timer);
+    let end: ReturnType<typeof setTimeout> | undefined;
+    const begin = setTimeout(() => {
+      setShown(burst);
+      end = setTimeout(() => setShown(null), CELEBRATION_MS);
+    }, delayMs);
+    return () => {
+      clearTimeout(begin);
+      if (end) clearTimeout(end);
+    };
   }, [burst?.seq]);
   const calm = shown ? reducedMotion() : false;
   return (
-    <div class="celebration" aria-live="polite">
+    <div class={`celebration ${align}`} aria-live="polite">
       {shown && (
         <div key={shown.seq} class={`celebration-play${calm ? ' calm' : ''}`}>
           {!calm && <div class="burst" aria-hidden="true">{pieces()}</div>}

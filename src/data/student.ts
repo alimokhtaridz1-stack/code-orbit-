@@ -7,6 +7,7 @@ import { emulatorHosts, functionsRegion, usesEmulators } from '../config';
 import { cleanNickname } from '../quiz/nickname';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
 import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../quiz/studentView';
+import type { BoardRow } from '../quiz/stars';
 import { AppError, toAppError, unavailable } from './errors';
 import { firebaseApp, firestore, splitHost } from './firebase';
 import { parsePublicQuiz, type PublicQuiz } from './quizDoc';
@@ -15,6 +16,8 @@ import type { Answer } from './schema';
 export type { PublicQuiz } from './quizDoc';
 export type { CheckReply, FinishReply, ResumeReply, StartReply, StudentQuestion } from '../quiz/studentView';
 export type Nickname = { nickname: string; key: string };
+/** The link's ranking: the top nicknames and star counts, and how many nicknames have stars. */
+export type Board = { top: BoardRow[]; players: number };
 /** A try on the quiz server: its ID and the nickname key that started it. */
 export type TryRef = { tryId: string; nicknameKey: string };
 
@@ -104,4 +107,26 @@ export function checkAnswer(quizId: string, t: TryRef, questionId: string, answe
  */
 export function finishTry(quizId: string, t: TryRef, answers: Record<string, Answer>, endedBy: 'student' | 'timer'): Promise<FinishReply> {
   return call<FinishReply>('finishTry', { quizId, tryId: t.tryId, nicknameKey: t.nicknameKey, answers, endedBy });
+}
+
+/**
+ * Reads the link's ranking once (from the server, never live). Only the quiz server writes it; it can be read
+ * while the quiz is open with its ranking on. No board yet (no stars yet) gives an empty one.
+ */
+export async function loadBoard(quizId: string): Promise<Board> {
+  let snap;
+  try {
+    snap = await getDocFromServer(doc(firestore(), 'quizzes', quizId, 'public', 'board'));
+  } catch (e) {
+    throw toAppError(e);
+  }
+  const d = snap.data();
+  if (!d) return { top: [], players: 0 };
+  const top: unknown = d.top;
+  const rows = Array.isArray(top)
+    ? top.filter((r): r is BoardRow => typeof r === 'object' && r !== null && typeof r.nickname === 'string' && r.nickname !== ''
+      && Number.isInteger(r.stars) && r.stars > 0).slice(0, 10).map((r) => ({ nickname: r.nickname, stars: r.stars }))
+    : [];
+  const players = Number.isInteger(d.players) && d.players >= rows.length ? d.players as number : rows.length;
+  return { top: rows, players };
 }

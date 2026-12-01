@@ -11,6 +11,7 @@ import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
 import { makeQuizId } from '../../src/quiz/quizId';
 import type { FinishReply, ResumeReply, StartReply, CheckReply } from '../../src/quiz/studentView';
+import { utcDay } from '../../src/quiz/stars';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -63,7 +64,7 @@ const FOUR = [fixedQuestion('f1'), fixedQuestion('f2'), fixedQuestion('f3', 's2'
 
 type Seed = Partial<{
   questions: QuestionDef[]; status: 'open' | 'closed'; opensAt: Date | null; closesAt: Date | null; timeLimitMinutes: number;
-  questionsPerTry: number; practiceMode: boolean; showAnswers: boolean; shuffle: boolean;
+  questionsPerTry: number; practiceMode: boolean; showAnswers: boolean; shuffle: boolean; ranking: boolean;
 }>;
 
 /** A quiz as createQuiz saves it: the public doc, its private content and the summary. */
@@ -75,7 +76,7 @@ async function seedQuiz(o: Seed = {}): Promise<string> {
   const q: DocumentData = {
     teacherId: 'teacher-fn', label: 'fn-quiz', name: 'Server quiz', status: o.status ?? 'open', createdAt: Timestamp.fromMillis(Date.now() - 86_400_000),
     contentVersion: 1, courseName: content.courseName, sectionTitles: content.sections.map((x) => x.title), ...s,
-    questionsPerTry: o.questionsPerTry ?? s.questionCount, practiceMode: o.practiceMode ?? false,
+    questionsPerTry: o.questionsPerTry ?? s.questionCount, practiceMode: o.practiceMode ?? false, ranking: o.ranking ?? true,
     timeLimitMinutes: o.timeLimitMinutes ?? 10, opensAt: ts(o.opensAt), closesAt: ts(o.closesAt),
     tryLimit: 0, shuffle: o.shuffle ?? true, showAnswers: o.showAnswers ?? true,
   };
@@ -446,5 +447,159 @@ describe('checkAnswer', () => {
     await moveStart(quizId, r.tryId, 11 * MINUTE);
     expect(await refused('checkAnswer', { ...ref(quizId, r.tryId), questionId: 'f1', answer: { type: 'single', choiceId: 'c1' } }, 'FAILED_PRECONDITION'))
       .toMatch(/time/);
+  });
+});
+
+// ---------- Blue stars and the ranking ----------
+
+/** Waits until `read` gives something `done` accepts (the ranking is written by a trigger, a moment later). */
+async function waitFor<T>(read: () => Promise<T>, done: (v: T) => boolean, ms = 20_000): Promise<T> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const v = await read();
+    if (done(v)) return v;
+    if (Date.now() > until) throw new Error(`timed out; last value: ${JSON.stringify(v)}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+type Board = { top: { nickname: string; stars: number }[]; players: number; updatedAt: Timestamp };
+const board = (quizId: string) => raw(`quizzes/${quizId}/public/board`) as Promise<Board | undefined>;
+const totals = (quizId: string) => raw(`quizzes/${quizId}/private/ranking`);
+const topOf = (b: Board | undefined) => b?.top.map((r) => `${r.nickname}:${r.stars}`).join(' ') ?? '';
+
+/** Starts and finishes a try with `right` of its questions answered correctly (in question order). */
+async function play(quizId: string, nickname: string, right: number): Promise<FinishReply> {
+  const r = await start(quizId, nickname);
+  const { questions } = await built(quizId, r.tryId);
+  const answers = Object.fromEntries(questions.map((q, i) => [q.questionId, i < right ? rightAnswer(q) : wrongAnswer(q)]));
+  return ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId, nickname.toLowerCase()), answers, endedBy: 'student' });
+}
+
+describe('blue stars', () => {
+  it('exam-style: 70% gives 1, 90% gives 2, all right gives 3, saved on the try', async () => {
+    const quizId = await seedQuiz({ questions: Array.from({ length: 10 }, (_, i) => fixedQuestion(`q${i}`)) });
+    const cases: [number, number][] = [[6, 0], [7, 1], [9, 2], [10, 3]];
+    for (const [right, stars] of cases) {
+      const res = await play(quizId, `Kid ${right}`, right);
+      expect(res.totalScore).toBe(right);
+      expect(res.stars?.earned, `${right} right`).toBe(stars);
+      expect(res.stars?.limitReached).toBe(false);
+      expect((await raw(`quizzes/${quizId}/attempts/${res.tryId}`))!.stars).toBe(stars);
+    }
+  });
+
+  it('practice: 1 star only when every question is checked and at least half are right', async () => {
+    const quizId = await seedQuiz({ practiceMode: true });
+    const checkAll = async (nickname: string, right: number, checkCount = 4) => {
+      const r = await start(quizId, nickname);
+      const { questions } = await built(quizId, r.tryId);
+      const key = nickname.toLowerCase();
+      for (const [i, q] of questions.slice(0, checkCount).entries()) {
+        await ok('checkAnswer', { ...ref(quizId, r.tryId, key), questionId: q.questionId, answer: i < right ? rightAnswer(q) : wrongAnswer(q) });
+      }
+      return ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId, key), answers: allRight(questions), endedBy: 'timer' });
+    };
+    expect((await checkAll('Half Hal', 2)).stars?.earned).toBe(1); // a timer finish still counts
+    expect((await checkAll('Low Lin', 1)).stars?.earned).toBe(0);
+    expect((await checkAll('Skip Sam', 3, 3)).stars?.earned).toBe(0); // one question not checked
+    expect((await checkAll('All Ada', 4)).stars?.earned).toBe(1); // never more than 1 in practice
+  });
+
+  it('at most 6 stars a day per nickname on a link; a repeated finish says the same', async () => {
+    const quizId = await seedQuiz();
+    const a = await play(quizId, 'Max', 4);
+    const b = await play(quizId, 'Max', 4);
+    const c = await play(quizId, 'Max', 4);
+    expect([a, b, c].map((x) => x.stars?.earned)).toEqual([3, 3, 0]);
+    expect([a, b, c].map((x) => x.stars?.limitReached)).toEqual([false, false, true]);
+    expect(c.stars?.standing).toMatchObject({ stars: 6, place: 1 });
+    const again = await ok<FinishReply>('finishTry', { ...ref(quizId, c.tryId, 'max'), answers: {}, endedBy: 'student' });
+    expect(again.stars).toEqual(c.stars);
+    // Another nickname has its own limit; stars from yesterday do not count today.
+    expect((await play(quizId, 'Min', 4)).stars?.earned).toBe(3);
+    await admin(async (d) => {
+      for (const t of [a, b]) {
+        await updateDoc(doc(d, 'quizzes', quizId, 'attempts', t.tryId), { finishedAt: Timestamp.fromMillis((utcDay(Date.now()) - 1) * 86_400_000 + 1000) });
+      }
+    });
+    const d = await play(quizId, 'Max', 4);
+    expect(d.stars).toMatchObject({ earned: 3, limitReached: false, standing: { stars: 9, place: 1 } });
+  });
+
+  it('your place: ties share a place, 0 stars has none; resumeTry gives it too', async () => {
+    const quizId = await seedQuiz();
+    await play(quizId, 'Ann', 4); // 3
+    await play(quizId, 'Bea', 3); // 1
+    const cal = await play(quizId, 'Cal', 3); // 1
+    expect(cal.stars?.standing.stars).toBe(1); // the others' totals may still be on their way
+    await waitFor(() => board(quizId), (b) => b?.players === 3);
+    const zed = await play(quizId, 'Zed', 0);
+    expect(zed.stars?.standing).toEqual({ stars: 0, place: null, players: 3 });
+    const finished = await ok<ResumeReply>('resumeTry', ref(quizId, cal.tryId, 'cal'));
+    if (finished.status !== 'finished') throw new Error('expected finished');
+    expect(finished.result.stars?.standing).toEqual({ stars: 1, place: 2, players: 3 });
+    const running = await start(quizId, 'Bea');
+    expect(running.standing).toEqual({ stars: 1, place: 2, players: 3 });
+    const resumed = await ok<ResumeReply>('resumeTry', ref(quizId, running.tryId, 'bea'));
+    if (resumed.status !== 'running') throw new Error('expected running');
+    expect(resumed.standing).toEqual({ stars: 1, place: 2, players: 3 });
+  });
+});
+
+describe('the ranking board', () => {
+  it('a trigger writes the top 10 nicknames and stars, by stars then who reached the total first', async () => {
+    const quizId = await seedQuiz();
+    for (let i = 0; i < 11; i++) await play(quizId, `Kid${String(i).padStart(2, '0')}`, i === 0 ? 3 : 4);
+    await play(quizId, 'Kid00', 4); // Kid00 reaches 4 stars last, after everyone else reached 3
+    await play(quizId, 'Nil', 0);
+    const b = await waitFor(() => board(quizId), (x) => x?.players === 11 && x.top[0]?.stars === 4);
+    expect(b!.top).toHaveLength(10);
+    expect(topOf(b)).toBe('Kid00:4 Kid01:3 Kid02:3 Kid03:3 Kid04:3 Kid05:3 Kid06:3 Kid07:3 Kid08:3 Kid09:3');
+    expect(Object.keys(b!).sort()).toEqual(['players', 'top', 'updatedAt']);
+    for (const row of b!.top) expect(Object.keys(row).sort()).toEqual(['nickname', 'stars']);
+    // A tie: Kid10 reached 3 last, so it is outside the top 10 with the same stars as Kid09.
+    const kid10 = await play(quizId, 'Kid10', 0);
+    expect(kid10.stars?.standing).toEqual({ stars: 3, place: 2, players: 11 });
+  });
+
+  it('a teacher merge and delete update the board', async () => {
+    const quizId = await seedQuiz();
+    const a = await play(quizId, 'Ann', 4);
+    await play(quizId, 'Bo', 3);
+    await play(quizId, 'Bo', 3);
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:3 Bo:2');
+    // Merge Bo into Ann, as mergeNickname does (the teacher's rules allow nickname and key changes).
+    const bos = await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attempts'))).docs.filter((x) => x.data().nicknameKey === 'bo').map((x) => x.id));
+    await admin(async (d) => {
+      for (const id of bos) await updateDoc(doc(d, 'quizzes', quizId, 'attempts', id), { nickname: 'Ann', nicknameKey: 'ann' });
+    });
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:5' && b?.players === 1);
+    await admin(async (d) => {
+      await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', a.tryId, 'private', 'built'));
+      await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', a.tryId));
+    });
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:2');
+    // Recomputing is idempotent: touching a try again changes nothing.
+    await admin(async (d) => { await updateDoc(doc(d, 'quizzes', quizId, 'attempts', bos[0]!), { nickname: 'Ann', nicknameKey: 'ann' }); });
+    expect(topOf(await board(quizId))).toBe('Ann:2');
+  });
+
+  it('with ranking off no board is written; turning it on writes it from the totals; deleting the quiz removes both', async () => {
+    const quizId = await seedQuiz({ ranking: false });
+    const res = await play(quizId, 'Ann', 4);
+    expect(res.stars).toEqual({ earned: 3, limitReached: false, standing: { stars: 3, place: null, players: 0 } });
+    await waitFor(() => totals(quizId), (t) => Array.isArray(t?.entries) && t.entries.length === 1);
+    expect(await board(quizId)).toBeUndefined();
+    await admin(async (d) => { await updateDoc(doc(d, 'quizzes', quizId), { ranking: true }); });
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:3');
+    await admin(async (d) => { await updateDoc(doc(d, 'quizzes', quizId), { ranking: false }); });
+    await waitFor(() => board(quizId), (b) => b === undefined);
+    await admin(async (d) => { await updateDoc(doc(d, 'quizzes', quizId), { ranking: true }); });
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Ann:3');
+    await admin(async (d) => {
+      await deleteDoc(doc(d, 'quizzes', quizId, 'private', 'content'));
+      await deleteDoc(doc(d, 'quizzes', quizId));
+    });
+    await waitFor(async () => [await board(quizId), await totals(quizId)], ([b, t]) => b === undefined && t === undefined);
   });
 });

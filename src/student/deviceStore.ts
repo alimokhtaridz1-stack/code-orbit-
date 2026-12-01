@@ -250,7 +250,8 @@ export class DeviceStore {
    */
   saveCheck(tryId: string, questionId: string, check: StoredCheck): void {
     const rec = this.read();
-    if (!rec.current || rec.current.tryId !== tryId || Object.hasOwn(rec.current.checks, questionId)) return;
+    // A try already finishing is frozen: a Check reply that arrives after Finish never changes it.
+    if (!rec.current || rec.current.tryId !== tryId || rec.current.finishing || Object.hasOwn(rec.current.checks, questionId)) return;
     rec.current.checkOrder = [...checkedIds(rec.current), questionId];
     rec.current.checks[questionId] = { right: check.right === true };
     this.write(rec);

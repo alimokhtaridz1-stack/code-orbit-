@@ -12,6 +12,8 @@ export type QuizSettings = {
   questionsPerTry?: number;
   /** Students can check each answer once during a try (task F). Not given: off. */
   practiceMode?: boolean;
+  /** Students see the link's ranking of blue stars. Not given: on. */
+  ranking?: boolean;
 };
 
 /** The questions per try a new quiz gets when none is chosen. */

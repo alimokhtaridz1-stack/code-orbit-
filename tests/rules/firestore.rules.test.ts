@@ -84,6 +84,7 @@ function quizData(id: string, teacherId: string, o: Record<string, unknown> = {}
     ...sectionSet(2, 2),
     questionsPerTry: 3,
     practiceMode: false,
+    ranking: true,
     timeLimitMinutes: 10,
     opensAt: null,
     closesAt: null,
@@ -277,6 +278,44 @@ describe('students', () => {
     }
   });
 
+  it("the ranking board: anyone reads it while the quiz is open with ranking on; no client writes it", async () => {
+    const boardRef = (d: Firestore, quizId: string, name = 'board') => doc(d, 'quizzes', quizId, 'public', name);
+    const board = { top: [{ nickname: 'Star7', stars: 3 }], players: 1, updatedAt: ago(1000) };
+    const OFF = 'alice-off-mnpqrstuvwxyz234';
+    await seedQuiz(OFF, 'alice', { ranking: false });
+    const OLD = 'alice-old-mnpqrstuvwxyz234';
+    const { ranking: _r, ...old } = quizData(OLD, 'alice', { createdAt: ago(DAY) });
+    await seed(async (d) => {
+      await setDoc(doc(d, 'quizzes', OLD), old);
+      for (const id of [ALICE_QUIZ, ALICE_CLOSED, OFF, OLD]) {
+        await setDoc(boardRef(d, id), board);
+        await setDoc(boardRef(d, id, 'other'), board);
+      }
+    });
+    for (const who of ['student', 'bob', 'rita'] as const) {
+      const d = db(who);
+      await assertSucceeds(getDoc(boardRef(d, ALICE_QUIZ)));
+      await assertSucceeds(getDoc(boardRef(d, OLD))); // a quiz saved before the setting: on
+      await assertFails(getDoc(boardRef(d, ALICE_CLOSED)));
+      await assertFails(getDoc(boardRef(d, OFF)));
+      await assertFails(getDoc(boardRef(d, ALICE_QUIZ, 'other')));
+      await assertFails(getDocs(collection(d, 'quizzes', ALICE_QUIZ, 'public')));
+      await assertFails(getDoc(boardRef(d, 'alice-none-mnpqrstuvwxyz234')));
+    }
+    // The quiz's teacher can read it even when closed or off.
+    await assertSucceeds(getDoc(boardRef(db('alice'), ALICE_CLOSED)));
+    await assertSucceeds(getDoc(boardRef(db('alice'), OFF)));
+    for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
+      const d = db(who);
+      await assertFails(setDoc(boardRef(d, ALICE_QUIZ), board));
+      await assertFails(updateDoc(boardRef(d, ALICE_QUIZ), { players: 9 }));
+      await assertFails(deleteDoc(boardRef(d, ALICE_QUIZ)));
+      await assertFails(setDoc(boardRef(d, BOB_QUIZ, 'new'), board));
+      // The server's full totals are never readable.
+      await assertFails(getDoc(copyRef(d, ALICE_QUIZ, 'ranking')));
+    }
+  });
+
   it('student cannot get or list tries', async () => {
     const s = db('student');
     await assertFails(getDoc(tryRef(s, ALICE_QUIZ)));
@@ -376,6 +415,19 @@ describe('quiz links', () => {
     await assertSucceeds(changeQuiz(a, NEW, { practiceMode: true }, null));
     await assertSucceeds(changeQuiz(a, NEW, { practiceMode: false, shuffle: false }, null));
     await assertFails(changeQuiz(a, NEW, { practiceMode: 'on' }, null));
+  });
+
+  it('ranking is on or off and can change like shuffle', async () => {
+    const a = db('alice');
+    for (const r of ['yes', 1, null]) await assertFails(createQuiz(a, NEW, quizData(NEW, 'alice', { ranking: r })));
+    const { ranking: _r, ...noRanking } = quizData(NEW, 'alice');
+    await assertFails(createQuiz(a, NEW, noRanking));
+    await assertSucceeds(createQuiz(a, NEW, quizData(NEW, 'alice', { ranking: false })));
+    await assertSucceeds(changeQuiz(a, NEW, { ranking: true }, null));
+    await assertSucceeds(changeQuiz(a, NEW, { ranking: false, shuffle: false }, null));
+    await assertFails(changeQuiz(a, NEW, { ranking: 'on' }, null));
+    await assertFails(changeQuiz(db('bob'), NEW, { ranking: true }, null));
+    await assertFails(changeQuiz(db('owner'), NEW, { ranking: true }, null));
   });
 
   it('course name and section titles: text, and one title per section', async () => {

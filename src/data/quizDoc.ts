@@ -22,6 +22,8 @@ export type PublicQuiz = {
   /** Questions drawn for each try. An older quiz without the field uses every question. */
   questionsPerTry: number;
   practiceMode: boolean;
+  /** Students see the link's ranking (top 10 nicknames and star counts). An older quiz without the field has it on. */
+  ranking: boolean;
   timeLimitMinutes: number;
   opensAt: Date | null;
   closesAt: Date | null;
@@ -59,8 +61,8 @@ const isCounts = (v: unknown): v is Record<string, number> =>
 
 /**
  * Checks the public part of a saved quiz. Refuses it as `invalid` if its counts, section IDs, titles, time limit
- * or settings are not allowed values. A quiz saved without questionsPerTry or practiceMode uses every question,
- * without practice checks.
+ * or settings are not allowed values. A quiz saved without questionsPerTry, practiceMode or ranking uses every
+ * question, without practice checks, with the ranking.
  */
 export function parsePublicQuiz(id: string, d: DocumentData): PublicQuiz {
   if (!QUIZ_ID_PATTERN.test(id) || typeof d.label !== 'string' || id !== `${d.label}-${id.slice(-16)}`) throw invalid('link ID');
@@ -86,6 +88,8 @@ export function parsePublicQuiz(id: string, d: DocumentData): PublicQuiz {
   if (!Number.isInteger(perTry) || (perTry as number) < 1 || (perTry as number) > d.questionCount) throw invalid('questions per try');
   const practiceMode: unknown = d.practiceMode ?? false;
   if (typeof practiceMode !== 'boolean') throw invalid('settings');
+  const ranking: unknown = d.ranking ?? true;
+  if (typeof ranking !== 'boolean') throw invalid('settings');
   if (!isTimeLimit(d.timeLimitMinutes)) throw invalid('time limit');
   if (!TRY_LIMITS.includes(d.tryLimit)) throw invalid('try limit');
   if (typeof d.shuffle !== 'boolean' || typeof d.showAnswers !== 'boolean') throw invalid('settings');
@@ -103,6 +107,7 @@ export function parsePublicQuiz(id: string, d: DocumentData): PublicQuiz {
     sectionCounts: { ...d.sectionCounts },
     questionsPerTry: perTry as number,
     practiceMode,
+    ranking,
     timeLimitMinutes: d.timeLimitMinutes,
     opensAt: dateOrNull(d.opensAt, 'opens'),
     closesAt: dateOrNull(d.closesAt, 'closes'),
