@@ -170,6 +170,9 @@ export function Results({ person }: TeacherPageProps) {
 
   const data = state.kind === 'ready' ? state.data : null;
   const complete = !!data && !data.more && !data.error;
+  // While the results load again (after a rename, a settings change or Refresh), the shown ones may be out of date,
+  // for example the quiz name in the CSV file names, so the CSV files wait for the new ones.
+  const downloadable = complete && !loadingMore;
   const sections = useMemo(() => data?.quiz.content.sections.map((s) => ({ id: s.id, title: s.title })) ?? [], [data?.quiz]);
   const summary = useMemo(
     () => (data ? summarizeResults(data.records, sections.map((s) => s.id), data.quiz.timeLimitMinutes, data.loadedAt) : null),
@@ -236,12 +239,12 @@ export function Results({ person }: TeacherPageProps) {
         {loadingMore ? 'Loading...' : data ? `Loaded ${when(data.loadedAt)}` : ''}
       </span>
       <div class="row">
-        <button type="button" class="btn alt small-btn" disabled={!complete} onClick={() => data && download(
+        <button type="button" class="btn alt small-btn" disabled={!downloadable} onClick={() => data && download(
           csvFileName(data.quiz.name, 'tries', new Date()),
           triesCsv(data.quiz.name, sections.map((s) => ({ id: s.id, name: s.title })), questions.map((q) => q.title), summary!.groups.flatMap((g) => g.records), undefined,
             { limitMinutes: data.quiz.timeLimitMinutes, now: data.loadedAt }),
         )}>Download tries CSV</button>
-        <button type="button" class="btn alt small-btn" disabled={!complete} onClick={() => data && download(
+        <button type="button" class="btn alt small-btn" disabled={!downloadable} onClick={() => data && download(
           csvFileName(data.quiz.name, 'nicknames', new Date()),
           nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title }))),
         )}>Download nicknames CSV</button>

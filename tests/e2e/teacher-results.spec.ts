@@ -7,6 +7,7 @@ import { admin, COURSE, fixedQuestion, readDoc, readTries, seedQuiz, seedTeacher
 
 const MIN = 60_000;
 const COUNT = '**/*:runAggregationQuery*';
+const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 const S1 = COURSE.sections[0]!.title;
 const S2 = COURSE.sections[1]!.title;
 const PRACTICE = 'Results are for practice, not official grades.';
@@ -360,6 +361,32 @@ test('renaming on this page loads the quiz again, so the CSV files get the new n
   await expect(page.getByText('The tries of Bo Kid were deleted.')).toBeVisible({ timeout: 30_000 });
   await page.unroute(COUNT);
   await expect(page.getByRole('button', { name: 'Rename: Fresh name' })).toBeEnabled();
+});
+
+test('a CSV downloaded right after a rename, while the results load again, has the new name', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Slow old', questions: QUESTIONS, questionsPerTry: 2 });
+  const now = Date.now();
+  await seedTry(quiz, { nickname: 'Ann Kid', start: now - 30 * MIN, finish: now - 29 * MIN, indexes: [0, 1], results: [1, 0], sectionCounts: { s1: 2 }, sectionScores: { s1: 1 } });
+  await openResults(page);
+  await expect(nickRow(page, 'Ann Kid')).toBeVisible();
+  const csv = page.getByRole('button', { name: 'Download tries CSV' });
+  await expect(csv).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Rename: Slow old' }).click();
+  await page.getByLabel('New name').fill('Slow new');
+  // Every database request now waits 2 seconds, so the results load again slowly after the rename.
+  await page.route(FIRESTORE, async (route) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.continue().catch(() => undefined);
+  });
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('The quiz was renamed.')).toBeVisible({ timeout: 30_000 });
+  // The old results are still on screen, but their CSV would carry the old name: the download waits for the new ones.
+  await expect(csv).toBeEnabled({ timeout: 30_000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), csv.click()]);
+  expect(download.suggestedFilename()).toMatch(/^slow-new-tries-/);
+  await page.unroute(FIRESTORE);
 });
 
 test('Duplicate opens Create link with the form filled from the quiz', async ({ page }, info) => {
