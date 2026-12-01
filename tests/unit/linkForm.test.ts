@@ -20,6 +20,9 @@ describe('quizLink', () => {
   it('keeps the site folder and adds ?quiz=', () => {
     expect(quizLink('ali-221-wk3-23456789abcdefgh', 'http://127.0.0.1:4173/code-orbit/teacher.html#create'))
       .toBe('http://127.0.0.1:4173/code-orbit/?quiz=ali-221-wk3-23456789abcdefgh');
+    // Firebase Hosting with cleanUrls: the teacher page is /teacher, the link is at the site root.
+    expect(quizLink('ali-221-wk3-23456789abcdefgh', 'https://code-practice-uae-2027.web.app/teacher#create'))
+      .toBe('https://code-practice-uae-2027.web.app/?quiz=ali-221-wk3-23456789abcdefgh');
     expect(quizLink('abc-23456789abcdefgh', 'https://x.github.io/teacher.html?x=1#home')).toBe('https://x.github.io/?quiz=abc-23456789abcdefgh');
   });
 });

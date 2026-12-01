@@ -190,7 +190,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   const linkBox = teacher.getByRole('textbox', { name: 'Quiz link' });
   await expect(linkBox).toBeVisible({ timeout: 30_000 });
   const link = await linkBox.inputValue();
-  expect(link).toMatch(/^http:\/\/127\.0\.0\.1:4173\/code-orbit\/\?quiz=/);
+  expect(link).toMatch(/^http:\/\/127\.0\.0\.1:4173\/\?quiz=/);
   const quizId = new URL(link).searchParams.get('quiz')!;
 
   // A student finishes the quiz, then retries twice.
