@@ -37,7 +37,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   const [note, setNote] = useState<Note | null>(null);
   const [open, setOpen] = useState<string | null>(null); // the question whose preview is shown
   const [confirm, setConfirm] = useState<BankQuestion | null>(null);
-  const [view, setView] = useState<View>('mine');
+  const [view, setView] = useState<View>('all');
   const [courseFilter, setCourseFilter] = useState('');
   const [sectionFilter, setSectionFilter] = useState('');
   const [discard, setDiscard] = useState<(() => void) | null>(null); // waits for "Discard changes"
@@ -227,7 +227,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
           </div>
           <div class="stack tight">
             <label for="bank-course">Course</label>
-            <select id="bank-course" value={courseFilter} onChange={(e) => { setCourseFilter(e.currentTarget.value); setSectionFilter(''); }}>
+            <select id="bank-course" value={courseFilter} onChange={(e) => { setCourseFilter(e.currentTarget.value); setSectionFilter(''); setOpen(null); }}>
               <option value="">All courses</option>
               {courses.map((c) => <option key={c.id} value={c.id} dir="auto">{c.name}</option>)}
             </select>
@@ -235,7 +235,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
           <div class="stack tight">
             <label for="bank-section">Section</label>
             <select id="bank-section" value={sectionFilter} disabled={!filterCourse} aria-describedby={filterCourse ? undefined : 'bank-section-hint'}
-              onChange={(e) => setSectionFilter(e.currentTarget.value)}>
+              onChange={(e) => { setSectionFilter(e.currentTarget.value); setOpen(null); }}>
               <option value="">All sections</option>
               {(filterCourse?.sections ?? []).map((x) => <option key={x.id} value={x.id} dir="auto">{x.title}</option>)}
             </select>

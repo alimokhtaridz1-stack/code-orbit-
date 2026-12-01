@@ -24,6 +24,8 @@ const all = (page: Page) => page.getByRole('region', { name: 'All questions' });
 const card = (page: Page, title: string) => mine(page).getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 const allCard = (page: Page, title: string) => all(page).getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 const bankLink = (page: Page) => page.getByRole('link', { name: 'Question bank' });
+/** The bank opens on All questions, where other tests' questions appear too; this shows only the teacher's own. */
+const showMine = (page: Page) => page.getByLabel('Show', { exact: true }).selectOption({ label: 'My questions' });
 
 async function seedCourses(): Promise<void> {
   await admin(async (d) => {
@@ -162,6 +164,7 @@ test.describe('fixed questions', () => {
 
       // My questions: preview, edit, duplicate, delete.
       await bankLink(page).click();
+      await showMine(page);
       const item = card(page, `${c.type} question v2`);
       await expect(item).toBeVisible();
       await item.getByRole('button', { name: 'Preview' }).click();
@@ -345,6 +348,7 @@ test('a saved changing-value question can be edited, duplicated and deleted; ran
 
   // Edit: everything reloads into the form, and saving keeps the same ID.
   await bankLink(page).click();
+  await showMine(page);
   await expect(card(page, 'My letters')).toContainText('Changing values: 9A Find a letter');
   await card(page, 'My letters').getByRole('button', { name: 'Edit' }).click();
   await expect(f.getByRole('heading', { name: 'Edit question' })).toBeVisible();
@@ -434,6 +438,10 @@ test('range numbers are parsed strictly with one message, and removing a row kee
 
 test('a built-in question can be previewed and duplicated without changes; the original stays', async ({ page }, info) => {
   const t = await signInTeacher(page, info, 'quinn', 'teacher.html#questions');
+  // The bank opens on All questions.
+  await expect(page.getByLabel('Show', { exact: true })).toHaveValue('all');
+  await expect(all(page)).toBeVisible();
+  await showMine(page);
   await expect(mine(page).getByText('You have no questions yet.')).toBeVisible();
   await page.getByLabel('Show', { exact: true }).selectOption({ label: 'All questions' });
   await page.getByLabel('Course', { exact: true }).selectOption({ label: '221 - Blox Advanced fast' });
@@ -540,6 +548,7 @@ test("HTML stays text, Arabic text has the right direction, and the question is 
   await expect(savedNote(page)).toBeVisible();
 
   await bankLink(page).click();
+  await showMine(page);
   const heading = mine(page).getByRole('heading', { name: title });
   await expect(heading).toBeVisible();
   await expect(mine(page).locator('b')).toHaveCount(0);
@@ -548,6 +557,7 @@ test("HTML stays text, Arabic text has the right direction, and the question is 
 
   const other = await (await browser.newContext()).newPage();
   await signInTeacher(other, info, 'olga', 'teacher.html#questions');
+  await showMine(other);
   await expect(mine(other).getByText('You have no questions yet.')).toBeVisible();
   await expect(other.getByText(title)).toHaveCount(0);
 });
@@ -570,6 +580,7 @@ test('the bank is shared: another teacher sees who added a question, cannot chan
   await seedQuestion(id('fa'), FUTURE.id, 'fa', fa);
   await seedQuestion(id('fb'), FUTURE.id, 'fb', fb);
   await page.reload();
+  await showMine(page);
   await expect(card(page, fa).getByText('Added by you')).toBeVisible();
   await expect(card(page, fa).getByRole('button', { name: 'Edit' })).toBeVisible();
 
@@ -578,6 +589,7 @@ test('the bank is shared: another teacher sees who added a question, cannot chan
   await other.goto('teacher.html');
   await expect(other.getByText('Your Google name is shown to other teachers next to questions you add.')).toBeVisible();
   const ben = await signInTeacher(other, info, 'ben', 'teacher.html#questions', 'Ben Borrower');
+  await showMine(other);
   await expect(mine(other).getByText('You have no questions yet.')).toBeVisible();
   await other.getByLabel('Show', { exact: true }).selectOption({ label: 'All questions' });
   const row = allCard(other, fa);
@@ -589,6 +601,13 @@ test('the bank is shared: another teacher sees who added a question, cannot chan
   await row.getByRole('button', { name: 'Preview' }).click();
   await expect(row.locator('.preview')).toContainText(`Added by ${annaName}`);
   await expect(row.locator('.preview bdi')).toHaveText(annaName);
+  await other.getByLabel('Course', { exact: true }).selectOption({ label: 'Future course' });
+  await expect(allCard(other, fa).locator('.preview')).toHaveCount(0); // a filter change closes the preview
+  await allCard(other, fa).getByRole('button', { name: 'Preview' }).click();
+  await other.getByLabel('Section', { exact: true }).selectOption({ label: 'Getting started' });
+  await expect(allCard(other, fa).locator('.preview')).toHaveCount(0);
+  await expect(allCard(other, fa).getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-expanded', 'false');
+  await other.getByLabel('Course', { exact: true }).selectOption({ label: 'All courses' });
 
   // Filters: by course, then by section. Groups are by course, then section.
   const course = other.getByLabel('Course', { exact: true });
@@ -630,7 +649,7 @@ test('the bank is shared: another teacher sees who added a question, cannot chan
   // Anna's question is unchanged, and she sees Ben's copy with his name.
   expect((await readDoc(`questions/${id('fb')}`))?.teacherName).toBe(annaName);
   await page.reload();
-  await page.getByLabel('Show', { exact: true }).selectOption({ label: 'All questions' });
+  await expect(page.getByLabel('Show', { exact: true })).toHaveValue('all');
   await expect(allCard(page, `Copy of ${fb}`)).toContainText('Added by Ben Borrower');
   await expect(allCard(page, `Copy of ${fb}`).getByRole('button', { name: 'Edit' })).toHaveCount(0);
 });

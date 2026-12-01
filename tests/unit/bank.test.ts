@@ -35,6 +35,11 @@ describe('authorName', () => {
     expect(authorName(arabic)).toBe(arabic.slice(0, 80));
   });
 
+  it('turns control characters into spaces', () => {
+    expect(authorName('Ali\u0000\u0007Hassan\u007f')).toBe('Ali Hassan');
+    expect(authorName('\u0001\u001f')).toBe(NO_NAME);
+  });
+
   it('turns a value that is not a string into "A teacher"', () => {
     expect(authorName(undefined)).toBe(NO_NAME);
     expect(authorName(7)).toBe(NO_NAME);

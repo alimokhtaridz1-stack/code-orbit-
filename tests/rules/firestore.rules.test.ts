@@ -825,11 +825,18 @@ describe('teachers and access', () => {
     await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: 7 })));
     await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: null })));
     await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: ['Alice'] })));
+    // At least one visible character, and no control characters.
+    for (const bad of [' ', '   ', '\t', ' \n ', 'Ali\nce', 'Ali\u0000ce', 'Ali\u001fce', 'Ali\u007fce', 'Alice\r']) {
+      await assertFails(setDoc(doc(a, 'questions/qa2'), q({ teacherName: bad })));
+    }
+    await assertSucceeds(setDoc(doc(a, 'questions/qa4'), q({ teacherName: ' علي حسن ' })));
     await assertSucceeds(setDoc(doc(a, 'questions/qa2'), q({ teacherName: 'x'.repeat(80) })));
     await assertSucceeds(updateDoc(doc(a, 'questions/qa2'), { teacherName: 'Alice New', updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: '', updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: 'y'.repeat(81), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: 5, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: '  ', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(a, 'questions/qa2'), { teacherName: 'A\u0007B', updatedAt: serverTimestamp() }));
     // An older question without a name cannot be changed until the name is added.
     await seed((d) => setDoc(doc(d, 'questions/qa3'), { teacherId: 'alice', courseId: 'c221', sectionId: 's1', contentVersion: 1, contentJson: '{}', createdAt: ago(DAY), updatedAt: ago(DAY) }));
     await assertFails(updateDoc(doc(a, 'questions/qa3'), { contentJson: '{"a":1}', updatedAt: serverTimestamp() }));

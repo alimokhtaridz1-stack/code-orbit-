@@ -11,14 +11,14 @@ export const BUILT_IN_LABEL = 'Built-in';
 const NAME_MAX = 80;
 
 /**
- * The name saved with a question: the teacher's Google name, plain text, spaces joined, at most 80 UTF-16
+ * The name saved with a question: the teacher's Google name, plain text, control characters made spaces, spaces joined, at most 80 UTF-16
  * code units (so also at most 80 characters for the rules), never cut inside a character.
  */
 export function authorName(name: unknown): string {
   if (typeof name !== 'string') return NO_NAME;
   const out: string[] = [];
   let size = 0;
-  for (const ch of name.replace(/\s+/g, ' ').trim()) {
+  for (const ch of name.replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim()) {
     if (size + ch.length > NAME_MAX) break;
     out.push(ch);
     size += ch.length;

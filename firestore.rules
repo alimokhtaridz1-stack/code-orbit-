@@ -126,6 +126,8 @@ service cloud.firestore {
       return exactKeys(d, ['teacherId', 'teacherName', 'courseId', 'sectionId', 'contentVersion', 'contentJson', 'createdAt', 'updatedAt'])
         && d.teacherId == request.auth.uid
         && validText(d.teacherName, 1, 80)
+        // At least one character that is not a space, and no control characters.
+        && d.teacherName.matches('[^\\x00-\\x1F\\x7F]*[^\\x00-\\x20\\x7F][^\\x00-\\x1F\\x7F]*')
         && validId(d.courseId)
         && validId(d.sectionId)
         && d.contentVersion is int && d.contentVersion == 1
