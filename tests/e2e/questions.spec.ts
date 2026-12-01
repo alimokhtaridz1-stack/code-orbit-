@@ -663,7 +663,7 @@ test('if access ends while the form is open, saving shows an error and all typed
   await admin((d) => deleteDoc(doc(d, 'teachers', t.uid)));
   await save(page);
   await expect(page.getByText(ACCESS_ENDED)).toBeVisible();
-  await expect(page.getByRole('alert').filter({ hasText: 'You do not have access to do this.' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'You are not allowed to do this. Ask the owner if you need access.' })).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
   const locked = form(page);
   const kept: [Locator, string][] = [

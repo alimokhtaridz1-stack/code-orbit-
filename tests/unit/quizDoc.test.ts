@@ -59,7 +59,7 @@ describe('parseQuiz (teacher: public part and private copy)', () => {
     expect(q.questionsPerTry).toBe(3);
   });
   it('a missing private copy is not valid', () => {
-    expect(error(() => parseQuiz(ID, saved(), undefined)).message).toMatch(/not valid \(questions\)/);
+    expect(error(() => parseQuiz(ID, saved(), undefined)).message).toMatch(/broken \(questions\)/);
   });
   it('a question type version this site does not know gets its own message', () => {
     const e = error(() => parseQuiz(ID, saved(), priv({ contentJson: encodeContent(content).replace('"templateVersion":1', '"templateVersion":2') })));
@@ -70,7 +70,7 @@ describe('parseQuiz (teacher: public part and private copy)', () => {
     expect(error(() => parseQuiz(ID, saved(), priv({ contentJson: encodeContent(content).replace('"version":1', '"version":2') }))).message).toBe(UNSUPPORTED_MESSAGE);
   });
   it('damaged questions keep the general message', () => {
-    expect(error(() => parseQuiz(ID, saved(), priv({ contentJson: '{"version":1' }))).message).toMatch(/not valid \(questions\)/);
+    expect(error(() => parseQuiz(ID, saved(), priv({ contentJson: '{"version":1' }))).message).toMatch(/broken \(questions\)/);
   });
   it('counts and titles must match the private copy', () => {
     const other = buildContent(STARTER_COURSES[0]!, builtInQuestions('221').slice(0, 3));

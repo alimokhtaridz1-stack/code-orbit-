@@ -75,9 +75,9 @@ test.describe('opening the site', () => {
   test('an unsupported question version and damaged questions have their own messages', async ({ page }) => {
     // The page never reads the question copy: the quiz server finds the problem when a try starts.
     const future = await seedQuiz({ questions: builtIn('3A'), contentJson: (j) => j.replace('"templateVersion":1', '"templateVersion":2') });
-    await startRefused(page, future, 'This quiz uses a question type that this site does not support. Ask your teacher for a new link.');
+    await startRefused(page, future, 'This quiz has a type of question this site cannot show. Ask your teacher for a new link.');
     const damaged = await seedQuiz({ contentJson: () => '{"version":1' });
-    await startRefused(page, damaged, "This quiz's saved data is not valid. Ask the teacher to create a new link.");
+    await startRefused(page, damaged, "This quiz cannot open because some saved information is broken. Ask your teacher for a new link.");
     expect(await readTries(damaged)).toHaveLength(0);
   });
 
@@ -94,7 +94,7 @@ test.describe('opening the site', () => {
     const id = await seedQuiz({ name: 'Connection quiz' });
     await page.route(FIRESTORE, (route) => route.abort());
     await open(page, id);
-    await expect(page.getByText('Could not reach the server. Check your internet connection and try again.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Could not connect. Check your internet and try again.')).toBeVisible({ timeout: 30_000 });
     await page.unroute(FIRESTORE);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Connection quiz' })).toBeVisible({ timeout: 30_000 });
@@ -105,7 +105,7 @@ test.describe('opening the site', () => {
     const id = await seedQuiz({ name: 'Limit quiz' });
     await page.addInitScript(() => { (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault = 'limit'; });
     await open(page, id);
-    await expect(page.getByText('The free daily limit has been reached. Try again tomorrow.')).toBeVisible();
+    await expect(page.getByText('The quiz has used up its free limit for today. Try again tomorrow.')).toBeVisible();
     await page.evaluate(() => { delete (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault; });
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Limit quiz' })).toBeVisible();

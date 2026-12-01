@@ -18,7 +18,7 @@ export class InvalidContentError extends Error {
 }
 
 /** For a quiz saved by a newer version of the site, with a question type or copy version this site does not have. */
-export const UNSUPPORTED_MESSAGE = 'This quiz uses a question type that this site does not support. Ask your teacher for a new link.';
+export const UNSUPPORTED_MESSAGE = 'This quiz has a type of question this site cannot show. Ask your teacher for a new link.';
 
 /** True when a copy is refused only because it was saved by a newer version (see UNSUPPORTED_MESSAGE). */
 export const isVersionError = (e: InvalidContentError): boolean =>

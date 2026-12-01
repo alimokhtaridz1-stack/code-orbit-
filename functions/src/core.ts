@@ -12,7 +12,7 @@ import {
 import type { Rng, TemplateId } from '../../src/quiz/types';
 
 /** What the page shows when a quiz's saved copy cannot be used. */
-export const BAD_QUIZ = "This quiz's saved data is not valid. Ask the teacher to create a new link.";
+export const BAD_QUIZ = "This quiz cannot open because some saved information is broken. Ask your teacher for a new link.";
 
 /**
  * Runs an engine step (building a try). An engine error's own text can name internal details, so the client

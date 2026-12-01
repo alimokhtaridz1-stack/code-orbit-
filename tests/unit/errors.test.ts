@@ -35,7 +35,7 @@ describe('toAppError for the quiz server', () => {
 
   it('the daily limit or the budget gives the limit message; refusals are denied', () => {
     expect(toAppError(fnError('resource-exhausted', 'resource-exhausted [429]'))).toMatchObject({
-      kind: 'limit', message: 'The free daily limit has been reached. Try again tomorrow.',
+      kind: 'limit', message: 'The quiz has used up its free limit for today. Try again tomorrow.',
     });
     expect(toAppError(fnError('permission-denied', 'permission-denied [403]')).kind).toBe('denied');
     expect(toAppError(fnError('unauthenticated', 'unauthenticated [401]')).kind).toBe('denied');
@@ -43,7 +43,7 @@ describe('toAppError for the quiz server', () => {
 
   it('text that is not a plain sentence is replaced by the usual message', () => {
     expect(toAppError(fnError('not-found', 'not-found [404]')).message).toBe('This quiz is not available. Check the link or ask your teacher.');
-    expect(toAppError(fnError('invalid-argument', 'Backend error status: X [400]')).message).toBe('The saved data is not valid.');
+    expect(toAppError(fnError('invalid-argument', 'Backend error status: X [400]')).message).toBe('Some saved information is broken. Ask your teacher or the owner for help.');
   });
 });
 

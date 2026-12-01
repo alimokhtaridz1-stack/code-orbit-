@@ -11,7 +11,7 @@ describe('buildForClient (quiz server)', () => {
     const boom = new Error('Question type 1A version 1 is not available at builtin-1A-v1 (internal detail).');
     const r = buildForClient(() => { throw boom; }, (e) => logged.push(e));
     expect(r).toEqual({ ok: false, message: BAD_QUIZ });
-    expect(BAD_QUIZ).toBe("This quiz's saved data is not valid. Ask the teacher to create a new link.");
+    expect(BAD_QUIZ).toBe("This quiz cannot open because some saved information is broken. Ask your teacher for a new link.");
     expect(logged).toEqual([boom]);
   });
 });

@@ -305,7 +305,7 @@ test.describe('pages', () => {
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.getByText('Loading teachers...')).toBeVisible();
     release();
-    await expect(page.getByText('Could not reach the server. Check your internet connection and try again.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Could not connect. Check your internet and try again.')).toBeVisible({ timeout: 30_000 });
     await page.unroute(FIRESTORE);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Access requests' })).toBeVisible({ timeout: 30_000 });

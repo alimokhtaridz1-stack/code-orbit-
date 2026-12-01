@@ -464,7 +464,7 @@ test.describe('quiz actions', () => {
     await expect(links(page).getByText('You have no quiz links yet. Create one above.')).toBeVisible();
     await page.route('**/google.firestore.v1.Firestore/**', (route) => route.abort().catch(() => undefined));
     await links(page).getByRole('button', { name: 'Refresh' }).click();
-    await expect(links(page).getByText('Could not reach the server. Check your internet connection and try again.')).toBeVisible({ timeout: 30_000 });
+    await expect(links(page).getByText('Could not connect. Check your internet and try again.')).toBeVisible({ timeout: 30_000 });
     await page.unroute('**/google.firestore.v1.Firestore/**');
     await links(page).getByRole('button', { name: 'Try again' }).click();
     await expect(links(page).getByText('You have no quiz links yet. Create one above.')).toBeVisible({ timeout: 30_000 });

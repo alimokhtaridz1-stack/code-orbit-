@@ -3,10 +3,10 @@ export type ErrorKind = 'unavailable' | 'connection' | 'limit' | 'denied' | 'inv
 
 const MESSAGES: Record<ErrorKind, string> = {
   unavailable: 'This quiz is not available. Check the link or ask your teacher.',
-  connection: 'Could not reach the server. Check your internet connection and try again.',
-  limit: 'The free daily limit has been reached. Try again tomorrow.',
-  denied: 'You do not have access to do this.',
-  invalid: 'The saved data is not valid.',
+  connection: 'Could not connect. Check your internet and try again.',
+  limit: 'The quiz has used up its free limit for today. Try again tomorrow.',
+  denied: 'You are not allowed to do this. Ask the owner if you need access.',
+  invalid: 'Some saved information is broken. Ask your teacher or the owner for help.',
   unknown: 'Something went wrong. Try again.',
 };
 

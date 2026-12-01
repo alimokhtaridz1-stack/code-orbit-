@@ -244,7 +244,7 @@ describe('startTry', () => {
       const json = (await getDoc(ref)).data()!.contentJson as string;
       await updateDoc(ref, { contentJson: json.replace('"templateVersion":1', '"templateVersion":2') });
     });
-    expect(await refused('startTry', { quizId, nickname: 'Star' }, 'FAILED_PRECONDITION')).toMatch(/does not support/);
+    expect(await refused('startTry', { quizId, nickname: 'Star' }, 'FAILED_PRECONDITION')).toMatch(/cannot show/);
   });
 });
 

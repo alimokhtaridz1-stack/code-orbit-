@@ -38,7 +38,7 @@ export type QuizSummary = Pick<Quiz, 'id' | 'teacherId' | 'name' | 'status' | 'c
 export { UNSUPPORTED_MESSAGE } from '../quiz/content';
 const unsupported = (): AppError => new AppError('invalid', UNSUPPORTED_MESSAGE);
 
-const invalid = (what: string): AppError => new AppError('invalid', `This quiz's saved data is not valid (${what}). Ask the teacher to create a new link.`);
+const invalid = (what: string): AppError => new AppError('invalid', `This quiz cannot open because some saved information is broken (${what}). Ask your teacher for a new link.`);
 
 export const toDate = (v: unknown): Date | undefined => (v instanceof Timestamp ? v.toDate() : undefined);
 const dateOrNull = (v: unknown, what: string): Date | null => {
