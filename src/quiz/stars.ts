@@ -3,6 +3,8 @@
 
 /** Privacy copy (the privacy page and Start). */
 export const RANKING_PRIVACY = 'If your teacher turns on the ranking, other students using the same link can see your nickname and star count.';
+/** The quiz server gives no stars for a try finished more than 5 minutes after its time ran out. */
+export const LATE_NO_STARS = "Tries finished late don't earn stars.";
 /** At most this many stars per nickname key, per quiz link, per calendar day (UTC). */
 export const DAILY_STAR_LIMIT = 6;
 /** The ranking shows this many nicknames. */

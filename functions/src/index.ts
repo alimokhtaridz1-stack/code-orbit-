@@ -19,7 +19,7 @@ import {
 import type { CheckReply, FinishReply, ResumeReply, StartReply, TryStarsReply } from '../../src/quiz/studentView';
 import type { TemplateId } from '../../src/quiz/types';
 import {
-  BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
+  BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, isLateFinish, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
 } from './core';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
@@ -208,12 +208,14 @@ async function finishIn(
     const reply = finishReply(r.tryId, t.built, fields, sectionCountsOf(t.attempt), t.quiz.showAnswers);
     const saved = Number.isInteger(t.attempt.stars) ? t.attempt.stars as number : null;
     // A try finished before stars existed has none, and no limit message.
-    reply.stars = starsReply(saved ?? 0, saved === null ? 0 : rawStars(t, fields.totalScore), own);
+    const late = isLateFinish(t.endsAt, ms(t.attempt.finishedAt) ?? 0);
+    reply.stars = starsReply(saved ?? 0, saved === null || late ? 0 : rawStars(t, fields.totalScore), own);
     return reply;
   }
   const sectionIds = [...new Set(t.built.attempt.questions.map((q) => q.sectionId))];
   const { fields, answers } = markTry(t.built, sent, { startedAt: t.startedAt, now, limitMinutes: t.quiz.timeLimitMinutes, endedBy, sectionIds });
-  const raw = rawStars(t, fields.totalScore);
+  // A late finish is marked and saved (the teacher sees it as late), but earns no stars, so the ranking stays fair.
+  const raw = isLateFinish(t.endsAt, now) ? 0 : rawStars(t, fields.totalScore);
   const stars = capStars(raw, starsToday(own, now, r.tryId));
   tx.update(attemptRef(r.quizId, r.tryId), { status: 'finished', finishedAt: Timestamp.fromMillis(now), ...fields, stars });
   tx.update(builtRef(r.quizId, r.tryId), { finalAnswersJson: JSON.stringify(answers) });

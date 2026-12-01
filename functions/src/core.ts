@@ -30,6 +30,9 @@ export function buildForClient<T>(run: () => T, log: (e: unknown) => void): { ok
 /** A finish this long after the end counts as a timer finish. */
 export const LATE_FINISH_MS = 5 * 60_000;
 
+/** A finish more than 5 minutes after the try's end is late: it is still marked, but earns no stars. */
+export const isLateFinish = (endsAt: number, now: number): boolean => now > endsAt + LATE_FINISH_MS;
+
 /** Random numbers from the server's cryptographic source. */
 export const serverRng: Rng = () => randomBytes(4).readUInt32BE(0) / 4294967296;
 
@@ -115,7 +118,7 @@ export function markTry(
       totalScore: score.total,
       sectionScores,
       secondsUsed: Math.min(o.limitMinutes * 60, Math.max(0, Math.floor((o.now - o.startedAt) / 1000))),
-      endedBy: o.now > o.startedAt + limitMs + LATE_FINISH_MS ? 'timer' : o.endedBy,
+      endedBy: isLateFinish(o.startedAt + limitMs, o.now) ? 'timer' : o.endedBy,
       questionResults: b.questionIds.map((id): 0 | 1 => (score.correct[id] ? 1 : 0)),
     },
   };
