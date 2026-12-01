@@ -8,7 +8,14 @@ export type QuizSettings = {
   shuffle: boolean;
   showAnswers: boolean;
   timeLimitMinutes: number;
+  /** Questions drawn for each try, 1 to the question count. Not given: 20, or every question when there are fewer. Fixed after creating. */
+  questionsPerTry?: number;
+  /** Students can check each answer once during a try (task F). Not given: off. */
+  practiceMode?: boolean;
 };
+
+/** The questions per try a new quiz gets when none is chosen. */
+export const defaultQuestionsPerTry = (questionCount: number): number => Math.min(20, questionCount);
 
 export const TRY_LIMITS: readonly QuizSettings['tryLimit'][] = [0, 1, 2, 3, 5];
 

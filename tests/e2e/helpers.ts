@@ -73,6 +73,9 @@ export type SeedOptions = {
   tryLimit?: 0 | 1 | 2 | 3 | 5;
   shuffle?: boolean;
   showAnswers?: boolean;
+  /** Questions drawn for each try (every question if not given). */
+  questionsPerTry?: number;
+  practiceMode?: boolean;
   /** Replaces the saved question copy, for damaged or unsupported quizzes. */
   contentJson?: (json: string) => string;
   teacherId?: string;
@@ -80,20 +83,27 @@ export type SeedOptions = {
   course?: Course;
 };
 
-/** Saves a quiz link and its summary with the rules off. Returns the quiz ID. */
+/**
+ * Saves a quiz link with the rules off, as createQuiz does: the public part, its private question copy
+ * (`quizzes/{id}/private/content`) and the summary. Returns the quiz ID.
+ */
 export async function seedQuiz(o: SeedOptions = {}): Promise<string> {
   const id = makeQuizId(o.label ?? 'e2e-quiz');
   const content = buildContent(o.course ?? COURSE, o.questions ?? [fixedQuestion('f1'), fixedQuestion('f2'), fixedQuestion('f3', 's2')]);
   const json = encodeContent(content);
   const ts = (d: Date | null | undefined) => (d ? Timestamp.fromDate(d) : null);
+  const summary = contentSummary(content);
   const q: DocumentData = {
     teacherId: o.teacherId ?? 'teacher-e2e', label: id.slice(0, -17), name: o.name ?? 'Practice quiz', status: o.status ?? 'open',
-    createdAt: Timestamp.fromMillis(Date.now() - 86_400_000), contentVersion: 1, contentJson: o.contentJson ? o.contentJson(json) : json,
-    ...contentSummary(content), timeLimitMinutes: o.timeLimitMinutes ?? 10, opensAt: ts(o.opensAt), closesAt: ts(o.closesAt),
+    createdAt: Timestamp.fromMillis(Date.now() - 86_400_000), contentVersion: 1,
+    courseName: content.courseName, sectionTitles: content.sections.map((s) => s.title), ...summary,
+    questionsPerTry: o.questionsPerTry ?? summary.questionCount, practiceMode: o.practiceMode ?? false,
+    timeLimitMinutes: o.timeLimitMinutes ?? 10, opensAt: ts(o.opensAt), closesAt: ts(o.closesAt),
     tryLimit: o.tryLimit ?? 0, shuffle: o.shuffle ?? true, showAnswers: o.showAnswers ?? true,
   };
   await admin(async (d) => {
     await setDoc(doc(d, 'quizzes', id), q);
+    await setDoc(doc(d, 'quizzes', id, 'private', 'content'), { contentVersion: 1, contentJson: o.contentJson ? o.contentJson(json) : json });
     await setDoc(doc(d, 'quizSummaries', id), {
       teacherId: q.teacherId, name: q.name, status: q.status, createdAt: q.createdAt, opensAt: q.opensAt, closesAt: q.closesAt,
     });
@@ -126,11 +136,15 @@ export async function finishOnServer(quizId: string, tryId: string): Promise<voi
   }));
 }
 
-/** Deletes a quiz with its tries and summary, as a teacher's delete does. */
+/** Deletes a quiz with its tries (and their built questions), question copy and summary, as a teacher's delete does. */
 export async function deleteQuizAll(quizId: string): Promise<void> {
   await admin(async (d) => {
     const rows = await getDocs(collection(d, 'quizzes', quizId, 'attempts'));
-    for (const r of rows.docs) await deleteDoc(r.ref);
+    for (const r of rows.docs) {
+      await deleteDoc(doc(r.ref, 'private', 'built'));
+      await deleteDoc(r.ref);
+    }
+    await deleteDoc(doc(d, 'quizzes', quizId, 'private', 'content'));
     await deleteDoc(doc(d, 'quizSummaries', quizId));
     await deleteDoc(doc(d, 'quizzes', quizId));
   });
@@ -165,8 +179,11 @@ export async function readDoc(path: string): Promise<DocumentData | undefined> {
   return admin(async (d) => (await getDoc(doc(d, path))).data());
 }
 
-/** A finished try with question results, saved with the rules off. */
-export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; finishedAt?: Date }): Promise<void> {
+/**
+ * A finished try with question results, saved with the rules off as the quiz server saves it. `questionIndexes`
+ * (the drawn questions) defaults to the first questionResults.length questions of the quiz.
+ */
+export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; questionIndexes?: number[]; finishedAt?: Date }): Promise<void> {
   const finishedAt = o.finishedAt ?? new Date();
   const key = o.nickname.toLowerCase();
   await admin(async (d) => {
@@ -177,6 +194,7 @@ export async function seedFinishedTry(quizId: string, o: { nickname: string; tot
       nickname: o.nickname, nicknameKey: key, status: 'finished', startedAt: Timestamp.fromMillis(finishedAt.getTime() - 60_000),
       questionCount: q.questionCount, sectionCounts: q.sectionCounts, finishedAt: Timestamp.fromDate(finishedAt),
       totalScore: o.total, sectionScores: {}, secondsUsed: 60, endedBy: 'student', questionResults: o.questionResults,
+      questionIndexes: o.questionIndexes ?? o.questionResults.map((_, i) => i),
     });
   });
 }

@@ -142,3 +142,15 @@ describe('summarizeResults', () => {
     expect(records.map((r) => r.startedAt.getTime())).toEqual([at(5).getTime(), at(1).getTime()]);
   });
 });
+
+describe('summarizeResults with drawn questions', () => {
+  it('needs practice counts a section only for the tries that drew it', () => {
+    // Try 1 drew s1 and s2 only and got s2 wrong; try 2 drew s2 and s3 and got s3 wrong.
+    const r = sum([
+      rec(fin(0, { s1: 2, s2: 0 }, { sectionCounts: { s1: 2, s2: 1 }, questionCount: 3 })),
+      rec(fin(10, { s2: 1, s3: 0 }, { sectionCounts: { s2: 1, s3: 2 }, questionCount: 3 })),
+    ]);
+    // s1 2/2, s2 1/2, s3 0/2: s3 is the weakest, not s1 (never drawn by try 2).
+    expect(r.groups[0]!.needsPractice).toBe('s3');
+  });
+});

@@ -161,6 +161,11 @@ service cloud.firestore {
       return /databases/$(database)/documents/quizSummaries/$(quizId);
     }
 
+    // The quiz's private question copy, with the answers.
+    function contentPath(quizId) {
+      return /databases/$(database)/documents/quizzes/$(quizId)/private/content;
+    }
+
     // `<label>-<code>`: the label has 3-40 lowercase letters, numbers and single hyphens,
     // the code 16 characters from 23456789abcdefghjkmnpqrstuvwxyz. At most 57 characters.
     function validQuizId(quizId, label) {
@@ -203,9 +208,12 @@ service cloud.firestore {
     }
 
     // The section IDs are unique, 1-64 letters, numbers, _ or - (a bad ID makes the total impossible),
-    // and match the count map exactly. Each count is a whole number 1-60: hasOnly refuses doubles such
-    // as 2.0 (checked on the emulator); the `is int` total is a second safeguard. The counts add up to
-    // the question count.
+    // and match the count map exactly. The counts add up to the question count, and the total is a whole
+    // number, so doubles such as 2.0 and text are refused.
+    // Ruling (G1, server marking): each count is NOT checked to be 1-60 here. That check (a 60-value list)
+    // cost 66 expressions and left only about 10 of the 1,000 for quiz create at 20 sections. A teacher can
+    // therefore save their own quiz with a zero or negative count that still adds up; the app refuses such a
+    // quiz when it loads it, and the quiz server draws from the private copy. Tested in firestore.rules.test.ts.
     function validSections(d) {
       let ids = d.sectionIds;
       let c = d.sectionCounts;
@@ -213,7 +221,6 @@ service cloud.firestore {
       return ids is list && ids.size() >= 1 && ids.size() <= 20
         && ids.toSet().size() == ids.size()
         && c is map && c.size() == ids.size() && c.keys().hasAll(ids)
-        && c.values().hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
         && total is int
         && d.questionCount == total;
     }
@@ -224,21 +231,26 @@ service cloud.firestore {
         && d.status in ['open', 'closed']
         && d.tryLimit is int && d.tryLimit in [0, 1, 2, 3, 5]
         && d.shuffle is bool
-        && d.showAnswers is bool;
+        && d.showAnswers is bool
+        && d.practiceMode is bool;
     }
 
+    // The public part only: no question copy (that is in private/content, created in the same batch).
+    // Section titles: one per section ID; the rules check the list size, the app checks each title.
     function validNewQuiz(quizId, d) {
-      return exactKeys(d, ['teacherId', 'label', 'name', 'status', 'createdAt', 'contentVersion', 'contentJson',
-          'questionCount', 'sectionIds', 'sectionCounts', 'timeLimitMinutes', 'opensAt', 'closesAt',
-          'tryLimit', 'shuffle', 'showAnswers'])
+      return exactKeys(d, ['teacherId', 'label', 'name', 'status', 'createdAt', 'contentVersion', 'courseName',
+          'sectionTitles', 'questionCount', 'sectionIds', 'sectionCounts', 'questionsPerTry', 'practiceMode',
+          'timeLimitMinutes', 'opensAt', 'closesAt', 'tryLimit', 'shuffle', 'showAnswers'])
         && d.teacherId == request.auth.uid
         && validQuizId(quizId, d.label)
         && validSettings(d)
         && d.createdAt == request.time
         && d.contentVersion is int && d.contentVersion == 1
-        && validText(d.contentJson, 1, 900000)
+        && validText(d.courseName, 1, 80)
         && d.questionCount is int && d.questionCount >= 1 && d.questionCount <= 60
+        && d.questionsPerTry is int && d.questionsPerTry >= 1 && d.questionsPerTry <= d.questionCount
         && validSections(d)
+        && d.sectionTitles is list && d.sectionTitles.size() == d.sectionIds.size()
         && d.timeLimitMinutes is int && d.timeLimitMinutes >= 5 && d.timeLimitMinutes <= 120
         && d.timeLimitMinutes % 5 == 0
         && (d.opensAt == null || d.opensAt is timestamp)
@@ -267,22 +279,24 @@ service cloud.firestore {
       return isTeacher() && resource.data.teacherId == request.auth.uid;
     }
 
-    // The quiz itself holds the questions and answers. Anyone with the ID can get one open quiz.
+    // The quiz's public part: anyone with the ID can get one open quiz. The questions and answers are in
+    // private/content, which only the quiz's teacher (and the quiz server) reads.
     // Nobody can list quizzes without teacher access, and then only their own.
     match /quizzes/{quizId} {
       allow get: if resource.data.status == 'open' || isQuizTeacher();
       allow list: if isQuizTeacher();
 
-      // Created together with its summary, which must match.
+      // Created together with its summary, which must match, and its private question copy.
       allow create: if isTeacher()
         && validNewQuiz(quizId, request.resource.data)
         && !exists(summaryPath(quizId))
-        && getAfter(summaryPath(quizId)).data == summaryOf(request.resource.data);
+        && getAfter(summaryPath(quizId)).data == summaryOf(request.resource.data)
+        && existsAfter(contentPath(quizId));
 
-      // The teacher changes only name, status, try limit, shuffle and show answers, with the summary.
-      // The owner can only close any quiz, with the summary, without reading it.
+      // The teacher changes only name, status, try limit, shuffle, show answers and practice mode, with the
+      // summary. The owner can only close any quiz, with the summary, without reading it.
       allow update: if (isQuizTeacher()
-          && changedOnly(['name', 'status', 'tryLimit', 'shuffle', 'showAnswers'])
+          && changedOnly(['name', 'status', 'tryLimit', 'shuffle', 'showAnswers', 'practiceMode'])
           && validSettings(request.resource.data)
           && matchesAfter(summaryPath(quizId), request.resource.data))
         || (isOwner()
@@ -290,7 +304,7 @@ service cloud.firestore {
           && request.resource.data.status == 'closed'
           && getAfter(summaryPath(quizId)).data.status == 'closed');
 
-      allow delete: if isQuizTeacher() && !existsAfter(summaryPath(quizId));
+      allow delete: if isQuizTeacher() && !existsAfter(summaryPath(quizId)) && !existsAfter(contentPath(quizId));
 
       // ---------- Tries ----------
 
@@ -300,6 +314,22 @@ service cloud.firestore {
 
       function isTryTeacher() {
         return isTeacher() && quiz().teacherId == request.auth.uid;
+      }
+
+      // ---------- The question copy ----------
+
+      // Only the quiz's teacher reads it. It is created once, in the same batch as its quiz (which must be
+      // new and the teacher's own), never changed, and deleted only together with its quiz.
+      match /private/{name} {
+        allow get: if name == 'content' && isTryTeacher();
+        allow create: if name == 'content'
+          && isTeacher()
+          && !exists(quizPath(quizId))
+          && getAfter(quizPath(quizId)).data.teacherId == request.auth.uid
+          && exactKeys(request.resource.data, ['contentVersion', 'contentJson'])
+          && request.resource.data.contentVersion is int && request.resource.data.contentVersion == 1
+          && validText(request.resource.data.contentJson, 1, 900000);
+        allow delete: if name == 'content' && isTryTeacher() && !existsAfter(quizPath(quizId));
       }
 
       // Nicknames: 2-16 letters, marks, numbers, spaces, _ and -, cleaned (no outside or double spaces),
@@ -316,87 +346,18 @@ service cloud.firestore {
           && (!n.matches('[\\x{00}-\\x{7F}]*') || k == n.lower());
       }
 
-      function validStart(d, q) {
-        return exactKeys(d, ['nickname', 'nicknameKey', 'status', 'startedAt', 'questionCount', 'sectionCounts'])
-          && d.status == 'started'
-          && d.startedAt == request.time
-          && q.status == 'open'
-          && (q.opensAt == null || q.opensAt <= request.time)
-          && (q.closesAt == null || request.time < q.closesAt)
-          && d.questionCount is int && d.questionCount == q.questionCount
-          && d.sectionCounts == q.sectionCounts
-          && validNickname(d.nickname, d.nicknameKey);
-      }
-
-      // One section's score. The design's scoreOk and scoreAt are merged to stay well under the
-      // 1,000 expression limit with 20 sections: a score above its section's question count becomes
-      // -10000, so the total (0-60) cannot match. Scores are also limited to whole numbers 0-60 below:
-      // hasOnly refuses doubles such as 2.0, 0.0 and -0.0 (checked on the emulator); the `is int`
-      // total is a second safeguard.
-      function scoreAt(v, max) {
-        return v <= max ? v : -10000;
-      }
-
-      // The total of the section scores. Positions 0-19 are written out because rules have no loops.
-      function scoresTotal(ids, c, s) {
-        let n = ids.size();
-        return scoreAt(s[ids[0]], c[ids[0]])
-          + (n < 2 ? 0 : scoreAt(s[ids[1]], c[ids[1]])
-          + (n < 3 ? 0 : scoreAt(s[ids[2]], c[ids[2]])
-          + (n < 4 ? 0 : scoreAt(s[ids[3]], c[ids[3]])
-          + (n < 5 ? 0 : scoreAt(s[ids[4]], c[ids[4]])
-          + (n < 6 ? 0 : scoreAt(s[ids[5]], c[ids[5]])
-          + (n < 7 ? 0 : scoreAt(s[ids[6]], c[ids[6]])
-          + (n < 8 ? 0 : scoreAt(s[ids[7]], c[ids[7]])
-          + (n < 9 ? 0 : scoreAt(s[ids[8]], c[ids[8]])
-          + (n < 10 ? 0 : scoreAt(s[ids[9]], c[ids[9]])
-          + (n < 11 ? 0 : scoreAt(s[ids[10]], c[ids[10]])
-          + (n < 12 ? 0 : scoreAt(s[ids[11]], c[ids[11]])
-          + (n < 13 ? 0 : scoreAt(s[ids[12]], c[ids[12]])
-          + (n < 14 ? 0 : scoreAt(s[ids[13]], c[ids[13]])
-          + (n < 15 ? 0 : scoreAt(s[ids[14]], c[ids[14]])
-          + (n < 16 ? 0 : scoreAt(s[ids[15]], c[ids[15]])
-          + (n < 17 ? 0 : scoreAt(s[ids[16]], c[ids[16]])
-          + (n < 18 ? 0 : scoreAt(s[ids[17]], c[ids[17]])
-          + (n < 19 ? 0 : scoreAt(s[ids[18]], c[ids[18]])
-          + (n < 20 ? 0 : scoreAt(s[ids[19]], c[ids[19]]))))))))))))))))))));
-      }
-
-      // started -> finished, once. Start details cannot change. The quiz must still exist but can be closed.
-      function validFinish(d, old, q) {
-        let keys = ['status', 'finishedAt', 'totalScore', 'sectionScores', 'secondsUsed', 'endedBy', 'questionResults'];
-        let s = d.sectionScores;
-        let total = scoresTotal(q.sectionIds, q.sectionCounts, s);
-        return old.status == 'started'
-          && d.diff(old).affectedKeys().hasOnly(keys)
-          && d.keys().hasAll(keys)
-          && d.status == 'finished'
-          && d.finishedAt == request.time
-          && d.endedBy in ['student', 'timer']
-          && d.secondsUsed is int && d.secondsUsed >= 0 && d.secondsUsed <= q.timeLimitMinutes * 60
-          // No more than the whole seconds since the start, plus 5 for clocks and latency. A late finish
-          // still works because the time limit above is the smaller bound then.
-          && d.secondsUsed <= (request.time - old.startedAt).seconds() + 5
-          && d.questionResults is list
-          && d.questionResults.size() == q.questionCount
-          && d.questionResults.hasOnly([0, 1])
-          // Same section IDs and number of entries as the quiz, checked before adding the scores.
-          && s is map && s.size() == q.sectionIds.size() && s.keys().hasAll(q.sectionIds)
-          && s.values().hasOnly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
-          && d.totalScore is int && d.totalScore >= 0
-          && total is int
-          && d.totalScore == total;
-      }
-
-      // Students create and finish tries but cannot read them.
-      // The quiz's teacher can read, delete and change only the nickname and its key.
+      // Only the quiz server (functions/, with admin access) creates and finishes tries: no client can.
+      // The quiz's teacher can read, delete and change only the nickname and its key (merge).
       match /attempts/{tryId} {
-        allow create: if tryId.matches('[0-9a-f]{32}') && validStart(request.resource.data, quiz());
-        allow update: if validFinish(request.resource.data, resource.data, quiz())
-          || (isTryTeacher()
-            && changedOnly(['nickname', 'nicknameKey'])
-            && validNickname(request.resource.data.nickname, request.resource.data.nicknameKey));
+        allow update: if isTryTeacher()
+          && changedOnly(['nickname', 'nicknameKey'])
+          && validNickname(request.resource.data.nickname, request.resource.data.nicknameKey);
         allow get, list, delete: if isTryTeacher();
+
+        // The built try with its answer keys: only the quiz server reads it. The teacher deletes it with the try.
+        match /private/{name} {
+          allow delete: if name == 'built' && isTryTeacher();
+        }
       }
     }
 

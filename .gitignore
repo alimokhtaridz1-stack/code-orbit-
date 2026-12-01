@@ -6,3 +6,4 @@ playwright-report/
 *-debug.log
 .superpowers/
 docs/superpowers/
+functions/lib/

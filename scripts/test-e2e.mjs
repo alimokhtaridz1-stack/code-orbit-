@@ -1,6 +1,6 @@
 // Browser tests against the local emulators: `npm run test:e2e -- [test names]`.
-// 1. Builds the site in emulator mode (made-up project demo-code-orbit, never a real one).
-// 2. Starts the Auth and Firestore emulators and, inside them, runs Playwright with the given test names.
+// 1. Builds the site in emulator mode (made-up project demo-code-orbit, never a real one), and the quiz server.
+// 2. Starts the Auth, Firestore and Functions emulators and, inside them, runs Playwright with the given test names.
 //    Playwright serves the build at http://127.0.0.1:4173/code-orbit/ (BASE_PATH changes the subfolder).
 // review.spec.ts is left out: `npm run test:ui` runs it against the development server.
 import { spawn } from 'node:child_process';
@@ -32,11 +32,12 @@ const names = process.argv.slice(2);
 const emulatorBuild = { VITE_USE_EMULATORS: 'true' };
 
 let code = await run(bin('vite'), ['build', '--logLevel', 'warn'], emulatorBuild);
+if (code === 0) code = await run('npm', ['--prefix', 'functions', 'run', 'build']);
 if (code === 0) {
   const playwright = ['npx', 'playwright', 'test', ...names].map(quote).join(' ');
   code = await run(
     bin('firebase'),
-    ['emulators:exec', '--project', 'demo-code-orbit', '--only', 'auth,firestore', playwright],
+    ['emulators:exec', '--project', 'demo-code-orbit', '--only', 'auth,firestore,functions', playwright],
     { ...emulatorBuild, CODE_ORBIT_E2E: 'true' },
   );
 }

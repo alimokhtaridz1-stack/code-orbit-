@@ -34,7 +34,13 @@ export type AttemptRecord = {
   sectionScores?: Record<string, number>;
   secondsUsed?: number;
   endedBy?: 'student' | 'timer';
-  /** 1 right, 0 wrong, one per question in the order shown. Saved on finish. */
+  /**
+   * The drawn questions: 0-based indexes into the quiz's content order (sections in order, then questions),
+   * unique and ascending. Saved by the quiz server when the try starts. Older tries have none: their results
+   * then cover every question of the quiz.
+   */
+  questionIndexes?: number[];
+  /** 1 right, 0 wrong, one per drawn question, in the order of questionIndexes. Saved on finish. */
   questionResults?: (0 | 1)[];
 };
 
@@ -74,7 +80,11 @@ export type QuestionDoc<T> = {
   teacherId: string; teacherName: string; courseId: string; sectionId: string; contentVersion: 1; contentJson: string; createdAt: T; updatedAt: T;
 };
 export type QuizStatus = 'open' | 'closed';
-/** `quizzes/{label}-{code}`. After creating, a teacher can change only name, status, tryLimit, shuffle and showAnswers. */
+/**
+ * `quizzes/{label}-{code}`: the public part, which anyone with the ID can read while it is open. It has no
+ * question copy (see QuizContentDoc). After creating, a teacher can change only name, status, tryLimit, shuffle,
+ * showAnswers and practiceMode.
+ */
 export type QuizDoc<T> = {
   teacherId: string;
   label: string;
@@ -82,8 +92,13 @@ export type QuizDoc<T> = {
   status: QuizStatus;
   createdAt: T;
   contentVersion: 1;
-  contentJson: string;
+  courseName: string;
+  /** One per section ID, in the same order. */
+  sectionTitles: string[];
   questionCount: number;
+  /** Questions drawn for each try, 1 to questionCount. Fixed after creating. */
+  questionsPerTry: number;
+  practiceMode: boolean;
   sectionIds: string[];
   sectionCounts: Record<string, number>;
   timeLimitMinutes: number;
@@ -93,9 +108,15 @@ export type QuizDoc<T> = {
   shuffle: boolean;
   showAnswers: boolean;
 };
+/** `quizzes/{quizId}/private/content`: the fixed question copy with answers. Only its teacher (and the quiz server) reads it. */
+export type QuizContentDoc = { contentVersion: 1; contentJson: string };
 /** `quizSummaries/{quizId}`: always created, changed and deleted with its quiz, in one batch. */
 export type QuizSummaryDoc<T> = Pick<QuizDoc<T>, 'teacherId' | 'name' | 'status' | 'createdAt' | 'opensAt' | 'closesAt'>;
-/** `quizzes/{quizId}/attempts/{32 lowercase hex characters}` when a try starts. */
+/**
+ * `quizzes/{quizId}/attempts/{32 lowercase hex characters}` when a try starts. Only the quiz server writes tries
+ * (the rules refuse every client write except the teacher's nickname change). The counts are the drawn ones.
+ * The built questions, with their keys, are in `attempts/{tryId}/private/built`, which only the server reads.
+ */
 export type StartedTryDoc<T> = {
   nickname: string;
   nicknameKey: string;
@@ -103,6 +124,7 @@ export type StartedTryDoc<T> = {
   startedAt: T;
   questionCount: number;
   sectionCounts: Record<string, number>;
+  questionIndexes: number[];
 };
 /** The fields added once, when a try finishes. */
 export type FinishTryFields<T> = {

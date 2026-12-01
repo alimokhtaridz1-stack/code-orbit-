@@ -1,22 +1,27 @@
 import { Timestamp, type DocumentData } from 'firebase/firestore';
-import { contentSummary, decodeContent, InvalidContentError, type QuizContent } from '../quiz/content';
+import { contentSummary, decodeContent, InvalidContentError, isVersionError, UNSUPPORTED_MESSAGE, type QuizContent } from '../quiz/content';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
 import { TRY_LIMITS, type QuizSettings } from '../quiz/settings';
 import { AppError } from './errors';
 import type { AttemptRecord, QuizStatus } from './schema';
 
-/** A saved quiz link, checked and turned into plain values. Shared by the student and teacher modules. */
-export type Quiz = {
+/** The public part of a saved quiz link, checked and turned into plain values. It has no question copy. */
+export type PublicQuiz = {
   id: string;
   teacherId: string;
   label: string;
   name: string;
   status: QuizStatus;
   createdAt: Date;
-  content: QuizContent;
+  courseName: string;
+  /** One per section ID, in the same order. */
+  sectionTitles: string[];
   questionCount: number;
   sectionIds: string[];
   sectionCounts: Record<string, number>;
+  /** Questions drawn for each try. An older quiz without the field uses every question. */
+  questionsPerTry: number;
+  practiceMode: boolean;
   timeLimitMinutes: number;
   opensAt: Date | null;
   closesAt: Date | null;
@@ -24,13 +29,12 @@ export type Quiz = {
   shuffle: boolean;
   showAnswers: boolean;
 };
+/** A quiz with its question copy, as its teacher reads it. Shared by the teacher module and the student page (until G2). */
+export type Quiz = PublicQuiz & { content: QuizContent };
 export type QuizSummary = Pick<Quiz, 'id' | 'teacherId' | 'name' | 'status' | 'createdAt' | 'opensAt' | 'closesAt'>;
 
-/** For a quiz saved by a newer version of the site, with a question type or copy version this site does not have. */
-export const UNSUPPORTED_MESSAGE = 'This quiz uses a question type that this site does not support. Ask your teacher for a new link.';
+export { UNSUPPORTED_MESSAGE } from '../quiz/content';
 const unsupported = (): AppError => new AppError('invalid', UNSUPPORTED_MESSAGE);
-const isVersionError = (e: InvalidContentError): boolean =>
-  e.errors.some((x) => x.path === 'version' || x.path.endsWith('templateVersion') || x.path.endsWith('templateId'));
 
 const invalid = (what: string): AppError => new AppError('invalid', `This quiz's saved data is not valid (${what}). Ask the teacher to create a new link.`);
 
@@ -50,11 +54,15 @@ function sameCounts(a: Record<string, number>, b: unknown): boolean {
   return bk.length === Object.keys(a).length && bk.every((k) => Object.hasOwn(a, k) && a[k] === (b as Record<string, unknown>)[k]);
 }
 
+const isCounts = (v: unknown): v is Record<string, number> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((n) => Number.isInteger(n) && (n as number) >= 1);
+
 /**
- * Checks a saved quiz. Refuses it as `invalid` if its question copy cannot be read, or if its saved counts,
- * section IDs or time limit do not match the copy and the allowed values.
+ * Checks the public part of a saved quiz. Refuses it as `invalid` if its counts, section IDs, titles, time limit
+ * or settings are not allowed values. A quiz saved without questionsPerTry or practiceMode uses every question,
+ * without practice checks.
  */
-export function parseQuiz(id: string, d: DocumentData): Quiz {
+export function parsePublicQuiz(id: string, d: DocumentData): PublicQuiz {
   if (!QUIZ_ID_PATTERN.test(id) || typeof d.label !== 'string' || id !== `${d.label}-${id.slice(-16)}`) throw invalid('link ID');
   if (typeof d.teacherId !== 'string' || d.teacherId === '') throw invalid('teacher');
   if (typeof d.name !== 'string' || d.name.trim() === '') throw invalid('name');
@@ -62,20 +70,22 @@ export function parseQuiz(id: string, d: DocumentData): Quiz {
   const createdAt = toDate(d.createdAt);
   if (!createdAt) throw invalid('created time');
   if (typeof d.contentVersion === 'number' && d.contentVersion > 1) throw unsupported();
-  if (d.contentVersion !== 1 || typeof d.contentJson !== 'string') throw invalid('version');
-  let content: QuizContent;
-  try {
-    content = decodeContent(d.contentJson);
-  } catch (e) {
-    if (e instanceof InvalidContentError) throw isVersionError(e) ? unsupported() : invalid('questions');
-    throw e;
+  if (d.contentVersion !== 1) throw invalid('version');
+  if (!Number.isInteger(d.questionCount) || d.questionCount < 1) throw invalid('question count');
+  const ids: unknown = d.sectionIds;
+  if (!Array.isArray(ids) || ids.length < 1 || !ids.every((x) => typeof x === 'string') || new Set(ids).size !== ids.length) throw invalid('sections');
+  if (!isCounts(d.sectionCounts) || !sameCounts(Object.fromEntries(ids.map((x: string) => [x, d.sectionCounts[x]])), d.sectionCounts)
+    || ids.reduce((n: number, x: string) => n + (d.sectionCounts[x] as number), 0) !== d.questionCount) {
+    throw invalid('section counts');
   }
-  const s = contentSummary(content);
-  if (d.questionCount !== s.questionCount) throw invalid('question count');
-  if (!Array.isArray(d.sectionIds) || d.sectionIds.length !== s.sectionIds.length || s.sectionIds.some((x, i) => d.sectionIds[i] !== x)) {
-    throw invalid('sections');
-  }
-  if (!sameCounts(s.sectionCounts, d.sectionCounts)) throw invalid('section counts');
+  const titles: unknown = d.sectionTitles ?? ids;
+  if (!Array.isArray(titles) || titles.length !== ids.length || !titles.every((t) => typeof t === 'string')) throw invalid('sections');
+  const courseName: unknown = d.courseName ?? '';
+  if (typeof courseName !== 'string') throw invalid('course');
+  const perTry: unknown = d.questionsPerTry ?? d.questionCount;
+  if (!Number.isInteger(perTry) || (perTry as number) < 1 || (perTry as number) > d.questionCount) throw invalid('questions per try');
+  const practiceMode: unknown = d.practiceMode ?? false;
+  if (typeof practiceMode !== 'boolean') throw invalid('settings');
   if (!isTimeLimit(d.timeLimitMinutes)) throw invalid('time limit');
   if (!TRY_LIMITS.includes(d.tryLimit)) throw invalid('try limit');
   if (typeof d.shuffle !== 'boolean' || typeof d.showAnswers !== 'boolean') throw invalid('settings');
@@ -86,8 +96,13 @@ export function parseQuiz(id: string, d: DocumentData): Quiz {
     name: d.name,
     status: d.status,
     createdAt,
-    content,
-    ...s,
+    courseName,
+    sectionTitles: [...titles],
+    questionCount: d.questionCount,
+    sectionIds: [...ids],
+    sectionCounts: { ...d.sectionCounts },
+    questionsPerTry: perTry as number,
+    practiceMode,
     timeLimitMinutes: d.timeLimitMinutes,
     opensAt: dateOrNull(d.opensAt, 'opens'),
     closesAt: dateOrNull(d.closesAt, 'closes'),
@@ -95,6 +110,32 @@ export function parseQuiz(id: string, d: DocumentData): Quiz {
     shuffle: d.shuffle,
     showAnswers: d.showAnswers,
   };
+}
+
+/**
+ * Checks a saved quiz with its private question copy (`quizzes/{id}/private/content`, `contentDoc`). Refuses it
+ * as `invalid` if the copy is missing or cannot be read, or if the public counts, section IDs or titles do not
+ * match it.
+ */
+export function parseQuiz(id: string, d: DocumentData, contentDoc: DocumentData | undefined): Quiz {
+  const pub = parsePublicQuiz(id, d);
+  if (!contentDoc) throw invalid('questions');
+  if (typeof contentDoc.contentVersion === 'number' && contentDoc.contentVersion > 1) throw unsupported();
+  if (contentDoc.contentVersion !== 1 || typeof contentDoc.contentJson !== 'string') throw invalid('version');
+  let content: QuizContent;
+  try {
+    content = decodeContent(contentDoc.contentJson);
+  } catch (e) {
+    if (e instanceof InvalidContentError) throw isVersionError(e) ? unsupported() : invalid('questions');
+    throw e;
+  }
+  const s = contentSummary(content);
+  if (pub.questionCount !== s.questionCount) throw invalid('question count');
+  if (pub.sectionIds.length !== s.sectionIds.length || s.sectionIds.some((x, i) => pub.sectionIds[i] !== x)) throw invalid('sections');
+  if (!sameCounts(s.sectionCounts, pub.sectionCounts)) throw invalid('section counts');
+  if (content.sections.some((sec, i) => pub.sectionTitles[i] !== sec.title)) throw invalid('sections');
+  if (pub.courseName !== content.courseName) throw invalid('course');
+  return { ...pub, content };
 }
 
 export function parseSummary(id: string, d: DocumentData): QuizSummary {
@@ -125,6 +166,8 @@ export function parseAttempt(id: string, d: DocumentData): AttemptRecord {
     questionCount: typeof d.questionCount === 'number' ? d.questionCount : 0,
     sectionCounts: counts(d.sectionCounts),
   };
+  const indexes: unknown = d.questionIndexes;
+  if (Array.isArray(indexes) && indexes.every((x) => Number.isInteger(x) && x >= 0 && x < 60)) r.questionIndexes = [...indexes];
   if (r.status === 'finished') {
     const finishedAt = toDate(d.finishedAt);
     if (finishedAt) r.finishedAt = finishedAt;

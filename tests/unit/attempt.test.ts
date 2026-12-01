@@ -240,3 +240,34 @@ describe('createAttempt with shuffle off', () => {
     expect(q.choices.map((x) => x.id)).not.toEqual(q.key.itemIds);
   });
 });
+
+describe('createAttempt with shuffle off on the quiz server', () => {
+  // With shuffle off, an ordering question would start as the first wrong order (the last two items swapped),
+  // which tells a student the answer. The server shuffles ordering items always.
+  const orderQuestion = fixed('o', 's1', {
+    answerType: 'order', correctIds: [],
+    options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }, { id: 'c', text: 'C' }, { id: 'd', text: 'D' }],
+  });
+  const c = small([fixed('q1', 's1', {}), orderQuestion]);
+  const options = { shuffle: false, shuffleOrderItems: true };
+
+  it('shuffles ordering items, never starts correct, and keeps everything else in the saved order', () => {
+    const shown = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const a = createAttempt(c, seeded(seed), undefined, options);
+      expect(a.questions.map((q) => q.questionId)).toEqual(['q1', 'o']);
+      expect(a.questions[0]!.choices.map((x) => x.text)).toEqual(['A', 'B']);
+      const o = a.questions[1]!;
+      if (o.key.type !== 'order') throw new Error('expected order');
+      expect(isCorrect(o, { type: 'order', itemIds: o.choices.map((x) => x.id) })).toBe(false);
+      shown.add(o.choices.map((x) => x.text).join(''));
+    }
+    expect(shown.size).toBeGreaterThan(5);
+  });
+
+  it('without the option, shuffle off keeps the old order', () => {
+    const a = createAttempt(c, seeded(1), undefined, { shuffle: false });
+    const b = createAttempt(c, seeded(2), undefined, { shuffle: false });
+    expect(a.questions[1]!.choices.map((x) => x.text)).toEqual(b.questions[1]!.choices.map((x) => x.text));
+  });
+});

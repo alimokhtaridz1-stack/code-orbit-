@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { AppError } from '../../src/data/errors';
 import { IdTakenError } from '../../src/data/teacher';
-import { finishTry, loadQuiz, startTry } from '../../src/data/student';
+import { finishTry, loadPublicQuiz, loadQuiz, startTry } from '../../src/data/student';
 import { cancelRequest, getAccess, requestAccess, signOut, testSignIn, watchUser } from '../../src/data/auth';
 import {
   createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getQuiz, listBank, listCourses, listQuizzes,
@@ -72,16 +72,21 @@ async function expectKind(p: Promise<unknown>, kind: AppError['kind']): Promise<
   return e as AppError;
 }
 
-/** Saves a quiz for a teacher with the rules off, from real content. */
-async function seedQuiz(id: string, teacherId: string, o: Record<string, unknown> = {}): Promise<DocumentData> {
+/**
+ * Saves a quiz for a teacher with the rules off, from real content, as createQuiz does: the public part `o`
+ * changes, its private question copy (`content` changes) and the summary.
+ */
+async function seedQuiz(id: string, teacherId: string, o: Record<string, unknown> = {}, contentDoc: Record<string, unknown> = {}): Promise<DocumentData> {
   const content = buildContent(COURSE, SMALL);
   const q = {
     teacherId, label: id.slice(0, -17), name: 'Seeded', status: 'open', createdAt: Timestamp.fromMillis(Date.now() - 86_400_000),
-    contentVersion: 1, contentJson: encodeContent(content), ...contentSummary(content), timeLimitMinutes: 10,
+    contentVersion: 1, courseName: content.courseName, sectionTitles: content.sections.map((s) => s.title), ...contentSummary(content),
+    questionsPerTry: 4, practiceMode: false, timeLimitMinutes: 10,
     opensAt: null, closesAt: null, tryLimit: 0, shuffle: true, showAnswers: true, ...o,
   };
   await admin(async (d) => {
     await setDoc(doc(d, 'quizzes', id), q);
+    await setDoc(doc(d, 'quizzes', id, 'private', 'content'), { contentVersion: 1, contentJson: encodeContent(content), ...contentDoc });
     await setDoc(doc(d, 'quizSummaries', id), {
       teacherId, name: q.name, status: q.status, createdAt: q.createdAt, opensAt: q.opensAt, closesAt: q.closesAt,
     });
@@ -91,26 +96,34 @@ async function seedQuiz(id: string, teacherId: string, o: Record<string, unknown
 
 const hex = (n: number) => n.toString(16).padStart(32, '0');
 
-/** Many started or finished tries, written in batches of 500 with the rules off. `startedAt(i)` in ms. */
-async function seedTries(quizId: string, count: number, o: (i: number) => Record<string, unknown> = () => ({}), first = 0): Promise<string[]> {
+/**
+ * Many started or finished tries, written in batches with the rules off, as the quiz server saves them: each
+ * with its `private/built` doc when `built` is true. `startedAt(i)` in ms.
+ */
+async function seedTries(quizId: string, count: number, o: (i: number) => Record<string, unknown> = () => ({}), first = 0, built = false): Promise<string[]> {
   const ids: string[] = [];
+  const group = built ? 250 : 500;
   await admin(async (d) => {
-    for (let at = 0; at < count; at += 500) {
+    for (let at = 0; at < count; at += group) {
       const b = writeBatch(d);
-      for (let i = at; i < Math.min(count, at + 500); i++) {
+      for (let i = at; i < Math.min(count, at + group); i++) {
         const id = hex(first + i);
         ids.push(id);
         b.set(doc(d, 'quizzes', quizId, 'attempts', id), {
           nickname: 'Star7', nicknameKey: 'star7', status: 'started',
           startedAt: Timestamp.fromMillis(Date.UTC(2026, 10, 1) + Math.floor(i / 10) * 1000),
-          questionCount: 4, sectionCounts: { s1: 3, s2: 1 }, ...o(i),
+          questionCount: 4, sectionCounts: { s1: 3, s2: 1 }, questionIndexes: [0, 1, 2, 3], ...o(i),
         });
+        if (built) b.set(doc(d, 'quizzes', quizId, 'attempts', id, 'private', 'built'), { nicknameKey: 'star7', attemptJson: '{"questions":[]}' });
       }
       await b.commit();
     }
   });
   return ids;
 }
+/** How many `private/built` docs are left under a quiz's tries (with the rules off). */
+const countBuilt = (quizId: string, ids: string[]) =>
+  admin(async (d) => (await Promise.all(ids.map((id) => getDoc(doc(d, 'quizzes', quizId, 'attempts', id, 'private', 'built'))))).filter((x) => x.exists()).length);
 
 const countTries = (quizId: string) =>
   admin(async (d) => (await getCountFromServer(collection(d, 'quizzes', quizId, 'attempts'))).data().count);
@@ -170,22 +183,22 @@ describe('full flow', () => {
     expect((await listQuizzes(rita.uid)).map((q) => [q.id, q.name, q.status])).toEqual([[id, 'Week 1', 'open']]);
 
     await asStudent();
-    const quiz = await loadQuiz(id);
+    const quiz = await loadPublicQuiz(id);
     expect(quiz.questionCount).toBe(5);
-    const t = startTry(quiz, { nickname: 'Star7', key: 'star7' });
-    expect(t.id).toMatch(/^[0-9a-f]{32}$/);
-    await t.saved;
-    const attempt = createAttempt(quiz.content, seeded(1), undefined, { shuffle: quiz.shuffle });
-    const score = scoreAttempt(attempt, {});
-    await finishTry(quiz, t.id, { score, secondsUsed: 1, endedBy: 'student', questionResults: questionResults(quiz.content, attempt, score) });
+    expect('content' in quiz).toBe(false);
+    // The quiz server saves tries (tests/functions); here it is seeded as the server saves it.
+    const [tryId] = await seedTries(id, 1, () => ({
+      questionCount: 5, sectionCounts: { s1: 4, s2: 1 }, questionIndexes: [0, 1, 2, 3, 4], status: 'finished', finishedAt: Timestamp.now(),
+      totalScore: 0, sectionScores: { s1: 0, s2: 0 }, secondsUsed: 1, endedBy: 'student', questionResults: [0, 0, 0, 0, 0],
+    }));
 
     await testSignIn({ uid: 'rita', name: 'Rita', email: 'rita@example.com' });
     const { records, next } = await loadTries(id);
     expect(next).toBeUndefined();
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({
-      id: t.id, nickname: 'Star7', nicknameKey: 'star7', status: 'finished', totalScore: 0, secondsUsed: 1,
-      endedBy: 'student', questionResults: [0, 0, 0, 0, 0], questionCount: 5,
+      id: tryId, nickname: 'Star7', nicknameKey: 'star7', status: 'finished', totalScore: 0, secondsUsed: 1,
+      endedBy: 'student', questionResults: [0, 0, 0, 0, 0], questionIndexes: [0, 1, 2, 3, 4], questionCount: 5,
     });
     expect(records[0]!.startedAt).toBeInstanceOf(Date);
   });
@@ -196,89 +209,60 @@ describe('student', () => {
 
   it('a missing quiz and a closed quiz give the same unavailable error', async () => {
     await seedQuiz(ID, alice.uid, { status: 'closed' });
-    const closed = await expectKind(loadQuiz(ID), 'unavailable');
-    const missing = await expectKind(loadQuiz('alice-gone-abcdefghjkmnpqrs'), 'unavailable');
-    const badId = await expectKind(loadQuiz('../owners/x'), 'unavailable');
+    const closed = await expectKind(loadPublicQuiz(ID), 'unavailable');
+    const missing = await expectKind(loadPublicQuiz('alice-gone-abcdefghjkmnpqrs'), 'unavailable');
+    const badId = await expectKind(loadPublicQuiz('../owners/x'), 'unavailable');
     expect(closed.message).toBe(missing.message);
     expect(badId.message).toBe(missing.message);
   });
 
-  it('loads an open quiz with its settings', async () => {
+  it('loads the public part of an open quiz with its settings, but never its questions', async () => {
     const opensAt = Date.now() + 86_400_000;
-    await seedQuiz(ID, alice.uid, { opensAt: Timestamp.fromMillis(opensAt), tryLimit: 3, shuffle: false, showAnswers: false });
-    const q = await loadQuiz(ID);
+    await seedQuiz(ID, alice.uid, { opensAt: Timestamp.fromMillis(opensAt), tryLimit: 3, shuffle: false, showAnswers: false, questionsPerTry: 2, practiceMode: true });
+    const q = await loadPublicQuiz(ID);
     expect(q).toMatchObject({
       id: ID, teacherId: alice.uid, label: 'alice-221-week3', name: 'Seeded', status: 'open', questionCount: 4,
       sectionIds: ['s1', 's2'], sectionCounts: { s1: 3, s2: 1 }, timeLimitMinutes: 10, tryLimit: 3, shuffle: false, showAnswers: false,
-      closesAt: null,
+      closesAt: null, questionsPerTry: 2, practiceMode: true, courseName: COURSE.name,
+      sectionTitles: COURSE.sections.slice(0, 2).map((s) => s.title),
     });
     expect(q.opensAt?.getTime()).toBe(opensAt);
-    expect(q.content).toEqual(buildContent(COURSE, SMALL));
+    expect(JSON.stringify(q)).not.toContain('contentJson');
+    // The private copy is refused, so the old page's full load says the quiz is not available.
+    await expectKind(loadQuiz(ID), 'unavailable');
   });
 
-  it('refuses quiz data whose saved counts or time limit do not match its content', async () => {
+  it('refuses public quiz data that is not valid', async () => {
     const bad: Record<string, unknown>[] = [
-      { questionCount: 5, sectionCounts: { s1: 4, s2: 1 } },
-      { sectionCounts: { s1: 2, s2: 2 } },
-      { sectionIds: ['s2', 's1'] },
-      { sectionIds: ['s1', 's3'], sectionCounts: { s1: 3, s3: 1 } },
+      { questionCount: 5 },
+      { sectionCounts: { s1: 2, s2: 1 } },
+      { sectionIds: ['s1', 's1'] },
+      { sectionIds: ['s1', 's3'] },
+      { sectionTitles: ['Only one'] },
+      { questionsPerTry: 5 },
+      { practiceMode: 'yes' },
       { timeLimitMinutes: 7 },
       { timeLimitMinutes: 0 },
       { timeLimitMinutes: 125 },
-      { contentJson: '{"version":1}' },
       { contentVersion: 2 },
       { tryLimit: 4 },
     ];
     for (const o of bad) {
       await seedQuiz(ID, alice.uid, o);
-      await expectKind(loadQuiz(ID), 'invalid');
+      await expectKind(loadPublicQuiz(ID), 'invalid');
     }
   });
 
-  it('starts and finishes a try once, with secondsUsed measured from the saved start', async () => {
+  it('a student page can no longer save a start or a finish: only the quiz server writes tries', async () => {
     await seedQuiz(ID, alice.uid);
-    const quiz = await loadQuiz(ID);
-    const a = startTry(quiz, { nickname: 'نجمة', key: 'نجمة' });
-    await a.saved;
-    const finish = (secondsUsed: number) => {
-      const attempt: Attempt = createAttempt(quiz.content, seeded(2));
-      const score = scoreAttempt(attempt, {});
-      return finishTry(quiz, a.id, { score, secondsUsed, endedBy: 'timer', questionResults: questionResults(quiz.content, attempt, score) });
-    };
-    // More time than has passed since the start was saved is refused by the rules.
-    await expectKind(finish(300), 'denied');
-    await finish(2.7);
-    expect(await rawDoc(`quizzes/${ID}/attempts/${a.id}`)).toMatchObject({ status: 'finished', secondsUsed: 2, endedBy: 'timer', totalScore: 0, sectionScores: { s1: 0, s2: 0 } });
-    // Only once.
-    await expectKind(finish(2), 'denied');
-  });
-
-  it('caps seconds used at the time limit for a late finish', async () => {
-    await seedQuiz(ID, alice.uid);
-    const quiz = await loadQuiz(ID);
-    const [tryId] = await seedTries(ID, 1, () => ({ startedAt: Timestamp.fromMillis(Date.now() - 3 * 3_600_000), questionCount: 4, sectionCounts: { s1: 3, s2: 1 } }));
-    const attempt = createAttempt(quiz.content, seeded(3));
-    const score = scoreAttempt(attempt, {});
-    await finishTry(quiz, tryId!, { score, secondsUsed: 99_999, endedBy: 'timer', questionResults: questionResults(quiz.content, attempt, score) });
-    expect((await rawDoc(`quizzes/${ID}/attempts/${tryId}`))?.secondsUsed).toBe(600);
-  });
-
-  it('refuses a finish whose question results do not fit the quiz before sending it', async () => {
-    await seedQuiz(ID, alice.uid);
-    const quiz = await loadQuiz(ID);
-    const a = startTry(quiz, { nickname: 'Star7', key: 'star7' });
-    await a.saved;
-    const score = { total: 1, bySection: { s1: 1, s2: 0 }, correct: {} };
-    await expectKind(finishTry(quiz, a.id, { score, secondsUsed: 0, endedBy: 'student', questionResults: [1, 0, 0] }), 'invalid');
-    await expectKind(finishTry(quiz, a.id, { score, secondsUsed: 0, endedBy: 'student', questionResults: [0, 0, 0, 0] }), 'invalid');
-  });
-
-  it('a start on a closed quiz or with a bad nickname is refused', async () => {
-    await seedQuiz(ID, alice.uid);
-    const quiz = await loadQuiz(ID);
-    await expectKind(startTry(quiz, { nickname: 'Star 😀', key: 'star 😀' }).saved, 'invalid');
-    await admin((d) => updateDoc(doc(d, 'quizzes', ID), { status: 'closed' }));
+    const quiz = { id: ID, questionCount: 4, sectionIds: ['s1', 's2'], sectionCounts: { s1: 3, s2: 1 }, timeLimitMinutes: 10 };
     await expectKind(startTry(quiz, { nickname: 'Star7', key: 'star7' }).saved, 'denied');
+    const [tryId] = await seedTries(ID, 1, () => ({ startedAt: Timestamp.fromMillis(Date.now() - 3_600_000) }));
+    const content = buildContent(COURSE, SMALL);
+    const attempt: Attempt = createAttempt(content, seeded(2));
+    const score = scoreAttempt(attempt, {});
+    await expectKind(finishTry(quiz, tryId!, { score, secondsUsed: 2, endedBy: 'timer', questionResults: questionResults(content, attempt, score) }), 'denied');
+    expect(await rawDoc(`quizzes/${ID}/attempts/${tryId}`)).toMatchObject({ status: 'started' });
   });
 
   it('the student module does not load Firebase Auth', () => {
@@ -413,6 +397,60 @@ describe('teacher questions and quizzes', () => {
     expect(quiz.content.sections[0]!.questions[0]).toEqual(q);
   });
 
+  it('createQuiz saves the public part, the private question copy and the summary, in one batch', async () => {
+    await asAlice();
+    const id = newQuizId('alice-split');
+    await createQuiz(id, alice.uid, 'Split', 'alice-split', COURSE, BUILT_IN, settings());
+    const pub = (await rawDoc(`quizzes/${id}`))!;
+    expect(pub).not.toHaveProperty('contentJson');
+    expect(pub).toMatchObject({
+      questionCount: 28, questionsPerTry: 20, practiceMode: false, contentVersion: 1, courseName: COURSE.name,
+      sectionTitles: COURSE.sections.map((s) => s.title),
+    });
+    const priv = (await rawDoc(`quizzes/${id}/private/content`))!;
+    expect(Object.keys(priv).sort()).toEqual(['contentJson', 'contentVersion']);
+    expect(JSON.parse(priv.contentJson as string)).toEqual(buildContent(COURSE, BUILT_IN));
+    expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Split', status: 'open' });
+    const quiz = await getQuiz(id);
+    expect(quiz.content).toEqual(buildContent(COURSE, BUILT_IN));
+    expect(quiz.questionsPerTry).toBe(20);
+
+    // A small quiz uses every question by default; a chosen number and practice mode are saved.
+    const small = newQuizId('alice-small');
+    await createQuiz(small, alice.uid, 'Small', 'alice-small', COURSE, SMALL, settings());
+    expect((await getQuiz(small)).questionsPerTry).toBe(4);
+    const chosen = newQuizId('alice-chosen');
+    await createQuiz(chosen, alice.uid, 'Chosen', 'alice-chosen', COURSE, BUILT_IN, settings({ questionsPerTry: 7, practiceMode: true }));
+    expect(await getQuiz(chosen)).toMatchObject({ questionsPerTry: 7, practiceMode: true });
+    for (const n of [0, 29, 2.5]) {
+      await expectKind(createQuiz(newQuizId('alice-bad'), alice.uid, 'Bad', 'alice-bad', COURSE, BUILT_IN, settings({ questionsPerTry: n })), 'invalid');
+    }
+
+    // Students and other teachers cannot read the question copy.
+    await asBob();
+    await expectKind(getQuiz(id), 'denied');
+    await asStudent();
+    await expectKind(loadQuiz(id), 'unavailable');
+  });
+
+  it('getQuiz refuses a quiz whose private copy is missing or does not match the public part', async () => {
+    const ID = 'alice-mismatch-abcdefghjkmnpqrs';
+    await asAlice();
+    for (const [o, c] of [
+      [{ questionCount: 5, sectionCounts: { s1: 4, s2: 1 }, questionsPerTry: 5 }, {}],
+      [{ sectionCounts: { s1: 2, s2: 2 } }, {}],
+      [{ sectionIds: ['s2', 's1'], sectionCounts: { s2: 1, s1: 3 }, sectionTitles: [COURSE.sections[1]!.title, COURSE.sections[0]!.title] }, {}],
+      [{ sectionTitles: ['A', 'B'] }, {}],
+      [{}, { contentJson: '{"version":1}' }],
+      [{}, { contentVersion: 2 }],
+    ] as [Record<string, unknown>, Record<string, unknown>][]) {
+      await seedQuiz(ID, alice.uid, o, c);
+      await expectKind(getQuiz(ID), 'invalid');
+    }
+    await admin((d) => deleteDoc(doc(d, 'quizzes', ID, 'private', 'content')));
+    await expectKind(getQuiz(ID), 'invalid');
+  });
+
   it('calling createQuiz twice with the same ID makes one quiz and one summary', async () => {
     await asAlice();
     const id = newQuizId('alice-221-week2');
@@ -435,6 +473,7 @@ describe('teacher questions and quizzes', () => {
     expect(await expectKind(createQuiz(newQuizId('alice-x'), alice.uid, 'W', 'alice-x', COURSE, [], s), 'invalid')).not.toBeInstanceOf(IdTakenError);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes'))).size)).toBe(1);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizSummaries'))).size)).toBe(1);
+    expect(await rawDoc(`quizzes/${id}/private/content`)).toBeDefined();
     const quiz = await getQuiz(id);
     expect(quiz).toMatchObject({ name: 'Week 2', status: 'open', tryLimit: 2, shuffle: false, showAnswers: true, timeLimitMinutes: 10 });
   });
@@ -465,15 +504,17 @@ describe('teacher questions and quizzes', () => {
 
     await renameQuiz(id, '  Week one  ');
     await setQuizStatus(id, 'closed');
-    await updateQuizSettings(id, { tryLimit: 5, shuffle: false, showAnswers: false });
+    await updateQuizSettings(id, { tryLimit: 5, shuffle: false, showAnswers: false, practiceMode: true });
     quiz = await getQuiz(id);
-    expect(quiz).toMatchObject({ name: 'Week one', status: 'closed', tryLimit: 5, shuffle: false, showAnswers: false });
+    expect(quiz).toMatchObject({ name: 'Week one', status: 'closed', tryLimit: 5, shuffle: false, showAnswers: false, practiceMode: true });
     expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Week one', status: 'closed' });
     await updateQuizSettings(id, { status: 'open', name: 'Week 1' });
     expect(await rawDoc(`quizSummaries/${id}`)).toMatchObject({ name: 'Week 1', status: 'open' });
 
     await expectKind(updateQuizSettings(id, { tryLimit: 4 as 3 }), 'invalid');
     await expectKind(updateQuizSettings(id, { timeLimitMinutes: 20 } as never), 'invalid');
+    await expectKind(updateQuizSettings(id, { questionsPerTry: 2 } as never), 'invalid');
+    await expectKind(updateQuizSettings(id, { practiceMode: 'yes' as never }), 'invalid');
     await expectKind(renameQuiz(id, ''), 'invalid');
     await asBob();
     await expectKind(renameQuiz(id, 'Mine'), 'denied');
@@ -520,7 +561,7 @@ describe('tries', () => {
   it('an interrupted delete of 1,001 tries can continue, leaves the quiz closed and checks nothing is left', async () => {
     const ID = 'alice-221-del-abcdefghjkmnpqrs';
     await seedQuiz(ID, alice.uid);
-    await seedTries(ID, 1001);
+    const tryIds = await seedTries(ID, 1001, () => ({}), 0, true);
     await asAlice();
     const progress: [number, number][] = [];
     let calls = 0;
@@ -531,6 +572,7 @@ describe('tries', () => {
     expect(await rawDoc(`quizzes/${ID}`)).toMatchObject({ status: 'closed' });
     expect(await rawDoc(`quizSummaries/${ID}`)).toMatchObject({ status: 'closed' });
     expect(await countTries(ID)).toBe(601);
+    expect(await countBuilt(ID, tryIds)).toBe(601);
     expect(progress[0]).toEqual([200, 1001]);
 
     // A late try arrives while deleting; the final check finds it.
@@ -539,7 +581,9 @@ describe('tries', () => {
       if (!late) { late = true; await seedTries(ID, 1, () => ({}), 5000); }
     });
     expect(await countTries(ID)).toBe(0);
+    expect(await countBuilt(ID, tryIds)).toBe(0);
     expect(await rawDoc(`quizzes/${ID}`)).toBeUndefined();
+    expect(await rawDoc(`quizzes/${ID}/private/content`)).toBeUndefined();
     expect(await rawDoc(`quizSummaries/${ID}`)).toBeUndefined();
 
     // The final reply was lost and the teacher presses Delete again: it is already gone, so that is success.
@@ -572,13 +616,15 @@ describe('tries', () => {
   it('deletes one try and one nickname', async () => {
     const ID = 'alice-221-small-abcdefghjkmnpqrs';
     await seedQuiz(ID, alice.uid);
-    const ids = await seedTries(ID, 6, (i) => (i < 3 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}));
+    const ids = await seedTries(ID, 6, (i) => (i < 3 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}), 0, true);
     await asAlice();
     await deleteTry(ID, ids[5]!);
     expect(await countTries(ID)).toBe(5);
+    expect(await countBuilt(ID, ids)).toBe(5);
     const progress: number[] = [];
     await deleteNickname(ID, 'moon', (done) => { progress.push(done); });
     expect(progress.at(-1)).toBe(3);
+    expect(await countBuilt(ID, ids)).toBe(2);
     expect((await loadTries(ID)).records.map((r) => r.nicknameKey)).toEqual(['star7', 'star7']);
     await asBob();
     await expectKind(loadTries(ID), 'denied');

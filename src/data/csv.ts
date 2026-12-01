@@ -1,3 +1,4 @@
+import { resultFor } from './results';
 import type { AttemptRecord, ResultsSummary } from './schema';
 
 type Section = { id: string; name: string };
@@ -31,7 +32,10 @@ function localIso(d: Date | undefined, timeZone?: string): string {
 const own = (o: Record<string, number> | undefined, id: string): number | null =>
   o && Object.hasOwn(o, id) && typeof o[id] === 'number' ? o[id]! : null;
 
-/** One row per try, with one column per section and per question. Unfinished tries leave scores blank. */
+/**
+ * One row per try, with one column per section and per question of the quiz. Unfinished tries leave scores
+ * blank, and so does a question the try did not draw. The percentage is out of the try's own question count.
+ */
 export function triesCsv(
   _quizName: string, sectionNames: Section[], questionTitles: string[], tries: AttemptRecord[], timeZone?: string,
 ): string {
@@ -64,7 +68,7 @@ export function triesCsv(
       total,
       total !== null && r.questionCount > 0 ? Math.round((total / r.questionCount) * 100) : null,
       ...sectionNames.map((s) => (done ? own(r.sectionScores, s.id) : null)),
-      ...questionTitles.map((_, i) => (done ? (r.questionResults?.[i] ?? null) : null)),
+      ...questionTitles.map((_, i) => (done ? resultFor(r, i) : null)),
     ]);
   }
   return out;

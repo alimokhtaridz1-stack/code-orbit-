@@ -8,20 +8,20 @@ import { buildContent, contentSummary, encodeContent, type QuestionDef } from '.
 import type { Course } from '../quiz/courses';
 import { cleanNickname } from '../quiz/nickname';
 import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
-import { TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
+import { defaultQuestionsPerTry, TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
 import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, validateQuestion } from '../quiz/validate';
 import { authorName } from './bank';
 import type { DashboardQuiz } from './dashboard';
 import { AppError, guard, toAppError } from './errors';
 import { firestore, randomHexId } from './firebase';
 import { parseAttempt, parseQuiz, parseSummary, type Quiz, type QuizSummary } from './quizDoc';
-import type { AttemptRecord, QuestionDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
+import type { AttemptRecord, QuestionDoc, QuizContentDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
 
 export type { Quiz, QuizSummary } from './quizDoc';
 /** A saved question. `teacherName` is its author's Google name, shown to every teacher. */
 export type SavedQuestion = { id: string; teacherId: string; teacherName: string; courseId: string; question: QuestionDef };
 /** The settings a teacher can change after creating a quiz. */
-export type QuizPatch = Partial<{ name: string; status: QuizStatus } & Pick<QuizSettings, 'tryLimit' | 'shuffle' | 'showAnswers'>>;
+export type QuizPatch = Partial<{ name: string; status: QuizStatus; practiceMode: boolean } & Pick<QuizSettings, 'tryLimit' | 'shuffle' | 'showAnswers'>>;
 export type Progress = (done: number, total: number) => void | Promise<void>;
 
 /** Tries per loaded group, and the most a dashboard reads before it stops. */
@@ -132,8 +132,12 @@ const cleanName = (name: string): string => {
   return n;
 };
 
+/** The private question copy of a quiz. Only its teacher (and the quiz server) can read it. */
+const contentDoc = (quizId: string) => doc(db(), 'quizzes', quizId, 'private', 'content');
+
 /**
- * Saves a fixed copy of the questions as a new quiz link, with its summary, in one batch.
+ * Saves a fixed copy of the questions as a new quiz link in one batch: the public part (`quizzes/{id}`, no
+ * questions), the private question copy (`quizzes/{id}/private/content`) and the summary.
  * Calling it again with the same ID makes no second quiz: it succeeds only if the saved quiz matches.
  */
 export async function createQuiz(
@@ -145,23 +149,33 @@ export async function createQuiz(
   if (settingErrors.length > 0) throw invalid(settingErrors[0]!.message);
   let contentJson: string;
   let summary: ReturnType<typeof contentSummary>;
+  let titles: { courseName: string; sectionTitles: string[] };
   try {
     const content = buildContent(course, questions);
     contentJson = encodeContent(content);
     summary = contentSummary(content);
+    titles = { courseName: content.courseName, sectionTitles: content.sections.map((s) => s.title) };
   } catch (e) {
     throw new AppError('invalid', e instanceof Error ? e.message : 'The quiz is not valid.', { cause: e });
   }
+  const perTry = settings.questionsPerTry ?? defaultQuestionsPerTry(summary.questionCount);
+  if (!Number.isInteger(perTry) || perTry < 1 || perTry > summary.questionCount) {
+    throw invalid(`Questions per try must be a whole number from 1 to ${summary.questionCount}.`);
+  }
+  const practiceMode = settings.practiceMode ?? false;
+  if (typeof practiceMode !== 'boolean') throw invalid('Practice mode must be on or off.');
   const opensAt = tsOrNull(settings.opensAt);
   const closesAt = tsOrNull(settings.closesAt);
   const quiz: QuizDoc<Ts> = {
-    teacherId: uid, label, name: cleanedName, status: 'open', createdAt: serverTimestamp(), contentVersion: 1, contentJson,
-    ...summary, timeLimitMinutes: settings.timeLimitMinutes, opensAt, closesAt,
+    teacherId: uid, label, name: cleanedName, status: 'open', createdAt: serverTimestamp(), contentVersion: 1,
+    ...titles, ...summary, questionsPerTry: perTry, practiceMode, timeLimitMinutes: settings.timeLimitMinutes, opensAt, closesAt,
     tryLimit: settings.tryLimit, shuffle: settings.shuffle, showAnswers: settings.showAnswers,
   };
+  const privateCopy: QuizContentDoc = { contentVersion: 1, contentJson };
   const sum: QuizSummaryDoc<Ts> = { teacherId: uid, name: cleanedName, status: 'open', createdAt: serverTimestamp(), opensAt, closesAt };
   const b = writeBatch(db());
   b.set(doc(db(), 'quizzes', id), quiz);
+  b.set(contentDoc(id), privateCopy);
   b.set(doc(db(), 'quizSummaries', id), sum);
   try {
     await b.commit();
@@ -171,14 +185,17 @@ export async function createQuiz(
     if (first.kind !== 'denied') throw first;
     // Already saved (a repeated click or a lost reply)? Then it must match exactly.
     let saved: DocumentSnapshot;
+    let savedCopy: DocumentSnapshot;
     try {
       saved = await getDocFromServer(doc(db(), 'quizzes', id));
+      savedCopy = await getDocFromServer(contentDoc(id));
     } catch {
       throw first;
     }
     const d = saved.data();
     if (!d) throw first;
-    const same = d.teacherId === uid && d.label === label && d.name === cleanedName && d.contentJson === contentJson
+    const same = d.teacherId === uid && d.label === label && d.name === cleanedName && savedCopy.get('contentJson') === contentJson
+      && d.questionsPerTry === perTry && d.practiceMode === practiceMode
       && d.timeLimitMinutes === settings.timeLimitMinutes && d.tryLimit === settings.tryLimit
       && d.shuffle === settings.shuffle && d.showAnswers === settings.showAnswers
       && (d.opensAt?.toMillis?.() ?? null) === settings.opensAt && (d.closesAt?.toMillis?.() ?? null) === settings.closesAt;
@@ -192,19 +209,20 @@ export async function listQuizzes(uid: string): Promise<QuizSummary[]> {
   return snap.docs.map((s) => parseSummary(s.id, s.data()));
 }
 
-/** One of the teacher's quizzes, open or closed, checked like the student page checks it. */
+/** One of the teacher's quizzes, open or closed, with its private question copy, checked against each other. */
 export async function getQuiz(id: string): Promise<Quiz> {
   const snap = await guard(getDocFromServer(doc(db(), 'quizzes', id)));
   if (!snap.exists()) throw new AppError('unavailable');
-  return parseQuiz(id, snap.data());
+  const copy = await guard(getDocFromServer(contentDoc(id)));
+  return parseQuiz(id, snap.data(), copy.data());
 }
 
-/** Changes name, status, try limit, shuffle or show answers, and the summary, in one batch. */
+/** Changes name, status, try limit, shuffle, show answers or practice mode, and the summary, in one batch. */
 export async function updateQuizSettings(id: string, patch: QuizPatch): Promise<void> {
-  const allowed = ['name', 'status', 'tryLimit', 'shuffle', 'showAnswers'];
+  const allowed = ['name', 'status', 'tryLimit', 'shuffle', 'showAnswers', 'practiceMode'];
   const keys = Object.keys(patch);
   if (keys.length === 0) return;
-  if (keys.some((k) => !allowed.includes(k))) throw invalid('Only the name, status, try limit, shuffle and show answers can change.');
+  if (keys.some((k) => !allowed.includes(k))) throw invalid('Only the name, status, try limit, shuffle, show answers and practice mode can change.');
   const quiz: Record<string, unknown> = {};
   const summary: Record<string, unknown> = {};
   if ('name' in patch) quiz.name = summary.name = cleanName(patch.name!);
@@ -216,7 +234,7 @@ export async function updateQuizSettings(id: string, patch: QuizPatch): Promise<
     if (!TRY_LIMITS.includes(patch.tryLimit!)) throw invalid('Try limit must be unlimited, 1, 2, 3 or 5.');
     quiz.tryLimit = patch.tryLimit;
   }
-  for (const k of ['shuffle', 'showAnswers'] as const) {
+  for (const k of ['shuffle', 'showAnswers', 'practiceMode'] as const) {
     if (k in patch) {
       if (typeof patch[k] !== 'boolean') throw invalid(`${k} must be on or off.`);
       quiz[k] = patch[k];
@@ -232,10 +250,17 @@ export const renameQuiz = (id: string, name: string): Promise<void> => updateQui
 export const setQuizStatus = (id: string, status: QuizStatus): Promise<void> => updateQuizSettings(id, { status });
 
 const attempts = (quizId: string) => collection(db(), 'quizzes', quizId, 'attempts');
+/** The quiz server's built questions of a try. Deleted with the try. */
+const builtDoc = (quizId: string, tryId: string) => doc(db(), 'quizzes', quizId, 'attempts', tryId, 'private', 'built');
+/** Deletes a try and its built questions in the batch. */
+const deleteTryIn = (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => {
+  b.delete(builtDoc(s.ref.parent.parent!.id, s.id));
+  b.delete(s.ref);
+};
 
 /**
- * Deletes a quiz with all its tries. Closes it first, deletes tries in groups of 200, then deletes the quiz
- * and summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
+ * Deletes a quiz with all its tries (each with its built questions). Closes it first, deletes tries in groups of
+ * 200, then deletes the quiz, its question copy and its summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
  * calling it again continues. `onProgress(deleted, total)` runs after each group.
  * If the quiz is already gone (for example the reply to the final delete was lost), it reports success.
  * `uid` is the signed-in teacher: it is needed to check that, because a teacher cannot read a missing quiz.
@@ -259,8 +284,9 @@ export async function deleteQuiz(id: string, uid: string, onProgress: Progress):
     }
     throw err;
   }
-  await changeAll(query(attempts(id)), onProgress, (b, s) => b.delete(s.ref));
+  await changeAll(query(attempts(id)), onProgress, deleteTryIn);
   const b = writeBatch(db());
+  b.delete(contentDoc(id));
   b.delete(doc(db(), 'quizzes', id));
   b.delete(doc(db(), 'quizSummaries', id));
   await guard(b.commit());
@@ -307,8 +333,12 @@ export async function loadTries(quizId: string, after?: unknown, size: number = 
   return { records, next: { startedAt: last.get('startedAt') as Timestamp, id: last.id } };
 }
 
+/** Deletes one try with its built questions. */
 export function deleteTry(quizId: string, id: string): Promise<void> {
-  return guard(deleteDoc(doc(db(), 'quizzes', quizId, 'attempts', id)));
+  const b = writeBatch(db());
+  b.delete(builtDoc(quizId, id));
+  b.delete(doc(db(), 'quizzes', quizId, 'attempts', id));
+  return guard(b.commit());
 }
 
 /** Moves every try of one nickname key in this quiz to another nickname. Cannot be undone. */
@@ -320,9 +350,9 @@ export async function mergeNickname(quizId: string, fromKey: string, to: { nickn
     (b, s) => b.update(s.ref, { nickname: clean.nickname, nicknameKey: clean.key }));
 }
 
-/** Deletes every try of one nickname key in this quiz. */
+/** Deletes every try of one nickname key in this quiz, each with its built questions. */
 export async function deleteNickname(quizId: string, key: string, onProgress: Progress): Promise<void> {
-  await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, (b, s) => b.delete(s.ref));
+  await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, deleteTryIn);
 }
 
 /**

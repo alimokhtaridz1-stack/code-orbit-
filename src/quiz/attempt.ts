@@ -77,7 +77,7 @@ function arrangeChoices(body: QuestionBody, rng: Rng, doShuffle: boolean): Quest
   return { ...body, choices: choices.map((c) => ({ ...c, id: newId.get(c.id)! })), key: nextKey };
 }
 
-function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefined, doShuffle: boolean): QuestionInstance {
+function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefined, doShuffle: boolean, shuffleOrder: boolean): QuestionInstance {
   let body: QuestionBody;
   let key: string | undefined;
   if (def.kind === 'fixed') {
@@ -89,7 +89,7 @@ function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefine
     key = valueKey(values);
     body = template.build(values, rng);
   }
-  const arranged = arrangeChoices(structuredClone(body), rng, doShuffle);
+  const arranged = arrangeChoices(structuredClone(body), rng, doShuffle || (shuffleOrder && body.key.type === 'order'));
   return { ...arranged, questionId: def.id, sectionId: def.sectionId, ...(key !== undefined ? { valueKey: key } : {}) };
 }
 
@@ -98,13 +98,16 @@ function makeInstance(def: QuestionDef, rng: Rng, previousKey: string | undefine
  * inside their section, and a section with 2 or more questions never repeats the previous order.
  * With shuffle off, questions and choices keep the saved order (ordering questions still start incorrect).
  * Changing-value questions get new values. Uses only the given rng. Changes neither input.
+ * `shuffleOrderItems` (the quiz server sets it) shuffles ordering items even with shuffle off: their first
+ * wrong order would otherwise tell the student the answer.
  */
-export function createAttempt(c: QuizContent, rng: Rng, previous?: Attempt, options?: { shuffle?: boolean }): Attempt {
+export function createAttempt(c: QuizContent, rng: Rng, previous?: Attempt, options?: { shuffle?: boolean; shuffleOrderItems?: boolean }): Attempt {
   const doShuffle = options?.shuffle ?? true;
+  const shuffleOrder = options?.shuffleOrderItems ?? false;
   const questions: QuestionInstance[] = [];
   for (const section of c.sections) {
     const instances = section.questions.map((def) =>
-      makeInstance(def, rng, previous?.questions.find((q) => q.questionId === def.id)?.valueKey, doShuffle));
+      makeInstance(def, rng, previous?.questions.find((q) => q.questionId === def.id)?.valueKey, doShuffle, shuffleOrder));
     if (!doShuffle) { questions.push(...instances); continue; }
     let ordered = shuffle(instances, rng);
     if (ordered.length >= 2 && previous) {

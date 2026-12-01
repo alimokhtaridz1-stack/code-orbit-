@@ -1,4 +1,4 @@
-import { summarizeResults } from './results';
+import { resultFor, summarizeResults } from './results';
 import type { AttemptRecord } from './schema';
 
 export type DashboardQuiz = {
@@ -72,9 +72,10 @@ export function dashboardStats(quizzes: DashboardQuiz[], now: number): Dashboard
     const rows = q.questionTitles.map((title, index) => {
       let seen = 0;
       let right = 0;
+      // Only the tries that drew this question count.
       for (const t of withResults) {
-        const r = t.questionResults![index];
-        if (r === undefined) continue;
+        const r = resultFor(t, index);
+        if (r === null) continue;
         seen += 1;
         right += r;
       }

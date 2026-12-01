@@ -82,3 +82,24 @@ describe('csvFileName', () => {
     expect(csvFileName('???', 'nicknames', now)).toBe('quiz-nicknames-2026-11-30.csv');
   });
 });
+
+describe('triesCsv with drawn questions', () => {
+  it('has one column per pool question: 1 or 0 for a drawn question, blank for one the try did not draw', () => {
+    const drawn = rec({
+      id: 'd', status: 'finished', finishedAt: new Date('2026-11-30T08:10:00Z'), totalScore: 1, questionCount: 2,
+      sectionScores: { s1: 0, s2: 1 }, secondsUsed: 60, endedBy: 'student', questionIndexes: [1, 3], questionResults: [0, 1],
+    });
+    const line = triesCsv('Q', sections, ['A', 'B', 'C', 'D'], [drawn], 'UTC').slice(1).split('\r\n')[1]!;
+    expect(line.endsWith('"","0","","1"')).toBe(true);
+    // Percentage is out of the drawn questions.
+    expect(line).toContain('"1","50"');
+  });
+  it('ignores an index outside the pool', () => {
+    const drawn = rec({
+      id: 'e', status: 'finished', finishedAt: new Date('2026-11-30T08:10:00Z'), totalScore: 2, questionCount: 2,
+      sectionScores: {}, secondsUsed: 60, endedBy: 'student', questionIndexes: [0, 59], questionResults: [1, 1],
+    });
+    const line = triesCsv('Q', [], ['A', 'B'], [drawn], 'UTC').slice(1).split('\r\n')[1]!;
+    expect(line.endsWith('"1",""')).toBe(true);
+  });
+});

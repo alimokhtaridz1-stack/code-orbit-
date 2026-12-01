@@ -17,6 +17,13 @@ export class InvalidContentError extends Error {
   }
 }
 
+/** For a quiz saved by a newer version of the site, with a question type or copy version this site does not have. */
+export const UNSUPPORTED_MESSAGE = 'This quiz uses a question type that this site does not support. Ask your teacher for a new link.';
+
+/** True when a copy is refused only because it was saved by a newer version (see UNSUPPORTED_MESSAGE). */
+export const isVersionError = (e: InvalidContentError): boolean =>
+  e.errors.some((x) => x.path === 'version' || x.path.endsWith('templateVersion') || x.path.endsWith('templateId'));
+
 /** The 28 built-in questions. Courses 221 and 212 have them. Other courses have none. */
 export function builtInQuestions(courseId: string): QuestionDef[] {
   if (courseId !== '221' && courseId !== '212') return [];

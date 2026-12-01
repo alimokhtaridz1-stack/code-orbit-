@@ -3,6 +3,19 @@ import type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
 export type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
 
 const MINUTE = 60_000;
+
+/**
+ * A try's result for one question of the quiz (its 0-based index in content order): 1, 0, or null when the
+ * try did not draw that question or has no result for it. A try saved without questionIndexes covers every
+ * question in order.
+ */
+export function resultFor(r: AttemptRecord, index: number): 0 | 1 | null {
+  const results = r.questionResults;
+  if (!results) return null;
+  const at = r.questionIndexes ? r.questionIndexes.indexOf(index) : index;
+  const v = at >= 0 ? results[at] : undefined;
+  return v === 0 || v === 1 ? v : null;
+}
 const num = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
 /** A number stored under this ID, or 0. Names such as constructor are not read from the prototype. */
 const own = (o: Record<string, number> | undefined, id: string): number =>

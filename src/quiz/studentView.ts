@@ -1,0 +1,74 @@
+import type { QuestionInstance } from '../data/schema';
+import type { AnswerKey, AnswerType, QuestionBody, TemplateId } from './types';
+
+/**
+ * A question as the quiz server sends it to a student: the question body without its answer key, explanation
+ * or value key. Choices are already shuffled and named by position (c1, c2, ...), so their IDs say nothing.
+ * The target drawing of a pen question stays, because it is part of the question. `templateId` is not secret:
+ * the results page groups questions by concept with it.
+ */
+export type StudentQuestion = Omit<QuestionBody, 'key' | 'explanation'> & {
+  questionId: string;
+  sectionId: string;
+  answerType: AnswerType;
+  templateId?: TemplateId;
+};
+
+/** The correct answer in the shown choice IDs (or the accepted texts), without the pen commands. */
+export type CorrectAnswer =
+  | Extract<AnswerKey, { type: 'single' | 'multiple' | 'text' }>
+  | { type: 'order'; itemIds: string[] };
+
+/** Copies only the fields a student may see. Nothing else of the question is copied. */
+export function toStudentQuestion(q: QuestionInstance, templateId?: TemplateId): StudentQuestion {
+  const out: StudentQuestion = {
+    questionId: q.questionId,
+    sectionId: q.sectionId,
+    answerType: q.key.type,
+    prompt: q.prompt,
+    notes: [...q.notes],
+    choices: q.choices.map((c) => structuredClone(c)),
+  };
+  if (q.code) out.code = structuredClone(q.code);
+  if (q.target) out.target = structuredClone(q.target);
+  if (q.picture) out.picture = { file: q.picture.file, alt: q.picture.alt };
+  if (templateId) out.templateId = templateId;
+  return out;
+}
+
+export function correctOf(q: QuestionInstance): CorrectAnswer {
+  const key = q.key;
+  if (key.type === 'order') return { type: 'order', itemIds: [...key.itemIds] };
+  return structuredClone(key);
+}
+
+/** startTry's reply. Times are milliseconds since the epoch, from the server clock. */
+export type StartReply = {
+  tryId: string;
+  startedAt: number;
+  endsAt: number;
+  questionCount: number;
+  sectionCounts: Record<string, number>;
+  questions: StudentQuestion[];
+};
+/** checkAnswer's reply (practice mode). */
+export type CheckReply = { right: boolean; correct: CorrectAnswer; explanation: string[] };
+/**
+ * finishTry's reply. `results` is in the order shown. `answers` (in the order shown) is there only when the
+ * quiz shows answers.
+ */
+export type FinishReply = {
+  tryId: string;
+  totalScore: number;
+  questionCount: number;
+  sectionScores: Record<string, number>;
+  sectionCounts: Record<string, number>;
+  secondsUsed: number;
+  endedBy: 'student' | 'timer';
+  results: { questionId: string; right: boolean }[];
+  answers?: { questionId: string; correct: CorrectAnswer; explanation: string[] }[];
+};
+/** resumeTry's reply: the running try, or the result when it has finished (also when its time ran out). */
+export type ResumeReply =
+  | (StartReply & { status: 'running'; checks: Record<string, CheckReply> })
+  | { status: 'finished'; result: FinishReply };

@@ -120,3 +120,25 @@ describe('dashboardStats', () => {
     expect(dashboardStats([], NOW).complete).toBe(true);
   });
 });
+
+describe('dashboardStats with drawn questions', () => {
+  it('hardest counts only the tries that drew each question', () => {
+    const tries = [
+      fin('a', { questionIndexes: [1, 2], questionResults: [1, 0], questionCount: 2 }),
+      fin('b', { questionIndexes: [1, 2], questionResults: [1, 0], questionCount: 2 }),
+      fin('c', { questionIndexes: [0, 1], questionResults: [1, 1], questionCount: 2 }),
+      fin('d', { questionIndexes: [0, 1], questionResults: [0, 1], questionCount: 2 }),
+      fin('e', { questionIndexes: [0, 2], questionResults: [1, 0], questionCount: 2 }),
+    ];
+    // A: c, d, e drew it, 2 of 3 right. B: a-d, all right. C: a, b, e, none right.
+    const s = dashboardStats([quiz({ id: 'd', tries })], NOW);
+    expect(s.hardest).toEqual([{
+      quizId: 'd',
+      questions: [
+        { index: 2, title: 'C', percent: 0 },
+        { index: 0, title: 'A', percent: 67 },
+        { index: 1, title: 'B', percent: 100 },
+      ],
+    }]);
+  });
+});

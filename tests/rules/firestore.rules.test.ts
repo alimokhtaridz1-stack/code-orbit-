@@ -71,16 +71,19 @@ function sectionSet(n: number, each: number) {
   return { sectionIds, sectionCounts, questionCount: n * each };
 }
 
+/** The public quiz doc. Section titles follow the section IDs unless given. */
 function quizData(id: string, teacherId: string, o: Record<string, unknown> = {}): DocumentData {
-  return {
+  const d: DocumentData = {
     teacherId,
     label: labelOf(id),
     name: 'Week 3',
     status: 'open',
     createdAt: serverTimestamp(),
     contentVersion: 1,
-    contentJson: '{"v":1}',
+    courseName: '221 - Blox',
     ...sectionSet(2, 2),
+    questionsPerTry: 3,
+    practiceMode: false,
     timeLimitMinutes: 10,
     opensAt: null,
     closesAt: null,
@@ -89,7 +92,13 @@ function quizData(id: string, teacherId: string, o: Record<string, unknown> = {}
     showAnswers: true,
     ...o,
   };
+  if (!('sectionTitles' in o)) d.sectionTitles = (Array.isArray(d.sectionIds) ? d.sectionIds : []).map((x: string) => `Section ${x}`);
+  return d;
 }
+/** The private question copy, `quizzes/{id}/private/content`. */
+const COPY = { contentVersion: 1, contentJson: '{"v":1}' };
+const copyRef = (d: Firestore, quizId: string, name = 'content') => doc(d, 'quizzes', quizId, 'private', name);
+const builtRef = (d: Firestore, quizId: string, tryId = TRY) => doc(d, 'quizzes', quizId, 'attempts', tryId, 'private', 'built');
 const summaryOf = (q: DocumentData): DocumentData => ({
   teacherId: q.teacherId, name: q.name, status: q.status, createdAt: q.createdAt, opensAt: q.opensAt, closesAt: q.closesAt,
 });
@@ -99,14 +108,17 @@ async function seedQuiz(id: string, teacherId: string, o: Record<string, unknown
   const q = quizData(id, teacherId, { createdAt: ago(DAY), ...o });
   await seed(async (d) => {
     await setDoc(doc(d, 'quizzes', id), q);
+    await setDoc(copyRef(d, id), COPY);
     await setDoc(doc(d, 'quizSummaries', id), summaryOf(q));
   });
   return q;
 }
 
-function createQuiz(d: Firestore, id: string, q: DocumentData, s: DocumentData = summaryOf(q)): Promise<void> {
+/** Creates a quiz, its summary and (unless null) its private copy in one batch, as createQuiz does. */
+function createQuiz(d: Firestore, id: string, q: DocumentData, s: DocumentData = summaryOf(q), copy: DocumentData | null = COPY): Promise<void> {
   const b = writeBatch(d);
   b.set(doc(d, 'quizzes', id), q);
+  if (copy) b.set(copyRef(d, id), copy);
   b.set(doc(d, 'quizSummaries', id), s);
   return b.commit();
 }
@@ -136,9 +148,12 @@ function finishData(o: Record<string, unknown> = {}): DocumentData {
   };
 }
 
-/** A started try saved with the rules off. */
+/** A started try with its built questions, saved with the rules off as the quiz server saves it. */
 async function seedTry(quizId: string, tryId = TRY, o: Record<string, unknown> = {}): Promise<void> {
-  await seed((d) => setDoc(tryRef(d, quizId, tryId), start({ startedAt: ago(3 * 3_600_000), ...o })));
+  await seed(async (d) => {
+    await setDoc(tryRef(d, quizId, tryId), start({ startedAt: ago(3 * 3_600_000), questionIndexes: [0, 1, 2, 3], ...o }));
+    await setDoc(builtRef(d, quizId, tryId), { nicknameKey: 'star7', attemptJson: '{"questions":[]}' });
+  });
 }
 
 beforeAll(async () => {
@@ -172,58 +187,60 @@ beforeEach(async () => {
 });
 
 describe('students', () => {
-  it('starts only an open quiz', async () => {
-    const s = db('student');
-    await assertSucceeds(setDoc(tryRef(s, ALICE_QUIZ, TRY2), start()));
-    await assertFails(setDoc(tryRef(s, ALICE_CLOSED, TRY2), start()));
-    await assertFails(setDoc(tryRef(s, 'gone-quiz-abcdefghjkmnpqrs', TRY2), start()));
-    // A teacher's own try follows the same rules.
-    await assertFails(setDoc(tryRef(db('alice'), ALICE_CLOSED, TRY2), start()));
-  });
-
-  it('start before opensAt fails', async () => {
-    await seedQuiz(ALICE_QUIZ, 'alice', { opensAt: later(DAY) });
-    await assertFails(setDoc(tryRef(db('student'), ALICE_QUIZ, TRY2), start()));
-    await seedQuiz(ALICE_QUIZ, 'alice', { opensAt: ago(1000) });
-    await assertSucceeds(setDoc(tryRef(db('student'), ALICE_QUIZ, TRY2), start()));
-  });
-
-  it('start at closesAt fails', async () => {
-    // The emulator cannot freeze the server clock, so closesAt is the server time of a write just before the start.
-    await seedQuiz(ALICE_QUIZ, 'alice', { closesAt: serverTimestamp() });
-    await assertFails(setDoc(tryRef(db('student'), ALICE_QUIZ, TRY2), start()));
-    await seedQuiz(ALICE_QUIZ, 'alice', { closesAt: ago(DAY) });
-    await assertFails(setDoc(tryRef(db('student'), ALICE_QUIZ, TRY2), start()));
-    await seedQuiz(ALICE_QUIZ, 'alice', { opensAt: ago(DAY), closesAt: later(DAY) });
-    await assertSucceeds(setDoc(tryRef(db('student'), ALICE_QUIZ, TRY2), start()));
-  });
-
-  it('start must use the server time, the started status and the quiz counts', async () => {
-    const s = db('student');
-    const r = tryRef(s, ALICE_QUIZ, TRY2);
-    await assertFails(setDoc(r, start({ startedAt: Timestamp.now() })));
-    await assertFails(setDoc(r, start({ status: 'finished' })));
-    await assertFails(setDoc(r, start({ questionCount: 5 })));
-    await assertFails(setDoc(r, start({ sectionCounts: { s1: 2, s2: 2, s3: 0 } })));
-    await assertFails(setDoc(r, start({ sectionCounts: { s1: 3, s2: 1 } })));
-    await assertFails(setDoc(r, start({ extra: 1 })));
-    const { nicknameKey: _k, ...noKey } = start();
-    await assertFails(setDoc(r, noKey));
-    await assertFails(setDoc(r, { ...start(), ...finishData() }));
-    await assertFails(setDoc(tryRef(s, ALICE_QUIZ, 'short'), start()));
-    await assertFails(setDoc(tryRef(s, ALICE_QUIZ, 'A'.repeat(32)), start()));
-    await assertSucceeds(setDoc(r, start()));
-    // A started try cannot be written again as a new start.
-    await assertFails(setDoc(r, start()));
-  });
-
-  it('accepts Arabic and rejects emoji and hidden nickname characters', async () => {
-    const s = db('student');
+  it('nobody on a client can create a try, not even a valid start of an open quiz: only the quiz server writes tries', async () => {
     let n = 0;
-    const ok = (nickname: string, nicknameKey: string) =>
-      assertSucceeds(setDoc(tryRef(s, ALICE_QUIZ, `${(n++).toString(16).padStart(32, '0')}`), start({ nickname, nicknameKey })));
-    const bad = (nickname: string, nicknameKey: string) =>
-      assertFails(setDoc(tryRef(s, ALICE_QUIZ, `${(n++).toString(16).padStart(32, '0')}`), start({ nickname, nicknameKey })));
+    const id = () => (n++).toString(16).padStart(32, '0');
+    for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
+      const d = db(who);
+      await assertFails(setDoc(tryRef(d, ALICE_QUIZ, id()), start()));
+      await assertFails(setDoc(tryRef(d, ALICE_QUIZ, id()), start({ questionIndexes: [0, 1, 2, 3] })));
+      await assertFails(setDoc(builtRef(d, ALICE_QUIZ, id()), { nicknameKey: 'star7', attemptJson: '{}' }));
+    }
+  });
+
+  it('nobody on a client can finish a try or change its results', async () => {
+    for (const who of ['student', 'alice', 'owner'] as const) {
+      const d = db(who);
+      await assertFails(updateDoc(tryRef(d, ALICE_QUIZ), finishData()));
+      await assertFails(updateDoc(tryRef(d, ALICE_QUIZ), { status: 'finished' }));
+      await assertFails(updateDoc(tryRef(d, ALICE_QUIZ), { questionIndexes: [0] }));
+      await assertFails(updateDoc(builtRef(d, ALICE_QUIZ), { checksJson: '{}' }));
+    }
+  });
+
+  it("nobody on a client reads a try's built questions; the quiz's teacher may delete them", async () => {
+    for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
+      const d = db(who);
+      await assertFails(getDoc(builtRef(d, ALICE_QUIZ)));
+      await assertFails(getDocs(collection(d, 'quizzes', ALICE_QUIZ, 'attempts', TRY, 'private')));
+    }
+    for (const who of ['student', 'bob', 'owner'] as const) await assertFails(deleteDoc(builtRef(db(who), ALICE_QUIZ)));
+    await assertFails(deleteDoc(doc(db('alice'), 'quizzes', ALICE_QUIZ, 'attempts', TRY, 'private', 'other')));
+    await assertSucceeds(deleteDoc(builtRef(db('alice'), ALICE_QUIZ)));
+    // With the try, in one batch, as deleteTry does.
+    await seedTry(ALICE_QUIZ, TRY2);
+    const a = db('alice');
+    const b = writeBatch(a);
+    b.delete(builtRef(a, ALICE_QUIZ, TRY2));
+    b.delete(tryRef(a, ALICE_QUIZ, TRY2));
+    await assertSucceeds(b.commit());
+  });
+
+  it("the question copy: only the quiz's teacher reads it, never a student", async () => {
+    await assertSucceeds(getDoc(copyRef(db('alice'), ALICE_QUIZ)));
+    await assertSucceeds(getDoc(copyRef(db('alice'), ALICE_CLOSED)));
+    for (const who of ['student', 'bob', 'owner', 'rita', 'pat'] as const) {
+      await assertFails(getDoc(copyRef(db(who), ALICE_QUIZ)));
+      await assertFails(getDoc(copyRef(db(who), ALICE_CLOSED)));
+      await assertFails(getDocs(collection(db(who), 'quizzes', ALICE_QUIZ, 'private')));
+    }
+    await assertFails(getDocs(collection(db('alice'), 'quizzes', ALICE_QUIZ, 'private')));
+  });
+
+  it('teacher renames tries: accepts Arabic and rejects emoji and hidden nickname characters', async () => {
+    const a = db('alice');
+    const ok = (nickname: string, nicknameKey: string) => assertSucceeds(updateDoc(tryRef(a, ALICE_QUIZ), { nickname, nicknameKey }));
+    const bad = (nickname: string, nicknameKey: string) => assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { nickname, nicknameKey }));
 
     await ok('نجمة7', 'نجمة7');
     await ok('نَجمة', 'نَجمة'); // Arabic with a combining mark
@@ -257,130 +274,6 @@ describe('students', () => {
         await bad(`ب${ch}ب`, 'بب'); // hidden in the nickname only
         await bad('بب', `ب${ch}ب`); // hidden in the key only
       }
-    }
-  });
-
-  it('finishes a started try after the quiz closes', async () => {
-    await seedQuiz(ALICE_QUIZ, 'alice', { status: 'closed' });
-    await assertSucceeds(updateDoc(tryRef(db('student'), ALICE_QUIZ), finishData()));
-  });
-
-  it('finish after closesAt for a try started before succeeds', async () => {
-    await seedQuiz(ALICE_QUIZ, 'alice', { opensAt: ago(2 * DAY), closesAt: ago(1000) });
-    await assertSucceeds(updateDoc(tryRef(db('student'), ALICE_QUIZ), finishData({ endedBy: 'timer' })));
-  });
-
-  it('rejects a second finish', async () => {
-    const s = db('student');
-    await assertSucceeds(updateDoc(tryRef(s, ALICE_QUIZ), finishData()));
-    await assertFails(updateDoc(tryRef(s, ALICE_QUIZ), finishData({ totalScore: 4, sectionScores: { s1: 2, s2: 2 } })));
-    await assertFails(updateDoc(tryRef(s, ALICE_QUIZ), { status: 'started' }));
-    await assertFails(updateDoc(tryRef(s, ALICE_QUIZ), { secondsUsed: 1 }));
-    await assertFails(setDoc(tryRef(s, ALICE_QUIZ), start()));
-    await assertFails(deleteDoc(tryRef(s, ALICE_QUIZ)));
-  });
-
-  it('rejects a finish after the quiz is deleted', async () => {
-    await seed((d) => deleteDoc(doc(d, 'quizzes', ALICE_QUIZ)));
-    await assertFails(updateDoc(tryRef(db('student'), ALICE_QUIZ), finishData()));
-    await assertFails(setDoc(tryRef(db('student'), ALICE_QUIZ, TRY2), start()));
-  });
-
-  it('finish must use the server time and keep the start details', async () => {
-    const r = tryRef(db('student'), ALICE_QUIZ);
-    await assertFails(updateDoc(r, finishData({ finishedAt: Timestamp.now() })));
-    await assertFails(updateDoc(r, finishData({ endedBy: 'teacher' })));
-    await assertFails(updateDoc(r, finishData({ nickname: 'Other' , nicknameKey: 'other' })));
-    await assertFails(updateDoc(r, finishData({ questionCount: 5 })));
-    await assertFails(updateDoc(r, finishData({ startedAt: serverTimestamp() })));
-    await assertFails(updateDoc(r, finishData({ extra: true })));
-    const { endedBy: _e, ...noReason } = finishData();
-    await assertFails(updateDoc(r, noReason));
-    await assertFails(updateDoc(r, finishData({ secondsUsed: 601 }))); // 10 minutes is 600 seconds
-    await assertFails(updateDoc(r, finishData({ secondsUsed: -1 })));
-    await assertFails(updateDoc(r, finishData({ secondsUsed: 1.5 })));
-    await assertSucceeds(updateDoc(r, finishData({ secondsUsed: 600, endedBy: 'timer' })));
-  });
-
-  it('secondsUsed cannot be more than the time since the start, plus 5 seconds', async () => {
-    await seedTry(ALICE_QUIZ, TRY, { startedAt: ago(60_000) });
-    const r = tryRef(db('student'), ALICE_QUIZ);
-    await assertFails(updateDoc(r, finishData({ secondsUsed: 70 })));
-    await assertFails(updateDoc(r, finishData({ secondsUsed: 300 })));
-    await assertSucceeds(updateDoc(r, finishData({ secondsUsed: 64 })));
-    // A try saved by the rules and finished straight away.
-    const s = db('student');
-    await assertSucceeds(setDoc(tryRef(s, ALICE_QUIZ, TRY2), start()));
-    await assertFails(updateDoc(tryRef(s, ALICE_QUIZ, TRY2), finishData({ secondsUsed: 30 })));
-    await assertSucceeds(updateDoc(tryRef(s, ALICE_QUIZ, TRY2), finishData({ secondsUsed: 0 })));
-  });
-
-  it('a late finish still works: the time limit caps secondsUsed, not the elapsed time', async () => {
-    const r = tryRef(db('student'), ALICE_QUIZ); // started 3 hours ago, limit 10 minutes
-    await assertFails(updateDoc(r, finishData({ secondsUsed: 601, endedBy: 'timer' })));
-    await assertSucceeds(updateDoc(r, finishData({ secondsUsed: 600, endedBy: 'timer' })));
-  });
-
-  it('finish allows 0 seconds and all-zero results', async () => {
-    await assertSucceeds(updateDoc(tryRef(db('student'), ALICE_QUIZ), finishData({
-      totalScore: 0, sectionScores: { s1: 0, s2: 0 }, secondsUsed: 0, questionResults: [0, 0, 0, 0],
-    })));
-  });
-
-  it('questionResults wrong length fails', async () => {
-    const r = tryRef(db('student'), ALICE_QUIZ);
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, 1, 0] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, 1, 0, 1, 0] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: '1101' })));
-    const { questionResults: _q, ...none } = finishData();
-    await assertFails(updateDoc(r, none));
-  });
-
-  it('questionResults value 2 fails', async () => {
-    const r = tryRef(db('student'), ALICE_QUIZ);
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, 2, 0, 1] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, -1, 0, 1] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, true, 0, 1] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, 0.5, 0, 1] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, '1', 0, 1] })));
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, null, 0, 1] })));
-    // The JS SDK sends -0 as a double (doubleValue -0.0): a double entry is refused.
-    await assertFails(updateDoc(r, finishData({ questionResults: [1, -0, 0, 1] })));
-    await assertSucceeds(updateDoc(r, finishData({ questionResults: [1, 0, 0, 1] })));
-  });
-
-  it('checks totals for 1 and 20 sections', async () => {
-    for (const n of [1, 20]) {
-      const sections = sectionSet(n, 3);
-      await seedQuiz(ALICE_QUIZ, 'alice', { ...sections, timeLimitMinutes: 120 });
-      await seed((d) => setDoc(tryRef(d, ALICE_QUIZ), start({ startedAt: ago(3 * 3_600_000), questionCount: sections.questionCount, sectionCounts: sections.sectionCounts })));
-      // Scores 0,1,2,3,0,1,... so the last section (position 19) counts too.
-      const scores = Object.fromEntries(sections.sectionIds.map((s, i) => [s, i % 4]));
-      const total = Object.values(scores).reduce((a, b) => a + b, 0);
-      const results = Array.from({ length: sections.questionCount }, (_, i) => (i < total ? 1 : 0));
-      const last = sections.sectionIds[n - 1]!;
-      const r = tryRef(db('student'), ALICE_QUIZ);
-      const fin = (sectionScores: Record<string, unknown>, totalScore: unknown) =>
-        updateDoc(r, finishData({ sectionScores, totalScore, questionResults: results }));
-
-      await assertFails(fin(scores, total + 1)); // wrong total
-      await assertFails(fin(scores, total - 1 < 0 ? total + 2 : total - 1));
-      await assertFails(fin({ ...scores, [last]: 1.5 }, total - scores[last]! + 1.5)); // decimals
-      await assertFails(fin(scores, total + 0.5));
-      await assertFails(fin({ ...scores, [last]: -0 }, total - scores[last]!)); // the SDK sends -0 as a decimal (double)
-      await assertFails(fin({ ...scores, [last]: -1 }, total - scores[last]! - 1)); // negative
-      await assertFails(fin({ ...scores, [last]: 4 }, total - scores[last]! + 4)); // more than the section's questions
-      const { [last]: _gone, ...missing } = scores;
-      await assertFails(fin(missing, total - scores[last]!)); // missing section ID
-      await assertFails(fin({ ...scores, zz: 0 }, total)); // extra section ID
-      await assertFails(fin({ ...missing, zz: scores[last] }, total)); // swapped section ID
-      await assertFails(fin({ ...scores, [last]: '1' }, total - scores[last]! + 1));
-      if (n === 20) {
-        // A wrong total hidden in the last position.
-        await assertFails(fin({ ...scores, [last]: 0 }, total));
-      }
-      await assertSucceeds(fin(scores, total));
     }
   });
 
@@ -434,8 +327,69 @@ describe('quiz links', () => {
     const id64 = 'A_b-' + 'z'.repeat(60);
     const NEW2 = 'alice-new-two-mnpqrstuvwxyz234';
     await assertSucceeds(createQuiz(a, NEW2, quizData(NEW2, 'alice', { sectionIds: [id64], sectionCounts: { [id64]: 4 }, questionCount: 4 })));
+    const NEW3 = 'alice-new-three-mnpqrstuvwxyz234';
+    await assertSucceeds(createQuiz(a, NEW3, quizData(NEW3, 'alice', { ...sectionSet(20, 3), questionsPerTry: 60, practiceMode: true })));
     await assertSucceeds(getDoc(doc(a, 'quizzes', NEW)));
     await assertSucceeds(getDoc(doc(a, 'quizSummaries', NEW)));
+    await assertSucceeds(getDoc(copyRef(a, NEW)));
+  });
+
+  it('a new quiz doc refuses contentJson: the questions go in the private copy, created in the same batch', async () => {
+    const a = db('alice');
+    await assertFails(createQuiz(a, NEW, quizData(NEW, 'alice', { contentJson: '{"v":1}' })));
+    // Without its copy, or with a copy that is not valid.
+    await assertFails(createQuiz(a, NEW, quizData(NEW, 'alice'), undefined, null));
+    for (const copy of [{}, { contentJson: '{}' }, { ...COPY, contentVersion: 2 }, { ...COPY, contentJson: '' }, { ...COPY, contentJson: 7 },
+      { ...COPY, contentJson: 'x'.repeat(900_001) }, { ...COPY, extra: 1 }]) {
+      await assertFails(createQuiz(a, NEW, quizData(NEW, 'alice'), undefined, copy));
+    }
+    // The copy is only ever created together with its quiz, under the name "content".
+    await assertFails(setDoc(copyRef(a, ALICE_QUIZ, 'other'), COPY));
+    await assertFails(setDoc(copyRef(a, NEW), COPY));
+    await assertSucceeds(createQuiz(a, NEW, quizData(NEW, 'alice')));
+    await assertFails(setDoc(copyRef(a, NEW), { ...COPY, contentJson: '{"v":2}' }));
+    await assertFails(updateDoc(copyRef(a, NEW), { contentJson: '{"v":2}' }));
+    await assertFails(deleteDoc(copyRef(a, NEW)));
+    // Another teacher cannot add a copy to it, or make one for their own quiz under another's ID.
+    const NEW2 = 'alice-new-two-mnpqrstuvwxyz234';
+    const bob = db('bob');
+    await assertFails(setDoc(copyRef(bob, NEW), COPY));
+    const b = writeBatch(bob);
+    b.set(copyRef(bob, NEW2), COPY);
+    await assertFails(b.commit());
+  });
+
+  it('questionsPerTry is a whole number from 1 to the question count; practiceMode is on or off', async () => {
+    const a = db('alice');
+    const bad = (o: Record<string, unknown>) => assertFails(createQuiz(a, NEW, quizData(NEW, 'alice', o)));
+    for (const n of [0, 5, -1, 1.5, '2', null, true]) await bad({ questionsPerTry: n });
+    for (const m of ['yes', 1, null]) await bad({ practiceMode: m });
+    const { questionsPerTry: _q, ...noPerTry } = quizData(NEW, 'alice');
+    await assertFails(createQuiz(a, NEW, noPerTry));
+    const { practiceMode: _p, ...noPractice } = quizData(NEW, 'alice');
+    await assertFails(createQuiz(a, NEW, noPractice));
+    await assertSucceeds(createQuiz(a, NEW, quizData(NEW, 'alice', { questionsPerTry: 1 })));
+    const NEW2 = 'alice-new-two-mnpqrstuvwxyz234';
+    await assertSucceeds(createQuiz(a, NEW2, quizData(NEW2, 'alice', { questionsPerTry: 4 })));
+    // Fixed after creating; practice mode can change like shuffle.
+    await assertFails(changeQuiz(a, NEW, { questionsPerTry: 2 }, null));
+    await assertSucceeds(changeQuiz(a, NEW, { practiceMode: true }, null));
+    await assertSucceeds(changeQuiz(a, NEW, { practiceMode: false, shuffle: false }, null));
+    await assertFails(changeQuiz(a, NEW, { practiceMode: 'on' }, null));
+  });
+
+  it('course name and section titles: text, and one title per section', async () => {
+    const a = db('alice');
+    const bad = (o: Record<string, unknown>) => assertFails(createQuiz(a, NEW, quizData(NEW, 'alice', o)));
+    await bad({ courseName: '' });
+    await bad({ courseName: 'x'.repeat(81) });
+    await bad({ courseName: 7 });
+    await bad({ sectionTitles: ['One'] });
+    await bad({ sectionTitles: ['One', 'Two', 'Three'] });
+    await bad({ sectionTitles: 'One, Two' });
+    await assertSucceeds(createQuiz(a, NEW, quizData(NEW, 'alice', { courseName: 'x'.repeat(80), sectionTitles: ['Pen', 'Maths'] })));
+    await assertFails(changeQuiz(a, NEW, { courseName: 'Other' }, null));
+    await assertFails(changeQuiz(a, NEW, { sectionTitles: ['A', 'B'] }, null));
   });
 
   it('quiz must have valid fields', async () => {
@@ -447,15 +401,13 @@ describe('quiz links', () => {
     await bad({ name: '' });
     await bad({ name: 'x'.repeat(81) });
     await bad({ contentVersion: 2 });
-    await bad({ contentJson: '' });
-    await bad({ contentJson: 7 });
     await bad({ questionCount: 5 }); // does not match the section counts
     await bad({ ...sectionSet(21, 1) });
     await bad({ ...sectionSet(1, 61) });
     await bad({ sectionIds: ['s1', 's1'], sectionCounts: { s1: 2 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 2, s3: 2 }, questionCount: 4 });
-    await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 4, s2: 0 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 1.5, s2: 2.5 }, questionCount: 4 });
+    await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 2, s2: '2' }, questionCount: 4 });
     // Section IDs: 1-64 letters, numbers, _ or -.
     await bad({ sectionIds: ['s1', 'a.b'], sectionCounts: { s1: 2, 'a.b': 2 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 'a b'], sectionCounts: { s1: 2, 'a b': 2 }, questionCount: 4 });
@@ -474,6 +426,22 @@ describe('quiz links', () => {
     const { shuffle: _s, ...noShuffle } = quizData(NEW, 'alice');
     await assertFails(createQuiz(a, NEW, noShuffle));
     await assertSucceeds(createQuiz(a, NEW, quizData(NEW, 'alice', { timeLimitMinutes: 5, tryLimit: 1 })));
+  });
+
+  it('ruling (G1): the rules check that section counts add up, not that each is 1-60', async () => {
+    // A per-count check cost 66 of the 1,000 expressions quiz create may use (it measured 986 at 20 sections
+    // with it, 920 without). Left open: a teacher can save their OWN quiz with a zero or negative count that
+    // still adds up. Doubles and text are still refused (the total must be an int). The app refuses such a
+    // quiz when it loads it (parsePublicQuiz, tests/unit/quizDoc.test.ts), and the quiz server draws from the
+    // private copy, so nobody else is affected.
+    const a = db('alice');
+    await assertSucceeds(createQuiz(a, NEW, quizData(NEW, 'alice', { sectionIds: ['s1', 's2'], sectionCounts: { s1: 4, s2: 0 }, questionCount: 4, questionsPerTry: 4 })));
+    const NEW2 = 'alice-new-two-mnpqrstuvwxyz234';
+    await assertSucceeds(createQuiz(a, NEW2, quizData(NEW2, 'alice', { sectionIds: ['s1', 's2'], sectionCounts: { s1: 5, s2: -1 }, questionCount: 4, questionsPerTry: 4 })));
+    // Still refused: a total that is not a whole number, or that does not match.
+    const NEW3 = 'alice-new-three-mnpqrstuvwxyz234';
+    await assertFails(createQuiz(a, NEW3, quizData(NEW3, 'alice', { sectionIds: ['s1', 's2'], sectionCounts: { s1: 2.5, s2: 1.5 }, questionCount: 4 })));
+    await assertFails(createQuiz(a, NEW3, quizData(NEW3, 'alice', { sectionIds: ['s1', 's2'], sectionCounts: { s1: 5, s2: -2 }, questionCount: 4 })));
   });
 
   it('label with capitals fails', async () => {
@@ -534,13 +502,24 @@ describe('quiz links', () => {
     await assertFails(changeQuiz(a, NEW, { name: '' }, { name: '' }));
     await assertFails(changeQuiz(a, NEW, { status: 'paused' }, { status: 'paused' }));
 
-    // Deleted together.
+    // Deleted together, with the private copy.
     await assertFails(deleteDoc(doc(a, 'quizzes', NEW)));
     await assertFails(deleteDoc(doc(a, 'quizSummaries', NEW)));
+    const without = writeBatch(a);
+    without.delete(doc(a, 'quizzes', NEW));
+    without.delete(doc(a, 'quizSummaries', NEW));
+    await assertFails(without.commit());
     const b = writeBatch(a);
+    b.delete(copyRef(a, NEW));
     b.delete(doc(a, 'quizzes', NEW));
     b.delete(doc(a, 'quizSummaries', NEW));
     await assertSucceeds(b.commit());
+    expect((await getDoc(copyRef(a, ALICE_QUIZ))).exists()).toBe(true);
+    // Not another teacher's copy.
+    const bobDb = db('bob');
+    const bob = writeBatch(bobDb);
+    bob.delete(copyRef(bobDb, ALICE_QUIZ));
+    await assertFails(bob.commit());
   });
 
   it('teacher cannot change quiz content or dates', async () => {
@@ -548,7 +527,9 @@ describe('quiz links', () => {
     const same = (o: Record<string, unknown>) => assertFails(changeQuiz(a, ALICE_QUIZ, o, null));
     await same({ contentJson: '{"v":2}' });
     await same({ contentVersion: 1, contentJson: '{}' });
+    await same({ contentVersion: 2 });
     await same({ questionCount: 3 });
+    await same({ questionsPerTry: 1 });
     await same({ sectionIds: ['s1'] });
     await same({ sectionCounts: { s1: 1, s2: 3 } });
     await same({ createdAt: serverTimestamp() });
@@ -580,8 +561,10 @@ describe('quiz links', () => {
     await assertFails(changeQuiz(o, BOB_CLOSED, { tryLimit: 1 }, null));
     await assertFails(changeQuiz(o, ALICE_QUIZ, { status: 'closed' }, null));
     await assertFails(updateDoc(doc(o, 'quizSummaries', ALICE_QUIZ), { status: 'closed' }));
-    // Cannot read the closed quiz (its questions) or tries of another teacher.
+    // Cannot read the closed quiz, any question copy or tries of another teacher.
     await assertFails(getDoc(doc(o, 'quizzes', BOB_CLOSED)));
+    await assertFails(getDoc(copyRef(o, BOB_QUIZ)));
+    await assertFails(getDoc(copyRef(o, BOB_CLOSED)));
     await assertFails(getDocs(query(collection(o, 'quizzes'), where('teacherId', '==', 'bob'))));
     await assertFails(getDoc(tryRef(o, BOB_QUIZ)));
     await assertFails(getDocs(collection(o, 'quizzes', BOB_CLOSED, 'attempts')));
@@ -609,7 +592,7 @@ describe('quiz links', () => {
     await assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'New One', nicknameKey: 'NEW ONE' }));
     await assertSucceeds(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'New One', nicknameKey: 'new one' }));
     // A finished try can be renamed (merge) but its scores cannot change.
-    await assertSucceeds(updateDoc(tryRef(db('student'), ALICE_QUIZ), finishData()));
+    await seed((d) => updateDoc(tryRef(d, ALICE_QUIZ), finishData({ finishedAt: Timestamp.now() })));
     await assertSucceeds(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'Merged', nicknameKey: 'merged' }));
     await assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { totalScore: 0, sectionScores: { s1: 0, s2: 0 } }));
     await assertSucceeds(deleteDoc(tryRef(a, ALICE_QUIZ)));
