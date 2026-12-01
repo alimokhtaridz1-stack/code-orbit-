@@ -681,6 +681,8 @@ describe('automatic deletion after 90 days (TTL, simulated)', () => {
     await waitFor(() => board(quizId), (b) => b?.players === 0);
     const again = await play(quizId, 'Dee', 3);
     expect(again.stars).toMatchObject({ earned: 1, standing: { stars: 1, place: 1, players: 1 } });
+    // Let the trigger finish before the next test clears the database.
+    await waitFor(() => board(quizId), (b) => topOf(b) === 'Dee:1');
   });
 });
 
