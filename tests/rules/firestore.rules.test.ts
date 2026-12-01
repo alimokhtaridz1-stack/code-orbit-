@@ -830,6 +830,28 @@ describe('teachers and access', () => {
     await assertFails(getDoc(doc(unverified, 'teachers/alice')));
   });
 
+  it("power over a quiz's tries needs a verified email and the owner's approval", async () => {
+    // Alice's own quiz and try: unverified, she gets nothing; a verified stranger with her quiz's ID neither.
+    const unverified = env.authenticatedContext('alice', google('alice', 'alice@example.com', { email_verified: false })).firestore() as unknown as Firestore;
+    const pwUnverified = env.authenticatedContext('alice', password('alice@example.com', { email_verified: false })).firestore() as unknown as Firestore;
+    const stranger = env.authenticatedContext('nora', password('nora@example.com')).firestore() as unknown as Firestore;
+    await seed((d) => updateDoc(doc(d, 'quizzes', ALICE_QUIZ), { status: 'closed', ranking: false }));
+    await seed((d) => setDoc(doc(d, 'quizzes', ALICE_QUIZ, 'public', 'board'), { top: [], players: 0, updatedAt: Timestamp.now() }));
+    for (const d of [unverified, pwUnverified, stranger, db('rita')]) {
+      await assertFails(getDoc(tryRef(d, ALICE_QUIZ)));
+      await assertFails(getDocs(collection(d, 'quizzes', ALICE_QUIZ, 'attempts')));
+      await assertFails(updateDoc(tryRef(d, ALICE_QUIZ), { nickname: 'New One', nicknameKey: 'new one' }));
+      await assertFails(deleteDoc(builtRef(d, ALICE_QUIZ)));
+      await assertFails(deleteDoc(tryRef(d, ALICE_QUIZ)));
+      await assertFails(getDoc(copyRef(d, ALICE_QUIZ)));
+      await assertFails(getDoc(doc(d, 'quizzes', ALICE_QUIZ)));
+      await assertFails(getDoc(doc(d, 'quizzes', ALICE_QUIZ, 'public', 'board')));
+    }
+    // The same account, verified and approved, has them.
+    await assertSucceeds(getDoc(doc(db('alice'), 'quizzes', ALICE_QUIZ, 'public', 'board')));
+    await assertSucceeds(getDocs(collection(db('alice'), 'quizzes', ALICE_QUIZ, 'attempts')));
+  });
+
   it('only Google and email-and-password accounts can be teachers; the owner must use Google', async () => {
     // An owner record without Google sign-in gives no owner access.
     const pwOwner = env.authenticatedContext('owner', password('owner@example.com')).firestore() as unknown as Firestore;
