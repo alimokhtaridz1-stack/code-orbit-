@@ -90,7 +90,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="where" title="Where it is kept">
         <p>Saved tries and quiz links are kept in Google Firebase, in this location: {details ? <span dir="auto">{details.location}</span> : <Missing />}</p>
-        <p>The website itself is on GitHub Pages.</p>
+        <p>The website itself is on Firebase Hosting, run by Google.</p>
       </Section>
 
       <Section id="how-long" title="How long it is kept">
@@ -105,7 +105,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="services" title="Other services">
-        <p>GitHub runs the website. Google runs Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
+        <p>Google runs the website (Firebase Hosting), Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
       </Section>
     </Layout>
   );

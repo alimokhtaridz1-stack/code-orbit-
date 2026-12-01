@@ -19,7 +19,8 @@
     "build:functions": "npm --prefix functions run build",
     "check:images": "node scripts/check-images.mjs",
     "check:build": "node scripts/check-build.mjs",
-    "check": "npm run typecheck && npm test && npm run test:rules && npm run test:data && npm run test:functions && npm run test:e2e -- --trace off && npm run check:images && npm run build && npm run check:build"
+    "check": "npm run typecheck && npm test && npm run test:rules && npm run test:data && npm run test:functions && npm run test:e2e -- --trace off && npm run check:images && npm run build && npm run check:build",
+    "check:hosting": "node scripts/hosting.mjs"
   },
   "dependencies": {
     "firebase": "13.4.0",

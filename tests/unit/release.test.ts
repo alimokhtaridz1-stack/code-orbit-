@@ -141,6 +141,14 @@ describe('checkBuild', () => {
     }
   });
 
+  it('refuses inline scripts, styles and event handlers in a page: the Content-Security-Policy would block them', async () => {
+    const cases = ['<script>window.x=1</script>', '<script type="module">import "./a.js"</script>', '<style>p{color:red}</style>', '<p style="color:red">x</p>', '<img src="a.png" onerror="x()">'];
+    for (const text of cases) {
+      const problems = await checkBuild(await folder(site({ 'teacher.html': page('teacher.js').replace('<body>', `<body>${text}`) })));
+      expect(problems, text).toEqual([expect.stringMatching(/^teacher.html: .*inline.*Content-Security-Policy/)]);
+    }
+  });
+
   it('refuses Firebase Auth in any file the student page loads, even later', async () => {
     for (const file of ['assets/index.js', 'assets/shared.js', 'assets/later.js']) {
       const problems = await checkBuild(await folder(site({ [file]: `${site()[file]}const u="https://identitytoolkit.googleapis.com/v1";` })));

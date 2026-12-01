@@ -1,5 +1,5 @@
 // Release checks against the emulator build (npm run test:e2e -- release): the privacy page, the notice and page
-// refreshes at /code-orbit/, what a student page contacts and stores, and one whole flow from owner to deletion.
+// refreshes at the clean addresses Hosting serves, what a student page contacts and stores, and one whole flow from owner to deletion.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { STARTER_COURSES } from '../../src/quiz/courses';
@@ -60,6 +60,10 @@ test.describe('the privacy page', () => {
     await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
     await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
     await expect(page.getByText('Not you?', { exact: false }).first()).toBeVisible();
+    // The host: Firebase Hosting, run by Google (no other host is named).
+    await expect(page.getByText('The website itself is on Firebase Hosting, run by Google.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Google runs the website (Firebase Hosting), Firebase and teacher sign-in', { exact: false })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText('GitHub');
     await expect(notice(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -75,18 +79,18 @@ test.describe('the privacy page', () => {
   });
 });
 
-test('every page shows the notice and works after a refresh at /code-orbit/', async ({ page }) => {
+test('every page shows the notice and works after a refresh, at the clean addresses Hosting serves', async ({ page }) => {
   const id = await seedQuiz();
-  const pages: [string, string][] = [
-    ['./', 'Open your quiz link'],
-    [`./?quiz=${encodeURIComponent(id)}`, 'Start'],
-    ['teacher.html', 'Teacher sign-in'],
-    ['teacher.html#results', 'Teacher sign-in'],
-    ['privacy.html', 'Privacy'],
+  const pages: [string, string, string][] = [
+    ['./', '/', 'Open your quiz link'],
+    [`./?quiz=${encodeURIComponent(id)}`, '/', 'Start'],
+    ['teacher.html', '/teacher', 'Teacher sign-in'],
+    ['teacher.html#results', '/teacher', 'Teacher sign-in'],
+    ['privacy.html', '/privacy', 'Privacy'],
   ];
-  for (const [path, title] of pages) {
+  for (const [path, at, title] of pages) {
     await page.goto(path);
-    expect(new URL(page.url()).pathname.startsWith('/code-orbit/'), path).toBe(true);
+    expect(new URL(page.url()).pathname, path).toBe(at);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(notice(page)).toBeVisible();
     await page.reload();

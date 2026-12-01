@@ -8,7 +8,7 @@ import { RELEASE_SETTING_NAMES } from './src/config.ts';
 // Some tests check every valid value set, which is slow on a busy machine.
 const include = process.env.FIRESTORE_EMULATOR_HOST ? ['**/*.test.ts'] : ['tests/unit/**/*.test.ts'];
 
-// With the emulators, release values (set by a publish run, pages.yml) are blanked: in Vitest import.meta.env
+// With the emulators, release values (set for a real build, .env.production.local) are blanked: in Vitest import.meta.env
 // reads process.env, and a real VITE_FUNCTIONS_REGION would send quiz server calls to a region the emulated
 // server does not use. With the Auth emulator running too (npm run test:data, test:functions), the data
 // modules use the emulators.

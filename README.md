@@ -74,7 +74,7 @@ results. In practice mode, the answer is shown after each check.
   the browser. Nothing else is stored.
 - A browser test checks that the student page talks only to this site, the
   database and the quiz server, and keeps nothing else in the browser.
-- The full privacy text is on `privacy.html`.
+- The full privacy text is on the privacy page (`/privacy`).
 
 Results are for practice, not official grades.
 
@@ -85,7 +85,7 @@ Results are for practice, not official grades.
 | Pages | [Preact](https://preactjs.com/) + TypeScript (strict), built with [Vite](https://vite.dev/) |
 | Database and sign-in | Firebase (Firestore + Google sign-in) |
 | Quiz server | Firebase Cloud Functions on the Blaze plan (very likely $0 a month at this size) |
-| Hosting | GitHub Pages (static files only) |
+| Hosting | Firebase Hosting (static files only), site `code-practice-uae-2027`, with a Content-Security-Policy per page |
 | Unit tests | [Vitest](https://vitest.dev/) |
 | Browser tests | [Playwright](https://playwright.dev/) |
 | Database rule tests | Firebase Emulator Suite with `@firebase/rules-unit-testing` |
@@ -112,7 +112,7 @@ Pages while developing:
   type with **New values**, the answer and the explanation. Development only,
   never published.
 - `/?quiz=...` is the student page, `/teacher.html` the teacher pages and
-  `/privacy.html` the privacy page. They need the Firebase emulators
+  `/privacy.html` the privacy page (on Hosting: `/teacher` and `/privacy`). They need the Firebase emulators
   (`npm run test:e2e` starts them for the browser tests).
 
 ## Test it
@@ -130,6 +130,7 @@ npm run test:data    # data layer, against the Auth and Firestore emulators
 npm run test:functions  # quiz server (marking, stars, ranking), against the emulators
 npm run test:e2e     # browser tests against the emulators (Auth, Firestore, quiz server)
 npm run check        # every check, the production build and the build checks
+npm run check:hosting  # after a build: the build and the Content-Security-Policy agree
 ```
 
 Good to know:
@@ -145,26 +146,35 @@ Good to know:
 
 ## Publish it
 
-Follow [SETUP.md](SETUP.md). In short: create a Firebase project on the Blaze
-plan with a $1 budget alert, deploy the rules, indexes and quiz server from
-your own computer, add the public settings and privacy details, then start the
-**Publish site** workflow by hand.
+The site is on **Firebase Hosting**: https://code-practice-uae-2027.web.app
+(site `code-practice-uae-2027`). Follow [SETUP.md](SETUP.md). In short: create
+a Firebase project on the Blaze plan with a $1 budget alert, put the public
+settings and privacy details in `.env.production.local` on your own computer,
+then deploy from that computer:
 
-- The **Publish site** workflow publishes only the static website. It holds no
-  Firebase key.
-- The owner deploys the quiz server and the rules from their own computer:
-  `firebase deploy --only functions,firestore`.
+```bash
+npx firebase deploy --only functions,firestore --project your-project  # rules, indexes, quiz server first
+npx firebase deploy --only hosting --project your-project              # then the website
+```
+
+- The hosting deploy first runs the type checks, the unit tests, the
+  production build, `npm run check:build` and `npm run check:hosting` (the
+  `predeploy` in `firebase.json`). It stops at the first failure.
+- GitHub only runs the tests. It never publishes and holds no Firebase key or
+  build value.
 - The website needs build values such as `VITE_FUNCTIONS_REGION`. They are
   listed in [SETUP.md](SETUP.md#7-build-values). A production build stops if
   one is missing.
+- `firebase.json` gives every page its security headers, including a
+  Content-Security-Policy (SETUP.md, section 9.1). The pages are served
+  without `.html`: `/teacher`, `/privacy`.
 
-The site uses relative paths, so it works at any address. To check a build
-under a subfolder, like GitHub Pages does:
+To look at a build as Hosting serves it, with the same headers:
 
 ```bash
 npm run build
-BASE_PATH=/code-orbit-/ node scripts/serve-subpath.mjs
-# then open http://127.0.0.1:4173/code-orbit-/
+node scripts/serve-hosting.mjs
+# then open http://127.0.0.1:4173/
 ```
 
 ## Project layout

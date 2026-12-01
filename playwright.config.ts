@@ -1,16 +1,17 @@
 import { defineConfig } from '@playwright/test';
+import { emulatorHosts } from './src/config.ts';
 
 // Two kinds of run:
 // - `npm run test:ui`: review.spec.ts against the Vite development server, on a fixed port that is not Vite's
 //   usual one. The run stops if something else already uses it.
 // - `npm run test:e2e` (scripts/test-e2e.mjs sets CODE_ORBIT_E2E): every other test, against the emulator build
-//   served at http://127.0.0.1:4173/code-orbit/ like a site in a subfolder (BASE_PATH changes the subfolder),
-//   inside `firebase emulators:exec`.
+//   served at http://127.0.0.1:4173/ like Firebase Hosting serves it (scripts/serve-hosting.mjs: the headers and
+//   Content-Security-Policy from firebase.json, cleanUrls), inside `firebase emulators:exec`. Only that test server
+//   adds the emulator addresses to the pages' connect-src.
 const e2e = process.env.CODE_ORBIT_E2E === 'true';
 const PORT = e2e ? 4173 : 5183;
-const parts = (process.env.BASE_PATH ?? '/code-orbit/').split('/').filter(Boolean);
-const base = e2e && parts.length > 0 ? `/${parts.join('/')}/` : '/';
-const baseURL = `http://127.0.0.1:${PORT}${base}`;
+const baseURL = `http://127.0.0.1:${PORT}/`;
+const emulators = Object.values(emulatorHosts(process.env)).map((host) => `http://${host}`).join(' ');
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -33,6 +34,6 @@ export default defineConfig({
     { name: 'phone', use: { viewport: { width: 360, height: 800 }, hasTouch: true } },
   ],
   webServer: e2e
-    ? { command: 'node scripts/serve-subpath.mjs', url: baseURL, reuseExistingServer: false }
+    ? { command: 'node scripts/serve-hosting.mjs', url: baseURL, reuseExistingServer: false, env: { EMULATOR_ORIGINS: emulators } }
     : { command: `npx vite --host 127.0.0.1 --port ${PORT} --strictPort`, url: `${baseURL}review.html`, reuseExistingServer: false },
 });

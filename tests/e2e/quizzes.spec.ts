@@ -14,7 +14,7 @@ const PRACTICE_HINT = 'Students see right or wrong and the correct answer after 
 const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const COUNT_RANGE = 'Choose 1-60 questions.';
-const LINK = /^http:\/\/127\.0\.0\.1:4173\/code-orbit\/\?quiz=[a-z0-9-]+-[2-9a-hjkmnp-z]{16}$/;
+const LINK = /^http:\/\/127\.0\.0\.1:4173\/\?quiz=[a-z0-9-]+-[2-9a-hjkmnp-z]{16}$/;
 const WRITE = '**/google.firestore.v1.Firestore/Write/channel**';
 const COUNT = '**/*:runAggregationQuery*';
 
@@ -187,7 +187,7 @@ test.describe('the new link form', () => {
     expect((await savedQuizzes(t.uid)).quizzes).toHaveLength(0);
   });
 
-  test('a slow reply and a double click make exactly one quiz and one summary; the link keeps /code-orbit/ and opens for students', async ({ page, context }, info) => {
+  test('a slow reply and a double click make exactly one quiz and one summary; the link is at the site root and opens for students', async ({ page, context }, info) => {
     const t = await signInTeacher(page, info);
     const mine = titled(`pick${tag(info)}`, 's9', `Pick me ${tag(info)}`, 'Pick me prompt');
     await seedBankQuestion(t, '221', mine);

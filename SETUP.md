@@ -54,8 +54,8 @@ production build needs your public settings and privacy details (section 7).
 
 You need:
 
-- a **GitHub** account (it holds the code and the website);
-- a **Google** account for Firebase (it holds the saved data and the quiz server).
+- a **GitHub** account (it holds the code, and runs the tests);
+- a **Google** account for Firebase (it holds the website on Firebase Hosting, the saved data and the quiz server).
 
 Create them and accept their terms yourself. Turn on two-step sign-in for both.
 
@@ -115,13 +115,21 @@ server uses `europe-west1` if `FUNCTIONS_REGION` is missing, so set both.
 1. Open **Build > Authentication > Get started > Sign-in method**.
 2. Turn on **Google**. Choose a support email that is safe to show.
 3. Open **Authentication > Settings > Authorized domains**. Allow only:
-   - your GitHub Pages address, for example `your-name.github.io`;
+   - the site's two Hosting addresses (section 9): `code-practice-uae-2027.web.app`
+     and `code-practice-uae-2027.firebaseapp.com`;
    - `your-project.firebaseapp.com` (the Google sign-in window uses it).
 
    Remove `localhost` and anything else.
 4. Recommended: in [Google Cloud > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials),
-   open the **Browser key**, choose **Websites**, and allow only
-   `https://your-name.github.io/*` and `https://your-project.firebaseapp.com/*`.
+   open the **Browser key**, choose **Websites**, and allow only:
+   - `https://code-practice-uae-2027.web.app/*`
+   - `https://code-practice-uae-2027.firebaseapp.com/*`
+   - `https://your-project.firebaseapp.com/*` (the Google sign-in window)
+
+   The site sends only its address (`Referrer-Policy: strict-origin`, never the
+   page or the quiz link), which is what this restriction checks. After the
+   change, wait a few minutes, then check that a student quiz and teacher
+   sign-in still work.
 
 ### Email and password sign-in (optional, with reCAPTCHA)
 
@@ -144,19 +152,22 @@ site owner must use Google.
 6. Keep **Email enumeration protection** on (Authentication > Settings > User
    actions). It is on by default for new projects.
 7. Check that your published site's domain is in **Authorized domains** (step 3
-   above). The emails link back to `teacher.html` on it.
+   above). The emails link back to the teacher page (`/teacher`) on it.
 
-The student pages never load sign-in or reCAPTCHA. Only `teacher.html` does.
+The student pages never load sign-in or reCAPTCHA. Only the teacher page does,
+and only its Content-Security-Policy allows them (section 9).
 
 ## 6. The web app's public settings
 
-1. Open **Project settings > General > Your apps > Add app > Web**. Do not
-   turn on Firebase Hosting.
+1. Open **Project settings > General > Your apps > Add app > Web**. You do not
+   need to set up Firebase Hosting in this form: the site is chosen in
+   `firebase.json` (section 9).
 2. Copy `apiKey`, `authDomain`, `projectId` and `appId`.
 
 These values are public by design. They are not passwords: sign-in, the
 database rules and the quiz server protect the data. Never put a private key
-or a service-account file in the website or in GitHub.
+or a service-account file in the website or in GitHub. GitHub needs no
+Firebase values or keys at all: you build and deploy from your own computer.
 
 ## 7. Build values
 
@@ -176,7 +187,11 @@ The website needs these values when it is built:
 A production build **stops** if any of them is missing. Test builds show **Not ready for real students.** on
 the privacy page instead.
 
-- **On your computer:** put them in `.env.production.local` (Git ignores it).
+They live **only** in `.env.production.local` on your own computer, next to
+`package.json`. Git ignores this file, so it never reaches GitHub. Build and
+deploy from that computer.
+
+- Put them in `.env.production.local`.
   On Windows, Notepad adds `.txt` to the name. In **Save as**, choose
   **Save as type: All files**, and turn on **View > File name extensions** in
   File Explorer to check the name.
@@ -191,10 +206,6 @@ the privacy page instead.
   VITE_DATA_LOCATION=Doha, Qatar (me-central1)
   VITE_RETENTION_PERIOD=90 days after each try. Then it is deleted automatically.
   ```
-
-- **For the publish workflow:** in GitHub, open **Settings > Secrets and
-  variables > Actions > Variables** and add each one as a repository
-  **variable** (not a secret, because they are public).
 
 ## 8. Publish the database rules, indexes and quiz server (before the site)
 
@@ -237,22 +248,81 @@ Always publish rules, indexes and the quiz server **before** a website that
 needs them. Publish them again whenever `firestore.rules`,
 `firestore.indexes.json` or `functions/` change.
 
-## 9. Publish the website (GitHub Pages)
+## 9. Publish the website (Firebase Hosting)
 
-1. In GitHub, open **Settings > Pages** and set **Source** to **GitHub Actions**.
-2. Open **Actions > Publish site > Run workflow**.
+The site is on Firebase Hosting, in the site **`code-practice-uae-2027`** of
+your project:
 
-The workflow runs only when you start it. Uploading code never publishes the
-site. It runs every check (`npm run check`), then publishes `dist/` to GitHub
-Pages. It publishes only the website. It cannot change Firebase.
+- https://code-practice-uae-2027.web.app
+- https://code-practice-uae-2027.firebaseapp.com (the same site)
 
-A free GitHub account needs a **public** repository for Pages. Anyone can then
-read the code and its history. Never upload student information, private
-lesson plans or keys.
+`firebase.json` names the site, publishes the `dist/` folder and gives every
+page its security headers (section 9.1). You publish from your own computer.
+GitHub never publishes the site and holds no deploy key.
+
+1. Once: create the site in **Hosting** (Add another site:
+   `code-practice-uae-2027`), and add both addresses to **Authorized domains**
+   (section 5).
+2. Check `.env.production.local` (section 7).
+3. Publish the rules, indexes and quiz server first (section 8).
+4. Deploy:
+
+   ```bash
+   npx firebase deploy --only hosting --project your-project
+   ```
+
+Before it uploads anything, the deploy runs these checks (the hosting
+`predeploy` in `firebase.json`), and stops at the first failure:
+
+1. `npm run typecheck`: the type checks;
+2. `npm test`: the unit tests (about a minute, no emulators or Java);
+3. `npm run build`: the production build, with your build values;
+4. `npm run check:build`: no test code, emulator addresses or keys in the
+   build, every setting and privacy detail present, no sign-in code on student
+   pages;
+5. `npm run check:hosting`: the build and the Content-Security-Policy agree
+   (the student page may call the quiz server of your region and project, the
+   teacher page may open your sign-in window).
+
+The tests that need the emulators and Java (database rules, data, quiz server,
+browser) run on GitHub for every upload (the **Tests** workflow). Check that
+the latest run is green before you deploy. To run them all on your computer
+too, use `npm run check`.
+
+If the deploy stops, nothing changes: the old site stays. Read the message, fix
+it, and run the command again.
+
+### 9.1 Security headers
+
+`firebase.json` sends these on every page:
+
+- a **Content-Security-Policy** per page. The student page may load only its
+  own files and contact only Firestore and the quiz server in `me-central1`.
+  The privacy page contacts nothing. Only the teacher page may also use Google
+  sign-in (`apis.google.com`, the sign-in window on `your-project.firebaseapp.com`,
+  `identitytoolkit` and `securetoken`) and reCAPTCHA (`www.google.com/recaptcha`,
+  `www.gstatic.com/recaptcha`). No page allows inline scripts; only the teacher
+  page allows inline styles, because Google's sign-in helper and the reCAPTCHA
+  badge set them. No page can be shown inside another site's frame;
+- `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin`, a
+  `Permissions-Policy` that turns off camera, microphone, location and
+  payments, and `Cross-Origin-Opener-Policy` (`same-origin-allow-popups` on
+  the teacher page, so the Google sign-in window works);
+- cache rules: built files in `assets/` (their names change with each build)
+  are kept for a year; pages are checked again on every visit, so a deploy
+  shows at once.
+
+The pages are served without `.html` (`/teacher`, `/privacy`). Old links to
+`teacher.html` move there.
+
+If you move the quiz server to another region or use another project, change
+the addresses in `firebase.json` too. `npm run check:hosting` stops the deploy
+until they match.
 
 ## 10. The first owner
 
-1. Open the published site's `teacher.html` and sign in with Google.
+1. Open https://code-practice-uae-2027.web.app/teacher and sign in with Google.
 2. The page shows **Ask for access** and your **user ID**. Copy it.
 3. In the Firebase console, open **Firestore > Data**. Start a collection
    called `owners`. Use your user ID as the **document ID**. Add one field:
@@ -296,7 +366,7 @@ and each month, 2 million function calls.
    numbers and single hyphens, such as `loop-example.png`. Use PNG, JPEG or
    WebP, 2 MB or less. SVG is not allowed.
 2. Run `npm run check:images`.
-3. Commit, upload, and run the publish workflow.
+3. Commit and upload, then deploy the website (section 9).
 4. In the question form, type the file name and a short description.
 
 **Never change or delete a picture that a question uses.** Saved quiz links
@@ -337,10 +407,26 @@ a new name for a new version instead. Only upload pictures you may publish.
 
 ## 14. Fixing or undoing a failed update
 
-**The website.** If the publish workflow fails, nothing changes: the old site
-stays. Read the failed step in **Actions**, fix it, and run the workflow again.
-To undo a published change, revert the commit (`git revert <commit>`), upload
-it, and run the workflow again.
+**The website.** If `firebase deploy --only hosting` fails, nothing changes:
+the old site stays. Read the message, fix it, and run it again.
+
+To undo a published website, go back to the previous release. Either:
+
+- in the Firebase console, open **Hosting**, choose the site
+  `code-practice-uae-2027`, open **Release history**, and choose **Roll back**
+  on the last good release; or
+- copy the last good version back to the live site. Its version ID is in
+  **Release history** (the part after `versions/`):
+
+  ```bash
+  npx firebase hosting:clone code-practice-uae-2027@<version-id> code-practice-uae-2027:live --project your-project
+  ```
+
+  (The Firebase CLI this project uses has no `hosting:rollback` command, so use
+  the console or `hosting:clone`.)
+
+Rolling back changes only the website, never the rules, indexes or quiz server.
+Then fix the code, or revert the commit (`git revert <commit>`), and deploy again.
 
 **Rules, indexes or the quiz server.** If `firebase deploy` fails, read the
 message and run the same command again. A failure partway can leave some parts
@@ -364,7 +450,7 @@ Do not collect real student results until you have confirmed that:
 2. you know whether parents need to agree, and any needed agreement is complete;
 3. the Firebase data location is allowed;
 4. the privacy page, the deletion plan and the contact are ready (no
-   **Not ready for real students.** on `privacy.html`);
+   **Not ready for real students.** on the privacy page, `/privacy`);
 5. a check with made-up data worked: sign-in, one quiz link, one try, its
    saved result, and deleting it.
 

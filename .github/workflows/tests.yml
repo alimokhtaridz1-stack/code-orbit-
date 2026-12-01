@@ -44,7 +44,7 @@ jobs:
         run: npm run test:rules
       - name: Data layer
         env:
-          # Release values a publish run sets (pages.yml). The emulator tests must ignore them: a region other
+          # Release values a real build sets (.env.production.local). The emulator tests must ignore them: a region other
           # than the emulated server's default proves the quiz server calls still reach it.
           VITE_FUNCTIONS_REGION: us-central1
           VITE_PRIVACY_CONTACT: Ask your teacher.
@@ -53,7 +53,7 @@ jobs:
         run: npm run test:data
       - name: Quiz server
         env:
-          # Release values a publish run sets (pages.yml). The emulator tests must ignore them: a region other
+          # Release values a real build sets (.env.production.local). The emulator tests must ignore them: a region other
           # than the emulated server's default proves the quiz server calls still reach it.
           VITE_FUNCTIONS_REGION: us-central1
           VITE_PRIVACY_CONTACT: Ask your teacher.

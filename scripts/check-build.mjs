@@ -5,7 +5,8 @@
 // - misses public Firebase settings (VITE_FIREBASE_*) on the student or teacher page, or the quiz server region
 //   (VITE_FUNCTIONS_REGION) on the student page;
 // - contains the emulator test sign-in, an emulator address or the emulator project, or private-key text;
-// - loads Firebase Auth (the sign-in code) or reCAPTCHA in any file of the student page or the privacy page.
+// - loads Firebase Auth (the sign-in code) or reCAPTCHA in any file of the student page or the privacy page;
+// - has inline scripts, styles or event handlers in a page (the Content-Security-Policy in firebase.json blocks them).
 // Pages read the build values from Vite's import.meta.env, which a build writes into the code as
 // `NAME:"value"`. That is how the settings are found.
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -29,6 +30,9 @@ const EVERY_FILE = [
 // Firebase Auth, its email sign-in and the reCAPTCHA that protects it: teacher pages only. (The reCAPTCHA script
 // addresses themselves are not a sign: firebase/app, on every page, lists them as scripts it may load.)
 const AUTH = /identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|signInWithPopup|signInWithIdp|signInWithPassword|accounts:signUp|recaptchaConfig|grecaptcha/;
+
+/** Inline code in a page: a <script> without src, a <style> element, a style="" attribute or an on...="" handler. */
+const INLINE = /<script\b(?![^>]*\ssrc\s*=)[^>]*>|<style\b|<[a-z][^>]*\s(?:style|on[a-z]+)\s*=/i;
 
 async function exists(file) {
   try {
@@ -80,14 +84,28 @@ async function loadedBy(root, page) {
   return [...seen];
 }
 
-/** The build values found in this code with a non-empty value. */
+/** The build values found in this code with a non-empty value: name -> value (the first one found). */
 function valuesIn(code, names) {
-  const found = new Set();
+  const found = new Map();
   for (const name of names) {
     const re = new RegExp(`["'\`]?${name}["'\`]?\\s*:\\s*(["'\`])([^"'\`]*)\\1`, 'g');
-    for (const m of code.matchAll(re)) if (m[2].trim() !== '') found.add(name);
+    for (const m of code.matchAll(re)) if (m[2].trim() !== '' && !found.has(name)) found.set(name, m[2].trim());
   }
   return found;
+}
+
+/**
+ * The build values (for example VITE_FUNCTIONS_REGION) in every script a page of the build in `dir` loads.
+ * @param {string} dir
+ * @param {string} page
+ * @param {readonly string[]} names
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function pageValues(dir, page, names) {
+  const root = path.resolve(dir);
+  const loaded = await loadedBy(root, page);
+  const code = (await Promise.all(loaded.filter((f) => f.endsWith('.js')).map((f) => readFile(path.join(root, f), 'utf8')))).join('\n');
+  return valuesIn(code, names);
 }
 
 /**
@@ -106,6 +124,10 @@ export async function checkBuild(dir) {
     if (!files.includes(page)) {
       problems.push(`${page}: this page is missing.`);
       continue;
+    }
+    const html = await readFile(path.join(root, page), 'utf8');
+    if (INLINE.test(html)) {
+      problems.push(`${page}: has an inline script, style or event handler. The Content-Security-Policy (firebase.json) blocks it; load it from a file instead.`);
     }
     const loaded = await loadedBy(root, page);
     const code = (await Promise.all(loaded.filter((f) => f.endsWith('.js')).map((f) => readFile(path.join(root, f), 'utf8')))).join('\n');
