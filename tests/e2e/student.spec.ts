@@ -7,9 +7,9 @@ const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each 
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still waiting. Check your internet. If this keeps happening, the quiz may have used up its free limit for today.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const SERVER_COPY = 'Firebase saves your nickname, scores, times and number of tries, and which questions were right or wrong. The quiz server marks your answers and keeps them with your try. Code Orbit does not show your answers to your teacher.';
-const DEVICE_COPY = 'This device stores your nickname, how many tries you started, and the try you are doing so you can continue it: its questions, your answers and, in practice mode, which answers you checked, in order, and whether each was right. It never stores the correct answers. When the try is saved, only its ID stays, so your next try is different. Use Not you? on shared computers to remove everything.';
-const HEARTBEAT_COPY = 'The Firebase library also keeps a small technical record in this browser of the days it was used.';
+const SERVER_COPY = 'Code Orbit saves your nickname, scores, stars, times and number of tries in Google Firebase. It also saves which questions were right or wrong. The quiz server marks your answers and keeps them with your try. Code Orbit does not show your answers to your teacher.';
+const DEVICE_COPY = 'This device stores your nickname and how many tries you started. It also stores the try you are doing, so you can continue it: its questions and your answers. In practice mode, it also stores which answers you checked, in order, and whether each was right. It never stores the correct answers. When the try is saved, only a short code for it stays, so your next try is different. Use Not you? on shared computers to remove everything.';
+const HEARTBEAT_COPY = 'Firebase, the Google tool the quiz uses, also keeps a small technical note on this device. It lists the days it was used.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';

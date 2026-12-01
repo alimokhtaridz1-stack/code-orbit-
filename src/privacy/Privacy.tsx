@@ -47,8 +47,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="saved" title="What is saved">
         <p>{SERVER_PRIVACY}</p>
-        <p>For each try, this means: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
-        <p>The quiz server keeps the questions of each try and your answers, so it can mark them and continue your try. The correct answers never go to your browser before your results.</p>
+        <p>For each try, this means your nickname, when you started and finished, and how long you took. It also means what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
+        <p>The quiz server keeps the questions of each try and your answers. It needs them to mark your answers and to let you continue your try. The correct answers never reach your device before your results.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">
@@ -56,21 +56,21 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="why" title="Why it is saved">
-        <p>Your tries are saved so the quiz server can mark them fairly, and so your teacher can see what the class finds easy or hard.</p>
+        <p>Your tries are saved so the quiz server can mark them fairly. They also show your teacher what the class finds easy or hard.</p>
         <p>Your teacher may use this to help you practise. Nothing is used for anything else.</p>
       </Section>
 
       <Section id="who" title="Who can see it">
         <ul class="stack">
-          <li>Your teacher can see the nickname, scores, times, stars, number of tries and which questions were right or wrong, for their own quiz links only.</li>
-          <li>Other teachers cannot see your results. The owner of the site approves teachers and can see quiz names, but not your results.</li>
+          <li>Your teacher can see the nickname, scores, times, stars, number of tries and which questions were right or wrong. They see this only for their own quiz links.</li>
+          <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results.</li>
           <li>Other students can see only the ranking, if it is on. See below.</li>
         </ul>
       </Section>
 
       <Section id="ranking" title="The ranking">
         <p>{RANKING_PRIVACY}</p>
-        <p>Your nickname is shown on the board with your star count, if it is in the top {BOARD_SIZE}. The board shows no scores, times or tries. It is only for that quiz link.</p>
+        <p>If you are in the top {BOARD_SIZE}, the ranking shows your nickname with your star count. It shows no scores, times or tries. It is only for that quiz link.</p>
       </Section>
 
       <Section id="teachers" title="Teachers">
@@ -82,8 +82,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="device" title="On this device">
         <p>{DEVICE_PRIVACY}</p>
         <p>On a shared computer, press <strong>Not you?</strong> on the quiz page to remove everything for that quiz.</p>
-        <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts it uses, not your nickname or answers.</p>
-        <p>Code Orbit uses no cookies. Teacher sign-in stays only until the browser is closed.</p>
+        <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.</p>
+        <p>Code Orbit uses no cookies. A teacher stays signed in only until they close the browser.</p>
       </Section>
 
       <Section id="where" title="Where it is kept">
@@ -102,7 +102,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="services" title="Other services">
-        <p>GitHub (the website) and Google (Firebase and teacher sign-in) may process technical data, such as your IP address, to run the site. Code Orbit adds no other services.</p>
+        <p>GitHub runs the website. Google runs Firebase and teacher sign-in. They may use technical data, such as your IP address, to run the site. Code Orbit adds no other services.</p>
       </Section>
     </Layout>
   );

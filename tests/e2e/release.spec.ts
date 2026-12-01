@@ -54,11 +54,11 @@ test.describe('the privacy page', () => {
     }
     // Missing details are named, never made up.
     await expect(page.getByText('The trainer has not added this yet.').first()).toBeVisible();
-    await expect(page.getByText('Your nickname is shown on the board', { exact: false })).toBeVisible();
+    await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
     await expect(page.getByText('The quiz server marks your answers and keeps them with your try.', { exact: false })).toBeVisible();
-    await expect(page.getByText('a small technical record', { exact: false })).toBeVisible();
-    await expect(page.getByText('It holds only dates and the names of the Firebase parts it uses, not your nickname or answers.', { exact: false })).toBeVisible();
+    await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
+    await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
     await expect(page.getByText('Not you?', { exact: false }).first()).toBeVisible();
     await expect(notice(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
