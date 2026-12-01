@@ -376,6 +376,8 @@ test.describe('with the quiz server', () => {
     await nickRow(page, 'Ann Student').getByRole('button', { name: 'Show tries: Ann Student' }).click();
     const row = details(page, 'Ann Student').getByRole('row').nth(1);
     expect((await cells(row)).slice(0, 3)).toEqual(['1', 'Finished', '2 / 2']);
-    await expect(row.getByRole('cell').nth(7)).toHaveText('Student');
+    // One section column (both questions are in section 1): Finished by, then Stars.
+    await expect(row.getByRole('cell').nth(6)).toHaveText('Student');
+    await expect(row.getByRole('cell').nth(7)).toHaveText(/^[0-3]$/);
   });
 });
