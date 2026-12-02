@@ -1,0 +1,113 @@
+// Where each kind of account lands on the teacher page, Sign out on every teacher view, and how long a sign-in
+// lasts, against the emulator build (npm run test:e2e -- access). Made-up Google accounts only.
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { admin, seedOwner, seedTeacher, signInAs } from './helpers';
+import { deleteDoc, doc } from 'firebase/firestore';
+
+const OWNER_ONLY = 'Only the site owner can open Settings.';
+const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
+const TEACHER_PAGES = ['#home', '#create', '#results', '#questions', '#add'];
+
+const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
+const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
+
+test.describe('landing and sign-out', () => {
+  test('the owner lands on Home with Settings, and has Sign out on every teacher and Settings view', async ({ page }, info) => {
+    const p = await signInAs(page, { email: mail(info, 'owner'), name: 'Olive Owner' });
+    await seedOwner(p.uid);
+    await page.reload();
+    await expect(h1(page)).toHaveText('Home');
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions', 'Settings']);
+    for (const hash of [...TEACHER_PAGES, '#teachers', '#courses']) {
+      await page.goto(`teacher.html${hash}`);
+      await expect(menu(page)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    }
+    await expect(page.getByRole('heading', { name: 'Courses', level: 2 })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(h1(page)).toHaveText('Teacher sign-in');
+    await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  });
+
+  test('an approved teacher lands on Home without Settings; Settings links show nothing privileged', async ({ page }, info) => {
+    const p = await signInAs(page, { email: mail(info, 'tess'), name: 'Tess Teacher' });
+    await seedTeacher({ ...p, name: 'Tess Teacher' });
+    await page.reload();
+    await expect(h1(page)).toHaveText('Home');
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+    for (const hash of TEACHER_PAGES) {
+      await page.goto(`teacher.html${hash}`);
+      await expect(menu(page)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    }
+    for (const hash of ['#teachers', '#courses']) {
+      await page.goto(`teacher.html${hash}`);
+      await expect(page.getByText(OWNER_ONLY)).toBeVisible();
+      await expect(menu(page).getByRole('link', { name: 'Settings' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: /Access requests|Teachers|Courses/, level: 2 })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Approve|Reject|Remove teacher|Add starter courses/ })).toHaveCount(0);
+    }
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(h1(page)).toHaveText('Teacher sign-in');
+  });
+
+  test('pending, rejected and removed accounts land on the right screen, also on a fresh page', async ({ page }, info) => {
+    const p = await signInAs(page, { email: mail(info, 'pia'), name: 'Pia Pending' });
+    await expect(h1(page)).toHaveText('Ask for access');
+    await page.getByRole('button', { name: 'Ask for access' }).click();
+    await expect(h1(page)).toHaveText('Waiting for approval');
+    await expect(page.getByText(REQUEST_SENT)).toBeVisible();
+    await page.goto('teacher.html#teachers');
+    await expect(h1(page)).toHaveText('Waiting for approval');
+    await expect(menu(page)).toHaveCount(0);
+
+    // Rejected (the owner deletes the request): back to asking for access.
+    await admin((d) => deleteDoc(doc(d, 'teacherRequests', p.uid)));
+    await page.reload();
+    await expect(h1(page)).toHaveText('Ask for access');
+    await expect(menu(page)).toHaveCount(0);
+
+    // Approved, then removed: a fresh page asks for access again, with no teacher menu.
+    await seedTeacher({ ...p, name: 'Pia Pending' });
+    await page.goto('teacher.html#home');
+    await expect(h1(page)).toHaveText('Home');
+    await admin((d) => deleteDoc(doc(d, 'teachers', p.uid)));
+    await page.reload();
+    await expect(h1(page)).toHaveText('Ask for access');
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  });
+
+  test('signed out: the sign-in card on every teacher address', async ({ page }) => {
+    for (const hash of ['', ...TEACHER_PAGES, '#teachers', '#courses']) {
+      await page.goto(`teacher.html${hash}`);
+      await expect(h1(page)).toHaveText('Teacher sign-in');
+      await expect(page.getByRole('region', { name: 'Sign in' })).toBeVisible();
+      await expect(menu(page)).toHaveCount(0);
+    }
+  });
+});
+
+test.describe('how long a sign-in lasts', () => {
+  test('a reload keeps the sign-in; a new tab or a new browser starts signed out', async ({ page, context, browser }, info) => {
+    const p = await signInAs(page, { email: mail(info, 'rhea'), name: 'Rhea Reload' });
+    await seedTeacher({ ...p, name: 'Rhea Reload' });
+    await page.reload();
+    await expect(h1(page)).toHaveText('Home');
+    await page.reload();
+    await expect(h1(page)).toHaveText('Home');
+
+    // The sign-in is kept for this tab only (session storage), so a new tab starts signed out.
+    const tab = await context.newPage();
+    await tab.goto('teacher.html');
+    await expect(h1(tab)).toHaveText('Teacher sign-in');
+    await tab.close();
+
+    // A new browser (closing the browser ends the session) is signed out too.
+    const other = await (await browser.newContext()).newPage();
+    await other.goto('teacher.html');
+    await expect(h1(other)).toHaveText('Teacher sign-in');
+    await other.context().close();
+  });
+});
