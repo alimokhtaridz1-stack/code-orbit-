@@ -148,7 +148,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   const teacher = await teacherContext.newPage();
   await signInAs(teacher, { email: mail(info, 'tess'), name: 'Tess Teacher' });
   await teacher.getByRole('button', { name: 'Ask for access' }).click();
-  await expect(teacher.getByText('Your request was sent. The site owner has not approved it yet.')).toBeVisible();
+  await expect(teacher.getByText("Your account is waiting for the site owner's approval. Check back later.")).toBeVisible();
 
   // The owner (made an owner in the Firebase console) approves the request.
   const owner = await signInAs(page, { email: mail(info, 'olive'), name: 'Olive Owner' }, 'teacher.html#teachers');

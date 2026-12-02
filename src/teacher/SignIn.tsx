@@ -3,20 +3,22 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   cancelRequest, emailSignIn, emailSignUp, refreshUser, requestAccess, resendVerification, sendReset, signIn, signOut, type Person,
 } from '../data/auth';
-import { NOT_VERIFIED_YET, PASSWORD_HINT, RESEND_SECONDS, RESET_SENT } from '../data/emailAuth';
+import { NOT_VERIFIED_YET, PASSWORD_HINT, popupFailed, RESEND_SECONDS, RESET_SENT } from '../data/emailAuth';
 import { toAppError } from '../data/errors';
 import { NAME_SHOWN, SIGN_IN_PROVIDER } from '../privacy/copy';
 import { Layout } from '../ui/Layout';
 
-export const NOT_LOGISCOOL = 'This is not a Logiscool login. Never enter your Logiscool password.';
-export const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
-export const REQUEST_SENT = 'Your request was sent. The site owner has not approved it yet.';
+export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
+export const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
+export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN, SIGN_IN_PROVIDER } from '../privacy/copy';
 export const CHECK_EMAIL = 'Open the link in that email to verify your address. Then come back to this page and press the button below.';
 export const RESENT = 'We sent the email again. Check your spam folder too.';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
+export const OWNER_APPROVES = 'New accounts are approved by the site owner.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
+const outside = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 /** Signs out. The page changes when Firebase reports it. */
 export function SignOutButton() {
@@ -32,19 +34,21 @@ export function SignOutButton() {
 }
 
 type EmailMode = 'signIn' | 'signUp' | 'reset';
-const EMAIL_TITLES: Record<EmailMode, string> = { signIn: 'Sign in with email', signUp: 'Create an account', reset: 'Reset your password' };
+/** Sign-in needs no heading: it is the card's own form. The other two say what changed. */
+const EMAIL_TITLES: Record<EmailMode, string> = { signIn: '', signUp: 'Create an account', reset: 'Reset your password' };
 
 /** Runs one sign-in step: busy while it runs, its error shown after. */
 function useStep() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, onError?: (e: unknown) => void) => {
     setBusy(true);
     setError('');
     try {
       await fn();
     } catch (e) {
       setError(toAppError(e).message);
+      onError?.(e);
     } finally {
       setBusy(false);
     }
@@ -52,31 +56,77 @@ function useStep() {
   return { busy, error, run, setError };
 }
 
+/** The Google "G", drawn here so the page loads no picture from elsewhere. */
+const GoogleLogo = () => (
+  <svg class="google-logo" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false" stroke="none">
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>
+);
+
 export function SignIn() {
   const google = useStep();
+  const [popupHint, setPopupHint] = useState(false);
+  const googleSignIn = () => {
+    setPopupHint(false);
+    void google.run(async () => { await signIn(); }, (e) => setPopupHint(popupFailed(e)));
+  };
   return (
     <Layout area="plain" title="Teacher sign-in">
-      <section class="panel stack">
-        <p>Teachers sign in to make quiz links and see results. Students do not sign in.</p>
-        <p class="soft">{NAME_SHOWN}</p>
-        <p class="message"><strong>{NOT_LOGISCOOL}</strong></p>
-      </section>
-      <section class="panel stack" aria-labelledby="google-title">
-        <h2 id="google-title">With Google</h2>
-        <p class="soft">{POPUPS}</p>
-        <div class="row">
-          <button type="button" class="btn" disabled={google.busy} onClick={() => void google.run(async () => { await signIn(); })}>
-            {google.busy ? 'Signing in...' : 'Sign in with Google'}
-          </button>
+      <div class="signin stack">
+        <p class="soft">Teachers sign in to make quiz links and see results.</p>
+        <section class="panel stack signin-card" aria-label="Sign in">
+          <div class="stack tight">
+            <button type="button" class="google-btn" disabled={google.busy} onClick={googleSignIn}>
+              <GoogleLogo />
+              <span>{google.busy ? 'Signing in...' : 'Sign in with Google'}</span>
+            </button>
+            <p class="small soft">{NAME_SHOWN}</p>
+          </div>
+          {google.error && <p role="alert" class="message error">{google.error}</p>}
+          {popupHint && <p class="message small">{POPUPS}</p>}
+          <p class="or"><span>or</span></p>
+          <EmailSignIn />
+        </section>
+        <p class="small student-line"><a href="./">Student?</a> Open the quiz link your teacher gave you.</p>
+        <div class="stack tight small soft">
+          <p>{SIGN_IN_PROVIDER}</p>
+          <p>
+            This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy" {...outside}>Privacy Policy</a> and{' '}
+            <a href="https://policies.google.com/terms" {...outside}>Terms of Service</a> apply.
+          </p>
+          <PrivacyLink />
         </div>
-        {google.error && <p role="alert" class="message error">{google.error}</p>}
-      </section>
-      <EmailSignIn />
-      <section class="panel stack">
-        <p class="soft small">{SIGN_IN_PROVIDER}</p>
-        <PrivacyLink />
-      </section>
+      </div>
     </Layout>
+  );
+}
+
+const EyeIcon = ({ open }: { open: boolean }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {!open && <path d="M4 4l16 16" />}
+  </svg>
+);
+
+type PasswordProps = { id: string; value: string; autoComplete: string; describedBy?: string; onInput: (v: string) => void };
+
+/** A password field with a button that shows or hides what is typed. */
+function PasswordInput({ id, value, autoComplete, describedBy, onInput }: PasswordProps) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div class="password-field">
+      <input id={id} {...(shown ? { type: 'text' as const } : { type: 'password' as const })} dir="ltr" autoComplete={autoComplete} spellcheck={false} autoCapitalize="off"
+        value={value} aria-describedby={describedBy} onInput={(e) => onInput(e.currentTarget.value)} />
+      <button type="button" class="eye-btn" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown}
+        aria-controls={id} onClick={() => setShown((s) => !s)}>
+        <EyeIcon open={!shown} />
+      </button>
+    </div>
   );
 }
 
@@ -89,10 +139,12 @@ function EmailSignIn() {
   const [sent, setSent] = useState('');
   const step = useStep();
   const heading = useRef<HTMLHeadingElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
   const first = useRef(true);
   useEffect(() => {
+    // After switching, start reading at the new form: its heading, or the Email field when it has none.
     if (first.current) first.current = false;
-    else heading.current?.focus(); // after switching, start reading at the new form
+    else (heading.current ?? emailField.current)?.focus();
   }, [mode]);
 
   const go = (m: EmailMode) => {
@@ -113,13 +165,14 @@ function EmailSignIn() {
       }
     });
   };
-  const switcher = (m: EmailMode, label: string) => (
-    <button type="button" class="text-btn" onClick={() => go(m)}>{label}</button>
+  const switcher = (m: EmailMode, label: string, cls = 'text-btn') => (
+    <button type="button" class={cls} onClick={() => go(m)}>{label}</button>
   );
+  const title = EMAIL_TITLES[mode];
 
   return (
-    <section class="panel stack" aria-labelledby="email-title">
-      <h2 id="email-title" ref={heading} tabIndex={-1}>{EMAIL_TITLES[mode]}</h2>
+    <div class="stack">
+      {title && <h2 class="form-title" ref={heading} tabIndex={-1}>{title}</h2>}
       <form class="stack" onSubmit={submit} noValidate>
         <fieldset class="stack lock" disabled={step.busy}>
           {mode === 'signUp' && (
@@ -132,34 +185,37 @@ function EmailSignIn() {
           )}
           <div class="stack tight">
             <label for="email-address">Email</label>
-            <input id="email-address" type="email" dir="ltr" autoComplete={mode === 'signUp' ? 'email' : 'username'} spellcheck={false}
+            <input id="email-address" ref={emailField} type="email" dir="ltr" autoComplete={mode === 'signUp' ? 'email' : 'username'} spellcheck={false}
               autoCapitalize="off" value={email} onInput={(e) => setEmail(e.currentTarget.value)} />
           </div>
           {mode !== 'reset' && (
             <div class="stack tight">
-              <label for="email-password">Password</label>
-              <input id="email-password" type="password" dir="ltr" autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
-                value={password} aria-describedby={mode === 'signUp' ? 'email-password-hint' : undefined}
-                onInput={(e) => setPassword(e.currentTarget.value)} />
-              {mode === 'signUp' && <p id="email-password-hint" class="small soft">{PASSWORD_HINT}</p>}
+              <div class="label-row">
+                <label for="email-password">Password</label>
+                {mode === 'signIn' && switcher('reset', 'Forgot password?', 'text-btn small')}
+              </div>
+              <PasswordInput id="email-password" value={password} autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+                describedBy="email-password-hint" onInput={setPassword} />
+              <p id="email-password-hint" class="small soft">{mode === 'signUp' ? PASSWORD_HINT : LOGISCOOL_HINT}</p>
             </div>
           )}
           {mode === 'signUp' && <p class="small soft">We send you an email to check the address. The site owner then approves your account.</p>}
-          <div class="row">
-            <button type="submit" class="btn">
-              {step.busy ? 'Please wait...' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
-            </button>
-          </div>
+          <button type="submit" class="btn wide">
+            {step.busy ? 'Please wait...' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
+          </button>
         </fieldset>
       </form>
       {step.error && <p role="alert" class="message error">{step.error}</p>}
       <p role="status" class={sent ? 'message' : undefined}>{sent}</p>
-      <div class="row">
-        {mode === 'signIn' && <>{switcher('reset', 'Forgot your password?')}{switcher('signUp', 'Create an account')}</>}
-        {mode === 'signUp' && switcher('signIn', 'I already have an account')}
-        {mode === 'reset' && switcher('signIn', 'Back to sign in')}
-      </div>
-    </section>
+      {mode === 'signIn' && (
+        <div class="stack tight">
+          <p class="small soft">{OWNER_APPROVES}</p>
+          {switcher('signUp', 'Create an account', 'btn alt wide')}
+        </div>
+      )}
+      {mode === 'signUp' && <div class="row">{switcher('signIn', 'I already have an account')}</div>}
+      {mode === 'reset' && <div class="row">{switcher('signIn', 'Back to sign in')}</div>}
+    </div>
   );
 }
 
@@ -245,13 +301,13 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
   };
 
   return (
-    <Layout area="plain" title={requested ? 'Access requested' : 'Ask for access'} user={{ name: person.name || person.email }} extra={<SignOutButton />}>
-      <section class="panel stack">
+    <Layout area="plain" title={requested ? 'Waiting for approval' : 'Ask for access'} user={{ name: person.name || person.email }} extra={<SignOutButton />}>
+      <section class="panel stack access-panel">
         {ended && <p role="alert" class="message error">{ACCESS_ENDED}</p>}
-        <p>You are signed in as <bdi>{person.email}</bdi>.</p>
         {requested
-          ? <p class="message">{REQUEST_SENT}</p>
+          ? <p>{REQUEST_SENT}</p>
           : <p>You do not have teacher access yet. Ask the site owner for access. They see your name and email.</p>}
+        <p class="soft">You are signed in as <bdi>{person.email}</bdi>.</p>
         <div class="row">
           {requested ? (
             <>
@@ -268,16 +324,12 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         {error && <p role="alert" class="message error">{error}</p>}
       </section>
       {children}
-      <section class="panel stack">
-        <h2>Your user ID</h2>
-        <p><code class="user-id" data-testid="user-id" ref={idText}>{person.uid}</code></p>
-        <div class="row">
-          <button type="button" class="btn alt small-btn" onClick={() => void copy()}>Copy user ID</button>
-          <span role="status" class="small">{copied}</span>
-        </div>
-        <p class="soft small">Setting up this site? The site owner copies this user ID into an owner record in the Firebase console. The setup guide explains each step.</p>
-        <PrivacyLink />
-      </section>
+      <div class="row small soft access-foot">
+        <span>User ID: <code class="user-id" data-testid="user-id" ref={idText}>{person.uid}</code></span>
+        <button type="button" class="text-btn small" onClick={() => void copy()}>Copy user ID</button>
+        <span role="status">{copied}</span>
+        <a href="privacy.html">Privacy notice</a>
+      </div>
     </Layout>
   );
 }

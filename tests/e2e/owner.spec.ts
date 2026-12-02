@@ -5,9 +5,9 @@ import type { Course } from '../../src/quiz/courses';
 import { fixedQuestion, readDoc, seedFinishedTry, seedOwner, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const NOT_LOGISCOOL = 'This is not a Logiscool login. Never enter your Logiscool password.';
-const POPUPS = 'Sign-in opens a Google window. If nothing opens, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
-const REQUEST_SENT = 'Your request was sent. The site owner has not approved it yet.';
+const NOT_LOGISCOOL = 'This is not a Logiscool login. Never use your Logiscool password here.';
+const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
+const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 const OWNER_ONLY = 'Only the site owner can open Settings.';
 const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
@@ -44,11 +44,11 @@ async function signInTeacher(page: Page, info: TestInfo, who: string, name: stri
 const card = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
 
 test.describe('sign-in', () => {
-  test('warns that it is not a Logiscool login, explains pop-ups and links to privacy; Sign out works', async ({ page }, info) => {
+  test('warns that it is not a Logiscool login, explains pop-ups only after a failure and links to privacy; Sign out works', async ({ page }, info) => {
     await page.goto('teacher.html');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teacher sign-in');
     await expect(page.getByText(NOT_LOGISCOOL)).toBeVisible();
-    await expect(page.getByText(POPUPS)).toBeVisible();
+    await expect(page.getByText(POPUPS)).toHaveCount(0); // shown only after the Google window fails (signin-page.spec.ts)
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
@@ -66,6 +66,7 @@ test.describe('sign-in', () => {
     const p = await signInAs(page, { email: mail(info, 'new'), name: 'Nora New' });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ask for access');
     await expect(page.getByText('You do not have teacher access yet.')).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/Firebase|console|setup|setting up/i);
     await expect(page.getByTestId('user-id')).toHaveText(p.uid);
     await page.getByRole('button', { name: 'Copy user ID' }).click();
     await expect(page.getByText('User ID copied.')).toBeVisible();
@@ -73,7 +74,12 @@ test.describe('sign-in', () => {
     await expect(menu(page)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Ask for access' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Waiting for approval');
     await expect(page.getByText(REQUEST_SENT)).toBeVisible();
+    await expect(page.getByText(`You are signed in as ${mail(info, 'new')}.`)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.getByTestId('user-id')).toHaveText(p.uid); // small, without instructions
+    await expect(page.locator('main')).not.toContainText(/Firebase|console|setup|setting up/i);
     expect((await readDoc(`teacherRequests/${p.uid}`))?.email).toBe(mail(info, 'new'));
     await page.reload();
     await expect(page.getByText(REQUEST_SENT)).toBeVisible();

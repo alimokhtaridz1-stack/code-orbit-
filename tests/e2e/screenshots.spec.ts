@@ -207,7 +207,7 @@ test('teacher: sign-in with email, create account and check your email, desktop 
   for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']] as const) {
     const page = await newPage(browser, info, size);
     await page.goto('teacher.html');
-    await expect(page.getByRole('heading', { level: 2, name: 'Sign in with email' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await shot(page, `teacher-signin-email-${tag}`, true);
     await page.getByRole('button', { name: 'Create an account' }).click();
     await page.getByLabel('Your name', { exact: true }).fill('Sara Teacher');

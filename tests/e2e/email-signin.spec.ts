@@ -14,7 +14,7 @@ const EMAIL_IN_USE = 'This email already has an account. Sign in, or use Sign in
 const SHORT_PASSWORD = 'Your password is too short. Use at least 10 characters.';
 const PASSWORD_HINT = 'Use at least 10 characters. Never use your Logiscool password.';
 const NOT_VERIFIED_YET = 'Your email is not verified yet. Open the link in the email, then press the button again.';
-const REQUEST_SENT = 'Your request was sent. The site owner has not approved it yet.';
+const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const PASSWORD = 'a-long-password-1';
 const PROJECT = 'demo-code-orbit';
 
@@ -156,7 +156,7 @@ test.describe('email and password', () => {
     const email = mail(info, 'fay');
     await makeAccount(email);
     await page.goto('teacher.html');
-    await page.getByRole('button', { name: 'Forgot your password?' }).click();
+    await page.getByRole('button', { name: 'Forgot password?' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Reset your password' })).toBeFocused();
     await expect(field(page, 'Password')).toHaveCount(0);
     await field(page, 'Email').fill(email);
@@ -172,7 +172,8 @@ test.describe('email and password', () => {
     expect(await emails(nobody, 'PASSWORD_RESET')).toHaveLength(0);
 
     await page.getByRole('button', { name: 'Back to sign in' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Sign in with email' })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0); // the sign-in form has no heading
+    await expect(field(page, 'Email')).toBeFocused();
   });
 
   test('an email that already has an account gets a plain message', async ({ page }, info) => {
