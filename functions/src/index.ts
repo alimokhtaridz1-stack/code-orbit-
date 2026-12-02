@@ -5,6 +5,7 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { defineSecret } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp, type DocumentData, type Transaction } from 'firebase-admin/firestore';
@@ -24,6 +25,8 @@ import {
   BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
 } from './core';
 import { deleteExpiredTries } from './cleanup';
+import { clientAddress, networkOf, parseCode } from './codeLock';
+import { CodeRefusal, redeemCode } from './teacherCode';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
@@ -456,3 +459,47 @@ export const finishTry = callable(parseFinishInput, async (input, now) => {
     finishIn(tx, input, await loadTry(tx, input), input.answers, input.endedBy, now, entries));
 });
 
+
+// ---------- Teacher code ----------
+
+/**
+ * The teacher code, in Secret Manager only (SETUP.md: `firebase functions:secrets:set TEACHER_INVITE_CODE`). Only
+ * redeemTeacherCode can read it. Missing, empty or shorter than 12 characters (such as "off"): codes are off.
+ */
+const TEACHER_INVITE_CODE = defineSecret('TEACHER_INVITE_CODE');
+
+const CODE_MESSAGES = {
+  signIn: 'Sign in as a teacher first.',
+  verify: 'Verify your email address first.',
+  bad: 'Enter the teacher code.',
+  server: 'Something went wrong. Try again.',
+} as const;
+
+/**
+ * A signed-in teacher account with a verified email sends a code. The right one approves it at once (teachers/{uid},
+ * approvedBy 'invite-code'); see teacherCode.ts for the locks. Nothing about the code or the guess is logged.
+ */
+export const redeemTeacherCode = onCall(
+  { cors: true, enforceAppCheck: false, maxInstances: 2, secrets: [TEACHER_INVITE_CODE] },
+  async (req) => {
+    const token = req.auth?.token;
+    const provider = token?.firebase?.sign_in_provider;
+    if (!req.auth || !token || (provider !== 'google.com' && provider !== 'password')) throw new HttpsError('unauthenticated', CODE_MESSAGES.signIn);
+    if (token.email_verified !== true || typeof token.email !== 'string' || !token.email) throw new HttpsError('permission-denied', CODE_MESSAGES.verify);
+    const guess = parseCode(req.data);
+    if (guess === null) throw new HttpsError('invalid-argument', CODE_MESSAGES.bad);
+    const raw = req.rawRequest;
+    const network = networkOf(clientAddress(raw?.headers?.['x-forwarded-for'], raw?.socket?.remoteAddress ?? raw?.ip));
+    try {
+      const reply = await redeemCode(db, { uid: req.auth.uid, email: token.email, name: typeof token.name === 'string' ? token.name : '', network },
+        guess, TEACHER_INVITE_CODE.value(), Date.now());
+      logger.info('teacher code', { result: reply.result });
+      return reply;
+    } catch (e) {
+      if (e instanceof CodeRefusal) throw new HttpsError('failed-precondition', e.message);
+      // Only the error's kind: never the request, which holds the guess.
+      logger.error('teacher code error', { name: e instanceof Error ? e.name : typeof e, code: (e as { code?: unknown })?.code });
+      throw new HttpsError('internal', CODE_MESSAGES.server);
+    }
+  },
+);

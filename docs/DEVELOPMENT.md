@@ -50,6 +50,16 @@ Rules every commit follows:
 
 Only one emulator run can use port 8080 at a time.
 
+The quiz server and browser tests (`npm run test:functions`, `npm run test:e2e`) also test the teacher code. The
+Functions emulator reads it from `functions/.secret.local`, which Git ignores. Create it once with a made-up test
+value of 12 or more characters, never the real code:
+
+```bash
+printf 'TEACHER_INVITE_CODE=%s\n' 'local-test-only-code-2027' > functions/.secret.local
+```
+
+The tests read the value from that file. CI writes its own test value there before the tests.
+
 ## Security approach
 
 - **This is a practice tool, not a secure exam.** An open quiz, including its

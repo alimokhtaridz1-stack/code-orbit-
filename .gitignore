@@ -8,3 +8,6 @@ playwright-report/
 docs/superpowers/
 functions/lib/
 shots/
+
+# Emulator-only secret values (a made-up test teacher code). Never commit; never a real code.
+.secret.local
