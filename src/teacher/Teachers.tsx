@@ -12,6 +12,8 @@ import { useErrorCheck, when, type TeacherPageProps } from './access';
 import { LiveMessages, type Note } from './LiveMessages';
 
 export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
+/** approvedBy on a teacher record the teacher code made (functions/src/teacherCode.ts); the owner's has their user ID. */
+export const BY_CODE = 'invite-code';
 export const CLOSE_NOTE = 'Students cannot start this quiz after it is closed. Tries that already started can still finish.';
 
 type Data = { requests: TeacherRequest[]; teachers: Teacher[]; quizzes: QuizSummary[] };
@@ -153,7 +155,7 @@ export function Teachers({ person }: TeacherPageProps) {
               <li key={t.uid} class="stack tight">
                 <strong dir="auto">{t.name}</strong>
                 <span class="soft" dir="auto">{t.email}</span>
-                <span class="small soft">Approved {when(t.approvedAt)}</span>
+                <span class="small soft">{t.approvedBy === BY_CODE ? 'Approved with the code' : 'Approved'} {when(t.approvedAt)}</span>
                 <h3 class="small-title">Quizzes</h3>
                 {quizList(quizzesOf(t.uid))}
                 <div class="row">

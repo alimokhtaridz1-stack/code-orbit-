@@ -584,8 +584,12 @@ body {
 }
 
 /* Waiting for approval / ask for access: a short card; the user ID is a small line under it */
-.access-panel {
+.access-panel,
+.code-panel {
   max-width: 640px;
+}
+.code-panel .password-field {
+  max-width: 378px;
 }
 .access-foot {
   gap: 4px 14px;

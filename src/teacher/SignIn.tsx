@@ -4,6 +4,7 @@ import {
   cancelRequest, emailSignIn, emailSignUp, refreshUser, requestAccess, resendVerification, sendReset, signIn, signOut, type Person,
 } from '../data/auth';
 import { NOT_VERIFIED_YET, PASSWORD_HINT, popupFailed, RESEND_SECONDS, RESET_SENT } from '../data/emailAuth';
+import { codeMessage, redeemCode } from '../data/teacherCode';
 import { toAppError } from '../data/errors';
 import { NAME_SHOWN, SIGN_IN_PROVIDER } from '../privacy/copy';
 import { Layout } from '../ui/Layout';
@@ -16,6 +17,7 @@ export const CHECK_EMAIL = 'Open the link in that email to verify your address. 
 export const RESENT = 'We sent the email again. Check your spam folder too.';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 export const OWNER_APPROVES = 'New accounts are approved by the site owner.';
+export const CODE_INVITE = 'Enter it to start now.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
 const outside = { target: '_blank', rel: 'noopener noreferrer' } as const;
@@ -115,16 +117,16 @@ const EyeIcon = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-type PasswordProps = { id: string; value: string; autoComplete: string; describedBy?: string; onInput: (v: string) => void };
+type PasswordProps = { id: string; value: string; autoComplete: string; describedBy?: string; onInput: (v: string) => void; what?: string };
 
-/** A password field with a button that shows or hides what is typed. */
-function PasswordInput({ id, value, autoComplete, describedBy, onInput }: PasswordProps) {
+/** A password (or code) field with a button that shows or hides what is typed. */
+function PasswordInput({ id, value, autoComplete, describedBy, onInput, what = 'password' }: PasswordProps) {
   const [shown, setShown] = useState(false);
   return (
     <div class="password-field">
       <input id={id} {...(shown ? { type: 'text' as const } : { type: 'password' as const })} dir="ltr" autoComplete={autoComplete} spellcheck={false} autoCapitalize="off"
         value={value} aria-describedby={describedBy} onInput={(e) => onInput(e.currentTarget.value)} />
-      <button type="button" class="eye-btn" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown}
+      <button type="button" class="eye-btn" aria-label={shown ? `Hide ${what}` : `Show ${what}`} aria-pressed={shown}
         aria-controls={id} onClick={() => setShown((s) => !s)}>
         <EyeIcon open={!shown} />
       </button>
@@ -325,6 +327,7 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         </div>
         {error && <p role="alert" class="message error">{error}</p>}
       </section>
+      <CodeForm onApproved={onChanged} />
       {children}
       <div class="row small soft access-foot">
         <span>User ID: <code class="user-id" data-testid="user-id" ref={idText}>{person.uid}</code></span>
@@ -333,5 +336,56 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         <a href="privacy.html">Privacy notice</a>
       </div>
     </Layout>
+  );
+}
+
+/**
+ * "Have a teacher code?": the code goes only to the server, which approves the account at once if it is right. The
+ * page never knows the code; wrong tries are counted and locked on the server.
+ */
+function CodeForm({ onApproved }: { onApproved: () => Promise<void> }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!code.trim()) {
+      setNote({ text: 'Enter the teacher code.', error: true });
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    try {
+      const reply = await redeemCode(code);
+      setCode('');
+      setNote({ text: codeMessage(reply), error: reply.result !== 'ok' });
+      if (reply.result === 'ok') {
+        window.location.hash = '#home';
+        await onApproved();
+      }
+    } catch (err) {
+      setNote({ text: toAppError(err).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section class="panel stack code-panel" aria-labelledby="code-title">
+      <h2 id="code-title" class="small-title">Have a teacher code?</h2>
+      <p class="soft small" id="code-hint">{CODE_INVITE}</p>
+      <form class="stack tight" onSubmit={(e) => void submit(e)} noValidate>
+        <label for="teacher-code">Teacher code</label>
+        <PasswordInput id="teacher-code" value={code} autoComplete="off" describedBy="code-hint" what="code" onInput={setCode} />
+        <div class="row">
+          <button type="submit" class="btn" disabled={busy}>{busy ? 'Checking...' : 'Use code'}</button>
+        </div>
+      </form>
+      {note && (note.error
+        ? <p role="alert" class="message error">{note.text}</p>
+        : <p role="status" class="message">{note.text}</p>)}
+    </section>
   );
 }
