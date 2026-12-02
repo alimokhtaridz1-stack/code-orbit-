@@ -1241,6 +1241,99 @@ describe("removed teachers (removedTeachers): the owner's removal also stops the
   });
 });
 
+// The owner and approval checklist (Task CC): who can become an owner or a teacher, and who can approve, reject or
+// remove. Owner records are made only in the Firebase console.
+describe('owner and approval security', () => {
+  const approval = (by: string, uid = 'rita') => ({ name: uid, email: `${uid}@example.com`, approvedAt: serverTimestamp(), approvedBy: by });
+  const approveBatch = (d: Firestore, uid: string, by: string) => {
+    const b = writeBatch(d);
+    b.set(doc(d, 'teachers', uid), approval(by, uid));
+    b.delete(doc(d, 'teacherRequests', uid));
+    return b.commit();
+  };
+  const pwOwner = () => env.authenticatedContext('owner', password('owner@example.com')).firestore() as unknown as Firestore;
+
+  it('no signed-in account, of any kind, creates, changes or deletes an owner record, its own or another', async () => {
+    const accounts: [string, Firestore][] = [
+      ['owner', db('owner')], ['alice', db('alice')], ['pat', db('pat')], ['rita', db('rita')], ['una', db('una')],
+      ['nina', env.authenticatedContext('nina', google('nina', 'nina@example.com')).firestore() as unknown as Firestore],
+      ['owner (password)', pwOwner()],
+    ];
+    for (const [uid, d] of accounts) {
+      const self = uid.split(' ')[0]!;
+      await assertFails(setDoc(doc(d, 'owners', self), { createdAt: serverTimestamp() }));
+      await assertFails(setDoc(doc(d, 'owners', 'someone-else'), { createdAt: serverTimestamp() }));
+      await assertFails(updateDoc(doc(d, 'owners/owner'), { createdAt: serverTimestamp() }));
+      await assertFails(deleteDoc(doc(d, 'owners/owner')));
+      await assertFails(getDocs(collection(d, 'owners')));
+      // Also not hidden in a batch with something the account may write.
+      const b = writeBatch(d);
+      b.set(doc(d, 'owners', self), { createdAt: serverTimestamp() });
+      b.set(doc(d, 'teacherRequests', self), { name: self, email: `${self}@example.com`, createdAt: serverTimestamp() });
+      await assertFails(b.commit());
+    }
+    await assertFails(setDoc(doc(db('student'), 'owners/student'), { createdAt: serverTimestamp() }));
+    await assertFails(getDoc(doc(db('student'), 'owners/owner')));
+  });
+
+  it('a pending or approved teacher cannot approve anyone, themselves included, or set approvedBy', async () => {
+    for (const who of ['rita', 'alice', 'pat'] as const) {
+      const d = db(who);
+      // Approving the request of Rita (pending), with any approvedBy.
+      for (const by of [who, 'owner', 'invite-code']) {
+        await assertFails(approveBatch(d, 'rita', by));
+        await assertFails(setDoc(doc(d, 'teachers/rita'), approval(by)));
+      }
+      // Making a teacher record for another account, with no request.
+      await assertFails(setDoc(doc(d, 'teachers/zed'), approval('owner', 'zed')));
+      // Changing their own or another teacher's record (for example approvedBy), or removing it.
+      await assertFails(updateDoc(doc(d, 'teachers/alice'), { approvedBy: who }));
+      await assertFails(setDoc(doc(d, 'teachers/alice'), approval('owner', 'alice')));
+      await assertFails(deleteDoc(doc(d, 'teachers/bob')));
+    }
+    // Rita cannot approve herself with her own request either, and her request stays a request.
+    await assertFails(approveBatch(db('rita'), 'rita', 'rita'));
+    await assertFails(updateDoc(doc(db('rita'), 'teacherRequests/rita'), { createdAt: serverTimestamp() }));
+    expect((await assertSucceeds(getDoc(doc(db('rita'), 'teachers/rita')))).exists()).toBe(false);
+  });
+
+  it("teachers and requesters cannot read, change, reject or remove other people's requests or records", async () => {
+    await seed((d) => setDoc(doc(d, 'teacherRequests/nina'), { name: 'nina', email: 'nina@example.com', createdAt: ago(DAY) }));
+    for (const who of ['rita', 'alice', 'pat'] as const) {
+      const d = db(who);
+      await assertFails(getDoc(doc(d, 'teacherRequests/nina')));
+      await assertFails(getDocs(collection(d, 'teacherRequests')));
+      await assertFails(updateDoc(doc(d, 'teacherRequests/nina'), { name: 'Changed' }));
+      await assertFails(setDoc(doc(d, 'teacherRequests/nina'), { name: 'x', email: 'nina@example.com', createdAt: serverTimestamp() }));
+      await assertFails(deleteDoc(doc(d, 'teacherRequests/nina'))); // reject
+      await assertFails(deleteDoc(doc(d, 'teachers/bob'))); // remove
+      await assertFails(getDocs(collection(d, 'teachers')));
+      await assertFails(getDocs(collection(d, 'removedTeachers')));
+    }
+  });
+
+  it('only the owner, signed in with Google, approves, rejects and removes', async () => {
+    await seed((d) => setDoc(doc(d, 'teacherRequests/nina'), { name: 'nina', email: 'nina@example.com', createdAt: ago(DAY) }));
+    // An owner record signed in with email and password has no owner power.
+    const pw = pwOwner();
+    await assertFails(approveBatch(pw, 'rita', 'owner'));
+    await assertFails(deleteDoc(doc(pw, 'teacherRequests/nina')));
+    await assertFails(deleteDoc(doc(pw, 'teachers/bob')));
+    // The owner with Google: approve (the request goes in the same batch), reject, remove.
+    const o = db('owner');
+    await assertSucceeds(approveBatch(o, 'rita', 'owner'));
+    await assertSucceeds(deleteDoc(doc(o, 'teacherRequests/nina')));
+    await assertSucceeds(deleteDoc(doc(o, 'teachers/bob')));
+    // Bob loses access on his very next request.
+    await assertFails(getDocs(collection(db('bob'), 'courses')));
+    await assertFails(getDoc(doc(db('bob'), 'questions/qb1')));
+    // Rita is a teacher now, but still not an owner.
+    await assertSucceeds(getDocs(collection(db('rita'), 'courses')));
+    await assertFails(getDocs(collection(db('rita'), 'teacherRequests')));
+    await assertFails(setDoc(doc(db('rita'), 'owners/rita'), { createdAt: serverTimestamp() }));
+  });
+});
+
 describe('rules file', () => {
   it('uses the same hidden nickname characters as the app', () => {
     const rules = readFileSync('firestore.rules', 'utf8');
