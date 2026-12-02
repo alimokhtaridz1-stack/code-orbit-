@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import { testSignIn } from '../../src/data/auth';
 import { createQuiz, newQuizId } from '../../src/data/teacher';
 import { STARTER_COURSES } from '../../src/quiz/courses';
@@ -85,7 +85,7 @@ async function anonymous(): Promise<string> {
 
 type Called = { ok: true; data: CodeReply } | { ok: false; status: string; message: string };
 let ipN = 0;
-/** A made-up public address (TEST-NET ranges and 198.18/15), different each time. */
+/** A made-up address from 198.18.0.0/15 (a benchmarking range the server treats as public), different each time. */
 const newIp = () => { ipN++; return `198.18.${Math.floor(ipN / 250) % 250}.${(ipN % 250) + 1}`; };
 
 async function call(token: string | undefined, data: unknown, forwardedFor?: string): Promise<Called> {
@@ -140,7 +140,8 @@ beforeAll(async () => {
     firestore: { host: host.slice(0, at), port: Number(host.slice(at + 1)), rules: readFileSync('firestore.rules', 'utf8') },
   });
 });
-afterAll(async () => { await env?.cleanup(); });
+// Leave nothing locked or counted for the next test file (tries.test.ts runs next on the same emulator).
+afterAll(async () => { await env?.clearFirestore(); await env?.cleanup(); });
 beforeEach(async () => { await env.clearFirestore(); });
 
 describe('redeemTeacherCode: the right code', () => {
@@ -172,6 +173,22 @@ describe('redeemTeacherCode: the right code', () => {
     const a = await google('noreq', { name: '  Nia \u0007 No-Request  ' });
     expect(await reply(a, CODE, newIp())).toEqual({ result: 'ok' });
     await expectTeacher(a, 'Nia No-Request');
+  });
+
+  it('an account the owner removed cannot come back with the RIGHT code: refused, not compared, not counted', async () => {
+    const a = await google('removed');
+    const ip = newIp();
+    expect(await reply(a, WRONG, ip)).toEqual({ result: 'wrong', triesLeft: 4 });
+    const before = await tries();
+    await admin((d) => setDoc(doc(d, 'removedTeachers', a.uid), { removedAt: Timestamp.now(), removedBy: 'owner-x' }));
+    expect(await refused(send(a, CODE, ip), 'FAILED_PRECONDITION')).toBe('Ask the site owner for access.');
+    // The same answer for a wrong code: nothing tells the two apart, and nothing is counted.
+    expect(await refused(send(a, WRONG, ip), 'FAILED_PRECONDITION')).toBe('Ask the site owner for access.');
+    expect(await tries()).toEqual(before);
+    await notTeacher(a);
+    // The owner approves again by hand (marker deleted): the account is a teacher once more.
+    await admin((d) => deleteDoc(doc(d, 'removedTeachers', a.uid)));
+    expect(await reply(a, CODE, ip)).toEqual({ result: 'ok' });
   });
 
   it('the owner needs no code: refused plainly, nothing counted', async () => {
@@ -362,6 +379,17 @@ describe('redeemCode (the same server code, run directly with a chosen time and 
     }
     expect(await tries()).toEqual([]);
     expect(await raw('teachers/offline')).toBeUndefined();
+  });
+
+  it('a removed account is refused before any lock check or compare, even when locked, and nothing is counted', async () => {
+    await admin((d) => setDoc(doc(d, 'removedTeachers', 'gone'), { removedAt: Timestamp.now(), removedBy: 'owner-x' }));
+    for (const guess of [SECRET, 'wrong']) {
+      const err = await redeemCode(adminDb, caller('gone'), guess, SECRET, Date.now()).then(() => undefined, (e: unknown) => e);
+      expect((err as CodeRefusal).reason).toBe('removed');
+      expect((err as CodeRefusal).message).toBe('Ask the site owner for access.');
+    }
+    expect(await tries()).toEqual([]);
+    expect(await raw('teachers/gone')).toBeUndefined();
   });
 
   it('the teacher record cannot be overwritten: an existing teacher is refused before any compare', async () => {

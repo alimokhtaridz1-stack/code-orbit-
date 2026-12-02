@@ -22,10 +22,17 @@ export type CodeReply = { result: 'ok' } | { result: 'wrong'; triesLeft: number 
 /** The verified account that sends the code, and its network (see networkOf in codeLock.ts). */
 export type Caller = { uid: string; email: string; name: string; network: string };
 
-/** Codes are off, or the account already has teacher access. Nothing is counted. */
+const REFUSALS = {
+  off: 'Codes are not turned on.',
+  already: 'You already have teacher access.',
+  // The owner removed this account (removedTeachers/{uid}). The same answer for any guess: no compare, no count.
+  removed: 'Ask the site owner for access.',
+} as const;
+
+/** Codes are off, the account already has teacher access, or the owner removed it. Nothing is counted. */
 export class CodeRefusal extends Error {
-  constructor(readonly reason: 'off' | 'already') {
-    super(reason === 'off' ? 'Codes are not turned on.' : 'You already have teacher access.');
+  constructor(readonly reason: keyof typeof REFUSALS) {
+    super(REFUSALS[reason]);
     this.name = 'CodeRefusal';
   }
 }
@@ -64,10 +71,14 @@ export async function redeemCode(db: Firestore, caller: Caller, guess: string, s
   const teacherRef = db.collection('teachers').doc(caller.uid);
   const ownerRef = db.collection('owners').doc(caller.uid);
   const requestRef = db.collection('teacherRequests').doc(caller.uid);
+  const removedRef = db.collection('removedTeachers').doc(caller.uid);
 
   return db.runTransaction(async (tx): Promise<CodeReply> => {
-    const [account, network, site, teacher, owner, request] = await tx.getAll(accountRef, networkRef, siteRef, teacherRef, ownerRef, requestRef);
+    const [account, network, site, teacher, owner, request, removed] = await tx.getAll(
+      accountRef, networkRef, siteRef, teacherRef, ownerRef, requestRef, removedRef);
     if (teacher!.exists || owner!.exists) throw new CodeRefusal('already');
+    // Removed by the owner: only the owner can approve this account again.
+    if (removed!.exists) throw new CodeRefusal('removed');
 
     // Locked? Checked before the compare, so a locked account or network learns nothing, even with the right code.
     const a = counterOf(account!, now);
