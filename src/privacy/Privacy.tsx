@@ -48,8 +48,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="saved" title="What is saved">
         <p>{SERVER_PRIVACY}</p>
-        <p>For each try, this means your nickname, when you started and finished, and how long you took. It also means what ended the try (you or the timer). It also means your score for each section, your blue stars, and which questions were right or wrong.</p>
-        <p>The quiz server keeps the questions of each try and your answers. It needs them to mark your answers and to let you continue your try. The correct answers never reach your device before your results. In practice mode, you see each correct answer after you check that question.</p>
+        <p>For each try: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
+        <p>The quiz server keeps the questions of each try and your answers, to mark them and to let you continue your try.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">
@@ -76,7 +76,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="teachers" title="Teachers">
         <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code). If the site owner removes a teacher, Code Orbit keeps a note of when, so a teacher code cannot add them back.</p>
-        <p>Wrong teacher code tries are counted for up to 24 hours after the last one, with a scrambled network address, to stop guessing.</p>
+        <p>To stop guessing, wrong teacher code tries are counted for up to 24 hours after the last one, with a scrambled network address.</p>
         <p>{SIGN_IN_PROVIDER} Google keeps the password. Code Orbit never saves it.</p>
         <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
         <p>This is not a Logiscool login. Never enter your Logiscool password.</p>

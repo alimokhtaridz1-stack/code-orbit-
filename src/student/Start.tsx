@@ -3,7 +3,7 @@ import { studentMessage, toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
-import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, SERVER_PRIVACY } from '../privacy/copy';
+import { DEVICE_PRIVACY_SHORT, SERVER_PRIVACY } from '../privacy/copy';
 import { RANKING_PRIVACY } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
@@ -18,7 +18,7 @@ export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a
 export const SLOW_START = 'Still waiting. Check your internet. If this keeps happening, the quiz server may be busy. Try again in a few minutes.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
-export { DEVICE_PRIVACY, SERVER_PRIVACY } from '../privacy/copy';
+export { DEVICE_PRIVACY_SHORT, SERVER_PRIVACY } from '../privacy/copy';
 
 /** "20 questions from a bank of 28" when each try draws some of the questions, else the number of questions. */
 export function questionsText(quiz: Pick<PublicQuiz, 'questionCount' | 'questionsPerTry'>): string {
@@ -223,8 +223,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
         <h2 id={`${id}-privacy`}>Privacy</h2>
         <p>{SERVER_PRIVACY}</p>
         {quiz.ranking && <p>{RANKING_PRIVACY} This quiz has its ranking on.</p>}
-        {storageOk && <p>{DEVICE_PRIVACY} Use <strong>Not you?</strong> on shared computers to remove everything.</p>}
-        <p>{HEARTBEAT_PRIVACY}</p>
+        {storageOk && <p>{DEVICE_PRIVACY_SHORT} Use <strong>Not you?</strong> on shared computers to remove everything.</p>}
         <p><a href="privacy.html">Read the privacy page</a></p>
       </section>
 

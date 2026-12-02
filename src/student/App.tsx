@@ -400,7 +400,6 @@ export function App({ quizId }: { quizId: string | null }) {
       <Layout area="plain" title="Open your quiz link">
         <section class="panel stack">
           <p>Open the quiz link your teacher gave you.</p>
-          <p class="soft">Teachers sign in to make quiz links and see results.</p>
           <p><a href="teacher.html">Teacher sign-in</a></p>
         </section>
       </Layout>
