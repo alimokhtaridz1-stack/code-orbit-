@@ -96,6 +96,14 @@ export function toAppError(e: unknown): AppError {
   return new AppError(kind, MESSAGES[kind], { cause: e });
 }
 
+const POPUP_FAILED = new Set(['auth/popup-blocked', 'auth/popup-closed-by-user']);
+
+/** The Google sign-in window was blocked or closed (the error itself, or the AppError made from it). */
+export function popupFailed(e: unknown): boolean {
+  const codeOf = (x: unknown) => (typeof x === 'object' && x !== null && 'code' in x ? String((x as { code: unknown }).code) : '');
+  return POPUP_FAILED.has(codeOf(e)) || (e instanceof AppError && POPUP_FAILED.has(codeOf(e.cause)));
+}
+
 /** Runs a Firebase call and rethrows its error as an AppError. */
 export async function guard<T>(p: Promise<T> | (() => Promise<T>)): Promise<T> {
   try {
