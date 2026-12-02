@@ -145,11 +145,21 @@ export function watchUser(fn: (p: Person | null) => void): () => void {
 
 const exists = async (path: string): Promise<boolean> => (await getDocFromServer(doc(firestore(), path))).exists();
 
-/** What this person can do, read from the server each time. */
+/** True when the signed-in account (this person) signed in with Google, as the rules require of the owner. */
+async function signedInWithGoogle(p: Person): Promise<boolean> {
+  const u = getAuthOnce().currentUser;
+  if (!u || u.uid !== p.uid) return false;
+  return (await u.getIdTokenResult()).signInProvider === 'google.com';
+}
+
+/**
+ * What this person can do, read from the server each time. An owner record counts only with Google sign-in, as in
+ * the rules: an owner signed in another way gets no Settings (the rules would refuse every owner action).
+ */
 export async function getAccess(p: Person | null): Promise<Access> {
   if (!p) return 'signed-out';
   return guard(async () => {
-    if (await exists(`owners/${p.uid}`)) return 'owner';
+    if (await exists(`owners/${p.uid}`) && await signedInWithGoogle(p)) return 'owner';
     if (await exists(`teachers/${p.uid}`)) return 'teacher';
     if (await exists(`teacherRequests/${p.uid}`)) return 'requested';
     return 'none';
