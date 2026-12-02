@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AppError, toAppError } from '../../src/data/errors';
 import {
-  BAD_EMAIL, EMAIL_IN_USE, emailAuthError, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, PASSWORD_MIN, passwordProblem, popupFailed, RESEND_SECONDS,
-  RESET_SENT, ROBOT_CHECK, SHORT_PASSWORD, signUpName, WRONG_LOGIN,
+  BAD_EMAIL, emailAuthError, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, PASSWORD_MIN, passwordProblem, popupFailed, RESEND_SECONDS,
+  RESET_SENT, ROBOT_CHECK, SHORT_PASSWORD, SIGN_UP_FAILED, signUpName, WRONG_LOGIN,
 } from '../../src/data/emailAuth';
 
 const fb = (code: string) => Object.assign(new Error(`Firebase: Error (${code}).`), { code });
@@ -69,16 +69,42 @@ describe('email sign-in errors never say whether an email has an account', () =>
     expect(emailAuthError('reset', fb('auth/missing-email'))!.message).toBe(BAD_EMAIL);
   });
 
-  it('sign-up explains a used email plainly (Firebase keeps one account per email)', () => {
-    expect(emailAuthError('signUp', fb('auth/email-already-in-use'))!.message).toBe(EMAIL_IN_USE);
-    expect(EMAIL_IN_USE).toBe('This email already has an account. Sign in, or use Sign in with Google.');
-    expect(emailAuthError('signUp', fb('auth/invalid-email'))!.message).toBe(BAD_EMAIL);
+  it('sign-up never says whether an email has an account', () => {
+    expect(SIGN_UP_FAILED).toBe("We couldn't create this account. If you already have one, sign in or reset your password.");
+    expect(emailAuthError('signUp', fb('auth/email-already-in-use'))!.message).toBe(SIGN_UP_FAILED);
+    // Every failure that is not a password rule or a network problem gives the same text, so a used email looks
+    // like any other failure.
+    for (const code of [
+      'auth/email-already-in-use', 'auth/credential-already-in-use', 'auth/account-exists-with-different-credential',
+      'auth/invalid-email', 'auth/missing-email', 'auth/user-disabled', 'auth/internal-error', 'auth/too-many-requests',
+      'auth/quota-exceeded', 'auth/operation-not-allowed', 'auth/admin-restricted-operation', 'auth/captcha-check-failed',
+      'auth/invalid-recaptcha-token', 'auth/something-new', '',
+    ]) {
+      expect(emailAuthError('signUp', fb(code))!.message, code).toBe(SIGN_UP_FAILED);
+    }
+    expect(emailAuthError('signUp', new Error('boom'))!.message).toBe(SIGN_UP_FAILED);
+    expect(emailAuthError('signUp', undefined)!.message).toBe(SIGN_UP_FAILED);
+    // Password rules and network problems keep their own text: they are the same for every email.
     expect(emailAuthError('signUp', fb('auth/weak-password'))!.message).toBe(SHORT_PASSWORD);
     expect(emailAuthError('signUp', fb('auth/password-does-not-meet-requirements'))!.message).toMatch(/password/i);
+    expect(emailAuthError('signUp', fb('auth/network-request-failed'))!.kind).toBe('connection');
   });
 
-  it('a failed robot check, a busy server and no internet give their own messages in every action', () => {
-    for (const action of ['signIn', 'signUp', 'reset', 'verify'] as const) {
+  it('no code path gives text that differs between a used and a new email', () => {
+    // A new email either succeeds (no message) or fails like any other address; a used one must look the same.
+    const used = emailAuthError('signUp', fb('auth/email-already-in-use'))!.message;
+    expect(used).toBe(emailAuthError('signUp', fb('auth/internal-error'))!.message);
+    for (const action of ['signIn', 'reset', 'verify'] as const) {
+      const m = emailAuthError(action, fb('auth/email-already-in-use'))?.message ?? '';
+      expect(m, action).not.toMatch(/already|exists|has an account/i);
+    }
+    // Sign-in: wrong password and no account give the same text. Reset: both look sent.
+    expect(emailAuthError('signIn', fb('auth/user-not-found'))!.message).toBe(emailAuthError('signIn', fb('auth/wrong-password'))!.message);
+    expect(emailAuthError('reset', fb('auth/user-not-found'))).toBeNull();
+  });
+
+  it('a failed robot check, a busy server and no internet give their own messages (sign-up: see above)', () => {
+    for (const action of ['signIn', 'reset', 'verify'] as const) {
       for (const code of ['auth/missing-recaptcha-token', 'auth/invalid-recaptcha-token', 'auth/captcha-check-failed', 'auth/recaptcha-not-enabled', 'auth/invalid-recaptcha-action', 'auth/missing-recaptcha-version', 'auth/invalid-req-type']) {
         expect(emailAuthError(action, fb(code))!.message, `${action} ${code}`).toBe(ROBOT_CHECK);
       }
@@ -102,7 +128,7 @@ describe('email sign-in errors never say whether an email has an account', () =>
 
 describe('copy', () => {
   it('every message is plain, short and ends with a full stop', () => {
-    for (const m of [WRONG_LOGIN, RESET_SENT, EMAIL_IN_USE, BAD_EMAIL, ROBOT_CHECK, SHORT_PASSWORD, PASSWORD_HINT, NAME_NEEDED, NOT_VERIFIED_YET]) {
+    for (const m of [WRONG_LOGIN, RESET_SENT, SIGN_UP_FAILED, BAD_EMAIL, ROBOT_CHECK, SHORT_PASSWORD, PASSWORD_HINT, NAME_NEEDED, NOT_VERIFIED_YET]) {
       expect(words(m), m).toBeLessThanOrEqual(25);
       expect(m, m).toMatch(/[.]$/);
     }

@@ -16,7 +16,7 @@ import { loadQuiz } from '../../src/data/student';
 import {
   cancelRequest, emailSignIn, emailSignUp, getAccess, refreshUser, requestAccess, resendVerification, sendReset, signOut, testSignIn, watchUser,
 } from '../../src/data/auth';
-import { EMAIL_IN_USE, WRONG_LOGIN } from '../../src/data/emailAuth';
+import { SIGN_UP_FAILED, WRONG_LOGIN } from '../../src/data/emailAuth';
 import {
   createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getPublicQuiz, getQuiz, listBank, loadBank, listCourses, listQuizzes,
   loadDashboard, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
@@ -401,7 +401,7 @@ describe('email and password accounts', () => {
     const email = newEmail('uri');
     await emailSignUp('Uri', email, PASSWORD);
     await signOut();
-    expect((await expectKind(emailSignUp('Uri Again', email, PASSWORD), 'invalid')).message).toBe(EMAIL_IN_USE);
+    expect((await expectKind(emailSignUp('Uri Again', email, PASSWORD), 'invalid')).message).toBe(SIGN_UP_FAILED);
   });
 
   it('refuses a short password or an empty name before contacting Firebase', async () => {

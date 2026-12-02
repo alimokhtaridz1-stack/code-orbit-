@@ -10,7 +10,7 @@ const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const SIGN_IN_PROVIDER = 'Google provides teacher sign-in, with Google or with email and password. Email sign-in uses Google reCAPTCHA to check that you are a person.';
 const WRONG_LOGIN = 'Email or password is not right.';
 const RESET_SENT = 'If this email has an account, we sent a reset link.';
-const EMAIL_IN_USE = 'This email already has an account. Sign in, or use Sign in with Google.';
+const SIGN_UP_FAILED = "We couldn't create this account. If you already have one, sign in or reset your password.";
 const SHORT_PASSWORD = 'Your password is too short. Use at least 10 characters.';
 const PASSWORD_HINT = 'Use at least 10 characters. Never use your Logiscool password.';
 const NOT_VERIFIED_YET = 'Your email is not verified yet. Open the link in the email, then press the button again.';
@@ -176,7 +176,7 @@ test.describe('email and password', () => {
     await expect(field(page, 'Email')).toBeFocused();
   });
 
-  test('an email that already has an account gets a plain message', async ({ page }, info) => {
+  test('an email that already has an account gets the same neutral message as any failed sign-up', async ({ page }, info) => {
     const email = mail(info, 'dot');
     await makeAccount(email);
     await page.goto('teacher.html');
@@ -185,7 +185,7 @@ test.describe('email and password', () => {
     await field(page, 'Email').fill(email);
     await field(page, 'Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page.getByRole('alert')).toHaveText(EMAIL_IN_USE);
+    await expect(page.getByRole('alert')).toHaveText(SIGN_UP_FAILED);
     await expect(h1(page)).toHaveText('Teacher sign-in');
   });
 

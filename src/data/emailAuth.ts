@@ -1,6 +1,6 @@
 // Email-and-password sign-in for teachers: the password rule, the sign-up name and the messages for Firebase Auth
 // errors. No Firebase here, so it is unit tested (tests/unit/emailAuth.test.ts).
-// The messages never say whether an email has an account (except at sign-up, where Firebase keeps one account per email).
+// The messages never say whether an email has an account: not at sign-in, reset or sign-up.
 import { cleanName } from './bank';
 import { AppError, toAppError } from './errors';
 
@@ -11,7 +11,8 @@ const POLICY = 'This password does not meet the site rules. Use a longer passwor
 export const NAME_NEEDED = 'Enter your name. Other teachers see it next to questions you add.';
 export const WRONG_LOGIN = 'Email or password is not right.';
 export const RESET_SENT = 'If this email has an account, we sent a reset link.';
-export const EMAIL_IN_USE = 'This email already has an account. Sign in, or use Sign in with Google.';
+/** Every sign-up failure that is not a password rule or a network problem, so a used email looks like any other. */
+export const SIGN_UP_FAILED = "We couldn't create this account. If you already have one, sign in or reset your password.";
 export const BAD_EMAIL = 'Enter a full email address, like name@example.com.';
 export const ROBOT_CHECK = 'The robot check did not work. Reload the page and try again.';
 export const NOT_VERIFIED_YET = 'Your email is not verified yet. Open the link in the email, then press the button again.';
@@ -52,20 +53,22 @@ const RESET_QUIET = new Set(['auth/user-not-found', 'auth/invalid-credential', '
 
 /**
  * The error to show for a failed email sign-in step, or null when the page should act as if it worked (a reset for
- * an email without an account). Network problems and rate limits keep their usual messages.
+ * an email without an account). Network problems and rate limits keep their usual messages, except at sign-up:
+ * there every failure but a password rule or a network problem gives SIGN_UP_FAILED.
  */
 export function emailAuthError(action: EmailAction, e: unknown): AppError | null {
   const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
   const say = (message: string) => new AppError('invalid', message, { cause: e });
+  if (action === 'signUp') {
+    if (code === 'auth/weak-password') return say(SHORT_PASSWORD);
+    if (code === 'auth/password-does-not-meet-requirements') return say(POLICY);
+    if (code === 'auth/network-request-failed') return toAppError(e);
+    return say(SIGN_UP_FAILED);
+  }
   if (ROBOT.has(code)) return say(ROBOT_CHECK);
   if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') return say(NOT_TURNED_ON);
   if (action === 'signIn' && REFUSED.has(code)) return say(WRONG_LOGIN);
   if (action === 'reset' && RESET_QUIET.has(code)) return null;
-  if (action !== 'signIn' && (code === 'auth/invalid-email' || code === 'auth/missing-email')) return say(BAD_EMAIL);
-  if (action === 'signUp') {
-    if (code === 'auth/email-already-in-use') return say(EMAIL_IN_USE);
-    if (code === 'auth/weak-password') return say(SHORT_PASSWORD);
-    if (code === 'auth/password-does-not-meet-requirements') return say(POLICY);
-  }
+  if (code === 'auth/invalid-email' || code === 'auth/missing-email') return say(BAD_EMAIL);
   return toAppError(e);
 }
