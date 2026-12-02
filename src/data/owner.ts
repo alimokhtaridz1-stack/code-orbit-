@@ -1,9 +1,9 @@
 // What only the owner can do. The rules refuse everything here for anyone else.
 import {
-  collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, orderBy, query, serverTimestamp, setDoc, updateDoc,
+  collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
   writeBatch, type FieldValue,
 } from 'firebase/firestore';
-import { STARTER_COURSES, type Course } from '../quiz/courses';
+import { STARTER_COURSES, STARTER_SECTIONS, updatedStarterSections, type Course, type StarterReport } from '../quiz/courses';
 import { validateCourse } from '../quiz/validate';
 import { AppError, guard } from './errors';
 import { firestore } from './firebase';
@@ -63,12 +63,28 @@ export async function closeQuiz(id: string): Promise<void> {
   await guard(b.commit());
 }
 
-/** Adds the starter courses that are missing. A course that exists is left as the owner edited it. */
-export async function addStarterCourses(): Promise<void> {
+/**
+ * Adds the starter courses that are missing. A course that exists is left as the owner edited it, except a course
+ * saved before the sections followed the exam concepts: its sections s1-s9 get the new titles and order in place
+ * (updatedStarterSections). The IDs stay, so questions and quiz links stay valid. Says which courses were updated
+ * and how many teacher questions are in their sections s1-s9 (their topic may have changed).
+ */
+export async function addStarterCourses(): Promise<StarterReport> {
+  const report: StarterReport = { updated: [], questionsToCheck: 0 };
   for (const c of STARTER_COURSES) {
     const ref = doc(db(), 'courses', c.id);
     const snap = await guard(getDocFromServer(ref));
-    if (snap.exists()) continue;
+    if (snap.exists()) {
+      const saved: unknown = snap.get('sections');
+      const sections = updatedStarterSections(Array.isArray(saved) ? saved.map((x: { id: unknown; title: unknown }) => ({ id: String(x.id), title: String(x.title) })) : []);
+      if (!sections) continue;
+      const questions = await guard(getDocsFromServer(query(collection(db(), 'questions'), where('courseId', '==', c.id))));
+      const starter = new Set(STARTER_SECTIONS.map((s) => s.id));
+      report.questionsToCheck += questions.docs.filter((q) => starter.has(String(q.get('sectionId')))).length;
+      await guard(updateDoc(ref, { sections, updatedAt: serverTimestamp() }));
+      report.updated.push(c.id);
+      continue;
+    }
     const data: CourseDoc<FieldValue> = {
       name: c.name, sections: c.sections.map((s) => ({ ...s })), active: c.active, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     };
@@ -80,6 +96,7 @@ export async function addStarterCourses(): Promise<void> {
       if (!(e instanceof AppError) || e.kind !== 'denied' || !(await guard(getDocFromServer(ref))).exists()) throw e;
     }
   }
+  return report;
 }
 
 /**

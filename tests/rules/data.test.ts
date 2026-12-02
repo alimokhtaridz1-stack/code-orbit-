@@ -26,7 +26,7 @@ import {
 } from '../../src/data/owner';
 import type { Person } from '../../src/data/auth';
 import type { Quiz } from '../../src/data/quizDoc';
-import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
+import { LEGACY_STARTER_TITLES, STARTER_COURSES, STARTER_SECTIONS, type Course } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
 import { defaultSettings, type QuizSettings } from '../../src/quiz/settings';
 import type { AttemptRecord } from '../../src/data/schema';
@@ -516,7 +516,8 @@ describe('teacher questions and quizzes', () => {
     expect(pub).not.toHaveProperty('contentJson');
     expect(pub).toMatchObject({
       questionCount: 28, questionsPerTry: 20, practiceMode: false, ranking: true, contentVersion: 1, courseName: COURSE.name,
-      sectionTitles: COURSE.sections.map((s) => s.title),
+      // Start and Signals and cloning have no built-in questions, so the quiz leaves them out.
+      sectionTitles: COURSE.sections.map((s) => s.title).filter((t) => t !== 'Start' && t !== 'Signals and cloning'),
     });
     const priv = (await rawDoc(`quizzes/${id}/private/content`))!;
     expect(Object.keys(priv).sort()).toEqual(['contentJson', 'contentVersion']);
@@ -827,6 +828,34 @@ describe('owner', () => {
     await saveCourse(edited);
     await addStarterCourses();
     expect((await listCourses()).find((c) => c.id === COURSE.id)).toEqual(edited);
+  });
+
+  it('addStarterCourses updates starter courses saved with the old sections in place, and counts the teacher questions in them', async () => {
+    const legacy = LEGACY_STARTER_TITLES.map((title, i) => ({ id: `s${i + 1}`, title }));
+    const created = Timestamp.fromMillis(Date.now() - 86_400_000);
+    await admin(async (d) => {
+      await setDoc(doc(d, 'courses', '221'), { name: 'My 221', sections: [...legacy, { id: 's10', title: 'Extra' }], active: false, createdAt: created, updatedAt: created });
+      await setDoc(doc(d, 'courses', '212'), { name: STARTER_COURSES[1]!.name, sections: legacy, active: true, createdAt: created, updatedAt: created });
+    });
+    await asAlice();
+    await saveQuestion({ id: 'qold1', teacherId: alice.uid, teacherName: 'Alice', courseId: '221', question: fixedQuestion('qold1', 's3') });
+    await saveQuestion({ id: 'qold2', teacherId: alice.uid, teacherName: 'Alice', courseId: '221', question: fixedQuestion('qold2', 's10') });
+    await saveQuestion({ id: 'qold3', teacherId: alice.uid, teacherName: 'Alice', courseId: '212', question: fixedQuestion('qold3', 's9') });
+    await asOwner();
+    expect(await addStarterCourses()).toEqual({ updated: ['221', '212'], questionsToCheck: 2 });
+    const listed = await listCourses();
+    // Same IDs, new titles in concept order; the owner's name, hidden state and own section stay.
+    expect(listed.find((c) => c.id === '221')).toEqual({ id: '221', name: 'My 221', active: false, sections: [...STARTER_SECTIONS, { id: 's10', title: 'Extra' }] });
+    expect(listed.find((c) => c.id === '212')).toEqual(STARTER_COURSES[1]);
+    expect(((await rawDoc('courses/221'))!.createdAt as Timestamp).toMillis()).toBe(created.toMillis());
+    // The questions are untouched and still in a section of their course.
+    expect((await listBank()).map((q) => [q.id, q.question.sectionId]).sort()).toEqual([['qold1', 's3'], ['qold2', 's10'], ['qold3', 's9']]);
+    // Again: nothing more to do.
+    expect(await addStarterCourses()).toEqual({ updated: [], questionsToCheck: 0 });
+    // A teacher cannot do it.
+    await admin((d) => setDoc(doc(d, 'courses', '212'), { name: 'x', sections: legacy, active: true, createdAt: created, updatedAt: created }));
+    await asAlice();
+    await expectKind(addStarterCourses(), 'denied');
   });
 
   it('saves a new course and refuses removing a section', async () => {

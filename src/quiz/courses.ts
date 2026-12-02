@@ -26,6 +26,33 @@ export const LEGACY_STARTER_TITLES: readonly string[] = [
   'Text handling',
 ];
 
+/**
+ * The sections of a starter course saved before the sections followed the concepts, brought up to date: s1-s9 get
+ * the concept titles, in concept order, and the owner's own sections stay after them in their order. The list
+ * never gets shorter, so the rules allow the change in place. Null when nothing is to change: no section s1-s9
+ * still has its old title (the course is up to date, or the owner renamed the sections).
+ */
+export function updatedStarterSections(saved: readonly { id: string; title: string }[]): Course['sections'] | null {
+  const old = saved.some((s) => /^s[1-9]$/.test(s.id) && LEGACY_STARTER_TITLES[Number(s.id.slice(1)) - 1] === s.title);
+  if (!old) return null;
+  const starter = new Set(STARTER_SECTIONS.map((s) => s.id));
+  return [...STARTER_SECTIONS.map((s) => ({ ...s })), ...saved.filter((s) => !starter.has(s.id)).map((s) => ({ id: s.id, title: s.title }))];
+}
+
+/** What "Add starter courses" did: the courses whose sections were updated, and the teacher questions in them. */
+export type StarterReport = { updated: string[]; questionsToCheck: number };
+
+/** The note shown after "Add starter courses". */
+export function starterNote(r: StarterReport): string {
+  const out = ['The starter courses are ready.'];
+  if (r.updated.length > 0) out.push('Their sections now follow the exam concepts.');
+  if (r.questionsToCheck === 1) out.push('1 teacher question was in the old sections. Ask its author to check its section.');
+  else if (r.questionsToCheck > 1) {
+    out.push(`${r.questionsToCheck} teacher questions were in the old sections. Ask their authors to check their sections.`);
+  }
+  return out.join(' ');
+}
+
 const sections = (): Course['sections'] => STARTER_SECTIONS.map((s) => ({ ...s }));
 
 /** Both courses have the same 9 sections and the same questions. */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS, TEMPLATE_CONCEPT } from '../../src/quiz/concepts';
-import { LEGACY_STARTER_TITLES, STARTER_COURSES, STARTER_SECTIONS, starterSectionOf } from '../../src/quiz/courses';
+import {
+  LEGACY_STARTER_TITLES, STARTER_COURSES, STARTER_SECTIONS, starterNote, starterSectionOf, updatedStarterSections,
+} from '../../src/quiz/courses';
 import { seeded } from '../../src/quiz/random';
 import { defaultParameters, getTemplate, TEMPLATES } from '../../src/quiz/templates/registry';
 import { hasTwoValueSets, pickValues } from '../../src/quiz/values';
@@ -105,5 +107,42 @@ describe('starter courses', () => {
       'Lists and random numbers', 'List items and conditions', 'Signals and timing (LEGO-style)',
       'Loops and clones (Scratch-style)', 'Text handling',
     ]);
+  });
+});
+
+describe('updating a starter course saved with the old sections', () => {
+  const legacy = LEGACY_STARTER_TITLES.map((title, i) => ({ id: `s${i + 1}`, title }));
+
+  it('gives s1-s9 the concept titles in order, and keeps the owner\'s own sections after them', () => {
+    expect(updatedStarterSections(legacy)).toEqual(STARTER_SECTIONS);
+    const extra = { id: 's10', title: 'Extra' };
+    expect(updatedStarterSections([...legacy, extra])).toEqual([...STARTER_SECTIONS, extra]);
+    // Reordered by the owner: still all of s1-s9 in concept order, then the rest in their order.
+    const mixed = [legacy[8]!, extra, ...legacy.slice(0, 8), { id: 'own', title: 'Own' }];
+    expect(updatedStarterSections(mixed)).toEqual([...STARTER_SECTIONS, extra, { id: 'own', title: 'Own' }]);
+  });
+
+  it('never makes the list shorter, so the rules allow it in place', () => {
+    for (const saved of [legacy, [...legacy, { id: 'x', title: 'X' }], legacy.slice(0, 5)]) {
+      expect(updatedStarterSections(saved)!.length).toBeGreaterThanOrEqual(saved.length);
+    }
+  });
+
+  it('leaves an up-to-date course, or one the owner renamed, as it is', () => {
+    expect(updatedStarterSections(STARTER_SECTIONS)).toBeNull();
+    expect(updatedStarterSections([...STARTER_SECTIONS, { id: 's10', title: 'Extra' }])).toBeNull();
+    expect(updatedStarterSections(legacy.map((s) => ({ ...s, title: `My ${s.title}` })))).toBeNull();
+    // One section still has its old title: the course was saved before, so it is updated.
+    expect(updatedStarterSections([...STARTER_SECTIONS.slice(0, 8), legacy[8]!])).toEqual(STARTER_SECTIONS);
+  });
+
+  it('the note says what changed in short sentences', () => {
+    expect(starterNote({ updated: [], questionsToCheck: 0 })).toBe('The starter courses are ready.');
+    expect(starterNote({ updated: ['221', '212'], questionsToCheck: 0 })).toBe(
+      'The starter courses are ready. Their sections now follow the exam concepts.');
+    expect(starterNote({ updated: ['221'], questionsToCheck: 1 })).toBe(
+      'The starter courses are ready. Their sections now follow the exam concepts. '
+      + '1 teacher question was in the old sections. Ask its author to check its section.');
+    expect(starterNote({ updated: ['221'], questionsToCheck: 3 })).toContain('3 teacher questions were in the old sections. Ask their authors to check their sections.');
   });
 });
