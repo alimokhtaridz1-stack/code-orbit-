@@ -143,3 +143,18 @@ describe("the caller's network", () => {
     expect(networkKey('203.0.113.7', `${CODE}-new`)).not.toBe(k);
   });
 });
+
+describe('codeMessage: what the teacher page says (src/data/teacherCode.ts)', () => {
+  it('neutral sentences: tries left, wait time, or the whole-site limit; nothing about the code', async () => {
+    const { codeMessage, CODE_OK, CODE_SITE_BUSY } = await import('../../src/data/teacherCode');
+    expect(codeMessage({ result: 'ok' })).toBe(CODE_OK);
+    expect(codeMessage({ result: 'wrong', triesLeft: 4 })).toBe('That code is not right. You have 4 tries left.');
+    expect(codeMessage({ result: 'wrong', triesLeft: 1 })).toBe('That code is not right. You have 1 try left.');
+    expect(codeMessage({ result: 'locked', minutes: 60 })).toBe('Too many tries. Try again in 60 minutes, or ask the site owner.');
+    expect(codeMessage({ result: 'locked', minutes: 1 })).toBe('Too many tries. Try again in 1 minute, or ask the site owner.');
+    expect(codeMessage({ result: 'locked', minutes: 120 })).toBe('Too many tries. Try again in 2 hours, or ask the site owner.');
+    expect(codeMessage({ result: 'locked', minutes: 1440 })).toBe('Too many tries. Try again in 24 hours, or ask the site owner.');
+    expect(codeMessage({ result: 'locked' })).toBe(CODE_SITE_BUSY);
+    expect(CODE_SITE_BUSY).toBe('Too many tries. Try later, or ask the site owner.');
+  });
+});

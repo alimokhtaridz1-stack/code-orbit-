@@ -127,6 +127,13 @@ export function refreshUser(): Promise<Person | null> {
   });
 }
 
+/** A fresh sign-in token for the teacher code call, so the server sees a just-verified email. */
+export async function idToken(): Promise<string> {
+  const u = getAuthOnce().currentUser;
+  if (!u) throw new AppError('denied', 'You are signed out. Sign in again.');
+  return guard(u.getIdToken(true));
+}
+
 export function signOut(): Promise<void> {
   return guard(firebaseSignOut(getAuthOnce()));
 }
