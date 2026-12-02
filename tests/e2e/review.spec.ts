@@ -60,10 +60,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('review page', () => {
-  test('shows all 28 types in order, with the details the trainer needs', async ({ page }) => {
+  test('shows all 28 types in section order, with the details the trainer needs', async ({ page }) => {
     await expect(page.locator('.type-card')).toHaveCount(28);
     const ids = await page.locator('.type-card').evaluateAll((els) => els.map((e) => e.id.replace('type-', '')));
-    expect(ids).toEqual(IDS);
+    // Grouped by section, in exam concept order: Coordinates, Loops, Nested loops, Signals, Cloning, Lists, Mix.
+    expect(ids).toEqual(['4', '1', '2', '3', '7', '8', '5', '6', '9'].flatMap((n) => IDS.filter((id) => id.startsWith(n))));
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByText('only for the trainer').first()).toBeVisible();
     await expect(page.getByText('not part of the published site').first()).toBeVisible();
