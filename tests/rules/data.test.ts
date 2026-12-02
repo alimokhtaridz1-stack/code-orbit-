@@ -414,6 +414,23 @@ describe('email and password accounts', () => {
     expect((await expectKind(emailSignUp('Uri Again', email, PASSWORD), 'invalid')).message).toBe(SIGN_UP_FAILED);
   });
 
+  it('an owner record gives owner access only with Google sign-in, as in the rules', async () => {
+    const email = newEmail('ola');
+    const p = await emailSignUp('Ola', email, PASSWORD);
+    await clickVerifyLink(email);
+    const v = (await refreshUser())!;
+    await admin((d) => setDoc(doc(d, 'owners', p.uid), { createdAt: Timestamp.now() }));
+    // Signed in with email and password: no Settings, and no owner powers in the rules either.
+    expect(await getAccess(v)).toBe('none');
+    await expectKind(listRequests(), 'denied');
+    // With a teacher record too, the account is a teacher, never the owner.
+    await admin((d) => setDoc(doc(d, 'teachers', p.uid), { name: 'Ola', email, approvedAt: Timestamp.now(), approvedBy: owner.uid }));
+    expect(await getAccess(v)).toBe('teacher');
+    await expectKind(listTeachers(), 'denied');
+    // The Google owner still gets owner access.
+    expect(await getAccess(await asOwner())).toBe('owner');
+  });
+
   it('refuses a short password or an empty name before contacting Firebase', async () => {
     const email = newEmail('vic');
     await expectKind(emailSignUp('Vic', email, 'short'), 'invalid');
