@@ -225,7 +225,11 @@ GitHub never holds a key for this.
    the tests keep working. In Notepad, save it with **All files**, so it does
    not end in `.txt`.
 
-2. Sign in and deploy:
+2. Set the teacher code (section 8.1) once, before the first deploy that has
+   it. Set it to `off` if you do not want codes. If it was never set, the
+   deploy asks for it or stops.
+
+3. Sign in and deploy:
 
    ```bash
    npx firebase login
@@ -235,21 +239,55 @@ GitHub never holds a key for this.
    This is `firebase deploy --only functions,firestore`. It publishes the
    database rules (`firestore.rules`), the indexes (`firestore.indexes.json`)
    and the quiz server (startTry, resumeTry, checkAnswer, finishTry, rankOnTry,
-   rankOnQuiz, and the daily deletion job cleanupOldTries). The indexes file
-   also holds the two automatic deletion (TTL) policies (section 13). The
+   rankOnQuiz, the teacher code check redeemTeacherCode, and the daily deletion
+   job cleanupOldTries). The indexes file also holds the three automatic
+   deletion (TTL) policies (section 13). The
    first deploy may ask to turn on some Google Cloud services, including
    **Cloud Scheduler** (it starts cleanupOldTries once a day). Say yes. It
    can take several minutes. If the deploy says Cloud Scheduler is not
    available in your region, see section 13.
 
-3. Wait until **Firestore > Indexes** shows every index as **Enabled**.
-4. Open **Firestore > Time-to-live (TTL)**. It should list two policies on the
-   field `expireAt`: collection group `attempts` and collection group `private`,
-   both **Serving**. Creating them can take some minutes.
-5. Open [Google Cloud > Cloud Scheduler](https://console.cloud.google.com/cloudscheduler).
+4. Wait until **Firestore > Indexes** shows every index as **Enabled**.
+5. Open **Firestore > Time-to-live (TTL)**. It should list three policies on the
+   field `expireAt`: collection groups `attempts`, `private` and `codeTries`,
+   all **Serving**. Creating them can take some minutes. (`codeTries` holds
+   wrong teacher code tries; it is deleted 24 hours after the last one.)
+6. Open [Google Cloud > Cloud Scheduler](https://console.cloud.google.com/cloudscheduler).
    It should list one job for `cleanupOldTries`, every day at `03:00`,
    time zone `Asia/Dubai`. After its first night, **Last run** should say
    **Success**.
+
+### 8.1 The teacher code (optional)
+
+A new teacher account is approved by you (Settings > Teachers), or at once
+with a secret teacher code that you give to trusted teachers. The code is kept
+only in Google Secret Manager. It is never in GitHub, in a file, or in the
+website. Only the server function `redeemTeacherCode` can read it.
+
+In Cloud Shell (or on your computer), in the project folder:
+
+```bash
+npx firebase functions:secrets:set TEACHER_INVITE_CODE --project your-project
+```
+
+It asks for the value with hidden typing. Use 12 or more characters, for
+example four random words. The first time, it may offer to turn on Secret
+Manager: say yes (it costs a few cents a month at most). Then deploy the
+server again so it uses the new value:
+
+```bash
+npx firebase deploy --only functions --project your-project
+```
+
+- **Change the code:** run the same two commands with a new value.
+- **Turn codes off:** set the value to `off` (anything shorter than 12
+  characters turns codes off), then deploy. The form stays on the page; it says
+  "Codes are not turned on."
+- Never put the code in GitHub, in a file or in a chat.
+
+Wrong tries are limited on the server: 5 per account and 5 per network, then a
+1-hour lock that doubles each time (at most 24 hours), and at most 30 wrong
+tries per hour for the whole site. Your own approval always works.
 
 Always publish rules, indexes and the quiz server **before** a website that
 needs them. Publish them again whenever `firestore.rules`,
