@@ -64,7 +64,7 @@ test.describe('teacher sign-in page', () => {
     expect(Math.round(box.width)).toBe(390 - 32);
   });
 
-  test('the pop-up hint is hidden at first and shows after the Google pop-up is blocked', async ({ page }) => {
+  test('the pop-up hint is hidden at first and is the only message after the Google pop-up is blocked', async ({ page }) => {
     await page.addInitScript(() => {
       // Firebase first loads Google's iframe helper (gapi) from apis.google.com, then opens the window. A small
       // stand-in for gapi keeps the test offline, and window.open returns nothing, as a pop-up blocker does.
@@ -82,8 +82,11 @@ test.describe('teacher sign-in page', () => {
     await expect(google(page)).toBeVisible();
     await expect(page.getByText(POPUPS)).toHaveCount(0);
     await google(page).click();
-    await expect(page.getByRole('alert')).toHaveText('The sign-in window was blocked. Allow pop-ups for this site in your browser, then try again.');
-    await expect(page.getByText(POPUPS)).toBeVisible();
+    // One message only, in a polite live region, so screen readers announce it too.
+    await expect(page.getByRole('status').filter({ hasText: POPUPS })).toBeVisible();
+    await expect(page.getByText(POPUPS)).toHaveCount(1);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByText(/sign-in window was blocked/)).toHaveCount(0);
   });
 
   test('the show/hide password button switches the password field, in sign-in and sign-up', async ({ page }) => {

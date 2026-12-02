@@ -85,8 +85,10 @@ export function SignIn() {
             </button>
             <p class="small soft">{NAME_SHOWN}</p>
           </div>
-          {google.error && <p role="alert" class="message error">{google.error}</p>}
-          {popupHint && <p class="message small">{POPUPS}</p>}
+          {google.error && !popupHint && <p role="alert" class="message error">{google.error}</p>}
+          {/* A blocked or closed pop-up shows only this hint, announced politely. The region is always there (hidden and
+              out of the layout while empty), so screen readers announce the hint when it appears. */}
+          <div role="status" class={popupHint ? undefined : 'visually-hidden'}>{popupHint && <p class="message small">{POPUPS}</p>}</div>
           <p class="or"><span>or</span></p>
           <EmailSignIn />
         </section>
