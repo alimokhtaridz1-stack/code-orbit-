@@ -56,13 +56,12 @@ test.describe('the privacy page', () => {
     await expect(page.getByText('The site owner has not added this yet.').first()).toBeVisible();
     await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
-    await expect(page.getByText('The quiz server marks your answers and keeps them with your try.', { exact: false })).toBeVisible();
+    await expect(page.getByText('The quiz server also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
     await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
     await expect(page.getByText('This device stores your nickname and how many tries you started.', { exact: false })).toBeVisible();
     await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
     await expect(page.getByText('Not you?', { exact: false }).first()).toBeVisible();
-    // The host: Firebase Hosting, run by Google (no other host is named).
-    await expect(page.getByText('The website itself is on Firebase Hosting, run by Google.', { exact: true })).toBeVisible();
+    // The host: Firebase Hosting, run by Google (no other host is named), said once.
     await expect(page.getByText('Google runs the website (Firebase Hosting), Firebase and teacher sign-in', { exact: false })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('GitHub');
     await expect(notice(page)).toBeVisible();

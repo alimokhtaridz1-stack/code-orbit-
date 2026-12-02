@@ -3,7 +3,7 @@ import { NOT_READY, type PrivacyDetails } from '../config';
 import { AUTO_DELETE, AUTO_DELETE_DELAY } from '../quiz/retention';
 import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
 import { Layout } from '../ui/Layout';
-import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SERVER_PRIVACY, SIGN_IN_PROVIDER } from './copy';
+import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SIGN_IN_PROVIDER } from './copy';
 import './privacy.css';
 
 /** Shown in place of a detail the trainer has not given yet (test builds only: production builds stop). */
@@ -47,9 +47,8 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="saved" title="What is saved">
-        <p>{SERVER_PRIVACY}</p>
-        <p>For each try: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
-        <p>The quiz server keeps the questions of each try and your answers, to mark them and to let you continue your try.</p>
+        <p>For each try, Code Orbit saves in Google Firebase: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
+        <p>The quiz server also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">
@@ -57,13 +56,13 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="why" title="Why it is saved">
-        <p>Your tries are saved so the quiz server can mark them fairly. They also show your teacher what the class finds easy or hard.</p>
+        <p>Your tries are saved to mark them, and so your teacher can see what the class finds easy or hard.</p>
         <p>Your teacher may use this to help you practise. Nothing is used for anything else.</p>
       </Section>
 
       <Section id="who" title="Who can see it">
         <ul class="stack">
-          <li>Your teacher can see the nickname, scores, times, stars, number of tries and which questions were right or wrong. They see this only for their own quiz links.</li>
+          <li>Your teacher can see everything above except your answers, only for their own quiz links.</li>
           <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results.</li>
           <li>Other students can see only the ranking, if it is on. See below.</li>
         </ul>
@@ -91,7 +90,6 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="where" title="Where it is kept">
         <p>Saved tries and quiz links are kept in Google Firebase, in this location: {details ? <span dir="auto">{details.location}</span> : <Missing />}</p>
-        <p>The website itself is on Firebase Hosting, run by Google.</p>
       </Section>
 
       <Section id="how-long" title="How long it is kept">
@@ -101,7 +99,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="deletion" title="Asking for deletion">
-        <p>Ask your teacher to delete your tries. Tell them the quiz and your nickname. Teachers can delete tries at any time.</p>
+        <p>Ask your teacher to delete your tries. Tell them the quiz and your nickname.</p>
         <p>You or your parent can also contact: {details ? <Contact value={details.contact} /> : <Missing />}</p>
       </Section>
 
