@@ -54,7 +54,7 @@ export async function redeemCode(code: string): Promise<CodeReply> {
       body: JSON.stringify({ data: { code } }),
     });
   } catch (e) {
-    throw new AppError('connection', 'Could not reach the server. Check your internet and try again.', { cause: e });
+    throw new AppError('connection', 'Could not connect. Check your internet and try again.', { cause: e });
   } finally {
     clearTimeout(timer);
   }

@@ -4,7 +4,7 @@ export type ErrorKind = 'unavailable' | 'connection' | 'limit' | 'denied' | 'inv
 const MESSAGES: Record<ErrorKind, string> = {
   unavailable: 'This quiz is not available. Check the link or ask your teacher.',
   connection: 'Could not connect. Check your internet and try again.',
-  limit: 'The quiz server is busy right now. Try again in a few minutes.',
+  limit: 'The quiz is busy right now. Try again in a few minutes.',
   denied: 'You are not allowed to do this. Ask the site owner if you need access.',
   invalid: 'Some saved information is broken. Ask the site owner for help.',
   unknown: 'Something went wrong. Try again.',
@@ -56,8 +56,8 @@ const AUTH_MESSAGES: Record<string, string> = {
 };
 
 /** The quiz server (Cloud Functions) could not be reached: offline, timed out, or not running. */
-export const SERVER_UNREACHABLE = 'Could not reach the quiz server. Check your internet and try again.';
-const SERVER_ERROR = 'Something went wrong on the quiz server. Try again.';
+export const SERVER_UNREACHABLE = 'Could not connect. Check your internet and try again.';
+const SERVER_ERROR = 'Something went wrong. Try again.';
 
 const FUNCTION_CODES: Record<string, ErrorKind> = {
   'not-found': 'unavailable',

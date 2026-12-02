@@ -21,6 +21,13 @@ const error = (f: () => unknown): AppError => {
   try { f(); } catch (e) { return e as AppError; }
   throw new Error('expected an error');
 };
+/** The broken part of a quiz: kept in the error's cause, never in the message students see. */
+const brokenPart = (f: () => unknown): string => {
+  const e = error(f);
+  expect(e.message).toBe(BROKEN);
+  return (e.cause as Error).message;
+};
+const BROKEN = 'This quiz cannot open because some saved information is broken. Ask your teacher for a new link.';
 
 describe('parsePublicQuiz', () => {
   it('reads the public part with course and section titles, questions per try and practice mode', () => {
@@ -39,7 +46,7 @@ describe('parsePublicQuiz', () => {
     const ids = content.sections.map((s) => s.id);
     const counts = Object.fromEntries(ids.map((id, i) => [id, i === 0 ? 5 : i === 1 ? -1 : 0]));
     const total = Object.values(counts).reduce((x, y) => x + y, 0);
-    expect(error(() => parsePublicQuiz(ID, saved({ sectionCounts: counts, questionCount: total, questionsPerTry: total }))).message).toMatch(/section counts/);
+    expect(brokenPart(() => parsePublicQuiz(ID, saved({ sectionCounts: counts, questionCount: total, questionsPerTry: total })))).toMatch(/section counts/);
   });
   it('refuses a bad questionsPerTry, practiceMode or titles', () => {
     for (const o of [{ questionsPerTry: 5 }, { questionsPerTry: 0 }, { questionsPerTry: 1.5 }, { practiceMode: 'yes' }, { ranking: 'yes' }, { ranking: 1 },
@@ -60,7 +67,7 @@ describe('parseQuiz (teacher: public part and private copy)', () => {
     expect(q.questionsPerTry).toBe(3);
   });
   it('a missing private copy is not valid', () => {
-    expect(error(() => parseQuiz(ID, saved(), undefined)).message).toMatch(/broken \(questions\)/);
+    expect(brokenPart(() => parseQuiz(ID, saved(), undefined))).toBe('questions');
   });
   it('a question type version this site does not know gets its own message', () => {
     const e = error(() => parseQuiz(ID, saved(), priv({ contentJson: encodeContent(content).replace('"templateVersion":1', '"templateVersion":2') })));
@@ -71,14 +78,14 @@ describe('parseQuiz (teacher: public part and private copy)', () => {
     expect(error(() => parseQuiz(ID, saved(), priv({ contentJson: encodeContent(content).replace('"version":1', '"version":2') }))).message).toBe(UNSUPPORTED_MESSAGE);
   });
   it('damaged questions keep the general message', () => {
-    expect(error(() => parseQuiz(ID, saved(), priv({ contentJson: '{"version":1' }))).message).toMatch(/broken \(questions\)/);
+    expect(brokenPart(() => parseQuiz(ID, saved(), priv({ contentJson: '{"version":1' })))).toBe('questions');
   });
   it('counts and titles must match the private copy', () => {
     const other = buildContent(STARTER_COURSES[0]!, builtInQuestions('221').slice(0, 3));
     const otherPublic = saved({ ...contentSummary(other), sectionTitles: other.sections.map((s) => s.title) });
-    expect(error(() => parseQuiz(ID, otherPublic, priv())).message).toMatch(/question count/);
-    expect(error(() => parseQuiz(ID, saved({ sectionTitles: content.sections.map(() => 'Other') }), priv())).message).toMatch(/sections/);
-    expect(error(() => parseQuiz(ID, saved({ courseName: 'Other' }), priv())).message).toMatch(/course/);
+    expect(brokenPart(() => parseQuiz(ID, otherPublic, priv()))).toMatch(/question count/);
+    expect(brokenPart(() => parseQuiz(ID, saved({ sectionTitles: content.sections.map(() => 'Other') }), priv()))).toMatch(/sections/);
+    expect(brokenPart(() => parseQuiz(ID, saved({ courseName: 'Other' }), priv()))).toMatch(/course/);
   });
 });
 

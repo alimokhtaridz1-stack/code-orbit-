@@ -23,19 +23,19 @@ describe('toAppError for the quiz server', () => {
     for (const [code, message] of [['internal', 'internal [0]'], ['unavailable', 'unavailable [503]'], ['deadline-exceeded', 'deadline-exceeded']]) {
       expect(toAppError(fnError(code!, message!)), code).toMatchObject({ kind: 'connection', message: SERVER_UNREACHABLE });
     }
-    expect(SERVER_UNREACHABLE).toBe('Could not reach the quiz server. Check your internet and try again.');
+    expect(SERVER_UNREACHABLE).toBe('Could not connect. Check your internet and try again.');
   });
 
   it('a server error is unknown, with a plain message (never the raw text)', () => {
-    const e = toAppError(fnError('internal', 'Something went wrong on the quiz server. Try again. [500]'));
+    const e = toAppError(fnError('internal', 'Something went wrong. Try again. [500]'));
     expect(e.kind).toBe('unknown');
-    expect(e.message).toBe('Something went wrong on the quiz server. Try again.');
-    expect(toAppError(fnError('internal', 'Response is missing data field.')).message).toBe('Something went wrong on the quiz server. Try again.');
+    expect(e.message).toBe('Something went wrong. Try again.');
+    expect(toAppError(fnError('internal', 'Response is missing data field.')).message).toBe('Something went wrong. Try again.');
   });
 
   it('a quota or rate limit gives the busy message; refusals are denied', () => {
     expect(toAppError(fnError('resource-exhausted', 'resource-exhausted [429]'))).toMatchObject({
-      kind: 'limit', message: 'The quiz server is busy right now. Try again in a few minutes.',
+      kind: 'limit', message: 'The quiz is busy right now. Try again in a few minutes.',
     });
     expect(toAppError(fnError('permission-denied', 'permission-denied [403]')).kind).toBe('denied');
     expect(toAppError(fnError('unauthenticated', 'unauthenticated [401]')).kind).toBe('denied');
@@ -59,7 +59,7 @@ describe('studentMessage', () => {
   it('keeps every other message as it is', () => {
     expect(studentMessage(new AppError('invalid', 'Your nickname is too short.'))).toBe('Your nickname is too short.');
     expect(studentMessage(new AppError('connection'))).toBe('Could not connect. Check your internet and try again.');
-    expect(studentMessage(new AppError('limit'))).toBe('The quiz server is busy right now. Try again in a few minutes.');
+    expect(studentMessage(new AppError('limit'))).toBe('The quiz is busy right now. Try again in a few minutes.');
   });
 });
 

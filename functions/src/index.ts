@@ -54,7 +54,7 @@ const MESSAGES = {
   practiceOff: 'Checking answers is turned off for this quiz.',
   finished: 'This try is already finished.',
   timeOver: 'The time for this try is over.',
-  server: 'Something went wrong on the quiz server. Try again.',
+  server: 'Something went wrong. Try again.',
 } as const;
 
 const fail = (code: 'not-found' | 'failed-precondition' | 'invalid-argument', message: string) => new HttpsError(code, message);
