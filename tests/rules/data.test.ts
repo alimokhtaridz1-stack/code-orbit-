@@ -43,7 +43,11 @@ async function admin<T>(fn: (d: Firestore) => Promise<T>): Promise<T> {
 
 const COURSE: Course = STARTER_COURSES[0]!;
 const BUILT_IN = builtInQuestions(COURSE.id);
-const SMALL = BUILT_IN.filter((q) => q.sectionId === 's1' || q.sectionId === 's2').slice(0, 4);
+// 1A-1C in s1 and 2A in s2, as before the starter sections followed the concepts (a question can be in any section).
+const SMALL = [
+  ...BUILT_IN.filter((q) => /^builtin-1[ABC]-/.test(q.id)).map((q) => ({ ...q, sectionId: 's1' })),
+  { ...BUILT_IN.find((q) => q.id === 'builtin-2A-v1')!, sectionId: 's2' },
+];
 const settings = (o: Partial<QuizSettings> = {}): QuizSettings => ({ ...defaultSettings(SMALL.length, Date.now()), timeLimitMinutes: 10, ...o });
 
 function fixedQuestion(id: string, sectionId = 's1', prompt = 'What is 2 + 2?'): QuestionDef {

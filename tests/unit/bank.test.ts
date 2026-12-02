@@ -49,7 +49,7 @@ describe('authorName', () => {
 describe('groupBank', () => {
   const bank = [
     saved('a1', '221', 's2'),
-    saved('b1', '221', 's1', 'bob', 'Bob'),
+    saved('b1', '221', 's3', 'bob', 'Bob'),
     saved('a2', 'fut', 'fa'),
     saved('b2', 'fut', 'fb', 'bob', 'Bob'),
     saved('x1', 'old', 'o1', 'bob', 'Bob'),
@@ -60,12 +60,13 @@ describe('groupBank', () => {
   it('groups by course in course order, then by section in course order, with built-in questions after', () => {
     const g = groupBank([C221, FUT, OLD], bank);
     expect(g.map((c) => c.id)).toEqual(['221', 'fut', 'old', 'gone']);
-    expect(g[0]!.sections.map((s) => s.id)).toEqual([...C221.sections.map((s) => s.id), 'zz']);
+    // Start (s1) and Signals and cloning (s7) have no built-in questions and no saved ones here, so they are left out.
+    expect(g[0]!.sections.map((s) => s.id)).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9', 'zz']);
     expect(g[1]!.sections.map((s) => [s.id, s.title])).toEqual([['fb', 'B'], ['fa', 'A']]);
     // Unknown courses and sections keep their ID as the name, after the known ones.
     expect([g[3]!.name, g[3]!.sections[0]!.title, g[0]!.sections.at(-1)!.title]).toEqual(['gone', 's1', 'zz']);
-    const s1 = g[0]!.sections[0]!.questions;
-    const builtIn = builtInQuestions('221').filter((q) => q.sectionId === 's1');
+    const s1 = g[0]!.sections.find((s) => s.id === 's3')!.questions;
+    const builtIn = builtInQuestions('221').filter((q) => q.sectionId === 's3');
     expect(builtIn.length).toBeGreaterThan(0);
     expect(s1.map((q) => q.id)).toEqual(['b1', ...builtIn.map((q) => q.id)]);
     expect(s1.slice(1).every((q) => q.builtIn && q.teacherId === null && q.teacherName === BUILT_IN_LABEL && q.courseId === '221')).toBe(true);

@@ -6,7 +6,8 @@ import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent } from '../../src/quiz/content';
 
 const ID = 'class-a-23456789abcdefgh';
-const content = buildContent(STARTER_COURSES[0]!, builtInQuestions('221').slice(0, 4));
+// Two sections with two questions each: 4A and 4B (Coordinates, s2), 1A and 1B (Loops, s3).
+const content = buildContent(STARTER_COURSES[0]!, builtInQuestions('221').filter((q) => /^builtin-(1A|1B|4A|4B)-/.test(q.id)));
 /** The public quiz doc: no question copy. */
 const saved = (o: Record<string, unknown> = {}) => ({
   teacherId: 't1', label: 'class-a', name: 'Quiz', status: 'open', createdAt: Timestamp.now(), contentVersion: 1,

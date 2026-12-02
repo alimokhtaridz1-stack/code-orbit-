@@ -59,7 +59,7 @@ async function savedQuestions(uid: string): Promise<{ id: string; courseId: stri
 async function startFixed(page: Page, type: 'Choose one' | 'Choose all' | 'Type an answer' | 'Put in order', title: string) {
   const f = form(page);
   await f.getByLabel('Course').selectOption({ label: '221 - Blox Advanced fast' });
-  await f.getByLabel('Section').selectOption({ label: 'Text handling' });
+  await f.getByLabel('Section').selectOption({ label: 'Mix' });
   await f.getByLabel('Title', { exact: true }).fill(title);
   await f.getByRole('radio', { name: 'Fixed question' }).check();
   await f.getByRole('radio', { name: type }).check();
@@ -333,7 +333,7 @@ test('a saved changing-value question can be edited, duplicated and deleted; ran
   const t = await signInTeacher(page, info);
   const f = form(page);
   await f.getByLabel('Course').selectOption({ label: '221 - Blox Advanced fast' });
-  await f.getByLabel('Section').selectOption({ label: 'Text handling' });
+  await f.getByLabel('Section').selectOption({ label: 'Mix' });
   await f.getByRole('radio', { name: 'Changing values' }).check();
   await f.getByLabel('Question type').selectOption({ value: '9A' });
   await f.getByLabel('Title', { exact: true }).fill('My letters');
@@ -459,7 +459,7 @@ test('a built-in question can be previewed and duplicated without changes; the o
   await expect(savedNote(page)).toBeVisible();
   const saved = await savedQuestions(t.uid);
   expect(saved).toHaveLength(1);
-  expect(saved[0]!.q).toMatchObject({ kind: 'generated', templateId: '1A', templateVersion: 1, sectionId: 's1' });
+  expect(saved[0]!.q).toMatchObject({ kind: 'generated', templateId: '1A', templateVersion: 1, sectionId: 's3' }); // Loops
   expect(saved[0]!.q.parameters.ranges).toEqual({ L: { min: 30, max: 60 }, G: { min: 10, max: 20 } });
   expect(saved[0]!.id).not.toContain('builtin');
   await expect(allCard(page, 'Square with gaps')).toHaveCount(1);

@@ -1,6 +1,6 @@
 import { makeChoices } from '../choices';
 import { normalDrawing, runPen, runPenState } from '../pen';
-import type { Choice, CodeNode, PenCommand, QuestionBody, Segment, Template, Values } from '../types';
+import type { Choice, CodeNode, PenCommand, QuestionBody, Segment, TemplateDef, Values } from '../types';
 import { block, COURSES, loopNode, num, numberFields, rule, timesText } from './shared';
 
 type Turn = 'left' | 'right';
@@ -65,16 +65,16 @@ function gapItems(L: number, G: number, t: Turn, angle: number): Item[] {
 
 const gapRules = { L: rule(30, 60, 10, 'Line length L'), G: rule(10, 20, 10, 'Gap length G') };
 
-const t1A: Template = {
-  id: '1A', version: 1, title: 'Square with gaps', answerType: 'order', sectionId: 's1', courseIds: COURSES,
+const t1A: TemplateDef = {
+  id: '1A', version: 1, title: 'Square with gaps', answerType: 'order', courseIds: COURSES,
   ranges: gapRules, usesWords: false,
   fields: (p) => numberFields(gapRules, p),
   isValid: (v) => num(v, 'L') > 0 && num(v, 'G') > 0 && num(v, 'L') !== num(v, 'G'),
   build: (v) => orderQuestion(4, gapItems(num(v, 'L'), num(v, 'G'), 'right', 90)),
 };
 
-const t1B: Template = {
-  id: '1B', version: 1, title: 'Triangle with gaps', answerType: 'order', sectionId: 's1', courseIds: COURSES,
+const t1B: TemplateDef = {
+  id: '1B', version: 1, title: 'Triangle with gaps', answerType: 'order', courseIds: COURSES,
   ranges: gapRules, usesWords: false,
   fields: (p) => ({ ...numberFields(gapRules, p), turn: TURNS }),
   isValid: (v) => num(v, 'L') > 0 && num(v, 'G') > 0 && num(v, 'L') !== num(v, 'G') && isTurn(v.turn),
@@ -87,8 +87,8 @@ const stairRules = {
   B: rule(20, 50, 10, 'Second move B'),
 };
 
-const t1C: Template = {
-  id: '1C', version: 1, title: 'Stairs', answerType: 'order', sectionId: 's1', courseIds: COURSES,
+const t1C: TemplateDef = {
+  id: '1C', version: 1, title: 'Stairs', answerType: 'order', courseIds: COURSES,
   ranges: stairRules, usesWords: false,
   fields: (p) => numberFields(stairRules, p),
   isValid: (v) => num(v, 'N') >= 1 && num(v, 'A') > 0 && num(v, 'B') > 0 && num(v, 'A') !== num(v, 'B'),
@@ -156,8 +156,8 @@ function stairsProgram(N: number, S: number, first: Turn, secondMovePenUp: boole
   return { before: [down], rounds: N, body };
 }
 
-const t2A: Template = {
-  id: '2A', version: 1, title: 'Stairs drawing', answerType: 'single', sectionId: 's2', courseIds: COURSES,
+const t2A: TemplateDef = {
+  id: '2A', version: 1, title: 'Stairs drawing', answerType: 'single', courseIds: COURSES,
   ranges: rules2A, usesWords: false,
   fields: (p) => ({ ...numberFields(rules2A, p), first: TURNS }),
   isValid: (v) => num(v, 'N') >= 2 && num(v, 'S') > 0 && isTurn(v.first),
@@ -184,8 +184,8 @@ function squarePathProgram(N: number, S: number, t: Turn, angle: number): Progra
   return { before: [down], rounds: N, body: [move(S), turn(t, angle)] };
 }
 
-const t2B: Template = {
-  id: '2B', version: 1, title: 'Square path', answerType: 'single', sectionId: 's2', courseIds: COURSES,
+const t2B: TemplateDef = {
+  id: '2B', version: 1, title: 'Square path', answerType: 'single', courseIds: COURSES,
   ranges: rules2B, usesWords: false,
   fields: (p) => ({ ...numberFields(rules2B, p), turn: TURNS }),
   isValid: (v) => num(v, 'N') >= 2 && num(v, 'S') > 0 && isTurn(v.turn),
@@ -216,8 +216,8 @@ function dashedProgram(N: number, S: number, G: number, lift: boolean): Program 
   return { before: [], rounds: N, body: lift ? [down, move(S), up, move(G)] : [down, move(S), move(G)] };
 }
 
-const t2C: Template = {
-  id: '2C', version: 1, title: 'Dashed line', answerType: 'single', sectionId: 's2', courseIds: COURSES,
+const t2C: TemplateDef = {
+  id: '2C', version: 1, title: 'Dashed line', answerType: 'single', courseIds: COURSES,
   ranges: rules2C, usesWords: false,
   fields: (p) => numberFields(rules2C, p),
   isValid: (v) => num(v, 'N') >= 2 && num(v, 'S') > 0 && num(v, 'G') > 0,
@@ -238,4 +238,4 @@ const t2C: Template = {
   },
 };
 
-export const penTemplates: Template[] = [t1A, t1B, t1C, t2A, t2B, t2C];
+export const penTemplates: TemplateDef[] = [t1A, t1B, t1C, t2A, t2B, t2C];

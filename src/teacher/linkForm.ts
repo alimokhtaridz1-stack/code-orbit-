@@ -61,21 +61,26 @@ export type PickSection = { id: string; title: string; entries: PickEntry[] };
 /**
  * The picker for one course: its sections in course order, each with the copies kept from an old link that the
  * bank no longer has, then the bank's questions (saved ones newest first, then built-in), then the unsupported
- * ones. Sections without questions, and questions in sections the course does not have, are left out.
+ * ones. Sections without questions, and questions in sections the course does not have, are left out. A kept copy
+ * of a question the bank has in another section of the course is shown once, in the bank's section.
  */
 export function pickerSections(
   course: Course, saved: readonly SavedQuestion[], unsupported: readonly UnsupportedQuestion[], kept: ReadonlyMap<string, QuestionDef>,
 ): PickSection[] {
   const bank = groupBank([course], saved, { courseId: course.id })[0];
+  const inCourse = new Set(bank?.sections.flatMap((b) => b.questions.map((q) => q.id)) ?? []);
   return course.sections.map((s) => {
     const fromBank = bank?.sections.find((b) => b.id === s.id)?.questions ?? [];
     const inBank = new Set(fromBank.map((q) => q.id));
     const entries: PickEntry[] = [];
     for (const q of kept.values()) {
-      if (q.sectionId === s.id && !inBank.has(q.id)) entries.push({ id: q.id, question: q, kept: 'gone' });
+      if (q.sectionId === s.id && !inCourse.has(q.id)) entries.push({ id: q.id, question: q, kept: 'gone' });
     }
     for (const bq of fromBank) {
-      const copy = kept.get(bq.id);
+      const old = kept.get(bq.id);
+      // The question may be in another section now (the starter sections followed the exam concepts): the copy goes
+      // where the bank has it, once.
+      const copy = old && { ...old, sectionId: bq.question.sectionId };
       if (!copy) entries.push({ id: bq.id, question: bq.question, bank: bq });
       else if (isNewerVersion(copy, bq.question)) entries.push({ id: bq.id, question: copy, bank: bq, kept: 'newer', newer: bq.question });
       else entries.push({ id: bq.id, question: copy, bank: bq, kept: 'same' });

@@ -1,5 +1,5 @@
 import { makeChoices } from '../choices';
-import type { CodeNode, QuestionBody, Template, Values } from '../types';
+import type { CodeNode, QuestionBody, TemplateDef, Values } from '../types';
 import { WORDS } from '../words';
 import { block, COURSES, loopNode, num, numberChoices, numberFields, rule, timesText } from './shared';
 
@@ -14,7 +14,7 @@ const rulesPoints = { M: rule(1.5, 2.5, 0.5, 'Points per letter M'), S: rule(1, 
 const rulesBuild = { N: rule(3, 7, 1, 'Hashes N') };
 
 /** The words come from the teacher's list if there is one, and from the built-in list if not. */
-const fieldsWithWords = (rules: Record<string, ReturnType<typeof rule>>, p: Parameters<Template['fields']>[0]) => ({
+const fieldsWithWords = (rules: Record<string, ReturnType<typeof rule>>, p: Parameters<TemplateDef['fields']>[0]) => ({
   word: [...(p.words ?? WORDS)],
   ...numberFields(rules, p),
 });
@@ -59,8 +59,8 @@ function question9A(word: string, I: number): QuestionBody {
   };
 }
 
-const t9A: Template = {
-  id: '9A', version: 1, title: 'Find a letter', answerType: 'single', sectionId: 's9',
+const t9A: TemplateDef = {
+  id: '9A', version: 1, title: 'Find a letter', answerType: 'single',
   courseIds: COURSES, ranges: rulesLetter, usesWords: true,
   fields: (p) => fieldsWithWords(rulesLetter, p),
   isValid: validLetter,
@@ -104,8 +104,8 @@ function question9B(word: string, I: number): QuestionBody {
   };
 }
 
-const t9B: Template = {
-  id: '9B', version: 1, title: 'Move a letter', answerType: 'single', sectionId: 's9',
+const t9B: TemplateDef = {
+  id: '9B', version: 1, title: 'Move a letter', answerType: 'single',
   courseIds: COURSES, ranges: rulesLetter, usesWords: true,
   fields: (p) => fieldsWithWords(rulesLetter, p),
   isValid: validLetter,
@@ -145,8 +145,8 @@ function question9C(word: string, M: number, S: number): QuestionBody {
   };
 }
 
-const t9C: Template = {
-  id: '9C', version: 1, title: 'Word points', answerType: 'single', sectionId: 's9',
+const t9C: TemplateDef = {
+  id: '9C', version: 1, title: 'Word points', answerType: 'single',
   courseIds: COURSES, ranges: rulesPoints, usesWords: true,
   fields: (p) => fieldsWithWords(rulesPoints, p),
   isValid: (v) => {
@@ -195,12 +195,12 @@ function question9D(N: number): QuestionBody {
   };
 }
 
-const t9D: Template = {
-  id: '9D', version: 1, title: 'Build text', answerType: 'single', sectionId: 's9',
+const t9D: TemplateDef = {
+  id: '9D', version: 1, title: 'Build text', answerType: 'single',
   courseIds: COURSES, ranges: rulesBuild, usesWords: false,
   fields: (p) => numberFields(rulesBuild, p),
   isValid: (v) => Number.isInteger(num(v, 'N')) && num(v, 'N') >= 1,
   build: (v) => question9D(num(v, 'N')),
 };
 
-export const textTemplates: Template[] = [t9A, t9B, t9C, t9D];
+export const textTemplates: TemplateDef[] = [t9A, t9B, t9C, t9D];

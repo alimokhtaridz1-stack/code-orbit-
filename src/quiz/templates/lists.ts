@@ -1,6 +1,6 @@
 import { makeChoices } from '../choices';
 import { shuffle } from '../random';
-import type { CodeNode, QuestionBody, Rng, Template, Values } from '../types';
+import type { CodeNode, QuestionBody, Rng, TemplateDef, Values } from '../types';
 import { block, COURSES, loopNode, num, numberChoices, numberFields, rule, timesText } from './shared';
 
 const ifNode = (text: string, body: CodeNode[]): CodeNode => ({ kind: 'if', text, body });
@@ -111,11 +111,11 @@ function valid5(v: Values, kind: Kind5): boolean {
   return Number.isInteger(T) && T >= LO && T <= LO + SPAN - (kind === 'C' ? 1 : 0);
 }
 
-function template5(kind: Kind5, title: string): Template {
+function template5(kind: Kind5, title: string): TemplateDef {
   const rules = kind === 'B' ? rules5 : rules5T;
   return {
     id: kind === 'A' ? '5A' : kind === 'B' ? '5B' : '5C',
-    version: 1, title, answerType: 'multiple', sectionId: 's5',
+    version: 1, title, answerType: 'multiple',
     courseIds: COURSES, ranges: rules, usesWords: false,
     fields: (p) => numberFields(rules, p),
     isValid: (v) => valid5(v, kind),
@@ -214,9 +214,9 @@ function question6AB(kind: 'count' | 'sum', v: Values): QuestionBody {
   };
 }
 
-function template6AB(id: '6A' | '6B', title: string, kind: 'count' | 'sum'): Template {
+function template6AB(id: '6A' | '6B', title: string, kind: 'count' | 'sum'): TemplateDef {
   return {
-    id, version: 1, title, answerType: 'single', sectionId: 's6',
+    id, version: 1, title, answerType: 'single',
     courseIds: COURSES, ranges: rules6AB, usesWords: false,
     fields: (p) => numberFields(rules6AB, p),
     isValid: valid6AB,
@@ -288,8 +288,8 @@ function question6C(v: Values): QuestionBody {
   };
 }
 
-const t6C: Template = {
-  id: '6C', version: 1, title: 'Count the increasing pairs', answerType: 'single', sectionId: 's6',
+const t6C: TemplateDef = {
+  id: '6C', version: 1, title: 'Count the increasing pairs', answerType: 'single',
   courseIds: COURSES, ranges: rules6C, usesWords: false,
   fields: (p) => numberFields(rules6C, p),
   isValid: valid6C,
@@ -297,7 +297,7 @@ const t6C: Template = {
   build: (v) => question6C(v),
 };
 
-export const listTemplates: Template[] = [
+export const listTemplates: TemplateDef[] = [
   template5('A', 'Lists: add only one number'),
   template5('B', 'Lists: add every number'),
   template5('C', 'Lists: add only bigger numbers'),

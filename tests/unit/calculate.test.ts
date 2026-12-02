@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../src/quiz/random';
 import { calculateTemplates } from '../../src/quiz/templates/calculate';
-import type { CodeNode, QuestionBody, Template, Values } from '../../src/quiz/types';
+import type { CodeNode, QuestionBody, TemplateDef, Values } from '../../src/quiz/types';
 import { listValueSets } from '../../src/quiz/values';
 
-const byId = (id: string): Template => calculateTemplates.find((t) => t.id === id)!;
+const byId = (id: string): TemplateDef => calculateTemplates.find((t) => t.id === id)!;
 const num = (v: Values, k: string): number => Number(v[k]);
 const NO_LIMITS = { ranges: {} };
 const rng = seeded(1);
@@ -136,7 +136,6 @@ describe('calculateTemplates', () => {
       expect(t.answerType).toBe('single');
       expect(t.courseIds).toEqual(['221', '212']);
       expect(t.usesWords).toBe(false);
-      expect(t.sectionId).toBe(`s${t.id[0]}`);
       expect(t.expand).toBeUndefined();
     }
   });

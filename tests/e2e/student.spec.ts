@@ -202,7 +202,7 @@ test.describe('taking the quiz', () => {
     await expect(page.locator('.timer')).toBeVisible();
     await expect(page.getByText('Answered 0 of 3')).toBeVisible();
     // Topic names are internal labels: no section tabs and no "Section X of Y" line.
-    await expect(page.getByText('Variables and nested loops')).toHaveCount(0);
+    await expect(page.getByText('Nested loops', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Section \d+ of \d+/)).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0);
     const nav = page.getByRole('navigation', { name: 'Questions' });

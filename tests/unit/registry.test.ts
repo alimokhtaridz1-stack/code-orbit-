@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STARTER_COURSES } from '../../src/quiz/courses';
+import { CONCEPTS, TEMPLATE_CONCEPT } from '../../src/quiz/concepts';
+import { LEGACY_STARTER_TITLES, STARTER_COURSES, STARTER_SECTIONS, starterSectionOf } from '../../src/quiz/courses';
 import { seeded } from '../../src/quiz/random';
 import { defaultParameters, getTemplate, TEMPLATES } from '../../src/quiz/templates/registry';
 import { hasTwoValueSets, pickValues } from '../../src/quiz/values';
@@ -17,16 +18,16 @@ describe('registry', () => {
     for (const t of TEMPLATES) expect(t.version).toBe(1);
   });
 
-  it('gives courses 221 and 212 the same 28 questions: 3 in each of sections 1-8 and 4 in section 9', () => {
+  it('gives courses 221 and 212 the same 28 questions, in the sections of their concepts', () => {
     for (const course of ['221', '212']) {
       const own = TEMPLATES.filter((t) => t.courseIds.includes(course));
       expect(own.map((t) => t.id)).toEqual(ORDER);
-      for (let s = 1; s <= 8; s++) expect(own.filter((t) => t.sectionId === `s${s}`).length).toBe(3);
+      const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => own.filter((t) => t.sectionId === `s${s}`).length);
+      expect(counts).toEqual([0, 3, 6, 3, 3, 3, 0, 6, 4]);
       expect(own.filter((t) => t.sectionId === 's9').map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D']);
     }
     for (const t of TEMPLATES) {
       expect(t.courseIds).toEqual(['221', '212']);
-      expect(t.sectionId).toBe(`s${t.id[0]}`);
     }
   });
 
@@ -69,24 +70,40 @@ describe('registry', () => {
 });
 
 describe('starter courses', () => {
-  it('has courses 221 and 212 with their own names and the same 9 sections', () => {
+  it('has courses 221 and 212 with their own names and the same 9 sections, in exam concept order', () => {
     expect(STARTER_COURSES.map((c) => c.id)).toEqual(['221', '212']);
     expect(STARTER_COURSES.map((c) => c.name)).toEqual(['221 - Blox Advanced fast', '212 - Blox Advanced normal 2']);
     for (const c of STARTER_COURSES) {
       expect(c.active).toBe(true);
+      // The IDs stay s1-s9: saved courses, questions and quiz links already use them.
       expect(c.sections.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
+      expect(c.sections).toEqual(STARTER_SECTIONS);
     }
     expect(STARTER_COURSES[0]!.sections).toEqual(STARTER_COURSES[1]!.sections);
-    expect(STARTER_COURSES[0]!.sections.map((s) => s.title)).toEqual([
-      'Pen: order the commands',
-      'Pen: predict the drawing',
-      'Variables and nested loops',
-      'Clones and coordinates',
-      'Lists and random numbers',
-      'List items and conditions',
-      'Signals and timing (LEGO-style)',
-      'Loops and clones (Scratch-style)',
-      'Text handling',
+    expect(STARTER_SECTIONS.map((s) => s.title)).toEqual([
+      'Start', 'Coordinates', 'Loops', 'Nested loops', 'Signals', 'Cloning', 'Signals and cloning', 'Lists', 'Mix',
+    ]);
+    expect(STARTER_SECTIONS.map((s) => s.title)).toEqual(CONCEPTS.map((c) => c.title));
+  });
+
+  it('puts each built-in question in the section of its concept, so Start and Signals and cloning start empty', () => {
+    for (const t of TEMPLATES) {
+      expect(t.sectionId, t.id).toBe(starterSectionOf(TEMPLATE_CONCEPT[t.id]));
+      expect(STARTER_SECTIONS.find((s) => s.id === t.sectionId)!.title, t.id).toBe(CONCEPTS.find((c) => c.id === TEMPLATE_CONCEPT[t.id])!.title);
+    }
+    const count = (title: string) => TEMPLATES.filter((t) => STARTER_SECTIONS.find((s) => s.id === t.sectionId)!.title === title).length;
+    expect(count('Start')).toBe(0);
+    expect(count('Signals and cloning')).toBe(0);
+    expect(count('Loops')).toBe(6);
+    expect(count('Lists')).toBe(6);
+    expect(count('Mix')).toBe(4);
+  });
+
+  it('knows the old starter titles, to update a course saved before', () => {
+    expect(LEGACY_STARTER_TITLES).toEqual([
+      'Pen: order the commands', 'Pen: predict the drawing', 'Variables and nested loops', 'Clones and coordinates',
+      'Lists and random numbers', 'List items and conditions', 'Signals and timing (LEGO-style)',
+      'Loops and clones (Scratch-style)', 'Text handling',
     ]);
   });
 });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../src/quiz/random';
 import { signalTemplates } from '../../src/quiz/templates/signals';
-import type { CodeNode, QuestionBody, Template, Values } from '../../src/quiz/types';
+import type { CodeNode, QuestionBody, TemplateDef, Values } from '../../src/quiz/types';
 import { listValueSets } from '../../src/quiz/values';
 
-const byId = (id: string): Template => signalTemplates.find((t) => t.id === id)!;
+const byId = (id: string): TemplateDef => signalTemplates.find((t) => t.id === id)!;
 const num = (v: Values, k: string): number => Number(v[k]);
 const NO_LIMITS = { ranges: {} };
 
@@ -64,7 +64,6 @@ describe('section 7: signals and timing', () => {
     for (const t of signalTemplates) {
       expect(t.version).toBe(1);
       expect(t.answerType).toBe('text');
-      expect(t.sectionId).toBe('s7');
       expect(t.courseIds).toEqual(['221', '212']);
       expect(t.usesWords).toBe(false);
       expect(t.expand).toBeUndefined();

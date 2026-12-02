@@ -165,7 +165,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   await teacher.reload();
   const form = teacher.locator('form.question-form');
   await form.getByLabel('Course').selectOption({ label: '221 - Blox Advanced fast' });
-  await form.getByLabel('Section').selectOption({ label: 'Text handling' });
+  await form.getByLabel('Section').selectOption({ label: 'Mix' });
   await form.getByLabel('Title', { exact: true }).fill(title);
   await form.getByRole('radio', { name: 'Fixed question' }).check();
   await form.getByRole('radio', { name: 'Choose one' }).check();

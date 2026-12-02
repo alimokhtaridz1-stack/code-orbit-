@@ -1,4 +1,4 @@
-import type { CodeNode, QuestionBody, Template, Values } from '../types';
+import type { CodeNode, QuestionBody, TemplateDef, Values } from '../types';
 import { block, COURSES, loopNode, num, numberFields, rule, timesText } from './shared';
 
 // ---------- Section 7: signals and timing (LEGO-style) ----------
@@ -65,24 +65,24 @@ const validTurn = (v: Values): boolean => {
 };
 const validWait = (n: number): boolean => Number.isInteger(n) && n >= 1;
 
-const t7A: Template = {
-  id: '7A', version: 1, title: 'Signal first, then wait', answerType: 'text', sectionId: 's7',
+const t7A: TemplateDef = {
+  id: '7A', version: 1, title: 'Signal first, then wait', answerType: 'text',
   courseIds: COURSES, ranges: rules7AB, usesWords: false,
   fields: (p) => numberFields(rules7AB, p),
   isValid: (v) => validTurn(v) && validWait(num(v, 'W')),
   build: (v) => question7(num(v, 'N'), num(v, 'K'), [{ signal: true }, { wait: num(v, 'W') }]),
 };
 
-const t7B: Template = {
-  id: '7B', version: 1, title: 'Wait first, then signal', answerType: 'text', sectionId: 's7',
+const t7B: TemplateDef = {
+  id: '7B', version: 1, title: 'Wait first, then signal', answerType: 'text',
   courseIds: COURSES, ranges: rules7AB, usesWords: false,
   fields: (p) => numberFields(rules7AB, p),
   isValid: (v) => validTurn(v) && validWait(num(v, 'W')),
   build: (v) => question7(num(v, 'N'), num(v, 'K'), [{ wait: num(v, 'W') }, { signal: true }]),
 };
 
-const t7C: Template = {
-  id: '7C', version: 1, title: 'Wait, signal, wait again', answerType: 'text', sectionId: 's7',
+const t7C: TemplateDef = {
+  id: '7C', version: 1, title: 'Wait, signal, wait again', answerType: 'text',
   courseIds: COURSES, ranges: rules7C, usesWords: false,
   fields: (p) => numberFields(rules7C, p),
   isValid: (v) =>
@@ -91,4 +91,4 @@ const t7C: Template = {
     question7(num(v, 'N'), num(v, 'K'), [{ wait: num(v, 'W1') }, { signal: true }, { wait: num(v, 'W2') }]),
 };
 
-export const signalTemplates: Template[] = [t7A, t7B, t7C];
+export const signalTemplates: TemplateDef[] = [t7A, t7B, t7C];

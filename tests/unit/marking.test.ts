@@ -97,7 +97,9 @@ describe('pen ordering', () => {
   it('built-in pen questions: the key order is correct and uses the shown ids', () => {
     const content = buildContent(STARTER_COURSES[0]!, builtInQuestions('221'));
     for (let seed = 0; seed < 20; seed++) {
-      for (const q of createAttempt(content, seeded(seed)).questions.filter((x) => x.sectionId === 's1')) {
+      const pen = createAttempt(content, seeded(seed)).questions.filter((x) => x.questionId.startsWith('builtin-1'));
+      expect(pen).toHaveLength(3);
+      for (const q of pen) {
         if (q.key.type !== 'order' || !q.key.pen) throw new Error('expected a pen question');
         expect(isCorrect(q, { type: 'order', itemIds: q.key.itemIds })).toBe(true);
         const shown = q.choices.map((c) => c.id).sort();
@@ -120,7 +122,7 @@ describe('scoreAttempt', () => {
   it('blank answers score 0 with an entry for every section', () => {
     const s = scoreAttempt(attempt, {});
     expect(s.total).toBe(0);
-    expect(Object.keys(s.bySection).sort()).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
+    expect(Object.keys(s.bySection).sort()).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9']); // Start and Signals and cloning are empty
     expect(Object.values(s.bySection).every((n) => n === 0)).toBe(true);
     expect(Object.keys(s.correct)).toHaveLength(28);
     expect(Object.values(s.correct).every((b) => !b)).toBe(true);
@@ -129,7 +131,7 @@ describe('scoreAttempt', () => {
     const answers = Object.fromEntries(attempt.questions.map((q) => [q.questionId, right(q)]));
     const s = scoreAttempt(attempt, answers);
     expect(s.total).toBe(28);
-    expect(s.bySection).toEqual({ s1: 3, s2: 3, s3: 3, s4: 3, s5: 3, s6: 3, s7: 3, s8: 3, s9: 4 });
+    expect(s.bySection).toEqual({ s2: 3, s3: 6, s4: 3, s5: 3, s6: 3, s8: 6, s9: 4 });
   });
   it('counts only the right ones and ignores answers for unknown questions', () => {
     const [q1, q2, q3] = attempt.questions;
@@ -138,7 +140,7 @@ describe('scoreAttempt', () => {
       [q3!.questionId]: { type: 'text', value: '' }, nope: { type: 'text', value: 'x' },
     });
     expect(s.total).toBe(2);
-    expect(s.bySection.s1).toBe(2);
+    expect(s.bySection[q1!.sectionId]).toBe(q1!.sectionId === q2!.sectionId ? 2 : 1);
     expect(s.correct[q3!.questionId]).toBe(false);
     expect(s.correct.nope).toBeUndefined();
   });

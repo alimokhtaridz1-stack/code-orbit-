@@ -41,7 +41,7 @@ export interface Template {
   version: 1;
   title: string;
   answerType: AnswerType;
-  sectionId: string;
+  sectionId: string; // set by the registry from TEMPLATE_CONCEPT, so it always matches the concept
   courseIds: string[];
   ranges: Record<string, RangeRule>;
   usesWords: boolean;
@@ -50,3 +50,5 @@ export interface Template {
   expand?(v: Values, rng: Rng): Values; // only 6A-6C: adds random lists, positions and increases
   build(v: Values, rng: Rng): QuestionBody; // rng chooses only section 5 statements
 }
+/** A template as written in its file: the registry adds the section. */
+export type TemplateDef = Omit<Template, 'sectionId'>;

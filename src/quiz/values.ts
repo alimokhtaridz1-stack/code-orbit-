@@ -1,4 +1,4 @@
-import type { Parameters, Range, Rng, Scalar, Template, Values } from './types';
+import type { Parameters, Range, Rng, Scalar, TemplateDef, Values } from './types';
 
 const MAX_EXPAND_TRIES = 1000;
 
@@ -16,7 +16,7 @@ export function valueKey(v: Values): string {
 }
 
 /** Every valid combination of the template's fields. */
-export function listValueSets(t: Template, p: Parameters): Values[] {
+export function listValueSets(t: TemplateDef, p: Parameters): Values[] {
   const fields = t.fields(p);
   let sets: Values[] = [{}];
   for (const name of Object.keys(fields)) {
@@ -27,12 +27,12 @@ export function listValueSets(t: Template, p: Parameters): Values[] {
 }
 
 /** Templates with expand need one valid base set. Others need two. */
-export function hasTwoValueSets(t: Template, p: Parameters): boolean {
+export function hasTwoValueSets(t: TemplateDef, p: Parameters): boolean {
   return listValueSets(t, p).length >= (t.expand ? 1 : 2);
 }
 
 /** Picks values that differ from the previous try. Throws if it cannot. */
-export function pickValues(t: Template, p: Parameters, rng: Rng, previousKey?: string): Values {
+export function pickValues(t: TemplateDef, p: Parameters, rng: Rng, previousKey?: string): Values {
   const sets = listValueSets(t, p);
   if (sets.length === 0) throw new Error(`Template ${t.id} has no valid values`);
   const pick = (list: Values[]): Values => list[Math.floor(rng() * list.length)]!;

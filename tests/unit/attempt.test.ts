@@ -18,6 +18,8 @@ const fixed = (id: string, sectionId: string, f: Partial<FixedBody>): QuestionDe
 const small = (questions: QuestionDef[]): QuizContent => ({
   version: 1, courseId: '221', courseName: 'C', sections: [{ id: 's1', title: 'S1', questions }],
 });
+/** The built-in questions of one template group, like 1 for 1A-1C (their sections follow the concepts). */
+const group = (n: string) => (q: { questionId: string }) => q.questionId.startsWith(`builtin-${n}`);
 const ids = (a: Attempt, sectionId: string) => a.questions.filter((q) => q.sectionId === sectionId).map((q) => q.questionId);
 const allIds = (c: QuizContent) => c.sections.flatMap((s) => s.questions.map((q) => q.id));
 const objectsIn = (v: unknown, into = new Set<object>()): Set<object> => {
@@ -145,16 +147,16 @@ describe('createAttempt details', () => {
     expect(seenOrders.size).toBeGreaterThan(5);
   });
 
-  it('section 1 keys use the new ids, and section 2 drawings get fresh ids', () => {
+  it('1A-1C keys use the new ids, and 2A-2C drawings get fresh ids', () => {
     const a = createAttempt(contentFor('221'), seeded(3));
-    const pen = a.questions.filter((q) => q.sectionId === 's1');
+    const pen = a.questions.filter(group('1'));
     expect(pen).toHaveLength(3);
     for (const q of pen) {
       if (q.key.type !== 'order') throw new Error('expected order');
       expect(Object.keys(q.key.pen!.commands).sort()).toEqual(q.choices.map((c) => c.id).sort());
       expect([...q.key.itemIds].sort()).toEqual(q.choices.map((c) => c.id).sort());
     }
-    for (const q of a.questions.filter((x) => x.sectionId === 's2')) {
+    for (const q of a.questions.filter(group('2'))) {
       expect(q.choices.every((c) => c.drawing)).toBe(true);
       expect(q.choices.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
     }
@@ -164,7 +166,7 @@ describe('createAttempt details', () => {
     const content = contentFor('221');
     const positions = new Set<number>();
     for (let seed = 0; seed < 40; seed++) {
-      const q = createAttempt(content, seeded(seed)).questions.find((x) => x.sectionId === 's2')!;
+      const q = createAttempt(content, seeded(seed)).questions.find(group('2'))!;
       if (q.key.type === 'single') positions.add(q.choices.findIndex((c) => c.id === (q.key as { choiceId: string }).choiceId));
     }
     expect(positions.size).toBe(4);
@@ -183,7 +185,7 @@ describe('createAttempt details', () => {
   it('never starts a pen question in any order that draws the same picture', () => {
     const content = contentFor('221');
     for (let seed = 0; seed < 25; seed++) {
-      for (const q of createAttempt(content, seeded(seed)).questions.filter((x) => x.sectionId === 's1')) {
+      for (const q of createAttempt(content, seeded(seed)).questions.filter(group('1'))) {
         expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((c) => c.id) })).toBe(false);
       }
     }

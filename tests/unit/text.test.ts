@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../src/quiz/random';
 import { textTemplates } from '../../src/quiz/templates/text';
-import type { CodeNode, QuestionBody, Template, Values } from '../../src/quiz/types';
+import type { CodeNode, QuestionBody, TemplateDef, Values } from '../../src/quiz/types';
 import { listValueSets } from '../../src/quiz/values';
 import { WORDS } from '../../src/quiz/words';
 
-const byId = (id: string): Template => textTemplates.find((t) => t.id === id)!;
+const byId = (id: string): TemplateDef => textTemplates.find((t) => t.id === id)!;
 const num = (v: Values, k: string): number => Number(v[k]);
 const NO_LIMITS = { ranges: {} };
 const rng = seeded(1);
@@ -34,7 +34,6 @@ describe('text templates', () => {
     for (const t of textTemplates) {
       expect(t.version).toBe(1);
       expect(t.answerType).toBe('single');
-      expect(t.sectionId).toBe('s9');
       expect(t.courseIds).toEqual(['221', '212']);
       expect(t.expand).toBeUndefined();
     }

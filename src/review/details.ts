@@ -1,20 +1,20 @@
 import type { CodeDisplay, CodeNode, RangeRule, Template } from '../quiz/types';
 
-/** The related lessons for each section, from the question catalogue. */
+/** The related lessons for each catalogue group (the number of the type, like 3 for 3A-3C), from the question catalogue. */
 const LESSONS: Record<string, string> = {
-  s1: '221 L1; 212 L1',
-  s2: '221 L1; 212 L1',
-  s3: '221 L16 (nested loops); 212 comes from the exam style',
-  s4: '221 L9; 212 L4',
-  s5: '221 L9-12; 212 L4-7',
-  s6: '221 L12; 212 L15-16',
-  s7: '221 L2-3; 212 L2-3 (signals only)',
-  s8: '221 L4-5; 212 L2-4 (clones only)',
-  s9: '221 L9 and L14-15; 212 L9-14',
+  1: '221 L1; 212 L1',
+  2: '221 L1; 212 L1',
+  3: '221 L16 (nested loops); 212 comes from the exam style',
+  4: '221 L9; 212 L4',
+  5: '221 L9-12; 212 L4-7',
+  6: '221 L12; 212 L15-16',
+  7: '221 L2-3; 212 L2-3 (signals only)',
+  8: '221 L4-5; 212 L2-4 (clones only)',
+  9: '221 L9 and L14-15; 212 L9-14',
 };
 
 export const lessonsFor = (t: Template): string =>
-  t.id === '9D' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[t.sectionId] ?? 'None';
+  t.id === '9D' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[t.id.slice(0, 1)] ?? 'None';
 
 export function rangeText({ label, min, max, step }: RangeRule): string {
   return `${label}: ${min} to ${max}${step === 1 ? '' : `, in steps of ${step}`}`;

@@ -214,7 +214,7 @@ describe('startTry', () => {
   });
 
   it('values change from the previous try', async () => {
-    const quizId = await seedQuiz({ questions: builtInQuestions(COURSE.id).filter((q) => q.sectionId === 's1').slice(0, 3) });
+    const quizId = await seedQuiz({ questions: builtInQuestions(COURSE.id).filter((q) => /^builtin-1[ABC]-/.test(q.id)) });
     let prev = await start(quizId);
     for (let n = 0; n < 3; n++) {
       const next = await start(quizId, 'Star 7', prev.tryId);

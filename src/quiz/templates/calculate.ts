@@ -1,5 +1,5 @@
 import { makeChoices } from '../choices';
-import type { CodeNode, QuestionBody, Template, Values } from '../types';
+import type { CodeNode, QuestionBody, TemplateDef, Values } from '../types';
 import {
   block, COURSES, loopNode, nearbyNumbers, num, numberChoices, numberFields, roundsText, rule, timesText,
 } from './shared';
@@ -69,8 +69,8 @@ const rules3C = { ...baseRules, P: rule(1, 3, 1, 'Outer decrease P'), Q: rule(2,
 
 const nestedValid = (v: Values): boolean => num(v, 'A') >= 1 && num(v, 'B') >= 1 && num(v, 'C') >= 0;
 
-const t3A: Template = {
-  id: '3A', version: 1, title: 'Nested loops: add the inner count', answerType: 'single', sectionId: 's3',
+const t3A: TemplateDef = {
+  id: '3A', version: 1, title: 'Nested loops: add the inner count', answerType: 'single',
   courseIds: COURSES, ranges: rules3A, usesWords: false,
   fields: (p) => numberFields(rules3A, p),
   isValid: nestedValid,
@@ -80,8 +80,8 @@ const t3A: Template = {
   },
 };
 
-const t3B: Template = {
-  id: '3B', version: 1, title: 'Nested loops: two amounts', answerType: 'single', sectionId: 's3',
+const t3B: TemplateDef = {
+  id: '3B', version: 1, title: 'Nested loops: two amounts', answerType: 'single',
   courseIds: COURSES, ranges: rules3B, usesWords: false,
   fields: (p) => numberFields(rules3B, p),
   isValid: (v) => nestedValid(v) && num(v, 'P') >= 1 && num(v, 'Q') >= 1,
@@ -95,8 +95,8 @@ const t3B: Template = {
   },
 };
 
-const t3C: Template = {
-  id: '3C', version: 1, title: 'Nested loops: take away', answerType: 'single', sectionId: 's3',
+const t3C: TemplateDef = {
+  id: '3C', version: 1, title: 'Nested loops: take away', answerType: 'single',
   courseIds: COURSES, ranges: rules3C, usesWords: false,
   fields: (p) => numberFields(rules3C, p),
   // The answer must stay above 0 so that every choice can be a whole number from 0 up.
@@ -225,24 +225,24 @@ const actions4A = (v: Values): CloneAction[] => ['clone', dy(v)];
 const actions4B = (v: Values): CloneAction[] => [dx(v), 'clone'];
 const actions4C = (v: Values): CloneAction[] => ['clone', dx(v), dy(v)];
 
-const t4A: Template = {
-  id: '4A', version: 1, title: 'Clones going up', answerType: 'single', sectionId: 's4',
+const t4A: TemplateDef = {
+  id: '4A', version: 1, title: 'Clones going up', answerType: 'single',
   courseIds: COURSES, ranges: rules4A, usesWords: false,
   fields: (p) => numberFields(rules4A, p),
   isValid: (v) => cloneValid(v, actions4A(v)),
   build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4A(v), 'y'),
 };
 
-const t4B: Template = {
-  id: '4B', version: 1, title: 'Move, then clone', answerType: 'single', sectionId: 's4',
+const t4B: TemplateDef = {
+  id: '4B', version: 1, title: 'Move, then clone', answerType: 'single',
   courseIds: COURSES, ranges: rules4B, usesWords: false,
   fields: (p) => numberFields(rules4B, p),
   isValid: (v) => cloneValid(v, actions4B(v)),
   build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4B(v), 'x'),
 };
 
-const t4C: Template = {
-  id: '4C', version: 1, title: 'Clones on a slope', answerType: 'single', sectionId: 's4',
+const t4C: TemplateDef = {
+  id: '4C', version: 1, title: 'Clones on a slope', answerType: 'single',
   courseIds: COURSES, ranges: rules4C, usesWords: false,
   fields: (p) => numberFields(rules4C, p),
   isValid: (v) => cloneValid(v, actions4C(v)),
@@ -320,28 +320,28 @@ function clonesInRange(v: Values, compare: '<' | '>', sign: 1 | -1): boolean {
   return run !== null && run.before.length >= MIN_CLONES && run.before.length <= MAX_CLONES;
 }
 
-const t8A: Template = {
-  id: '8A', version: 1, title: 'Count down by 1', answerType: 'single', sectionId: 's8',
+const t8A: TemplateDef = {
+  id: '8A', version: 1, title: 'Count down by 1', answerType: 'single',
   courseIds: COURSES, ranges: rules8A, usesWords: false,
   fields: (p) => ({ ...numberFields(rules8A, p), D: [1] }),
   isValid: (v) => num(v, 'D') === 1 && clonesInRange(v, '<', -1),
   build: (v) => counterQuestion(num(v, 'S'), '<', num(v, 'E'), -num(v, 'D'), num(v, 'S')),
 };
 
-const t8B: Template = {
-  id: '8B', version: 1, title: 'Count down in bigger steps', answerType: 'single', sectionId: 's8',
+const t8B: TemplateDef = {
+  id: '8B', version: 1, title: 'Count down in bigger steps', answerType: 'single',
   courseIds: COURSES, ranges: rules8B, usesWords: false,
   fields: (p) => numberFields(rules8B, p),
   isValid: (v) => clonesInRange(v, '<', -1),
   build: (v) => counterQuestion(num(v, 'S'), '<', num(v, 'E'), -num(v, 'D'), num(v, 'S')),
 };
 
-const t8C: Template = {
-  id: '8C', version: 1, title: 'Count up', answerType: 'single', sectionId: 's8',
+const t8C: TemplateDef = {
+  id: '8C', version: 1, title: 'Count up', answerType: 'single',
   courseIds: COURSES, ranges: rules8C, usesWords: false,
   fields: (p) => numberFields(rules8C, p),
   isValid: (v) => clonesInRange(v, '>', 1),
   build: (v) => counterQuestion(num(v, 'S'), '>', num(v, 'E'), num(v, 'D'), num(v, 'E')),
 };
 
-export const calculateTemplates: Template[] = [t3A, t3B, t3C, t4A, t4B, t4C, t8A, t8B, t8C];
+export const calculateTemplates: TemplateDef[] = [t3A, t3B, t3C, t4A, t4B, t4C, t8A, t8B, t8C];

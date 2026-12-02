@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { unsupportedQuestion, type UnsupportedQuestion } from '../../src/data/bank';
 import type { SavedQuestion } from '../../src/data/teacher';
-import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
+import { buildContent, builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { chosenQuestions, createOnce, defaultPick, isNewerVersion, pickerSections, quizLink } from '../../src/teacher/linkForm';
 
@@ -101,7 +101,9 @@ describe('pickerSections', () => {
   const none = new Map<string, QuestionDef>();
   it('lists the course sections in order with the bank questions, built-ins after, and leaves out empty sections', () => {
     const s = pickerSections(C221, [saved(fixed('mine', 's9'), '221'), saved(fixed('other', 's1'), '212')], [], none);
-    expect(s.map((x) => x.id)).toEqual(C221.sections.map((x) => x.id));
+    // Start (s1) and Signals and cloning (s7) have no questions yet, so the picker does not offer them.
+    expect(s.map((x) => x.id)).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9']);
+    expect(s.every((x) => x.entries.length > 0)).toBe(true);
     const s9 = s.find((x) => x.id === 's9')!;
     expect(s9.entries.map((e) => e.id)).toEqual(['mine', ...builtInQuestions('221').filter((q) => q.sectionId === 's9').map((q) => q.id)]);
     expect(s.flatMap((x) => x.entries).some((e) => e.id === 'other')).toBe(false);
@@ -127,6 +129,19 @@ describe('pickerSections', () => {
     expect([gone.kept, gone.bank]).toEqual(['gone', undefined]);
     // A copy only in the old link comes first in its section.
     expect(s.find((x) => x.id === 'sa')!.entries.map((e) => e.id)).toEqual(['gone', 'a1']);
+  });
+
+  it('puts a duplicated built-in copy in the section its question is in now, once (sections followed the concepts)', () => {
+    // An old link saved 3A (nested loops) in s3, the old "Variables and nested loops". 3A is now in s4, Nested loops.
+    const now = builtInQuestions('221').find((q) => q.id === 'builtin-3A-v1')!;
+    expect(now.sectionId).toBe('s4');
+    const old = { ...now, sectionId: 's3' };
+    const s = pickerSections(C221, [], [], new Map([[old.id, old]]));
+    const entries = s.flatMap((x) => x.entries.map((e) => ({ section: x.id, ...e }))).filter((e) => e.id === old.id);
+    expect(entries.map((e) => [e.section, e.kept, e.question?.sectionId])).toEqual([['s4', 'same', 's4']]);
+    const chosen = chosenQuestions(s, new Set([old.id]));
+    expect(chosen.map((q) => q.sectionId)).toEqual(['s4']);
+    expect(() => buildContent(C221, chosen)).not.toThrow();
   });
 
   it('chosenQuestions keeps the shown order and never includes unsupported ones', () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../src/quiz/random';
 import { listTemplates } from '../../src/quiz/templates/lists';
-import type { CodeNode, QuestionBody, Rng, Template, Values } from '../../src/quiz/types';
+import type { CodeNode, QuestionBody, Rng, TemplateDef, Values } from '../../src/quiz/types';
 import { listValueSets, pickValues } from '../../src/quiz/values';
 
-const byId = (id: string): Template => listTemplates.find((t) => t.id === id)!;
+const byId = (id: string): TemplateDef => listTemplates.find((t) => t.id === id)!;
 const num = (v: Values, k: string): number => Number(v[k]);
 const NO_LIMITS = { ranges: {} };
 const SEEDS = 1000;
@@ -144,7 +144,6 @@ describe('section 5: lists and random numbers', () => {
       const t = byId(id);
       expect(t.version).toBe(1);
       expect(t.answerType).toBe('multiple');
-      expect(t.sectionId).toBe('s5');
       expect(t.courseIds).toEqual(['221', '212']);
       expect(t.usesWords).toBe(false);
       expect(t.expand).toBeUndefined();
@@ -418,7 +417,6 @@ describe('section 6: list items and conditions', () => {
     for (const id of ['6A', '6B', '6C']) {
       const t = byId(id);
       expect(t.answerType).toBe('single');
-      expect(t.sectionId).toBe('s6');
       expect(t.courseIds).toEqual(['221', '212']);
       expect(t.expand).toBeDefined();
     }

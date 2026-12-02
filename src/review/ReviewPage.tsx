@@ -7,7 +7,8 @@ import { SAMPLES } from './samples';
 import { TryQuestion } from './TryQuestion';
 import { ANSWER_TYPES, TypeCard } from './TypeCard';
 
-const SECTIONS = STARTER_COURSES[0]!.sections;
+/** The starter sections that have built-in types (Start and Signals and cloning have none yet). */
+const SECTIONS = STARTER_COURSES[0]!.sections.filter((s) => TEMPLATES.some((t) => t.sectionId === s.id));
 
 /** All 28 built-in question types, then examples of teacher-written questions and shared parts. */
 export function ReviewPage() {

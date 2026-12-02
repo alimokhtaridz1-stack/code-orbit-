@@ -3,18 +3,18 @@ import { makeChoices } from '../../src/quiz/choices';
 import { normalDrawing, runPen, sameDrawing } from '../../src/quiz/pen';
 import { seeded } from '../../src/quiz/random';
 import { penTemplates } from '../../src/quiz/templates/pen';
-import type { PenCommand, Segment, Template, Values } from '../../src/quiz/types';
+import type { PenCommand, Segment, TemplateDef, Values } from '../../src/quiz/types';
 import { listValueSets, pickValues, steps } from '../../src/quiz/values';
 
 const seg = (x1: number, y1: number, x2: number, y2: number): Segment => ({ x1, y1, x2, y2 });
-const byId = (id: string): Template => penTemplates.find((t) => t.id === id)!;
+const byId = (id: string): TemplateDef => penTemplates.find((t) => t.id === id)!;
 const num = (v: Values, k: string): number => Number(v[k]);
 const SEEDS = 1000;
 // Headings in whole quarter turns: 0 up, 1 right, 2 down, 3 left.
 const DIRS: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 /** Makes values for a seed with the real picker. */
-function valuesFor(t: Template, seed: number): Values {
+function valuesFor(t: TemplateDef, seed: number): Values {
   return pickValues(t, { ranges: {} }, seeded(seed));
 }
 
@@ -100,7 +100,6 @@ describe('pen templates: common rules', () => {
     expect(penTemplates.map((t) => t.id)).toEqual(['1A', '1B', '1C', '2A', '2B', '2C']);
     for (const t of penTemplates) {
       expect(t.courseIds).toEqual(['221', '212']);
-      expect(t.sectionId).toBe(t.id.startsWith('1') ? 's1' : 's2');
       expect(t.answerType).toBe(t.id.startsWith('1') ? 'order' : 'single');
       expect(t.version).toBe(1);
       expect(t.usesWords).toBe(false);

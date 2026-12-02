@@ -87,8 +87,11 @@ test.describe('review page', () => {
   });
 
   test('can jump to a section', async ({ page }) => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /Signals and timing/ }).click();
-    await expect(page.locator('#section-s7 h2')).toBeInViewport();
+    const nav = page.getByRole('navigation', { name: 'Sections' });
+    // Only sections with built-in types are listed: Start and Signals and cloning have none yet.
+    await expect(nav.getByRole('listitem')).toHaveText(['1Coordinates', '2Loops', '3Nested loops', '4Signals', '5Cloning', '6Lists', '7Mix']);
+    await nav.getByRole('link', { name: /Signals/ }).click();
+    await expect(page.locator('#section-s5 h2')).toBeInViewport();
   });
 
   test('the shown answer is correct for all 28 types, using only the keyboard', async ({ page }) => {
