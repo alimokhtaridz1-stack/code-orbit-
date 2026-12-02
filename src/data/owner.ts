@@ -37,6 +37,8 @@ export async function approveTeacher(uid: string, ownerId: string): Promise<void
   const b = writeBatch(db());
   b.set(doc(db(), 'teachers', uid), teacher);
   b.delete(req.ref);
+  // An earlier removal no longer applies: the owner chose to approve this account.
+  b.delete(doc(db(), 'removedTeachers', uid));
   await guard(b.commit());
 }
 
@@ -44,9 +46,15 @@ export function rejectRequest(uid: string): Promise<void> {
   return guard(deleteDoc(doc(db(), 'teacherRequests', uid)));
 }
 
-/** Ends a teacher's access at once. Their questions, quizzes and results stay. */
-export function removeTeacher(uid: string): Promise<void> {
-  return guard(deleteDoc(doc(db(), 'teachers', uid)));
+/**
+ * Ends a teacher's access at once. Their questions, quizzes and results stay. The marker removedTeachers/{uid}, in
+ * the same batch, stops this account from using the teacher code to come back (only the owner can approve it again).
+ */
+export async function removeTeacher(uid: string, ownerId: string): Promise<void> {
+  const b = writeBatch(db());
+  b.delete(doc(db(), 'teachers', uid));
+  b.set(doc(db(), 'removedTeachers', uid), { removedAt: serverTimestamp(), removedBy: ownerId });
+  await guard(b.commit());
 }
 
 /** Every teacher's quiz names and status, newest first. Not the questions or results. */

@@ -304,8 +304,14 @@ describe('access', () => {
     await asOwner();
     await rejectRequest(rex.uid);
     expect(await listRequests()).toEqual([]);
-    await removeTeacher(bob.uid);
+    await removeTeacher(bob.uid, owner.uid);
     expect((await listTeachers()).map((t) => t.uid)).not.toContain(bob.uid);
+    // The marker stops the teacher code from adding Bob back; approving him by hand removes it.
+    expect(await rawDoc(`removedTeachers/${bob.uid}`)).toMatchObject({ removedBy: owner.uid });
+    await admin((d) => setDoc(doc(d, 'teacherRequests', bob.uid), { name: 'Bob', email: 'bob@example.com', createdAt: Timestamp.now() }));
+    await approveTeacher(bob.uid, owner.uid);
+    expect(await rawDoc(`removedTeachers/${bob.uid}`)).toBeUndefined();
+    await removeTeacher(bob.uid, owner.uid);
     await asBob();
     expect(await getAccess(bob)).toBe('none');
     await expectKind(listCourses(), 'denied');

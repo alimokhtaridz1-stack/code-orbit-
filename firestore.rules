@@ -91,6 +91,18 @@ service cloud.firestore {
       allow list, delete: if isOwner();
     }
 
+    // The owner removed this teacher: redeemTeacherCode then refuses the account, so the teacher code cannot
+    // add them back. Written with the removal (teachers/{uid} deleted in the same batch) and deleted when the
+    // owner approves the account again by hand. Only the owner reads or changes it.
+    match /removedTeachers/{uid} {
+      allow get, list, delete: if isOwner();
+      allow create, update: if isOwner()
+        && exactKeys(request.resource.data, ['removedAt', 'removedBy'])
+        && request.resource.data.removedAt == request.time
+        && request.resource.data.removedBy == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/teachers/$(uid));
+    }
+
     // Wrong teacher code tries (per account, per hashed network, per site). Only the server function
     // redeemTeacherCode reads and writes them, with admin access; it also writes teachers/{uid} with
     // approvedBy 'invite-code'. No client, not even the owner, can read or change them.

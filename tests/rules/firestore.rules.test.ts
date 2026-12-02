@@ -1184,6 +1184,63 @@ describe('attacks', () => {
   });
 });
 
+describe("removed teachers (removedTeachers): the owner's removal also stops the teacher code", () => {
+  const marker = (by = 'owner') => ({ removedAt: serverTimestamp(), removedBy: by });
+
+  it('the owner removes a teacher and writes the marker in one batch; then approves again by hand and deletes it', async () => {
+    const o = db('owner');
+    const b = writeBatch(o);
+    b.delete(doc(o, 'teachers/bob'));
+    b.set(doc(o, 'removedTeachers/bob'), marker());
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(o, 'removedTeachers/bob')));
+    await assertSucceeds(getDocs(collection(o, 'removedTeachers')));
+    // Removing again (marker already there) is fine.
+    const again = writeBatch(o);
+    again.delete(doc(o, 'teachers/bob'));
+    again.set(doc(o, 'removedTeachers/bob'), marker());
+    await assertSucceeds(again.commit());
+    // The owner's approval by hand wins: the marker is deleted in the same batch.
+    const t = ago(DAY);
+    await seed((d) => setDoc(doc(d, 'teacherRequests/bob'), { name: 'bob', email: 'bob@example.com', createdAt: t }));
+    const ok = writeBatch(o);
+    ok.set(doc(o, 'teachers/bob'), { name: 'bob', email: 'bob@example.com', approvedAt: serverTimestamp(), approvedBy: 'owner' });
+    ok.delete(doc(o, 'teacherRequests/bob'));
+    ok.delete(doc(o, 'removedTeachers/bob'));
+    await assertSucceeds(ok.commit());
+    // The old way (delete without a marker) still works for the owner.
+    await assertSucceeds(deleteDoc(doc(o, 'teachers/alice')));
+  });
+
+  it('the marker must be exact: owner time and owner ID, no other fields, and only while the teacher record is gone', async () => {
+    const o = db('owner');
+    const remove = (data: Record<string, unknown>, deleteTeacher = true) => {
+      const b = writeBatch(o);
+      if (deleteTeacher) b.delete(doc(o, 'teachers/bob'));
+      b.set(doc(o, 'removedTeachers/bob'), data);
+      return b.commit();
+    };
+    await assertFails(remove(marker('alice')));
+    await assertFails(remove({ removedAt: Timestamp.now(), removedBy: 'owner' }));
+    await assertFails(remove({ ...marker(), note: 'x' }));
+    await assertFails(remove({ removedAt: serverTimestamp() }));
+    await assertFails(remove(marker(), false)); // a marker beside a live teacher record
+  });
+
+  it('nobody but the owner reads, writes or deletes markers (not the removed teacher, other teachers or students)', async () => {
+    await seed((d) => setDoc(doc(d, 'removedTeachers/rex'), { removedAt: ago(DAY), removedBy: 'owner' }));
+    for (const who of ['alice', 'pat', 'rita', 'rex', 'una', 'student'] as const) {
+      const d = db(who);
+      await assertFails(getDoc(doc(d, 'removedTeachers/rex')));
+      await assertFails(getDocs(collection(d, 'removedTeachers')));
+      await assertFails(deleteDoc(doc(d, 'removedTeachers/rex')));
+      await assertFails(setDoc(doc(d, 'removedTeachers/rex'), { removedAt: serverTimestamp(), removedBy: who }));
+      await assertFails(setDoc(doc(d, 'removedTeachers/rita'), { removedAt: serverTimestamp(), removedBy: who }));
+      await assertFails(updateDoc(doc(d, 'removedTeachers/rex'), { removedBy: who }));
+    }
+  });
+});
+
 describe('rules file', () => {
   it('uses the same hidden nickname characters as the app', () => {
     const rules = readFileSync('firestore.rules', 'utf8');
