@@ -11,7 +11,7 @@ import { Icon } from '../ui/icons';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
 import { LiveMessages, type Note } from './LiveMessages';
 
-export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
+export const REMOVE_WARNING = 'Removing a teacher stops all their access at once. If they know the teacher code, change it too. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
 /** approvedBy on a teacher record the teacher code made (functions/src/teacherCode.ts); the owner's has their user ID. */
 export const BY_CODE = 'invite-code';
 export const CLOSE_NOTE = 'Students cannot start this quiz after it is closed. Tries that already started can still finish.';
@@ -195,7 +195,7 @@ export function Teachers({ person }: TeacherPageProps) {
       )}
       {confirm?.kind === 'remove' && (
         <Dialog title="Remove this teacher?" confirmLabel="Remove teacher" onCancel={() => setConfirm(null)}
-          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid), <><bdi>{confirm.teacher.name}</bdi> was removed. Their questions, quizzes and results were not deleted.</>)}>
+          onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid, person.uid), <><bdi>{confirm.teacher.name}</bdi> was removed. Their questions, quizzes and results were not deleted.</>)}>
           <p><bdi>{confirm.teacher.name}</bdi> (<bdi>{confirm.teacher.email}</bdi>)</p>
           <p class="message">{REMOVE_WARNING}</p>
           <h3 class="small-title">Their quizzes</h3>

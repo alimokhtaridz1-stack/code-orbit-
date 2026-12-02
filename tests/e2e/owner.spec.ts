@@ -10,7 +10,7 @@ const POPUPS = 'If no Google window opened, your browser may have blocked pop-up
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 const OWNER_ONLY = 'Only the site owner can open Settings.';
-const REMOVE_WARNING = 'Removing a teacher stops all their access at once. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
+const REMOVE_WARNING = 'Removing a teacher stops all their access at once. If they know the teacher code, change it too. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
@@ -142,12 +142,17 @@ test.describe('owner', () => {
     await dialog.getByRole('button', { name: 'Remove teacher' }).click();
     await expect(status(page)).toHaveText('Amal Applicant was removed. Their questions, quizzes and results were not deleted.');
     expect(await readDoc(`teachers/${a.uid}`)).toBeUndefined();
+    // The marker stops the teacher code from adding them back (only the owner can).
+    expect((await readDoc(`removedTeachers/${a.uid}`))?.removedBy).toBe(me.uid);
     // Their link stays open until the owner closes it.
     await expect(page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: a.uid })).toContainText('Amal quiz');
 
     // The teacher's page checks access again when the tab becomes active.
     await applicant.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(applicant.getByText(ACCESS_ENDED)).toBeVisible();
+    await expect(applicant.getByText('Ask the site owner for access.')).toBeVisible();
+    // No teacher code form on the access-ended screen.
+    await expect(applicant.getByRole('region', { name: 'Have a teacher code?' })).toHaveCount(0);
     await expect(menu(applicant)).toHaveCount(0);
     expect((await readDoc(`quizzes/${quizId}`))?.name).toBe('Amal quiz');
     expect((await readDoc(`quizSummaries/${quizId}`))?.status).toBe('open');

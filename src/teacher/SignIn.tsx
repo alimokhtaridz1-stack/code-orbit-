@@ -327,7 +327,8 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         </div>
         {error && <p role="alert" class="message error">{error}</p>}
       </section>
-      <CodeForm onApproved={onChanged} />
+      {/* After the owner removed this account, only the owner can let it back in (the server refuses the code too). */}
+      {!ended && <CodeForm onApproved={onChanged} />}
       {children}
       <div class="row small soft access-foot">
         <span>User ID: <code class="user-id" data-testid="user-id" ref={idText}>{person.uid}</code></span>

@@ -284,8 +284,9 @@ npx firebase deploy --only functions --project your-project
   characters turns codes off), then deploy. The form stays on the page; it says
   "Codes are not turned on."
 - Never put the code in GitHub, in a file or in a chat.
-- If you remove a teacher who knows the code, change the code too. Otherwise
-  they can use it again.
+- Removing a teacher (Settings > Teachers) stops that account from using the
+  code again; only you can approve it again. If they know the code, change it
+  too, or they could make a new account and use it.
 
 Wrong tries are limited on the server: 5 per account and 5 per network, then a
 1-hour lock that doubles each time (at most 24 hours), and at most 30 wrong

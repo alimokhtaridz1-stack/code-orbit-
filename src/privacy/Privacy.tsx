@@ -75,7 +75,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="teachers" title="Teachers">
-        <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code).</p>
+        <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code). If the site owner removes a teacher, Code Orbit keeps a note of when, so a teacher code cannot add them back.</p>
         <p>Wrong teacher code tries are counted for up to 24 hours after the last one, with a scrambled network address, to stop guessing.</p>
         <p>{SIGN_IN_PROVIDER} Google keeps the password. Code Orbit never saves it.</p>
         <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
