@@ -41,7 +41,8 @@ test.describe('blue stars', () => {
     await waitForBoard(id, 2);
     await page.goto(`./?quiz=${encodeURIComponent(id)}`);
     await expect(page.getByText(RANKING_HINT)).toBeVisible();
-    await expect(page.getByText('other students using the same link can see your nickname and star count')).toBeVisible();
+    // The ranking is said once on the Start page (the hint); the privacy page explains it.
+    await expect(page.getByText('other students using the same link can see your nickname and star count')).toHaveCount(0);
     await page.getByLabel('Nickname').fill('Comet Kid');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });

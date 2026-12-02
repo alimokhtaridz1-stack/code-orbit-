@@ -9,7 +9,7 @@ import { admin, fixedQuestion, readDoc, readTries, seedFinishedTry, seedQuiz, se
 
 const LABEL_HINT = "Students can see this. Don't use students' names.";
 const TRY_HINT = 'Students can get around this by changing device or nickname.';
-const PER_TRY_HINT = 'Each try picks this many questions from the ones you selected, spread across the sections.';
+const PER_TRY_HINT = 'Each try picks this many of the selected questions, from every section.';
 const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
 const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
