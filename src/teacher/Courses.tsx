@@ -89,8 +89,7 @@ export function Courses(_props: TeacherPageProps) {
         </button>
       </div>
       <p class="soft small">
-        Courses 221 and 212 come with the built-in questions. Courses and sections cannot be deleted: hide a course instead.
-        Changes affect only new quiz links.
+        Courses and sections cannot be deleted: hide a course instead. Changes affect only new quiz links.
       </p>
       <LiveMessages note={note} focusRef={statusRef} />
       {editing?.kind === 'new' && form(editing)}

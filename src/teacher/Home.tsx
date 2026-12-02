@@ -13,7 +13,7 @@ import { Question } from '../ui/Question';
 import { correctAnswer } from '../ui/shownAnswer';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
 
-export const INCOMPLETE = 'Results are incomplete. Some quizzes or tries could not be loaded, so these numbers are not final.';
+export const INCOMPLETE = 'Some results could not be loaded. Try Refresh.';
 
 type Loaded = { stats: DashboardStats; quizzes: DashboardQuiz[]; loadedAt: Date };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Loaded };
@@ -89,9 +89,9 @@ export function Home({ person }: TeacherPageProps) {
   const cards: [string, string][] = [
     ['Open quizzes', number(stats.openQuizzes)],
     ['Closed quizzes', number(stats.closedQuizzes)],
-    ['Tries in the last 7 days (open quizzes)', number(stats.triesLast7Days)],
-    ['Finished tries (open quizzes)', number(stats.finished)],
-    ['Unfinished tries (open quizzes)', number(stats.unfinished)],
+    ['Tries (last 7 days)', number(stats.triesLast7Days)],
+    ['Finished tries', number(stats.finished)],
+    ['Unfinished tries', number(stats.unfinished)],
     ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`],
   ];
   const hardest = stats.hardest.filter((h) => h.questions.length > 0);
@@ -111,7 +111,7 @@ export function Home({ person }: TeacherPageProps) {
           ))}
         </dl>
         <p class="small soft">
-          Try numbers count open quizzes only. Average best score: each nickname's best percent correct in each quiz, averaged. Anyone can type any nickname. Results are for practice, not official grades.
+          Tries: open quizzes only. Results are for practice, not official grades.
         </p>
       </section>
 

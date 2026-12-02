@@ -497,7 +497,7 @@ test.describe('pictures', () => {
     await allowed.check();
     const attempts: [string, RegExp][] = [
       ['Bad Name.gif', /Use a simple file name/],
-      ['missing-pic.png', /could not be found in the images folder/],
+      ['missing-pic.png', /could not be found\. Check the name/],
       ['fake-pic.png', /not a PNG, JPEG or WebP picture/],
       ['photo.jpg', /not a PNG, JPEG or WebP picture/],
       ['big-pic.png', /larger than 2 MB/],

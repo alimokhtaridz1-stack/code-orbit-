@@ -244,7 +244,7 @@ export function pictureKind(b: Uint8Array): PictureKind | undefined {
  * Call it only with a name that matches PICTURE_FILE.
  */
 export async function checkPictureFile(file: string): Promise<string | null> {
-  const notFound = `"${file}" could not be found in the images folder. Check the name, or ask the site owner to upload it.`;
+  const notFound = `"${file}" could not be found. Check the name, or ask the site owner to add it.`;
   const wrongType = 'This file is not a PNG, JPEG or WebP picture, or its type does not match its name.';
   const tooBig = 'This picture is larger than 2 MB. Use a smaller file.';
   let res: Response;
@@ -643,10 +643,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
             </label>
             {f.usePicture && (
               <>
-                <p class="small soft">
-                  Only the site owner can add pictures to the site&apos;s images folder. You may need to ask them.
-                  Never replace or delete a picture that a quiz uses: upload a new file with a new name.
-                </p>
+                <p class="small soft">Ask the site owner to add the picture first.</p>
                 <div class="stack tight">
                   <label for={`${u}-file`}>Picture file name</label>
                   <div class="row">
@@ -655,7 +652,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
                     {!locked && <button type="button" class="btn alt small-btn" disabled={busy} onClick={checkPicture}>Check picture</button>}
                   </div>
                   <p id={`${u}-file-hint`} class="small soft">
-                    A file in the site&apos;s images folder, such as loop-example.png: lowercase letters, numbers and single hyphens. PNG, JPEG or WebP, up to 2 MB.
+                    For example loop-example.png: lowercase letters, numbers and single hyphens. PNG, JPEG or WebP, up to 2 MB.
                   </p>
                   {errorText('fixed.picture.file')}
                   {errorText('fixed.picture')}
@@ -777,7 +774,7 @@ export function LockedDrafts({ sessions }: { sessions: EditorSession[] }) {
   return (
     <section class="panel stack" aria-labelledby="locked-drafts">
       <h2 id="locked-drafts">Your question was not saved</h2>
-      <p>Copy what you typed before you leave this page. If your access comes back, the form opens again.</p>
+      <p>Copy what you typed before you leave this page.</p>
       {sessions.map((s) => <QuestionForm key={s.form.id} session={s} update={() => undefined} locked />)}
     </section>
   );

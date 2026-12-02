@@ -272,7 +272,7 @@ export function Results({ person }: TeacherPageProps) {
     <div class="stack">
       <section class="panel stack" aria-labelledby="results-quiz">
         <h2 id="results-quiz">Student results</h2>
-        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Anyone can type any nickname. {DELETE_REMINDER}</span></p>
+        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Nicknames are not verified. {DELETE_REMINDER}</span></p>
         <LiveMessages note={note} focusRef={noteRef} />
         {list.quizzes.length === 0 ? (
           <>
@@ -345,7 +345,7 @@ export function Results({ person }: TeacherPageProps) {
               </div>
             </dl>
             <p class="small soft">
-              Each try has {perTry} {perTry === 1 ? 'question' : 'questions'}. A try shows as in progress for {data.quiz.timeLimitMinutes + 5} minutes after it starts, then as unfinished. Average best score counts nicknames with a finished try only.
+              Each try has {perTry} {perTry === 1 ? 'question' : 'questions'}.
             </p>
           </section>
 
@@ -404,7 +404,6 @@ export function Results({ person }: TeacherPageProps) {
 
           <section class="panel stack" aria-labelledby="results-questions">
             <h2 id="results-questions">Questions</h2>
-            <p class="small soft">Percent correct counts only the finished tries that had each question.</p>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
@@ -430,7 +429,7 @@ export function Results({ person }: TeacherPageProps) {
       {confirm?.kind === 'merge' && (
         <Dialog title="Merge nicknames?" confirmLabel="Merge nicknames" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
           <p>Move every try of <strong dir="auto">{withCount(confirm.from)}</strong> into <strong dir="auto">{withCount(confirm.into)}</strong>.</p>
-          <p>This cannot be undone. It cannot separate students who used the same nickname. If someone uses the old nickname again later, it appears again as its own nickname.</p>
+          <p>This cannot be undone.</p>
         </Dialog>
       )}
       {confirm?.kind === 'deleteNickname' && (

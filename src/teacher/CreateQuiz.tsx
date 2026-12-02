@@ -21,11 +21,11 @@ import {
   TRY_LIMIT_HINT, tryLimitLabel, type QuizChange,
 } from './QuizActions';
 
-export const PER_TRY_HINT = 'Each try picks this many questions from the ones you selected, spread across the sections.';
+export const PER_TRY_HINT = 'Each try picks this many of the selected questions, from every section.';
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
 /** A save whose reply was lost had worked: that link is kept, without the changes made since. */
-export const ALREADY_SAVED = 'This link was already saved, before your last changes. Those changes are not in it. You can change its name and settings in Your quiz links. To change its questions, use Duplicate.';
-const UNSUPPORTED = 'This site cannot show this question type yet, so it cannot be used in a new link.';
+export const ALREADY_SAVED = 'This link was saved before your last changes. Edit its settings in Your quiz links, or use Duplicate to change its questions.';
+const UNSUPPORTED = 'Not available for new links.';
 
 type Data = { courses: Course[]; bank: SavedQuestion[]; unsupported: UnsupportedQuestion[] };
 type Load = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };

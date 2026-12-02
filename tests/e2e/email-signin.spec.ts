@@ -68,7 +68,7 @@ test.describe('email and password', () => {
     await seedCourses();
     await page.goto('teacher.html');
     await expect(h1(page)).toHaveText('Teacher sign-in');
-    await expect(page.getByText(SIGN_IN_PROVIDER)).toBeVisible();
+    await expect(page.getByText(SIGN_IN_PROVIDER)).toHaveCount(0); // on the privacy page only
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 

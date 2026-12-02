@@ -10,7 +10,7 @@ const POPUPS = 'If no Google window opened, your browser may have blocked pop-up
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 const OWNER_ONLY = 'Only the site owner can open Settings.';
-const REMOVE_WARNING = 'Removing a teacher stops all their access at once. If they know the teacher code, change it too. It does not delete their questions, quizzes or results. Their quiz links stay open until you close them. Before you remove them, agree with the teacher what happens to their questions, quizzes and results.';
+const REMOVE_WARNING = 'Their access ends now. Their questions, quizzes and results are kept. If they know the teacher code, change it.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
@@ -65,7 +65,7 @@ test.describe('sign-in', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const p = await signInAs(page, { email: mail(info, 'new'), name: 'Nora New' });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ask for access');
-    await expect(page.getByText('You do not have teacher access yet.')).toBeVisible();
+    await expect(page.getByText("You don't have teacher access yet.")).toBeVisible();
     await expect(page.locator('main')).not.toContainText(/Firebase|console|setup|setting up/i);
     await expect(page.getByTestId('user-id')).toHaveText(p.uid);
     await page.getByRole('button', { name: 'Copy user ID' }).click();
@@ -140,7 +140,7 @@ test.describe('owner', () => {
     await teacher.getByRole('button', { name: 'Remove teacher' }).click();
     await expect(dialog).toContainText(REMOVE_WARNING);
     await dialog.getByRole('button', { name: 'Remove teacher' }).click();
-    await expect(status(page)).toHaveText('Amal Applicant was removed. Their questions, quizzes and results were not deleted.');
+    await expect(status(page)).toHaveText('Amal Applicant was removed.');
     expect(await readDoc(`teachers/${a.uid}`)).toBeUndefined();
     // The marker stops the teacher code from adding them back (only the owner can).
     expect((await readDoc(`removedTeachers/${a.uid}`))?.removedBy).toBe(me.uid);
@@ -164,7 +164,7 @@ test.describe('owner', () => {
     await signInOwner(owner, info, 'teacher.html#teachers');
     await card(owner, t.email).getByRole('button', { name: 'Remove teacher' }).click();
     await owner.getByRole('dialog').getByRole('button', { name: 'Remove teacher' }).click();
-    await expect(status(owner)).toHaveText('Tara Teacher was removed. Their questions, quizzes and results were not deleted.');
+    await expect(status(owner)).toHaveText('Tara Teacher was removed.');
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.getByText(ACCESS_ENDED)).toBeVisible();
   });
@@ -206,7 +206,7 @@ test.describe('owner', () => {
     expect(await readDoc(`teachers/${t.uid}`)).toBeDefined();
 
     await teacher.getByRole('button', { name: 'Close link: Tess open quiz' }).click();
-    await expect(dialog).toContainText('Students cannot start this quiz after it is closed. Tries that already started can still finish.');
+    await expect(dialog).toContainText('Students cannot start new tries. Tries already started can still be finished.');
     await dialog.getByRole('button', { name: 'Close link' }).click();
     await expect(status(page)).toHaveText('The link was closed.');
     expect((await readDoc(`quizzes/${open}`))?.status).toBe('closed');

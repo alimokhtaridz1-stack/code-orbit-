@@ -19,6 +19,8 @@ export const PRACTICE_HINT = 'Students see right or wrong and the correct answer
 export const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
 export const SHUFFLE_HINT = 'Each try mixes the questions inside each section, and the choices.';
 export const ANSWERS_HINT = 'After finishing, students see the correct answers and explanations.';
+/** Closing a link: the same words for the teacher and the owner. */
+export const CLOSE_NOTE = 'Students cannot start new tries. Tries already started can still be finished.';
 export const DELETED = 'The quiz and its results were deleted.';
 
 export const tryLimitLabel = (n: QuizSettings['tryLimit']): string => (n === 0 ? 'Unlimited' : n === 1 ? '1 try' : `${n} tries`);
@@ -285,7 +287,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
       {confirm === 'close' && (
         <Dialog title="Close this link?" confirmLabel="Close link" onCancel={() => setConfirm(null)} onConfirm={() => setStatus('closed')}>
           <p dir="auto"><strong>{quiz.name}</strong></p>
-          <p>Students cannot start new tries. Tries already started can still be finished. You can open the link again later.</p>
+          <p>{CLOSE_NOTE} You can open the link again later.</p>
         </Dialog>
       )}
       {confirm === 'delete' && (

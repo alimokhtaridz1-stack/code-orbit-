@@ -6,13 +6,13 @@ import {
 import { NOT_VERIFIED_YET, PASSWORD_HINT, popupFailed, RESEND_SECONDS, RESET_SENT } from '../data/emailAuth';
 import { codeMessage, redeemCode } from '../data/teacherCode';
 import { toAppError } from '../data/errors';
-import { NAME_SHOWN, SIGN_IN_PROVIDER } from '../privacy/copy';
+import { NAME_SHOWN } from '../privacy/copy';
 import { Layout } from '../ui/Layout';
 
 export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
 export const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
-export { NAME_SHOWN, SIGN_IN_PROVIDER } from '../privacy/copy';
+export { NAME_SHOWN } from '../privacy/copy';
 export const CHECK_EMAIL = 'Open the link in that email to verify your address. Then come back to this page and press the button below.';
 export const RESENT = 'We sent the email again. Check your spam folder too.';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
@@ -78,7 +78,6 @@ export function SignIn() {
   return (
     <Layout area="plain" title="Teacher sign-in">
       <div class="signin stack">
-        <p class="soft">Teachers sign in to make quiz links and see results.</p>
         <section class="panel stack signin-card" aria-label="Sign in">
           <div class="stack tight">
             <button type="button" class="google-btn" disabled={google.busy} onClick={googleSignIn}>
@@ -96,7 +95,6 @@ export function SignIn() {
         </section>
         <p class="small student-line"><a href="./">Student?</a> Open the quiz link your teacher gave you.</p>
         <div class="stack tight small soft">
-          <p>{SIGN_IN_PROVIDER}</p>
           <p>
             This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy" {...outside}>Privacy Policy</a> and{' '}
             <a href="https://policies.google.com/terms" {...outside}>Terms of Service</a> apply.
@@ -203,7 +201,7 @@ function EmailSignIn() {
               <p id="email-password-hint" class="small soft">{mode === 'signUp' ? PASSWORD_HINT : LOGISCOOL_HINT}</p>
             </div>
           )}
-          {mode === 'signUp' && <p class="small soft">We send you an email to check the address. The site owner then approves your account.</p>}
+          {mode === 'signUp' && <p class="small soft">We'll email you a link to verify your address.</p>}
           <button type="submit" class="btn wide">
             {step.busy ? 'Please wait...' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
           </button>
@@ -310,7 +308,7 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         {ended && <p role="alert" class="message error">{ACCESS_ENDED}</p>}
         {requested
           ? <p>{REQUEST_SENT}</p>
-          : <p>You do not have teacher access yet. Ask the site owner for access. They see your name and email.</p>}
+          : <p>{ended ? 'Ask the site owner for access.' : "You don't have teacher access yet."}</p>}
         <p class="soft">You are signed in as <bdi>{person.email}</bdi>.</p>
         <div class="row">
           {requested ? (

@@ -131,7 +131,7 @@ export function App() {
     return (
       <Layout area="plain" title="Teacher sign-in">
         <section class="panel stack">
-          <p role="alert">Sign-in is not available on this copy of the site. Ask the site owner.</p>
+          <p role="alert">Sign-in is not available right now. Ask the site owner.</p>
         </section>
       </Layout>
     );
