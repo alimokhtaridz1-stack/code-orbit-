@@ -272,7 +272,7 @@ export function Results({ person }: TeacherPageProps) {
     <div class="stack">
       <section class="panel stack" aria-labelledby="results-quiz">
         <h2 id="results-quiz">Student results</h2>
-        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Anyone can type any nickname, so a nickname does not prove who a student is. {DELETE_REMINDER}</span></p>
+        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Anyone can type any nickname. {DELETE_REMINDER}</span></p>
         <LiveMessages note={note} focusRef={noteRef} />
         {list.quizzes.length === 0 ? (
           <>
@@ -345,7 +345,7 @@ export function Results({ person }: TeacherPageProps) {
               </div>
             </dl>
             <p class="small soft">
-              Each try has {perTry} {perTry === 1 ? 'question' : 'questions'}. A try counts as in progress until the time limit ({data.quiz.timeLimitMinutes} minutes) plus 5 minutes has passed, then as unfinished. Average best score leaves out nicknames with no finished tries.
+              Each try has {perTry} {perTry === 1 ? 'question' : 'questions'}. A try shows as in progress for {data.quiz.timeLimitMinutes + 5} minutes after it starts, then as unfinished. Average best score counts nicknames with a finished try only.
             </p>
           </section>
 

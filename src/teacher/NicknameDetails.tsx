@@ -111,7 +111,7 @@ export function NicknameDetails({ group, groups, sections, limitMinutes, now, bu
       <div class="stack tight">
         <h3>Merge nicknames</h3>
         <p class="small soft">
-          Moves every try of this nickname into another one, for a student who typed their nickname in two ways. It cannot be undone.
+          For a student who typed their nickname in two ways. Moves every try into the other nickname. This cannot be undone.
         </p>
         {others.length === 0 ? (
           <p class="small soft">There is no other nickname to merge into.</p>

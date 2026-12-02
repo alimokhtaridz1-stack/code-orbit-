@@ -174,7 +174,7 @@ export function Teachers({ person }: TeacherPageProps) {
         <section class="panel stack" aria-labelledby="others-title">
           <h2 id="others-title">Quizzes of removed teachers</h2>
           <p class="soft small">
-            Quizzes of people who are not approved teachers now. Their links stay open until you close them.
+            Their links stay open until you close them.
           </p>
           <ul class="card-list">
             {[...others].map(([uid, list]) => (

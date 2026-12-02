@@ -503,7 +503,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
       <div class="stack tight">
         <label for={`${u}-title`}>Title</label>
         {text({ id: `${u}-title`, value: f.title, onInput: (v) => set({ title: v }), max: LIMITS.titleLength, describedBy: a11y(['title'], `${u}-title-hint`) })}
-        <p id={`${u}-title-hint`} class="small soft">Teachers see the title when they choose questions. 1-{LIMITS.titleLength} characters.</p>
+        <p id={`${u}-title-hint`} class="small soft">Shown to teachers only. 1-{LIMITS.titleLength} characters.</p>
         {errorText('title')}
       </div>
       <fieldset class="stack tight">
@@ -513,7 +513,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
           <label class="row check"><input type="radio" name={`${u}-kind`} checked={f.kind === 'generated'} disabled={readOnly} onChange={() => set({ kind: 'generated' })} /> Changing values</label>
         </div>
         <p class="small soft">
-          {f.kind === 'fixed' ? 'You write the question, the answers and the explanation.' : 'Choose a type and its ranges. The app makes the question, answer and explanation, with new values for each student.'}
+          {f.kind === 'fixed' ? 'You write the question, the answers and the explanation.' : 'Choose a type and its ranges. Each student gets new values.'}
         </p>
       </fieldset>
 

@@ -78,7 +78,7 @@ export function Home({ person }: TeacherPageProps) {
         {head}
         <section class="panel stack">
           <p>You have no quiz links yet.</p>
-          <p class="soft">Create a link to share a quiz with your students. Numbers about their tries appear here.</p>
+          <p class="soft">Create a quiz link to share with your students.</p>
         </section>
       </div>
     );
@@ -111,7 +111,7 @@ export function Home({ person }: TeacherPageProps) {
           ))}
         </dl>
         <p class="small soft">
-          Try numbers count only open quizzes. Average best score takes each nickname's best percent correct in each quiz, then averages them. Anyone can type any nickname, so a nickname does not prove who a student is. Results are for practice, not official grades.
+          Try numbers count open quizzes only. Average best score: each nickname's best percent correct in each quiz, averaged. Anyone can type any nickname. Results are for practice, not official grades.
         </p>
       </section>
 
@@ -142,7 +142,7 @@ export function Home({ person }: TeacherPageProps) {
 
       <section class="panel stack" aria-labelledby="home-hardest">
         <h2 id="home-hardest">Hardest questions</h2>
-        <p class="small soft">For each open quiz with at least 5 finished tries: the 3 questions with the lowest percent correct.</p>
+        <p class="small soft">The 3 questions with the lowest percent correct, in open quizzes with 5 or more finished tries.</p>
         {hardest.length === 0 ? (
           <p class="soft">None yet.</p>
         ) : hardest.map((h) => <HardestQuiz key={h.quizId} quizId={h.quizId} name={names.get(h.quizId) ?? ''} questions={h.questions} />)}

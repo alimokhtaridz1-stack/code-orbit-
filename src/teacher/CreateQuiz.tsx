@@ -378,7 +378,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <fieldset id={FIELD_IDS.questions} class="stack picker" aria-describedby={errors.questions ? `${FIELD_IDS.questions}-error` : `${u}-picker-hint`}>
           <legend>Questions</legend>
           <p id={`${u}-picker-hint`} class="small soft">
-            You can use up to {LIMITS.contentQuestions.max} questions in one link. They stay in section order. Questions from every teacher are here.
+            Up to {LIMITS.contentQuestions.max} questions per link, in section order.
           </p>
           <div class="row between picker-head">
             <p class="pick-total" role="status">{count === 1 ? '1 question selected' : `${count} questions selected`}</p>
@@ -448,7 +448,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           {toggle(`${u}-practice`, 'Practice mode', form.practiceMode, (v) => set({ practiceMode: v }), PRACTICE_HINT)}
           {toggle(`${u}-ranking`, 'Ranking', form.ranking, (v) => set({ ranking: v }), RANKING_HINT)}
         </div>
-        <p class="small soft">The questions are copied into the link when you create it. Later changes to questions or courses do not change it.</p>
+        <p class="small soft">Later changes to questions or courses do not change this link.</p>
         <div class="row">
           <button type="submit" class="btn">Create link</button>
           {saving && <span class="soft" role="status">Creating the link...</span>}

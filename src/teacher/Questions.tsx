@@ -16,7 +16,7 @@ type Data = { courses: Course[]; questions: SavedQuestion[] };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };
 type View = 'all' | 'mine';
 
-export const SHARING = 'All teachers can see and use every question. Only the teacher who added a question can change or delete it. Students with an open quiz link see its questions, but not the answers until they have answered.';
+export const SHARING = 'All teachers can see and use every question. Only the teacher who added a question can change or delete it.';
 
 /** What kind of question this is, in words. */
 export function questionKind(q: QuestionDef): string {
@@ -145,7 +145,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   if (page === 'add') {
     return (
       <div class="stack">
-        <p class="soft small">Each question belongs to one course and section. {SHARING}</p>
+        <p class="soft small">{SHARING}</p>
         {form}
         {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses...</p></section>}
         {!editor && problem}
