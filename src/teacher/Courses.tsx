@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import type { AppError } from '../data/errors';
 import { addStarterCourses, saveCourse } from '../data/owner';
 import { listCourses } from '../data/teacher';
-import type { Course } from '../quiz/courses';
+import { starterNote, type Course } from '../quiz/courses';
 import { LIMITS, validateCourse, type FieldError } from '../quiz/validate';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, type TeacherPageProps } from './access';
@@ -41,8 +41,7 @@ export function Courses(_props: TeacherPageProps) {
     setBusy(true);
     setNote(null);
     try {
-      await addStarterCourses();
-      setNote({ text: 'The starter courses are ready.', error: false });
+      setNote({ text: starterNote(await addStarterCourses()), error: false });
     } catch (e) {
       setNote({ text: checkError(e).message, error: true });
     } finally {
@@ -117,7 +116,7 @@ export function Courses(_props: TeacherPageProps) {
                       {c.active ? 'Shown for new quizzes and questions' : 'Hidden from new quizzes and questions'}
                     </span>
                     <ol class="course-sections">
-                      {c.sections.map((s) => <li key={s.id}><span dir="auto">{s.title}</span> ({s.id})</li>)}
+                      {c.sections.map((s) => <li key={s.id}><span dir="auto">{s.title}</span></li>)}
                     </ol>
                     <div class="row">
                       <button type="button" class="btn alt small-btn" onClick={() => open({ kind: 'edit', course: c })}>Edit course</button>
@@ -136,7 +135,7 @@ export function Courses(_props: TeacherPageProps) {
 type Section = { id: string; title: string };
 type FormProps = { initial: Course; isNew: boolean; takenIds: Set<string>; onSaved: () => void; onCancel: () => void };
 
-/** Adds or edits one course. IDs are shown but never edited after the course is saved. */
+/** Adds or edits one course. The course ID is shown but never edited after the course is saved. Section IDs are never shown. */
 function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) {
   const uid = useId();
   const [id, setId] = useState(initial.id);
@@ -175,7 +174,7 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
     next.splice(i + by, 0, item);
     setSections(next);
     setMoved({ index: i + by, dir: by < 0 ? 'up' : 'down' });
-    setAnnounce(`${item.title.trim() || `Section ${item.id}`} is now section ${i + by + 1} of ${next.length}.`);
+    setAnnounce(`${item.title.trim() || 'The unnamed section'} is now section ${i + by + 1} of ${next.length}.`);
   };
   // Keeps the keyboard on the moved section's button, or its other button when that one is now turned off.
   useLayoutEffect(() => {
@@ -262,7 +261,7 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
                     <Icon name="down" />
                   </button>
                 </div>
-                <span class="small soft">ID: <code>{s.id}</code>{savedIds.has(s.id) ? '' : ' (new)'}</span>
+                {!savedIds.has(s.id) && <span class="small soft">New section</span>}
                 {errorText(path)}
               </li>
             );

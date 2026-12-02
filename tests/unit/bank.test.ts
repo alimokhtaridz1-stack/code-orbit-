@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorName, bankAuthor, BUILT_IN_LABEL, groupBank, NO_NAME, type BankQuestion } from '../../src/data/bank';
+import { authorName, bankAuthor, BUILT_IN_LABEL, groupBank, NO_NAME, UNKNOWN_SECTION, type BankQuestion } from '../../src/data/bank';
 import type { SavedQuestion } from '../../src/data/teacher';
 import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
@@ -63,8 +63,9 @@ describe('groupBank', () => {
     // Start (s1) and Signals and cloning (s7) have no built-in questions and no saved ones here, so they are left out.
     expect(g[0]!.sections.map((s) => s.id)).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9', 'zz']);
     expect(g[1]!.sections.map((s) => [s.id, s.title])).toEqual([['fb', 'B'], ['fa', 'A']]);
-    // Unknown courses and sections keep their ID as the name, after the known ones.
-    expect([g[3]!.name, g[3]!.sections[0]!.title, g[0]!.sections.at(-1)!.title]).toEqual(['gone', 's1', 'zz']);
+    // Unknown courses keep their ID as the name, after the known ones. Unknown sections never show their ID.
+    expect([g[3]!.name, g[3]!.sections[0]!.title, g[0]!.sections.at(-1)!.title]).toEqual(['gone', UNKNOWN_SECTION, UNKNOWN_SECTION]);
+    expect(UNKNOWN_SECTION).toBe('Section not in this course');
     const s1 = g[0]!.sections.find((s) => s.id === 's3')!.questions;
     const builtIn = builtInQuestions('221').filter((q) => q.sectionId === 's3');
     expect(builtIn.length).toBeGreaterThan(0);

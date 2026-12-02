@@ -1,7 +1,7 @@
 // Teacher sign-in, access requests and the owner's Settings pages against the emulator build
 // (npm run test:e2e -- owner). Every test uses its own made-up Google accounts, because tests run in parallel.
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import type { Course } from '../../src/quiz/courses';
+import { STARTER_SECTIONS, type Course } from '../../src/quiz/courses';
 import { fixedQuestion, readDoc, seedFinishedTry, seedOwner, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
@@ -224,6 +224,9 @@ test.describe('courses', () => {
     }
     await expect(page.getByRole('heading', { name: '221 - Blox Advanced fast' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '212 - Blox Advanced normal 2' })).toBeVisible();
+    // The sections follow the exam concepts, without their IDs.
+    const c221 = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: '221 - Blox Advanced fast' }) });
+    await expect(c221.locator('.course-sections li')).toHaveText(STARTER_SECTIONS.map((x) => x.title));
   });
 
   test('the owner adds, renames, reorders and hides a course; IDs stay; nothing can be deleted; quizzes do not change', async ({ page }, info) => {
@@ -283,7 +286,13 @@ test.describe('courses', () => {
     await page.reload();
     const renamed = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: `${name} 2` }) });
     await expect(renamed).toContainText('Hidden from new quizzes and questions');
-    await expect(renamed.locator('.course-sections li')).toHaveText(['Loops (s2)', 'Introduction (s1)']);
+    // Section IDs are not shown: only the titles.
+    await expect(renamed.locator('.course-sections li')).toHaveText(['Loops', 'Introduction']);
+    await renamed.getByRole('button', { name: 'Edit course' }).click();
+    const again = page.getByRole('form', { name: `Edit ${name} 2` });
+    await expect(again.getByLabel('Section 1 name')).toHaveValue('Loops');
+    await expect(again.getByText(/\bs[12]\b/)).toHaveCount(0);
+    await again.getByRole('button', { name: 'Cancel' }).click();
     const doc = await readDoc(`courses/${id}`);
     expect(doc?.sections).toEqual([{ id: 's2', title: 'Loops' }, { id: 's1', title: 'Introduction' }]);
     expect(doc?.active).toBe(false);

@@ -10,6 +10,8 @@ export const NO_NAME = 'A teacher';
 /** The label of the built-in questions, in place of a teacher's name. */
 export const BUILT_IN_LABEL = 'Built-in';
 const NAME_MAX = 80;
+/** The title of a section a question is in that its course does not have. Section IDs are never shown. */
+export const UNKNOWN_SECTION = 'Section not in this course';
 
 /**
  * A teacher's name as plain text: control characters made spaces, spaces joined, at most 80 UTF-16 code units (so
@@ -56,7 +58,8 @@ export function bankAuthor(q: BankQuestion, uid: string): Author {
 /**
  * The bank grouped by course (in the order of `courses`), then by section (in course order), without empty
  * groups. In each section the saved questions come first, in the order given, then the built-in ones.
- * Questions of a course or section that is not known come last, named by their ID.
+ * Questions of a course or section that is not known come last: a course named by its ID, a section as
+ * UNKNOWN_SECTION.
  */
 export function groupBank(courses: readonly Course[], saved: readonly SavedQuestion[], filter: BankFilter = {}): BankCourse[] {
   const all: BankQuestion[] = saved.map((s) => ({ ...s, builtIn: false }));
@@ -74,7 +77,7 @@ export function groupBank(courses: readonly Course[], saved: readonly SavedQuest
     let course = out.find((c) => c.id === q.courseId);
     if (!course) out.push(course = { id: q.courseId, name: q.courseId, sections: [] });
     let section = course.sections.find((s) => s.id === q.question.sectionId);
-    if (!section) course.sections.push(section = { id: q.question.sectionId, title: q.question.sectionId, questions: [] });
+    if (!section) course.sections.push(section = { id: q.question.sectionId, title: UNKNOWN_SECTION, questions: [] });
     section.questions.push(q);
   }
   return out
