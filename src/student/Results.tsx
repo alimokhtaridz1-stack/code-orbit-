@@ -22,7 +22,7 @@ export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 export const ALL_STRONG = 'Great work! Every concept went well in this try.';
 export const WEAK_LABEL = 'Needs practice';
 /** Before the quiz server's reply: only the server marks a try. */
-export const SCORE_PENDING = 'Your score shows here once the quiz server has marked your answers.';
+export const SCORE_PENDING = 'Getting your score...';
 export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
 export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
@@ -244,13 +244,12 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
           }}
         >
           {saveState === 'unconfirmed' ? (
-            <p>Saving this result could not be confirmed. Your teacher can check whether it was saved.</p>
+            <p>We are not sure your result was saved.</p>
           ) : saveState === 'refused' ? (
             <p>This result is not saved.</p>
           ) : (
             <>
-              <p>This result is not saved yet. If it never saves, your teacher sees this try as unfinished.</p>
-              <p>It can still save while this page stays open.</p>
+              <p>Your result is not saved yet. Keep this page open.</p>
             </>
           )}
         </Dialog>

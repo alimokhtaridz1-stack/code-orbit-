@@ -3,12 +3,11 @@ import { expect, test, type Browser, type Page, type Route } from '@playwright/t
 import { builtIn, closeQuiz, fixedQuestion, moveTryStart, readTries, seedQuiz } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each time. Your teacher can see your nickname, scores, times and tries.';
+const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const SLOW = 'Still waiting. Check your internet. If this keeps happening, the quiz server may be busy. Try again in a few minutes.';
+const SLOW = 'Still loading. Check your internet, or try again in a few minutes.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const SERVER_COPY = 'Code Orbit saves your nickname, scores, stars, times, number of tries and which questions were right or wrong, in Google Firebase. The quiz server marks your answers and keeps them with your try. Your teacher does not see your answers.';
-const DEVICE_COPY = 'This device remembers your nickname and your unfinished try, so you can continue it. It never stores the correct answers. Use Not you? on shared computers to remove everything.';
+const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, but not your answers.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';
@@ -83,7 +82,7 @@ test.describe('opening the site', () => {
   test('a quiz server that cannot be reached says so, and Start works again after', async ({ page }) => {
     const id = await seedQuiz();
     await page.route(START, (route) => route.abort());
-    await startRefused(page, id, 'Could not reach the quiz server. Check your internet and try again.');
+    await startRefused(page, id, 'Could not connect. Check your internet and try again.');
     await page.unroute(START);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByText('Question 1 of 3')).toBeVisible();
@@ -104,7 +103,7 @@ test.describe('opening the site', () => {
     const id = await seedQuiz({ name: 'Limit quiz' });
     await page.addInitScript(() => { (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault = 'limit'; });
     await open(page, id);
-    await expect(page.getByText('The quiz server is busy right now. Try again in a few minutes.')).toBeVisible();
+    await expect(page.getByText('The quiz is busy right now. Try again in a few minutes.')).toBeVisible();
     await page.evaluate(() => { delete (window as { __codeOrbitLoadFault?: string }).__codeOrbitLoadFault; });
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Limit quiz' })).toBeVisible();
@@ -123,10 +122,9 @@ test.describe('Start', () => {
     await expect(details.locator('div', { hasText: 'Sections' })).toContainText('2');
     await expect(details.locator('div', { hasText: 'Time limit' })).toContainText('15 minutes');
     await expect(page.getByText(NICKNAME_MESSAGE, { exact: true })).toBeVisible();
-    await expect(page.getByText(SERVER_COPY, { exact: true })).toBeVisible();
-    await expect(page.getByText(DEVICE_COPY, { exact: true })).toBeVisible();
-    // The full device and Firebase notes are on the privacy page; the Start page keeps the short version.
-    await expect(page.getByText('small technical note', { exact: false })).toHaveCount(0);
+    // One short privacy line with the link; the full notes are on the privacy page.
+    await expect(page.locator('p', { hasText: START_PRIVACY })).toHaveText(`${START_PRIVACY} Read the privacy page`);
+    await expect(page.getByRole('main')).not.toContainText(/Firebase|server/);
     await expect(page.getByRole('link', { name: 'Read the privacy page' })).toHaveAttribute('href', 'privacy.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Results' })).toBeDisabled();

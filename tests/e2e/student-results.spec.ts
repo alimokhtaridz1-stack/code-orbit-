@@ -9,12 +9,12 @@ const SAVING = 'Saving...';
 const SAVED = 'Saved';
 const NOT_SAVED = 'Not saved. Keep this page open.';
 const REFUSED = 'Not saved.';
-const UNCONFIRMED = 'Saving could not be confirmed. Ask your teacher to check.';
+const UNCONFIRMED = 'Not sure it was saved. Ask your teacher.';
 const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
-const SCORE_PENDING = 'Your score shows here once the quiz server has marked your answers.';
+const SCORE_PENDING = 'Getting your score...';
 const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const FINISH = '**/finishTry';
 
@@ -453,7 +453,7 @@ test.describe('saving the result', () => {
       await route.fetch(); // saved on the server
       await route.fulfill({
         status: 500, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
-        body: JSON.stringify({ error: { status: 'INTERNAL', message: 'Something went wrong on the quiz server. Try again.' } }),
+        body: JSON.stringify({ error: { status: 'INTERNAL', message: 'Something went wrong. Try again.' } }),
       });
     });
     await finishQuiz(page);

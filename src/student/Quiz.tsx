@@ -35,7 +35,7 @@ export type PracticeProps = {
 };
 /** Practice checks say Right and Not right. */
 export const CHECK_WORDS = { good: 'Right', bad: 'Not right' };
-export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. You may see it on your results, if your teacher allows it.';
+export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. You may see it on your results.';
 export type QuizProps = {
   quiz: PublicQuiz;
   nickname: Nickname;

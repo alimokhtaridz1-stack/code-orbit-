@@ -18,7 +18,7 @@ export const SAVE_TEXT: Record<SaveState, string> = {
   saving: 'Saving...',
   saved: 'Saved',
   failed: 'Not saved. Keep this page open.',
-  unconfirmed: 'Saving could not be confirmed. Ask your teacher to check.',
+  unconfirmed: 'Not sure it was saved. Ask your teacher.',
   refused: 'Not saved.',
 };
 

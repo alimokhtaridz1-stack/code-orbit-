@@ -3,22 +3,20 @@ import { studentMessage, toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
-import { DEVICE_PRIVACY_SHORT, SERVER_PRIVACY } from '../privacy/copy';
-import { RANKING_PRIVACY } from '../quiz/stars';
+import { START_PRIVACY } from '../privacy/copy';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout, type MenuItem } from '../ui/Layout';
 import { clock } from './Quiz';
 
-export const NICKNAME_MESSAGE = 'Do not use your real name. Use the same nickname each time. Your teacher can see your nickname, scores, times and tries.';
+export const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
 /** Under the nickname when the quiz has its ranking on. */
-export const RANKING_HINT = "Your nickname may appear in this quiz's ranking. Don't use your real name.";
-export { RANKING_PRIVACY } from '../quiz/stars';
+export const RANKING_HINT = 'Your nickname may appear in the ranking.';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-export const SLOW_START = 'Still waiting. Check your internet. If this keeps happening, the quiz server may be busy. Try again in a few minutes.';
+export const SLOW_START = 'Still loading. Check your internet, or try again in a few minutes.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
-export { DEVICE_PRIVACY_SHORT, SERVER_PRIVACY } from '../privacy/copy';
+export { START_PRIVACY } from '../privacy/copy';
 
 /** "20 questions from a bank of 28" when each try draws some of the questions, else the number of questions. */
 export function questionsText(quiz: Pick<PublicQuiz, 'questionCount' | 'questionsPerTry'>): string {
@@ -221,10 +219,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
       <section class="panel stack" aria-labelledby={`${id}-privacy`}>
         <h2 id={`${id}-privacy`}>Privacy</h2>
-        <p>{SERVER_PRIVACY}</p>
-        {quiz.ranking && <p>{RANKING_PRIVACY} This quiz has its ranking on.</p>}
-        {storageOk && <p>{DEVICE_PRIVACY_SHORT} Use <strong>Not you?</strong> on shared computers to remove everything.</p>}
-        <p><a href="privacy.html">Read the privacy page</a></p>
+        <p>{START_PRIVACY} <a href="privacy.html">Read the privacy page</a></p>
       </section>
 
       {dialog === 'again' && (

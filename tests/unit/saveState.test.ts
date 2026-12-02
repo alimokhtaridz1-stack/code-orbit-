@@ -17,7 +17,7 @@ describe('rejectedSave', () => {
   });
   it('denied says saving could not be confirmed, never that it was not saved', () => {
     const text = SAVE_TEXT[rejectedSave('denied').state];
-    expect(text).toBe('Saving could not be confirmed. Ask your teacher to check.');
+    expect(text).toBe('Not sure it was saved. Ask your teacher.');
     expect(text).not.toMatch(/not saved/i);
   });
   it('the save messages are exact', () => {
@@ -25,7 +25,7 @@ describe('rejectedSave', () => {
       saving: 'Saving...',
       saved: 'Saved',
       failed: 'Not saved. Keep this page open.',
-      unconfirmed: 'Saving could not be confirmed. Ask your teacher to check.',
+      unconfirmed: 'Not sure it was saved. Ask your teacher.',
       refused: 'Not saved.',
     });
   });
