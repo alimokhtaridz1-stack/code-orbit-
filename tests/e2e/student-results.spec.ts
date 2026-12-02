@@ -1,5 +1,6 @@
 // Student results and retry against the emulator build (npm run test:e2e -- student-results).
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { CONCEPTS, OTHER } from '../../src/quiz/concepts';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { builtInQuestions } from '../../src/quiz/content';
 import { builtIn, closeQuiz, deleteQuizAll, deleteTryAll, fixedQuestion, readTries, seedQuiz } from './helpers';
@@ -67,8 +68,18 @@ const shownQuestions = (page: Page): Promise<Shown[]> =>
 
 /** No section title of either starter course shows on the results page. */
 async function expectNoSectionTitles(page: Page) {
-  const text = await page.locator('main').innerText();
-  for (const title of new Set(STARTER_COURSES.flatMap((c) => c.sections.map((s) => s.title)))) expect(text).not.toContain(title);
+  // The starter section titles are the concept titles now, so a title may show only as the heading of a concept
+  // group that has questions in this try; never as a line of its own anywhere else.
+  const headings = await page.locator('.result-section h3').allInnerTexts();
+  const known = new Set<string>([...CONCEPTS.map((c) => c.title), OTHER.title]);
+  for (const h of headings) expect(known.has(h.trim()), h).toBe(true);
+  const lines = (await page.locator('main').innerText()).split('\n').map((l) => l.trim());
+  for (const title of new Set(STARTER_COURSES.flatMap((c) => c.sections.map((s) => s.title)))) {
+    const shown = lines.filter((l) => l === title).length;
+    const asConcept = headings.filter((h) => h.trim() === title).length;
+    const asRow = await page.locator('.concept-name', { hasText: new RegExp(`^${title}$`) }).count();
+    expect(shown, title).toBe(asConcept + asRow);
+  }
 }
 
 /** Answers every teacher-written question (What is 2 + 2?) right and leaves the built-in ones unanswered. */
