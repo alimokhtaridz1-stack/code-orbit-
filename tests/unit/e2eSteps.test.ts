@@ -53,4 +53,18 @@ describe('e2eSteps', () => {
       for (const name of RELEASE_SETTING_NAMES) expect(steps[0]!.env[name], name).toBe('');
     });
   }
+
+  it('passes --trace on to Playwright only, never to firebase or vite (npm run check uses -- --trace off)', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      for (const names of [['--trace', 'off'], ['--trace=on'], ['--trace', 'retain-on-failure', 'tests/e2e/home.spec.ts']]) {
+        const steps = e2eSteps({ root: platform === 'win32' ? 'C:\\code orbit' : '/code orbit', platform, names, node: NODE });
+        const script = steps[2]!.args.at(-1)!;
+        expect(script, `${platform} ${names.join(' ')}`).toBe(`npx playwright test ${names.join(' ')}`);
+        for (const step of steps) {
+          const own = step === steps[2] ? step.args.slice(0, -1) : step.args;
+          expect(own.some((a) => a.startsWith('--trace')), `${platform} ${step.label}`).toBe(false);
+        }
+      }
+    }
+  });
 });
