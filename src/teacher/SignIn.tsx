@@ -308,7 +308,7 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         {ended && <p role="alert" class="message error">{ACCESS_ENDED}</p>}
         {requested
           ? <p>{REQUEST_SENT}</p>
-          : <p>{ended ? 'Ask the site owner for access.' : "You don't have teacher access yet."}</p>}
+          : !ended && <p>You don't have teacher access yet.</p>}
         <p class="soft">You are signed in as <bdi>{person.email}</bdi>.</p>
         <div class="row">
           {requested ? (

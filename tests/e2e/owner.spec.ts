@@ -150,7 +150,7 @@ test.describe('owner', () => {
     // The teacher's page checks access again when the tab becomes active.
     await applicant.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(applicant.getByText(ACCESS_ENDED)).toBeVisible();
-    await expect(applicant.getByText('Ask the site owner for access.')).toBeVisible();
+    await expect(applicant.getByText('Ask the site owner for access.')).toHaveCount(0);
     // No teacher code form on the access-ended screen.
     await expect(applicant.getByRole('region', { name: 'Have a teacher code?' })).toHaveCount(0);
     await expect(menu(applicant)).toHaveCount(0);

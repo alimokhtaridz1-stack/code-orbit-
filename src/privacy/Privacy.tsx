@@ -63,6 +63,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="who" title="Who can see it">
         <ul class="stack">
           <li>Your teacher can see everything above except your answers, only for their own quiz links.</li>
+          <li>Your teacher also sees how many tries you did.</li>
           <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results.</li>
           <li>Other students can see only the ranking, if it is on. See below.</li>
         </ul>
