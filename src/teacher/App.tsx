@@ -27,7 +27,7 @@ type Gate =
   | { kind: 'loading' }
   | { kind: 'signedOut' }
   | { kind: 'verify'; person: Person }
-  | { kind: 'broken'; message: string }
+  | { kind: 'broken' }
   | { kind: 'failed'; person: Person; error: AppError }
   | { kind: 'waiting'; person: Person; requested: boolean; ended: boolean }
   | { kind: 'in'; person: Person; access: 'teacher' | 'owner' };
@@ -90,8 +90,10 @@ export function App() {
         void check(p, false);
       });
     } catch (e) {
-      // For example a site built without its Firebase settings.
-      setGate({ kind: 'broken', message: e instanceof Error ? e.message : String(e) });
+      // For example a site built without its Firebase settings. The details go to the browser console only:
+      // the page never shows setup instructions.
+      console.error(e);
+      setGate({ kind: 'broken' });
     }
     const onVisible = () => {
       if (document.visibilityState === 'visible') recheck();
@@ -129,8 +131,7 @@ export function App() {
     return (
       <Layout area="plain" title="Teacher sign-in">
         <section class="panel stack">
-          <p role="alert">Sign-in is not available on this copy of the site.</p>
-          <p class="soft small">{gate.message}</p>
+          <p role="alert">Sign-in is not available on this copy of the site. Ask the site owner.</p>
         </section>
       </Layout>
     );
