@@ -14,6 +14,6 @@ This repo is PUBLIC. Keep it free of secrets and personal data.
 
 ## Tools in this folder
 
-- `.mcp.json` has two MCP servers: `firebase` (limited to firestore and auth tools) and `context7` (library docs). Use the Firebase one only with the emulator or read-only. Never use it to deploy or to change real data.
+- `.mcp.json` has two MCP servers: `firebase` and `context7` (library docs). The Firebase one is started with an explicit read-only tool list (query Firestore, read users, read and validate rules, read project info). Deploy, login, init, create and user-changing tools are not loaded, are denied in `.claude/settings.json`, and are blocked by a hook. Use it only against the emulator or for reading. Never use it to deploy or change real data.
 - `/release-check` runs the checks and tells the owner the result in plain words.
 - The `rules-functions-reviewer` agent reviews changes to `firestore.rules` and `functions/src`. It never edits.

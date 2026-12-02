@@ -3,18 +3,57 @@
     "PreToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\""
+          }
+        ]
       },
       {
         "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-env.mjs\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-env.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__firebase__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-mcp.mjs\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/typecheck.mjs\"", "timeout": 180 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/typecheck.mjs\"",
+            "timeout": 180
+          }
+        ]
       }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "mcp__firebase__firebase_deploy",
+      "mcp__firebase__firebase_login",
+      "mcp__firebase__firebase_logout",
+      "mcp__firebase__firebase_init",
+      "mcp__firebase__firebase_create_project",
+      "mcp__firebase__firebase_create_app",
+      "mcp__firebase__firebase_create_android_sha",
+      "mcp__firebase__firebase_update_environment",
+      "mcp__firebase__auth_update_user",
+      "mcp__firebase__auth_set_sms_region_policy"
     ]
   }
 }

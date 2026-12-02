@@ -47,7 +47,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="saved" title="What is saved">
-        <p>For each try, Code Orbit saves in Google Firebase: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, and which questions were right or wrong.</p>
+        <p>For each try, Code Orbit saves in Google Firebase: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
         <p>The quiz server also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
       </Section>
 
@@ -63,7 +63,6 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="who" title="Who can see it">
         <ul class="stack">
           <li>Your teacher can see everything above except your answers, only for their own quiz links.</li>
-          <li>Your teacher also sees how many tries you did.</li>
           <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results.</li>
           <li>Other students can see only the ranking, if it is on. See below.</li>
         </ul>
