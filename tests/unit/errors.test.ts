@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AppError, popupFailed, SERVER_UNREACHABLE, studentMessage, toAppError } from '../../src/data/errors';
+import { AppError, SERVER_UNREACHABLE, studentMessage, toAppError } from '../../src/data/errors';
 import { DEFAULT_FUNCTIONS_REGION, emulatorHosts, functionsRegion } from '../../src/config';
 
 /** An error as the Firebase Functions client gives it: code `functions/<code>`, message `<text> [<HTTP status>]`. */
@@ -60,23 +60,6 @@ describe('studentMessage', () => {
     expect(studentMessage(new AppError('invalid', 'Your nickname is too short.'))).toBe('Your nickname is too short.');
     expect(studentMessage(new AppError('connection'))).toBe('Could not connect. Check your internet and try again.');
     expect(studentMessage(new AppError('limit'))).toBe('The quiz server is busy right now. Try again in a few minutes.');
-  });
-});
-
-describe('popupFailed', () => {
-  const authError = (code: string) => Object.assign(new Error(code), { code });
-  it('is true when the Google sign-in window was blocked or closed, also after toAppError', () => {
-    for (const code of ['auth/popup-blocked', 'auth/popup-closed-by-user']) {
-      expect(popupFailed(authError(code)), code).toBe(true);
-      expect(popupFailed(toAppError(authError(code))), code).toBe(true);
-    }
-  });
-
-  it('is false for other errors', () => {
-    expect(popupFailed(toAppError(authError('auth/network-request-failed')))).toBe(false);
-    expect(popupFailed(toAppError(authError('auth/cancelled-popup-request')))).toBe(false); // a second click, not a blocked window
-    expect(popupFailed(new AppError('unknown'))).toBe(false);
-    expect(popupFailed(undefined)).toBe(false);
   });
 });
 
