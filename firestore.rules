@@ -91,6 +91,13 @@ service cloud.firestore {
       allow list, delete: if isOwner();
     }
 
+    // Wrong teacher code tries (per account, per hashed network, per site). Only the server function
+    // redeemTeacherCode reads and writes them, with admin access; it also writes teachers/{uid} with
+    // approvedBy 'invite-code'. No client, not even the owner, can read or change them.
+    match /codeTries/{id} {
+      allow read, write: if false;
+    }
+
     // ---------- Courses and questions ----------
 
     // One course section: a map with exactly id and title. A missing id or title is an error, so it is refused.

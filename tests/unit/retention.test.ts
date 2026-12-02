@@ -65,9 +65,13 @@ describe('expireAt in firestore.indexes.json: TTL backstop plus the index the da
 
   it('keeps the TTL policies on tries and built questions, with only a collection-group ascending index', () => {
     const ttl = spec.fieldOverrides.filter((f) => f.ttl === true);
-    expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort()).toEqual(['attempts.expireAt', 'private.expireAt']);
+    expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort()).toEqual(['attempts.expireAt', 'codeTries.expireAt', 'private.expireAt']);
     // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on both groups.
-    for (const f of ttl) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
+    for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
+  });
+
+  it('wrong teacher code tries (codeTries) are deleted by TTL after expireAt; nothing queries them by date', () => {
+    expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'codeTries')).toEqual({ collectionGroup: 'codeTries', fieldPath: 'expireAt', ttl: true, indexes: [] });
   });
 
   it('passes the firebase-tools deploy check', () => {

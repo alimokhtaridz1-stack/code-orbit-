@@ -1138,6 +1138,50 @@ describe('attacks', () => {
       await assertFails(deleteDoc(doc(d, 'courses/c221')));
     }
   });
+
+  it('nobody, not even the owner, reads or writes the teacher code counters (server only)', async () => {
+    const until = later(DAY);
+    await seed(async (d) => {
+      await setDoc(doc(d, 'codeTries/a-rita'), { kind: 'account', fails: 4, locks: 0, lockedUntil: 0, expireAt: until });
+      await setDoc(doc(d, 'codeTries/site'), { kind: 'site', windowStart: 0, fails: 29, expireAt: until });
+    });
+    for (const who of ['owner', 'alice', 'pat', 'rita', 'una', 'student'] as const) {
+      const d = db(who);
+      await assertFails(getDoc(doc(d, 'codeTries/a-rita')));
+      await assertFails(getDoc(doc(d, 'codeTries/site')));
+      await assertFails(getDocs(collection(d, 'codeTries')));
+      await assertFails(getDocs(collectionGroup(d, 'codeTries')));
+      await assertFails(setDoc(doc(d, 'codeTries/a-rita'), { kind: 'account', fails: 0, locks: 0, lockedUntil: 0, expireAt: until }));
+      await assertFails(updateDoc(doc(d, 'codeTries/a-rita'), { fails: 0 }));
+      await assertFails(deleteDoc(doc(d, 'codeTries/a-rita')));
+      await assertFails(deleteDoc(doc(d, 'codeTries/site')));
+      await assertFails(setDoc(doc(d, `codeTries/a-${who}`), { kind: 'account', fails: 0, locks: 0, lockedUntil: 0, expireAt: until }));
+    }
+  });
+
+  it('nobody can approve an account "with the code" from the browser: only the server writes approvedBy invite-code', async () => {
+    const teacher = (uid: string) => ({ name: uid, email: `${uid}@example.com`, approvedAt: serverTimestamp(), approvedBy: 'invite-code' });
+    // A requester, alone or with the request deleted in the same batch.
+    const r = db('rita');
+    await assertFails(setDoc(doc(r, 'teachers/rita'), teacher('rita')));
+    const b = writeBatch(r);
+    b.set(doc(r, 'teachers/rita'), teacher('rita'));
+    b.delete(doc(r, 'teacherRequests/rita'));
+    await assertFails(b.commit());
+    // A verified stranger without a request, and an unverified account.
+    const nora = env.authenticatedContext('nora', password('nora@example.com')).firestore() as unknown as Firestore;
+    await assertFails(setDoc(doc(nora, 'teachers/nora'), teacher('nora')));
+    await assertFails(setDoc(doc(db('una'), 'teachers/una'), teacher('una')));
+    // Even the owner approves only in their own name.
+    const o = db('owner');
+    const ob = writeBatch(o);
+    ob.set(doc(o, 'teachers/rita'), teacher('rita'));
+    ob.delete(doc(o, 'teacherRequests/rita'));
+    await assertFails(ob.commit());
+    // An approved teacher cannot rewrite their record to say the code approved them.
+    await assertFails(updateDoc(doc(db('alice'), 'teachers/alice'), { approvedBy: 'invite-code' }));
+    await assertFails(setDoc(doc(db('alice'), 'teachers/alice'), teacher('alice')));
+  });
 });
 
 describe('rules file', () => {
