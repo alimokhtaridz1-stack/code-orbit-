@@ -6,8 +6,8 @@
 //   every matching block applies, a later block wins for the same header name;
 // - cleanUrls: /teacher serves teacher.html, and /teacher.html moves (301) to /teacher.
 //
-// checkHosting() compares the build with the Content-Security-Policy: the student page must be allowed to contact
-// the quiz server of the region and project it was built for, and the teacher page to open the sign-in window of its
+// checkHosting() compares the build with the Content-Security-Policy: the student and teacher pages must be allowed to
+// contact the quiz server of the region and project they were built for, and the teacher page to open the sign-in window of its
 // auth domain. Otherwise the deployed site would quietly fail.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -110,11 +110,13 @@ export async function checkHosting(dir, hosting) {
     else policies[page] = parseCsp(value);
   }
 
-  if (policies['index.html']) {
-    const v = await pageValues(dir, 'index.html', ['VITE_FUNCTIONS_REGION', 'VITE_FIREBASE_PROJECT_ID']);
+  // The student page calls the quiz server; the teacher page calls it for the teacher code.
+  for (const [page, who] of [['index.html', 'student page calls the quiz server'], ['teacher.html', 'teacher page calls the server for the teacher code']]) {
+    if (!policies[page]) continue;
+    const v = await pageValues(dir, page, ['VITE_FUNCTIONS_REGION', 'VITE_FIREBASE_PROJECT_ID']);
     const server = `https://${v.get('VITE_FUNCTIONS_REGION')}-${v.get('VITE_FIREBASE_PROJECT_ID')}.cloudfunctions.net`;
-    if (!(policies['index.html'].get('connect-src') ?? []).includes(server)) {
-      problems.push(`index.html: the student page calls the quiz server at ${server}, but its Content-Security-Policy connect-src does not allow it. Check VITE_FUNCTIONS_REGION and VITE_FIREBASE_PROJECT_ID, or firebase.json.`);
+    if (!(policies[page].get('connect-src') ?? []).includes(server)) {
+      problems.push(`${page}: the ${who} at ${server}, but its Content-Security-Policy connect-src does not allow it. Check VITE_FUNCTIONS_REGION and VITE_FIREBASE_PROJECT_ID, or firebase.json.`);
     }
   }
   if (policies['teacher.html']) {

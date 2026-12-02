@@ -5,6 +5,8 @@
 // - misses public Firebase settings (VITE_FIREBASE_*) on the student or teacher page, or the quiz server region
 //   (VITE_FUNCTIONS_REGION) on the student page;
 // - contains the emulator test sign-in, an emulator address or the emulator project, or private-key text;
+// - names the teacher code's secret (TEACHER_INVITE_CODE) or contains a value from functions/.secret.local (the
+//   emulator's made-up teacher code); the real code is only in Secret Manager and only the server reads it;
 // - loads Firebase Auth (the sign-in code) or reCAPTCHA in any file of the student page or the privacy page;
 // - has inline scripts, styles or event handlers in a page (the Content-Security-Policy in firebase.json blocks them).
 // Pages read the build values from Vite's import.meta.env, which a build writes into the code as
@@ -17,7 +19,7 @@ const PAGES = ['index.html', 'teacher.html', 'privacy.html'];
 const FIREBASE = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'];
 const PRIVACY = ['VITE_PRIVACY_CONTACT', 'VITE_DATA_LOCATION', 'VITE_RETENTION_PERIOD'];
 /** Pages and the build values each one needs. */
-const NEEDS = { 'index.html': [...FIREBASE, 'VITE_FUNCTIONS_REGION'], 'teacher.html': FIREBASE, 'privacy.html': PRIVACY };
+const NEEDS = { 'index.html': [...FIREBASE, 'VITE_FUNCTIONS_REGION'], 'teacher.html': [...FIREBASE, 'VITE_FUNCTIONS_REGION'], 'privacy.html': PRIVACY };
 /** Pages that must not load the sign-in code. */
 const NO_AUTH = ['index.html', 'privacy.html'];
 
@@ -25,6 +27,7 @@ const NO_AUTH = ['index.html', 'privacy.html'];
 const EVERY_FILE = [
   { test: /__testSignIn/, message: 'contains the emulator test sign-in (__testSignIn). Build without VITE_USE_EMULATORS.' },
   { test: /\b(?:127\.0\.0\.1|localhost|0\.0\.0\.0):(?:8080|9099|5001|4000|4400|8085)\b|demo-code-orbit/, message: 'contains an emulator address or the emulator project. Build without VITE_USE_EMULATORS.' },
+  { test: /TEACHER_INVITE_CODE/, message: 'names the teacher code secret (TEACHER_INVITE_CODE). Only the server function may use it.' },
   { test: /-----BEGIN [A-Z ]*PRIVATE KEY-----|["']private_key["']\s*:|["']type["']\s*:\s*["']service_account["']/, message: 'contains private-key text. Never put private keys or service-account files in the site.' },
 ];
 // Firebase Auth, its email sign-in and the reCAPTCHA that protects it: teacher pages only. (The reCAPTCHA script
@@ -109,12 +112,28 @@ export async function pageValues(dir, page, names) {
 }
 
 /**
- * Checks the built site in `dir`. Returns one message per problem, each starting with the file it is about.
- * An empty list means no problems.
- * @param {string} dir
+ * The values in a dotenv-style secrets file (functions/.secret.local), 4 or more characters long. None if missing.
+ * @param {string} file
  * @returns {Promise<string[]>}
  */
-export async function checkBuild(dir) {
+export async function secretValues(file) {
+  let text;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch {
+    return [];
+  }
+  return text.split(/\r?\n/).map((line) => /^\s*[A-Z0-9_]+\s*=\s*(.*)$/.exec(line)?.[1]?.trim().replace(/^["']|["']$/g, '') ?? '').filter((v) => v.length >= 4);
+}
+
+/**
+ * Checks the built site in `dir`. Returns one message per problem, each starting with the file it is about.
+ * An empty list means no problems. `secrets`: values that must appear in no file (the emulator's test code).
+ * @param {string} dir
+ * @param {{ secrets?: string[] }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function checkBuild(dir, { secrets = [] } = {}) {
   const root = path.resolve(dir);
   const problems = [];
   const files = await allFiles(root);
@@ -150,13 +169,18 @@ export async function checkBuild(dir) {
   for (const file of files) {
     const text = (await readFile(path.join(root, file))).toString('latin1');
     for (const rule of EVERY_FILE) if (rule.test.test(text)) problems.push(`${file}: ${rule.message}`);
+    const utf8 = (await readFile(path.join(root, file))).toString('utf8');
+    if (secrets.some((v) => utf8.includes(v) || text.includes(v))) {
+      problems.push(`${file}: contains a value from functions/.secret.local (a teacher code). The code must stay on the server.`);
+    }
   }
   return problems;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', process.argv[2] ?? 'dist');
-  const problems = await checkBuild(dir);
+  const secrets = await secretValues(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'functions', '.secret.local'));
+  const problems = await checkBuild(dir, { secrets });
   if (problems.length > 0) {
     console.error(`Build check failed (${path.relative(process.cwd(), dir) || dir}):\n- ${problems.join('\n- ')}`);
     process.exit(1);

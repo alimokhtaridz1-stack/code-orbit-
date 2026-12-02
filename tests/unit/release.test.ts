@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { build } from 'vite';
 import { checkImages, PICTURE_NAME } from '../../scripts/check-images.mjs';
-import { checkBuild } from '../../scripts/check-build.mjs';
+import { checkBuild, secretValues } from '../../scripts/check-build.mjs';
 import { missingPrivacySettings, NOT_READY, privacyDetails, PRIVACY_SETTING_NAMES } from '../../src/config';
 import { PICTURE_FILE } from '../../src/quiz/validate';
 
@@ -117,6 +117,34 @@ describe('checkBuild', () => {
     expect(problems.join('\n')).toMatch(/teacher.html: .*VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID/);
   });
 
+  it('refuses the teacher code: its secret name, or a value from functions/.secret.local, in any file of any page', async () => {
+    const secrets = ['made-up-test-code-2027'];
+    expect(await checkBuild(await folder(site()), { secrets })).toEqual([]);
+    for (const [file, text] of [
+      ['assets/teacher.js', 'const s="TEACHER_INVITE_CODE";'],
+      ['assets/index.js', 'const s=`TEACHER_INVITE_CODE`;'],
+    ] as const) {
+      const problems = await checkBuild(await folder(site({ [file]: `${site()[file]}${text}` })));
+      expect(problems).toEqual([expect.stringMatching(new RegExp(`^${file}: names the teacher code secret`))]);
+    }
+    for (const file of ['assets/teacher.js', 'assets/later.js', 'teacher.html', 'assets/teacher.js.map']) {
+      const problems = await checkBuild(await folder(site({ [file]: `${site()[file] ?? ''}const c="made-up-test-code-2027";` })), { secrets });
+      expect(problems, file).toEqual([`${file}: contains a value from functions/.secret.local (a teacher code). The code must stay on the server.`]);
+    }
+  });
+
+  it('secretValues reads the values of a secrets file (none if it is missing)', async () => {
+    const dir = await folder({ '.secret.local': 'TEACHER_INVITE_CODE=made-up-test-code-2027\n# note\nOTHER="quoted-value"\nSHORT=off\n' });
+    expect(await secretValues(join(dir, '.secret.local'))).toEqual(['made-up-test-code-2027', 'quoted-value']);
+    expect(await secretValues(join(dir, 'missing'))).toEqual([]);
+  });
+
+  it('refuses a teacher page without the quiz server region (the teacher code calls the server)', async () => {
+    const shared = `const e={${FIREBASE_ENV.replace(',VITE_FUNCTIONS_REGION:`us-central1`', '')},${PRIVACY_ENV}};export const a=e;`;
+    const problems = await checkBuild(await folder(site({ 'assets/shared.js': shared })));
+    expect(problems.join('\n')).toMatch(/teacher.html: .*VITE_FUNCTIONS_REGION/);
+  });
+
   it('refuses a missing page and review.html', async () => {
     const dir = await folder({ ...site(), 'review.html': page('review.js'), 'assets/review.js': '' });
     await rm(join(dir, 'privacy.html'));
@@ -218,10 +246,10 @@ describe('the real build', () => {
     expect(problems.join('\n')).toMatch(/privacy.html: .*VITE_PRIVACY_CONTACT/);
   }, 120_000);
 
-  it('the student page needs the quiz server region', async () => {
+  it('the student and teacher pages need the quiz server region', async () => {
     const shared = `const e={${FIREBASE_ENV.replace('VITE_FUNCTIONS_REGION:`us-central1`', 'VITE_FUNCTIONS_REGION:``')},${PRIVACY_ENV}};export const a=e;`;
     const problems = await checkBuild(await folder(site({ 'assets/shared.js': shared })));
-    expect(problems).toEqual([expect.stringMatching(/^index.html: .*VITE_FUNCTIONS_REGION/)]);
+    expect(problems).toEqual([expect.stringMatching(/^index.html: .*VITE_FUNCTIONS_REGION/), expect.stringMatching(/^teacher.html: .*VITE_FUNCTIONS_REGION/)]);
   });
 
   it('a production build stops when the quiz server region is missing', async () => {

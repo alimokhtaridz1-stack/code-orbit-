@@ -144,7 +144,8 @@ describe('Content-Security-Policy', () => {
       // Google's sign-in helper and the reCAPTCHA badge set inline style attributes; scripts stay strict.
       expect(p.get('style-src'), path).toEqual(["'self'", "'unsafe-inline'"]);
       expect(p.get('img-src'), path).toEqual(["'self'", 'https://www.gstatic.com/recaptcha/']);
-      expect(p.get('connect-src'), path).toEqual(["'self'", FIRESTORE, ...SIGN_IN, 'https://www.google.com/recaptcha/']);
+      // The server only for the teacher code (redeemTeacherCode).
+      expect(p.get('connect-src'), path).toEqual(["'self'", FIRESTORE, FUNCTIONS, ...SIGN_IN, 'https://www.google.com/recaptcha/']);
       expect(p.get('frame-src'), path).toEqual([AUTH_HANDLER, 'https://www.google.com/recaptcha/', 'https://recaptcha.google.com/recaptcha/']);
       expect(header(path, 'Cross-Origin-Opener-Policy'), path).toBe('same-origin-allow-popups');
     }
@@ -218,9 +219,12 @@ describe('checkHosting: the build and the Content-Security-Policy agree', () => 
 
   it('refuses a build whose quiz server region or project the student page may not contact', async () => {
     const problems = await checkHosting(await built(values({ region: 'europe-west1' })), hosting);
-    expect(problems).toEqual([expect.stringMatching(/^index.html: .*https:\/\/europe-west1-code-orbit-8545e\.cloudfunctions\.net.*connect-src/)]);
+    expect(problems).toEqual([
+      expect.stringMatching(/^index.html: .*https:\/\/europe-west1-code-orbit-8545e\.cloudfunctions\.net.*connect-src/),
+      expect.stringMatching(/^teacher.html: .*teacher code.*https:\/\/europe-west1-code-orbit-8545e\.cloudfunctions\.net.*connect-src/),
+    ]);
     const other = await checkHosting(await built(values({ project: 'made-up-project' })), hosting);
-    expect(other).toEqual([expect.stringMatching(/^index.html: .*made-up-project/)]);
+    expect(other).toEqual([expect.stringMatching(/^index.html: .*made-up-project/), expect.stringMatching(/^teacher.html: .*made-up-project/)]);
   });
 
   it('refuses a build whose sign-in address the teacher page may not open', async () => {
