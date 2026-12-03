@@ -210,7 +210,8 @@ deploy from that computer.
 ## 8. Publish the database rules, indexes and quiz server (before the site)
 
 Do this from **your own computer**, signed in to your own Google account.
-GitHub never holds a key for this.
+GitHub never holds a key for this. (After the one-time setup in section 9.2,
+a push to `build/quiz-app` also publishes everything, without a key.)
 
 1. Create `functions/.env.your-project` (use your project ID in the name; Git
    ignores it) with the region from section 4:
@@ -305,8 +306,9 @@ your project:
 - https://code-practice-uae-2027.firebaseapp.com (the same site)
 
 `firebase.json` names the site, publishes the `dist/` folder and gives every
-page its security headers (section 9.1). You publish from your own computer.
-GitHub never publishes the site and holds no deploy key.
+page its security headers (section 9.1). You can publish from your own computer
+or Cloud Shell as below. After the one-time setup in section 9.2, GitHub
+publishes too, after the tests pass. It never holds a deploy key.
 
 1. Once: create the site in **Hosting** (Add another site:
    `code-practice-uae-2027`), and add both addresses to **Authorized domains**
@@ -367,6 +369,56 @@ The pages are served without `.html` (`/teacher`, `/privacy`). Old links to
 If you move the quiz server to another region or use another project, change
 the addresses in `firebase.json` too. `npm run check:hosting` stops the deploy
 until they match.
+
+### 9.2 Auto-publish from GitHub
+
+After a one-time setup, every push to `build/quiz-app` publishes the site, the
+database rules and indexes, and the quiz server, but only after every test in
+the **Tests** workflow has passed. Pull requests, forks and other branches
+never publish.
+
+How it works (`.github/workflows/deploy.yml`):
+
+- **No key.** GitHub gives the run a short-lived token. Google swaps it for a
+  short-lived sign-in as the service account `github-deploy`, but only for this
+  repository, the branch `build/quiz-app` and the workflow `deploy.yml`
+  (Workload Identity Federation). There is no key file and no GitHub secret.
+- **Your settings stay private.** The run reads `.env.production.local` from
+  Secret Manager (secret `CODE_ORBIT_ENV_PRODUCTION`) and never prints it.
+- **The teacher code stays where it is.** GitHub never reads or sets
+  `TEACHER_INVITE_CODE`. Change it only in Cloud Shell (section 8.1).
+- It publishes the commit the tests passed on, with
+  `firebase deploy --only functions,firestore,hosting --force`, after the
+  same checks as above. `--force` means: functions, Firestore indexes and
+  field settings that are no longer in the code are deleted. The code is the
+  truth.
+- Then it opens `/`, `/teacher` and `/privacy` on the live site and checks that
+  they are the new release and show the notice.
+
+**One-time setup.** In Cloud Shell, in the folder that has your
+`.env.production.local`:
+
+```bash
+cd ~/code-orbit- && git pull && bash scripts/setup-github-deploy.sh
+```
+
+It is safe to run again. It turns on the Google Cloud services, creates the
+service account and its roles, the GitHub sign-in, and the secret with your
+settings. Until it has run, the **Deploy** run stops at **Sign in to Google
+Cloud** and nothing is published.
+
+- **See a publish:** GitHub > **Actions** > **Deploy** (or the `deploy` job of
+  a **Tests** run).
+- **Publish by hand:** GitHub > **Actions** > **Deploy** > **Run workflow**,
+  branch `build/quiz-app`. (This skips the emulator tests; the checks above
+  still run.)
+- **Change the privacy contact or another build value:** edit
+  `.env.production.local` in Cloud Shell, run the setup script again, then
+  push or use **Run workflow**.
+- **Undo:** see section 14. A rollback lasts until the next push, so also
+  revert the bad commit (`git revert <commit>`) and push.
+- **Optional:** to approve each publish yourself, open GitHub > **Settings** >
+  **Environments** > **production** and add yourself as a required reviewer.
 
 ## 10. The first owner
 
