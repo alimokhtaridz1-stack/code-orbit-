@@ -49,8 +49,11 @@ export type QuizProps = {
   timer: QuizTimer;
   /** Answers saved on this device, when a try continues after a refresh. */
   answers?: Record<string, Answer>;
-  /** Called after every change, and every 15 seconds so the device store sees the clock move on. */
-  onSave?: (answers: Record<string, Answer>) => void;
+  /**
+   * Called after every change, and every 15 seconds so the device store sees the clock move on.
+   * Returns true when the answers were written to the device; only then does the page say "Answer saved".
+   */
+  onSave?: (answers: Record<string, Answer>) => boolean | void;
   /** Questions marked for review, saved on this device. Marks are never sent to the quiz server. */
   marked?: string[];
   /** Called with the new marks whenever a question is marked or unmarked. */
@@ -104,7 +107,8 @@ function keyInputOf(e: KeyboardEvent): KeyInput {
     key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat,
     dialogOpen: !!document.querySelector('dialog[open]'),
     inEditable,
-    inRadiogroup: !!el?.closest('[role="radiogroup"]'),
+    // Arrows stay with the choices (radio group, tick boxes, order list) instead of changing the question.
+    inRadiogroup: !!el?.closest('[role="radiogroup"], .choices, .order'),
     inNav: !!el?.closest('.question-nav'),
   };
 }
@@ -289,8 +293,8 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     const next = { ...latest.current, [questionId]: a };
     latest.current = next;
     setAnswers(next);
-    setSavedCount((n) => n + 1);
-    callbacks.current.onSave?.(next);
+    // "Answer saved" only when the device really kept it (storage can be refused, for example in private mode).
+    if (callbacks.current.onSave?.(next) === true) setSavedCount((n) => n + 1);
   };
 
   /** Practice: the quiz server marks this answer once; the question is locked and shows the result. */
