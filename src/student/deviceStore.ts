@@ -27,6 +27,8 @@ export type SavedTry = {
    * of IDs that look like numbers). Saved once there is a check.
    */
   checkOrder?: string[];
+  /** Set once the student has reached the last question, so Finish stays shown after a reload. */
+  reachedLast?: true;
   /**
    * Set when Finish was pressed (or the time ran out). The try can never be continued after this; opening the
    * page sends the same finish again, and the quiz server gives the stored result if the first one arrived.
@@ -146,6 +148,7 @@ function toSavedTry(x: unknown): SavedTry | null {
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
     questions: x.questions, answers, checks, ...(isStrArr(x.checkOrder) ? { checkOrder: [...x.checkOrder] } : {}),
+    ...(x.reachedLast === true ? { reachedLast: true as const } : {}),
     ...(finishing ? { finishing } : {}),
   };
 }
@@ -241,6 +244,14 @@ export class DeviceStore {
     const rec = this.read();
     if (!rec.current || rec.current.finishing) return; // answers are fixed once Finish is pressed
     rec.current = { ...rec.current, answers, seenAt: Math.max(rec.current.seenAt, now ?? 0) };
+    this.write(rec);
+  }
+
+  /** Keeps that the student has reached the last question of the try with this ID. */
+  saveReachedLast(tryId: string): void {
+    const rec = this.read();
+    if (!rec.current || rec.current.tryId !== tryId || rec.current.finishing || rec.current.reachedLast) return;
+    rec.current = { ...rec.current, reachedLast: true };
     this.write(rec);
   }
 

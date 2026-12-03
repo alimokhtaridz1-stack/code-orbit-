@@ -70,6 +70,13 @@ describe('deviceStore', () => {
     b.saveCheck(T1, 'q1', { right: false });
     expect(b.load().current?.checks).toEqual({ q1: check });
   });
+  it('saveReachedLast is kept for the try with that ID only, and survives a reload', () => {
+    const b = fresh(); b.startTry(mkTry());
+    b.saveReachedLast(T2);
+    expect(b.load().current?.reachedLast).toBeUndefined();
+    b.saveReachedLast(T1);
+    expect(b.load().current?.reachedLast).toBe(true);
+  });
   it('saveCheck never changes a try that is already finishing (a late Check reply)', () => {
     const b = fresh(); b.startTry(mkTry());
     b.markFinishing(T1, 'timer', { q1: { type: 'single', choiceId: 'c1' } });

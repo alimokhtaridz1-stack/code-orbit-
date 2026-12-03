@@ -186,13 +186,23 @@ test.describe('Start', () => {
     }
     await expect(page.getByText('Question 3 of 3')).toBeVisible();
     await expect(finish).toBeVisible();
+    // Once the last question was reached, Finish stays when the student goes back to revise.
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(finish).toBeVisible();
     await finish.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Finish the quiz?');
     await dialog.getByRole('button', { name: 'No' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    await expect(page.getByText('Question 1 of 3')).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
+    // A reload resumes the try and Finish is still shown.
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue your try' }).click();
+    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(finish).toBeVisible();
     await finish.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');

@@ -47,6 +47,10 @@ export type QuizProps = {
   answers?: Record<string, Answer>;
   /** Called after every change, and every 15 seconds so the device store sees the clock move on. */
   onSave?: (answers: Record<string, Answer>) => void;
+  /** True when the student reached the last question before (a resumed try): Finish stays shown. */
+  reachedLast?: boolean;
+  /** Called once, when the student first reaches the last question. */
+  onReachedLast?: () => void;
   /** Called once, with the answers at that moment. */
   onFinish: (answers: Record<string, Answer>, reason: FinishReason) => void;
   /** Practice mode, when the quiz has it. */
@@ -71,8 +75,9 @@ export const clock = (seconds: number): string => {
 };
 
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
-export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, onFinish, practice, ranking }: QuizProps) {
+export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, reachedLast: reachedBefore = false, onReachedLast, onFinish, practice, ranking }: QuizProps) {
   const [index, setIndex] = useState(0);
+  const [reachedLast, setReachedLast] = useState(reachedBefore);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [left, setLeft] = useState(() => timer.remaining());
   const [confirming, setConfirming] = useState(false);
@@ -83,8 +88,8 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const showGuide = useRef<HTMLButtonElement>(null);
   const guideClosed = useRef(false);
   const finishRef = useRef<(reason: FinishReason) => void>(() => undefined);
-  const callbacks = useRef({ onSave, onFinish });
-  callbacks.current = { onSave, onFinish };
+  const callbacks = useRef({ onSave, onFinish, onReachedLast });
+  callbacks.current = { onSave, onFinish, onReachedLast };
   // Practice mode: the checks in the order made, the server's replies, and the streak celebration.
   const [checked, setChecked] = useState<CheckedQuestion[]>(() => [...(practice?.checks ?? [])]);
   const [replies, setReplies] = useState<Record<string, CheckReply>>({});
@@ -203,7 +208,12 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
 
   const go = (to: number) => {
     setCheckError('');
-    setIndex(Math.max(0, Math.min(questions.length - 1, to)));
+    const target = Math.max(0, Math.min(questions.length - 1, to));
+    if (target === questions.length - 1 && !reachedLast) {
+      setReachedLast(true);
+      callbacks.current.onReachedLast?.();
+    }
+    setIndex(target);
   };
   const answer = (questionId: string, a: Answer) => {
     if (checkOf.has(questionId)) return; // a checked question is locked
@@ -338,7 +348,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
             <button type="button" class="btn alt" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
           </div>
           {/* Not while a Check waits for the quiz server, so the results always include that check. */}
-          {index === questions.length - 1 && (
+          {(reachedLast || index === questions.length - 1) && (
             <button type="button" class="btn" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
           )}
         </div>

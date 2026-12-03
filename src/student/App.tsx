@@ -20,7 +20,7 @@ import './student.css';
 
 type Loaded = { quiz: PublicQuiz; store: DeviceStore };
 /** `resumed`: a try continued from this device, whose earlier practice checks need their details again. */
-type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean };
+type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean; reachedLast?: boolean };
 export type { SaveState } from './saveState';
 /** A try shown on the results page. */
 type Finished = {
@@ -390,7 +390,7 @@ export function App({ quizId }: { quizId: string | null }) {
     checkLog.current.set(saved.tryId, checksInOrder(saved));
     setView({
       kind: 'quiz', loaded,
-      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true },
+      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true, ...(saved.reachedLast ? { reachedLast: true } : {}) },
     });
     return true;
   };
@@ -472,6 +472,8 @@ export function App({ quizId }: { quizId: string | null }) {
         timer={run.timer}
         answers={run.answers}
         onSave={(answers) => loaded.store.saveAnswers(answers, Date.now())}
+        reachedLast={run.reachedLast === true}
+        onReachedLast={() => loaded.store.saveReachedLast(run.tryId)}
         onFinish={(answers, reason) => finish(loaded, run, answers, reason)}
         {...(practice ? { practice } : {})}
         {...(ranking ? { ranking } : {})}
