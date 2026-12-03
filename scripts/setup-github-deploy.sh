@@ -24,6 +24,8 @@ ENV_SECRET=CODE_ORBIT_ENV_PRODUCTION
 TEACHER_SECRET=TEACHER_INVITE_CODE
 # The account the quiz server, its triggers, its daily job and its builds run as (2nd-gen functions default).
 RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+# The App Engine default account: a functions publish also checks that the deployer may act as it.
+APPSPOT_SA="${PROJECT_ID}@appspot.gserviceaccount.com"
 ENV_FILE=.env.production.local
 
 ATTRIBUTE_MAPPING="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.ref=assertion.ref"
@@ -76,10 +78,13 @@ for role in "${ROLES[@]}"; do
     --condition=None --quiet >/dev/null
   say "    $role"
 done
-# Deploying a function means running it as the runtime account: allowed on that one account only.
-gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --project "$PROJECT_ID" \
-  --member="serviceAccount:${SA_EMAIL}" --role=roles/iam.serviceAccountUser --quiet >/dev/null
-say "    roles/iam.serviceAccountUser on the runtime account only"
+# Deploying functions means acting as the runtime account and the App Engine default account (the publish checks
+# iam.serviceAccounts.actAs on both): allowed on those two accounts only, never project-wide.
+for acting_sa in "$RUNTIME_SA" "$APPSPOT_SA"; do
+  gcloud iam service-accounts add-iam-policy-binding "$acting_sa" --project "$PROJECT_ID" \
+    --member="serviceAccount:${SA_EMAIL}" --role=roles/iam.serviceAccountUser --quiet >/dev/null
+done
+say "    roles/iam.serviceAccountUser on the runtime account and the App Engine default account only"
 # A deploy makes sure the runtime account may read the teacher code: it may manage that one secret only.
 # This role could also read or change the code, but the workflow never does: it only lets the deploy keep access right.
 if gcloud secrets describe "$TEACHER_SECRET" --project "$PROJECT_ID" >/dev/null 2>&1; then
