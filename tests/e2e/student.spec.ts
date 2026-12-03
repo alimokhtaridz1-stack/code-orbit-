@@ -206,6 +206,7 @@ test.describe('Start', () => {
     await finish.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'finished', endedBy: 'student' });
   });
 
