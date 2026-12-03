@@ -381,12 +381,13 @@ How it works (`.github/workflows/deploy.yml`):
 
 - **No key.** GitHub gives the run a short-lived token. Google swaps it for a
   short-lived sign-in as the service account `github-deploy`, but only for this
-  repository, the branch `build/quiz-app` and the workflow `deploy.yml`
-  (Workload Identity Federation). There is no key file and no GitHub secret.
+  repository, the branch `build/quiz-app`, the workflow `deploy.yml` and a push
+  or a manual run (Workload Identity Federation). There is no key file and no GitHub secret.
 - **Your settings stay private.** The run reads `.env.production.local` from
   Secret Manager (secret `CODE_ORBIT_ENV_PRODUCTION`) and never prints it.
-- **The teacher code stays where it is.** GitHub never reads or sets
-  `TEACHER_INVITE_CODE`. Change it only in Cloud Shell (section 8.1).
+- **The teacher code stays where it is.** It is never stored in GitHub or in
+  the code, and the workflow never reads or sets `TEACHER_INVITE_CODE`. Change
+  it only in Cloud Shell (section 8.1).
 - It publishes the commit the tests passed on, with
   `firebase deploy --only functions,firestore,hosting --force`, after the
   same checks as above. `--force` means: functions, Firestore indexes and
@@ -395,8 +396,10 @@ How it works (`.github/workflows/deploy.yml`):
 - Then it opens `/`, `/teacher` and `/privacy` on the live site and checks that
   they are the new release and show the notice.
 
-**One-time setup.** In Cloud Shell, in the folder that has your
-`.env.production.local`:
+**One-time setup.** First open Firebase > **Firestore** > **Indexes** (and
+**Time-to-live (TTL)**) once: any index or field setting that is not in
+`firestore.indexes.json` will be removed by the first automatic publish. Then,
+in Cloud Shell, in the folder that has your `.env.production.local`:
 
 ```bash
 cd ~/code-orbit- && git pull && bash scripts/setup-github-deploy.sh
@@ -404,21 +407,23 @@ cd ~/code-orbit- && git pull && bash scripts/setup-github-deploy.sh
 
 It is safe to run again. It turns on the Google Cloud services, creates the
 service account and its roles, the GitHub sign-in, and the secret with your
-settings. Until it has run, the **Deploy** run stops at **Sign in to Google
-Cloud** and nothing is published.
+settings. Until it has run, the `deploy` job stops at **Sign in to Google
+Cloud**, nothing is published, and the whole **Tests** run shows red even when
+every test passed.
 
-- **See a publish:** GitHub > **Actions** > **Deploy** (or the `deploy` job of
-  a **Tests** run).
-- **Publish by hand:** GitHub > **Actions** > **Deploy** > **Run workflow**,
-  branch `build/quiz-app`. (This skips the emulator tests; the checks above
-  still run.)
+- **See a publish:** GitHub > **Actions** > **Tests** > the latest run on
+  `build/quiz-app` > the job **deploy**. Green means the new version is live.
+- **Publish by hand:** not available yet (a **Run workflow** button only
+  appears once `deploy.yml` is also on the `main` branch). Push again, or use
+  **Re-run jobs** on the latest Tests run.
 - **Change the privacy contact or another build value:** edit
   `.env.production.local` in Cloud Shell, run the setup script again, then
-  push or use **Run workflow**.
+  push or re-run the latest Tests run.
 - **Undo:** see section 14. A rollback lasts until the next push, so also
   revert the bad commit (`git revert <commit>`) and push.
 - **Optional:** to approve each publish yourself, open GitHub > **Settings** >
   **Environments** > **production** and add yourself as a required reviewer.
+  While a publish waits for you, later pushes wait behind it.
 
 ## 10. The first owner
 
