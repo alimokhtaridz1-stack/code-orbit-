@@ -1,14 +1,14 @@
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useId, useRef } from 'preact/hooks';
 import { APP_NAME, NOTICE } from '../config';
 import { Icon, Planet, type IconName } from './icons';
 import './theme.css';
 
-/** A link (`href`), a button (`onSelect`), or an item that is turned off. */
+/** A link (`href`), a button (`onSelect`), or an item that is turned off. A turned-off menu item may carry a short hint. */
 export type NavItem = { id: string; label: string; current?: boolean } & (
   | { href: string; onSelect?: undefined; disabled?: false }
   | { onSelect: () => void; href?: undefined; disabled?: false }
-  | { disabled: true; href?: string; onSelect?: () => void }
+  | { disabled: true; href?: string; onSelect?: () => void; hint?: string }
 );
 export type MenuItem = NavItem & { icon: IconName };
 export type TabItem = NavItem;
@@ -19,11 +19,14 @@ export type LayoutProps = {
   menu?: MenuItem[]; // not shown in the plain area
   tabs?: TabItem[]; // teacher area only
   title: string; // the only h1 on the page
+  homeHref?: string; // where the Code Orbit name at the top goes; the teacher home in the teacher area, the site root otherwise
+  backLink?: { href: string; label: string }; // a way back, shown above the title on plain pages
   extra?: ComponentChildren; // a small item at the end of the header, such as the course or the timer
   children?: ComponentChildren;
 };
 
 function NavEntry({ item, icon, class: name }: { item: NavItem; icon?: IconName; class: string }) {
+  const hintId = useId();
   const inside = (
     <>
       {icon && <Icon name={icon} />}
@@ -35,6 +38,21 @@ function NavEntry({ item, icon, class: name }: { item: NavItem; icon?: IconName;
   if (!item.disabled && item.href !== undefined) {
     return <a class={name} href={item.href} aria-current={current}>{inside}</a>;
   }
+  // A turned-off menu item stays reachable by keyboard and says why, instead of being a dead button.
+  if (item.disabled && icon) {
+    const hint = 'hint' in item ? item.hint : undefined;
+    return (
+      <span class="nav-entry-wrap">
+        <button
+          type="button" class={name} aria-current={current} aria-disabled="true"
+          {...(hint ? { 'aria-describedby': hintId } : {})} onClick={() => undefined}
+        >
+          {inside}
+        </button>
+        {hint && <span id={hintId} class="menu-hint">{hint}</span>}
+      </span>
+    );
+  }
   return (
     <button type="button" class={name} aria-current={current} disabled={item.disabled} onClick={() => item.onSelect?.()}>
       {inside}
@@ -42,10 +60,11 @@ function NavEntry({ item, icon, class: name }: { item: NavItem; icon?: IconName;
   );
 }
 
-const Brand = () => <div class="brand"><Planet /><span>{APP_NAME}</span></div>;
+const Brand = ({ href }: { href: string }) => <a class="brand" href={href}><Planet /><span>{APP_NAME}</span></a>;
 
 /** The frame around every page. It always shows the app name and the notice. */
-export function Layout({ area, user, menu = [], tabs = [], title, extra, children }: LayoutProps) {
+export function Layout({ area, user, menu = [], tabs = [], title, homeHref, backLink, extra, children }: LayoutProps) {
+  const brand = <Brand href={homeHref ?? (area === 'teacher' ? '#home' : './')} />;
   const main = useRef<HTMLElement>(null);
   // Moves focus without changing the address, because pages may use the part after #.
   const skip = (e: Event) => {
@@ -60,7 +79,7 @@ export function Layout({ area, user, menu = [], tabs = [], title, extra, childre
       <div class="layout page plain">
         {skipLink}
         <header class="plain-head">
-          <Brand />
+          {brand}
           {(user || extra) && (
             <div class="row">
               {user && <span class="soft" dir="auto">{user.name}</span>}
@@ -69,7 +88,8 @@ export function Layout({ area, user, menu = [], tabs = [], title, extra, childre
           )}
         </header>
         <main class="content" id="content" tabIndex={-1} ref={main}>
-          <h1 dir="auto">{title}</h1>
+          {backLink && <p class="back-link"><a href={backLink.href}>{backLink.label}</a></p>}
+          <h1 dir="auto" tabIndex={-1}>{title}</h1>
           {children}
         </main>
         {notice}
@@ -79,10 +99,10 @@ export function Layout({ area, user, menu = [], tabs = [], title, extra, childre
 
   const icon = menu.find((item) => item.current)?.icon;
   return (
-    <div class="layout with-menu">
+    <div class={`layout with-menu ${area}`}>
       {skipLink}
       <div class="side">
-        <Brand />
+        {brand}
         {user && (
           <div class="profile">
             <Planet background={area === 'teacher' ? '#e1d9ff' : '#d6f1ff'} />
@@ -97,7 +117,7 @@ export function Layout({ area, user, menu = [], tabs = [], title, extra, childre
       <div class="page">
         <header class="page-head">
           <div class="row between">
-            <div class="page-title">{icon && <Icon name={icon} />}<h1 dir="auto">{title}</h1></div>
+            <div class="page-title">{icon && <Icon name={icon} />}<h1 dir="auto" tabIndex={-1}>{title}</h1></div>
             {extra}
           </div>
           {area === 'teacher' && tabs.length > 0 && (

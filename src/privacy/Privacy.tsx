@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
 import { AUTO_DELETE, AUTO_DELETE_DELAY } from '../quiz/retention';
 import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
+import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SIGN_IN_PROVIDER } from './copy';
 import './privacy.css';
@@ -9,9 +10,25 @@ import './privacy.css';
 /** Shown in place of a detail the trainer has not given yet (test builds only: production builds stop). */
 export const MISSING_DETAIL = 'The site owner has not added this yet.';
 
-function Section({ id, title, children }: { id: string; title: string; children: ComponentChildren }) {
+/** The sections below, in page order, for the Contents links at the top. The words match the headings. */
+const CONTENTS: { id: string; title: string }[] = [
+  { id: 'short', title: 'In short' },
+  { id: 'saved', title: 'What is saved' },
+  { id: 'not-saved', title: 'What is not saved' },
+  { id: 'why', title: 'Why it is saved' },
+  { id: 'who', title: 'Who can see it' },
+  { id: 'ranking', title: 'The ranking' },
+  { id: 'teachers', title: 'Teachers' },
+  { id: 'device', title: 'On this device' },
+  { id: 'where', title: 'Where it is kept' },
+  { id: 'how-long', title: 'How long it is kept' },
+  { id: 'deletion', title: 'Asking for deletion' },
+  { id: 'services', title: 'Other services' },
+];
+
+function Section({ id, title, standout, children }: { id: string; title: string; standout?: boolean; children: ComponentChildren }) {
   return (
-    <section class="panel stack" aria-labelledby={`privacy-${id}`}>
+    <section class={`panel stack${standout ? ' privacy-standout' : ''}`} aria-labelledby={`privacy-${id}`}>
       <h2 id={`privacy-${id}`}>{title}</h2>
       {children}
     </section>
@@ -33,14 +50,26 @@ const Missing = () => <strong>{MISSING_DETAIL}</strong>;
  */
 export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
   return (
-    <Layout area="plain" title="Privacy">
+    <Layout area="plain" title="Privacy" backLink={{ href: './', label: 'Back to Code Orbit' }}>
       {!details && (
         <section class="panel stack">
-          <p class="message error" role="alert"><strong>{NOT_READY}</strong> Some privacy details are missing. Use only made-up nicknames until the site owner adds them.</p>
+          <p class="message error" role="alert">
+            <Icon name="alert" />
+            <span><strong>{NOT_READY}</strong> Some privacy details are missing. Use only made-up nicknames until the site owner adds them.</span>
+          </p>
         </section>
       )}
 
-      <Section id="short" title="In short">
+      <nav class="panel stack privacy-contents" aria-label="Contents">
+        <h2>Contents</h2>
+        <ul>
+          {CONTENTS.map((item) => (
+            <li key={item.id}><a href={`#privacy-${item.id}`}>{item.title}</a></li>
+          ))}
+        </ul>
+      </nav>
+
+      <Section id="short" title="In short" standout>
         <p>Code Orbit is a practice quiz for the Visual Programming exam. Students do not sign in. They type a nickname only.</p>
         <p>Please use a made-up nickname, not your real name. Your teacher uses your nickname to see how your practice is going.</p>
         <p>Results are for practice. They are not official grades.</p>
@@ -98,7 +127,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
         <p>Teachers can delete tries sooner, at any time. Closing a quiz link does not delete its results.</p>
       </Section>
 
-      <Section id="deletion" title="Asking for deletion">
+      <Section id="deletion" title="Asking for deletion" standout>
         <p>Ask your teacher to delete your tries. Tell them the quiz and your nickname.</p>
         <p>You or your parent can also contact: {details ? <Contact value={details.contact} /> : <Missing />}</p>
       </Section>

@@ -114,6 +114,10 @@ test.describe('owner', () => {
     const request = card(page, mail(info, 'amal'));
     await expect(request).toContainText('Amal Applicant');
     await request.getByRole('button', { name: 'Approve' }).click();
+    const approveDialog = page.getByRole('dialog', { name: 'Approve this teacher?' });
+    await expect(approveDialog).toContainText('Amal Applicant');
+    await expect(approveDialog).toContainText(mail(info, 'amal'));
+    await approveDialog.getByRole('button', { name: 'Approve' }).click();
     await expect(status(page)).toHaveText('Amal Applicant can now use the teacher pages.');
     expect((await readDoc(`teachers/${a.uid}`))?.approvedBy).toBe(me.uid);
 
@@ -189,6 +193,7 @@ test.describe('owner', () => {
 
     await signInOwner(page, info, 'teacher.html#teachers');
     const teacher = card(page, t.email);
+    await teacher.locator('summary').click();
     await expect(teacher).toContainText('Tess open quiz');
     await expect(teacher.getByRole('listitem').filter({ hasText: 'Tess open quiz' })).toContainText('Open');
     await expect(teacher.getByRole('listitem').filter({ hasText: 'Tess closed quiz' })).toContainText('Closed');
@@ -266,6 +271,8 @@ test.describe('courses', () => {
     await form.getByRole('button', { name: 'Save course' }).click();
     await expect(form.getByText('A course with this ID already exists.')).toBeVisible();
     await form.getByRole('button', { name: 'Cancel' }).click();
+    // Unsaved changes: cancelling asks first.
+    await page.getByRole('dialog', { name: 'Cancel without saving?' }).getByRole('button', { name: 'Discard changes' }).click();
 
     const course: Course = { id, name, active: true, sections: [{ id: 's1', title: 'Intro' }, { id: 's2', title: 'Loops' }] };
     const quizId = await seedQuiz({ course, questions: [fixedQuestion('fa', 's1'), fixedQuestion('fb', 's2')] });
@@ -290,7 +297,7 @@ test.describe('courses', () => {
 
     await page.reload();
     const renamed = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: `${name} 2` }) });
-    await expect(renamed).toContainText('Hidden from new quizzes and questions');
+    await expect(renamed.getByText('Hidden', { exact: true })).toBeVisible();
     // Section IDs are not shown: only the titles.
     await expect(renamed.locator('.course-sections li')).toHaveText(['Loops', 'Introduction']);
     await renamed.getByRole('button', { name: 'Edit course' }).click();

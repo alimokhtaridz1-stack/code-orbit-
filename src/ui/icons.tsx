@@ -12,10 +12,11 @@ const PATHS = {
   cross: 'M6 6l12 12M18 6L6 18',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
-  grip: 'M5 8h14M5 12h14M5 16h14',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   refresh: 'M20 5v5h-5M4 19v-5h5M19 10a7.5 7.5 0 0 0-13-3M5 14a7.5 7.5 0 0 0 13 3',
   alert: 'M12 4L2.5 20h19zM12 10v4.5M12 17.4v.1',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z',
+  flag: 'M5 21V4m0 1h11l-2.5 3.5L16 12H5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

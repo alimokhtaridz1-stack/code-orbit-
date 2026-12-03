@@ -6,9 +6,10 @@ import {
 import { TRY_LIMITS, type QuizSettings } from '../quiz/settings';
 import { LIMITS, textLength } from '../quiz/validate';
 import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/icons';
 import { useErrorCheck, when } from './access';
 import { deleteStoppedNote } from './changeNotes';
-import { quizLink } from './linkForm';
+import { linkParts, quizLink } from './linkForm';
 import { LiveMessages, type Note } from './LiveMessages';
 
 export const COPIED = 'Link copied.';
@@ -39,9 +40,10 @@ export async function copyLink(link: string, select: () => void): Promise<boolea
 /** What changed, so the page can load its list again (and say when a quiz is gone). */
 export type QuizChange = 'renamed' | 'status' | 'settings' | 'deleted';
 
-type Panel = null | 'rename' | 'settings';
+type Panel = null | 'rename' | 'settings' | 'showLink';
 type Editable = Pick<PublicQuiz, 'tryLimit' | 'shuffle' | 'showAnswers' | 'practiceMode' | 'ranking'>;
 type SettingsState = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; quiz: PublicQuiz; edit: Editable };
+const EDIT_KEYS = ['tryLimit', 'shuffle', 'showAnswers', 'practiceMode', 'ranking'] as const;
 
 /**
  * The actions of one quiz link: its address with Copy link, Rename, Close or Reopen (closing asks first), Settings
@@ -49,12 +51,15 @@ type SettingsState = { kind: 'loading' } | { kind: 'error'; message: string } | 
  * (asks first; closes the link, deletes the results in groups, then the quiz; if it stops partway it says so
  * and offers to continue). `quiz` is the summary, or a whole Quiz (Results uses this too). `locked` turns the
  * actions off while the page makes another change (Results, while merging or deleting tries).
+ * Copy link stays available for closed links (a teacher may copy one to share after reopening);
+ * it is turned off only while a copy is running.
  */
 export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
   quiz: QuizSummary; onChanged: (change: QuizChange) => void; onDuplicate: (quiz: Quiz) => void; locked?: boolean;
 }) {
   const [note, setNote] = useState<Note | null>(null);
   const [working, setBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
   const busy = working || locked;
   const [panel, setPanel] = useState<Panel>(null);
   const [confirm, setConfirm] = useState<null | 'close' | 'delete'>(null);
@@ -67,17 +72,28 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
   const noteRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const settingsRef = useRef<HTMLFormElement>(null);
+  const showLinkBtn = useRef<HTMLButtonElement>(null);
+  const renameBtn = useRef<HTMLButtonElement>(null);
+  const settingsBtn = useRef<HTMLButtonElement>(null);
   const checkError = useErrorCheck();
   const u = useId();
   const link = quizLink(quiz.id, window.location.href);
   const closed = quiz.status === 'closed';
   const named = (action: string) => `${action}: ${quiz.name}`;
+  const settingsDirty = settings.kind === 'ready' && EDIT_KEYS.some((k) => settings.edit[k] !== settings.quiz[k]);
 
   // An opened panel gets the focus: the name field, or the settings form.
   useEffect(() => {
     if (panel === 'rename') nameRef.current?.focus();
     else if (panel === 'settings') settingsRef.current?.focus();
   }, [panel]);
+
+  /** Closes a panel and puts the keyboard back on the button that opened it. */
+  const closePanel = () => {
+    const back = panel === 'rename' ? renameBtn.current : panel === 'settings' ? settingsBtn.current : panel === 'showLink' ? showLinkBtn.current : null;
+    setPanel(null);
+    requestAnimationFrame(() => back?.focus());
+  };
 
   const say = (text: string, error = false, focus = true) => {
     setNote({ text, error });
@@ -98,16 +114,22 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
   };
 
   const copy = async () => {
-    const ok = await copyLink(link, () => {
-      const el = linkRef.current;
-      const sel = window.getSelection();
-      if (!el || !sel) return;
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      sel.removeAllRanges();
-      sel.addRange(range);
-    });
-    setNote({ text: ok ? COPIED : COPY_FAILED, error: !ok });
+    if (copying) return;
+    setCopying(true);
+    try {
+      const ok = await copyLink(link, () => {
+        const el = linkRef.current;
+        const sel = window.getSelection();
+        if (!el || !sel) return;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      });
+      setNote({ text: ok ? COPIED : COPY_FAILED, error: !ok });
+    } finally {
+      setCopying(false);
+    }
   };
 
   const saveName = (e: Event) => {
@@ -115,6 +137,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     const name = newName.trim();
     if (textLength(name) < 1 || textLength(name) > LIMITS.titleLength) {
       setNameError(`The quiz name must have 1-${LIMITS.titleLength} characters.`);
+      nameRef.current?.focus();
       return;
     }
     setNameError(null);
@@ -135,9 +158,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     });
   };
 
-  const openSettings = async () => {
-    if (panel === 'settings') { setPanel(null); return; }
-    setPanel('settings');
+  const loadSettings = async () => {
     setSettings({ kind: 'loading' });
     try {
       const q = await getPublicQuiz(quiz.id);
@@ -146,11 +167,16 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
       setSettings({ kind: 'error', message: checkError(e).message });
     }
   };
+  const openSettings = () => {
+    if (panel === 'settings') { closePanel(); return; }
+    setPanel('settings');
+    void loadSettings();
+  };
   const saveSettings = (e: Event) => {
     e.preventDefault();
-    if (settings.kind !== 'ready') return;
+    if (settings.kind !== 'ready' || !settingsDirty) return;
     const patch: QuizPatch = {};
-    for (const k of ['tryLimit', 'shuffle', 'showAnswers', 'practiceMode', 'ranking'] as const) {
+    for (const k of EDIT_KEYS) {
       if (settings.edit[k] !== settings.quiz[k]) (patch as Record<string, unknown>)[k] = settings.edit[k];
     }
     void run(async () => {
@@ -213,37 +239,48 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     <div class="stack tight quiz-actions">
       <p class="link-line small"><span class="link-text" ref={linkRef}>{link}</span></p>
       <div class="row action-row">
-        <button type="button" class="btn alt small-btn" aria-label={named('Copy link')} onClick={() => void copy()}>Copy link</button>
-        <button type="button" class="btn alt small-btn" aria-label={named('Rename')} aria-expanded={panel === 'rename'} disabled={busy}
-          onClick={() => { setNewName(quiz.name); setNameError(null); setPanel(panel === 'rename' ? null : 'rename'); }}>Rename</button>
-        {closed ? (
-          <button type="button" class="btn alt small-btn" aria-label={named('Reopen link')} disabled={busy} onClick={() => setStatus('open')}>Reopen link</button>
-        ) : (
-          <button type="button" class="btn alt small-btn" aria-label={named('Close link')} disabled={busy} onClick={() => setConfirm('close')}>Close link</button>
-        )}
-        <button type="button" class="btn alt small-btn" aria-label={named('Settings')} aria-expanded={panel === 'settings'} disabled={busy}
-          onClick={() => void openSettings()}>Settings</button>
+        <button type="button" class="btn small-btn" aria-label={named('Copy link')} disabled={copying} onClick={() => void copy()}>
+          {copying ? 'Copying...' : 'Copy link'}
+        </button>
+        <button type="button" class="btn small-btn" ref={showLinkBtn} aria-label={named('Show link')} aria-expanded={panel === 'showLink'} disabled={busy}
+          onClick={() => (panel === 'showLink' ? closePanel() : setPanel('showLink'))}>Show link</button>
+        <button type="button" class="btn alt small-btn" ref={renameBtn} aria-label={named('Rename')} aria-expanded={panel === 'rename'} disabled={busy}
+          onClick={() => { setNewName(quiz.name); setNameError(null); if (panel === 'rename') closePanel(); else setPanel('rename'); }}>Rename</button>
+        <button type="button" class="btn alt small-btn" ref={settingsBtn} aria-label={named('Settings')} aria-expanded={panel === 'settings'} disabled={busy}
+          onClick={openSettings}>Settings</button>
         <button type="button" class="btn alt small-btn" aria-label={named('Duplicate')} disabled={busy} onClick={duplicate}>Duplicate</button>
+        {closed && (
+          <button type="button" class="btn alt small-btn" aria-label={named('Reopen link')} disabled={busy} onClick={() => setStatus('open')}>Reopen link</button>
+        )}
+      </div>
+      <div class="row action-row danger-row">
+        {!closed && (
+          <button type="button" class="btn danger small-btn" aria-label={named('Close link')} disabled={busy} onClick={() => setConfirm('close')}>Close link</button>
+        )}
         {incomplete ? (
-          <button type="button" class="btn small-btn" aria-label={named('Continue deleting')} disabled={busy} onClick={remove}>Continue deleting</button>
+          <button type="button" class="btn danger small-btn" aria-label={named('Continue deleting')} disabled={busy} onClick={remove}>Continue deleting</button>
         ) : (
-          <button type="button" class="btn alt small-btn" aria-label={named('Delete')} disabled={busy} onClick={() => setConfirm('delete')}>Delete</button>
+          <button type="button" class="btn danger small-btn" aria-label={named('Delete')} disabled={busy} onClick={() => setConfirm('delete')}>Delete</button>
         )}
       </div>
       {progress && <p class="small soft" role="status">{progress}</p>}
       <LiveMessages note={note} focusRef={noteRef} />
 
+      {panel === 'showLink' && (
+        <ShowLink name={quiz.name} id={quiz.id} open={!closed} onClose={closePanel} />
+      )}
+
       {panel === 'rename' && (
         <form class="stack tight inline-form" onSubmit={saveName}>
           <label for={`${u}-name`}>New name</label>
           <input id={`${u}-name`} ref={nameRef} type="text" value={newName} dir="auto" disabled={busy} maxLength={200}
-            aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? `${u}-name-error` : undefined}
+            aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? `${u}-name-error` : `${u}-name-hint`}
             onInput={(e) => setNewName(e.currentTarget.value)} />
+          <p id={`${u}-name-hint`} class="small soft">{textLength(newName.trim())} / {LIMITS.titleLength} characters. Renaming does not change the link.</p>
           {nameError && <p id={`${u}-name-error`} class="field-error small">{nameError}</p>}
-          <p class="small soft">Renaming does not change the link.</p>
           <div class="row">
             <button type="submit" class="btn small-btn" disabled={busy}>Save name</button>
-            <button type="button" class="btn alt small-btn" onClick={() => setPanel(null)}>Cancel</button>
+            <button type="button" class="btn alt small-btn" onClick={closePanel}>Cancel</button>
           </div>
         </form>
       )}
@@ -253,7 +290,12 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
           <fieldset class="stack" disabled={busy}>
             <legend>Link settings</legend>
             {settings.kind === 'loading' && <p class="soft" role="status">Loading the settings...</p>}
-            {settings.kind === 'error' && <p role="alert" class="message error">{settings.message}</p>}
+            {settings.kind === 'error' && (
+              <>
+                <p role="alert" class="message error"><Icon name="alert" /><span>{settings.message}</span></p>
+                <div class="row"><button type="button" class="btn small-btn" onClick={() => void loadSettings()}>Try again</button></div>
+              </>
+            )}
             {settings.kind === 'ready' && (
               <>
                 <ul class="plain-list small soft">
@@ -275,8 +317,9 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
                 {check(`${u}-practice`, 'Practice mode', settings.edit.practiceMode, (v) => edit({ practiceMode: v }), PRACTICE_HINT)}
                 {check(`${u}-ranking`, 'Ranking', settings.edit.ranking, (v) => edit({ ranking: v }), RANKING_HINT)}
                 <div class="row">
-                  <button type="submit" class="btn small-btn">Save settings</button>
-                  <button type="button" class="btn alt small-btn" onClick={() => setPanel(null)}>Cancel</button>
+                  <button type="submit" class="btn small-btn" disabled={!settingsDirty} aria-describedby={settingsDirty ? undefined : `${u}-no-changes`}>Save settings</button>
+                  <button type="button" class="btn alt small-btn" onClick={closePanel}>Cancel</button>
+                  {!settingsDirty && <span id={`${u}-no-changes`} class="small soft">No changes</span>}
                 </div>
               </>
             )}
@@ -285,17 +328,72 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
       )}
 
       {confirm === 'close' && (
-        <Dialog title="Close this link?" confirmLabel="Close link" onCancel={() => setConfirm(null)} onConfirm={() => setStatus('closed')}>
+        <Dialog title="Close this link?" confirmLabel="Close link" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={() => setStatus('closed')}>
           <p dir="auto"><strong>{quiz.name}</strong></p>
           <p>{CLOSE_NOTE} You can open the link again later.</p>
         </Dialog>
       )}
       {confirm === 'delete' && (
-        <Dialog title="Delete this quiz?" confirmLabel="Delete quiz" onCancel={() => setConfirm(null)} onConfirm={remove}>
+        <Dialog title="Delete this quiz?" confirmLabel="Delete quiz" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={remove}>
           <p dir="auto"><strong>{quiz.name}</strong></p>
           <p>Its link stops working, and all its student results are deleted. This cannot be undone.</p>
         </Dialog>
       )}
     </div>
+  );
+}
+
+/**
+ * The big Show link view for the projector: the quiz name, whether students can start it, and the full
+ * link in large wrapped text with its code. Copy and Open sit under it. The heading takes the keyboard
+ * when it opens; closing puts it back on the button that opened it (the caller's job).
+ */
+export function ShowLink({ name, id, open, onClose }: { name: string; id: string; open: boolean; onClose: () => void }) {
+  const u = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+  const [copying, setCopying] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const link = quizLink(id, window.location.href);
+  const { code } = linkParts(id);
+  useEffect(() => { heading.current?.focus(); }, []);
+  const copy = async () => {
+    if (copying) return;
+    setCopying(true);
+    try {
+      const ok = await copyLink(link, () => {
+        const el = text.current;
+        const sel = window.getSelection();
+        if (!el || !sel) return;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      });
+      setNote(ok ? COPIED : COPY_FAILED);
+    } finally {
+      setCopying(false);
+    }
+  };
+  return (
+    <section class="show-link" aria-labelledby={`${u}-show-link`}>
+      <h3 id={`${u}-show-link`} ref={heading} tabIndex={-1} dir="auto">{name}</h3>
+      {open ? (
+        <p class="show-link-open" role="status">Open — students can start this quiz.</p>
+      ) : (
+        <p class="show-link-closed" role="status">Closed — students cannot start this quiz.</p>
+      )}
+      <p class="show-link-url"><span class="link-text" ref={text}>{link}</span></p>
+      {code && <p class="show-link-code">Link code: <strong>{code}</strong> <span class="soft">(the last part of the link)</span></p>}
+      <p class="small soft">Students open this link and type a nickname. Show it on the projector, or copy it into your class chat.</p>
+      <div class="row">
+        <button type="button" class="btn" aria-label={`Copy link: ${name}`} disabled={copying} onClick={() => void copy()}>
+          {copying ? 'Copying...' : 'Copy link'}
+        </button>
+        <a class="btn alt" href={link} target="_blank" rel="noreferrer" aria-label={`Open link: ${name}`}>Open link</a>
+        <button type="button" class="btn alt" onClick={onClose}>Hide</button>
+      </div>
+      {note && <p role="status" class="small soft">{note}</p>}
+    </section>
   );
 }

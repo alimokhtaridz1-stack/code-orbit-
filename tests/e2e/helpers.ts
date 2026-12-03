@@ -232,6 +232,12 @@ export async function waitForBoard(quizId: string, players: number): Promise<voi
   }
 }
 
+/** On phones the question numbers fold behind a "Question X of Y" button; opens them when folded. */
+export async function openQuestionNav(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: /^Question \d+ of \d+$/ });
+  if (await toggle.isVisible().catch(() => false)) await toggle.click();
+}
+
 /** Goes to the last question with Next. The Finish quiz button is only shown there. */
 export async function goToLastQuestion(page: Page): Promise<void> {
   const next = page.getByRole('button', { name: 'Next' });
@@ -242,5 +248,5 @@ export async function goToLastQuestion(page: Page): Promise<void> {
 export async function finishQuizNow(page: Page): Promise<void> {
   await goToLastQuestion(page);
   await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Finish quiz' }).click();
 }

@@ -30,16 +30,16 @@ const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {
 };
 
 /** A short guide to one code style. It does not stop the timer. */
-export function Guide({ style, onClose }: { style: GuideStyle; onClose: () => void }) {
+export function Guide({ style, onClose, id: regionId }: { style: GuideStyle; onClose: () => void; id?: string }) {
   const id = useId();
   const guide = GUIDES[style];
   return (
-    <section class="guide stack" aria-labelledby={`${id}-title`}>
+    <section class="guide stack" id={regionId} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>{guide.title}</h3>
       <ul>
         {guide.points.map((p) => <li key={p}>{p}</li>)}
       </ul>
-      <p class="soft small">The timer keeps running while you read this.</p>
+      <p class="guide-timer-note">The timer keeps running while you read this.</p>
       <div class="row">
         <button type="button" class="btn alt" onClick={onClose}>Close guide</button>
       </div>

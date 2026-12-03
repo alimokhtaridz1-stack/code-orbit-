@@ -6,6 +6,7 @@ import {
   type StudentQuestion,
 } from '../data/student';
 import type { Standing } from '../quiz/stars';
+import { orderWeakFirst, type GroupId } from '../quiz/concepts';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { QuizTimer } from '../quiz/timer';
@@ -16,15 +17,18 @@ import type { RankingView } from './Ranking';
 import { Results } from './Results';
 import { rejectedSave, type Save } from './saveState';
 import { NOT_AVAILABLE, opensMessage, Start, TRY_LIMIT_REACHED, type RunningTry } from './Start';
+import { opensInText } from './opensIn';
 import './student.css';
 
 type Loaded = { quiz: PublicQuiz; store: DeviceStore };
 /** `resumed`: a try continued from this device, whose earlier practice checks need their details again. */
-type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean; reachedLast?: boolean };
+type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean; reachedLast?: boolean; weakFirst?: boolean; marked?: string[] };
 export type { SaveState } from './saveState';
 /** A try shown on the results page. */
 type Finished = {
   tryId: string; nickname: Nickname; reason: FinishReason; questions: StudentQuestion[]; answers: Record<string, Answer>;
+  /** A weak-first practice try: its best streak counts in the order shown. */
+  weakFirst?: boolean;
   /** Practice checks in the order made, for the best streak. */
   checks: CheckedQuestion[];
 };
@@ -117,7 +121,14 @@ export function App({ quizId }: { quizId: string | null }) {
   const rankingFor = (quiz: PublicQuiz, nickname: Nickname): RankingView | undefined => {
     if (!quiz.ranking) return undefined;
     const standing = standings[nickname.key];
-    return { board, me: { nickname: nickname.nickname, key: nickname.key, ...(standing ? { standing } : {}) } };
+    return {
+      board,
+      me: { nickname: nickname.nickname, key: nickname.key, ...(standing ? { standing } : {}) },
+      onRetry: () => {
+        setBoard({ state: 'loading' });
+        refreshBoard(quiz);
+      },
+    };
   };
 
   const setSave = (tryId: string, s: Save) => setSaves((all) => ({ ...all, [tryId]: s }));
@@ -199,11 +210,11 @@ export function App({ quizId }: { quizId: string | null }) {
    * Finishes a try. The device freezes it first, so a reload can only send this same finish again, never
    * continue the try (Review Focus 2).
    */
-  const finish = (loaded: Loaded, run: Pick<Running, 'tryId' | 'nickname' | 'questions'>, answers: Record<string, Answer>, reason: FinishReason) => {
+  const finish = (loaded: Loaded, run: Pick<Running, 'tryId' | 'nickname' | 'questions' | 'weakFirst'>, answers: Record<string, Answer>, reason: FinishReason) => {
     loaded.store.markFinishing(run.tryId, reason, answers);
     const sent: Sent = { tryId: run.tryId, nicknameKey: run.nickname.key, answers, endedBy: reason, late: false };
     const checks = [...(checkLog.current.get(run.tryId) ?? [])];
-    void showAndSend(loaded, { tryId: run.tryId, nickname: run.nickname, questions: run.questions, reason, answers, checks }, sent, true);
+    void showAndSend(loaded, { tryId: run.tryId, nickname: run.nickname, questions: run.questions, reason, answers, checks, ...(run.weakFirst ? { weakFirst: true } : {}) }, sent, true);
   };
 
   /** Adds a practice check to the try's list (once) and to the device (right or wrong only). */
@@ -312,7 +323,7 @@ export function App({ quizId }: { quizId: string | null }) {
   }, [quizId]);
 
   /** Asks the quiz server for a new try, and shows it only once the server has saved it. */
-  const begin = async (loaded: Loaded, nickname: Nickname, fromResults = false): Promise<void> => {
+  const begin = async (loaded: Loaded, nickname: Nickname, fromResults = false, weakIds?: readonly GroupId[]): Promise<void> => {
     const { quiz, store } = loaded;
     store.saveNickname(nickname.nickname);
     const before = store.load();
@@ -333,29 +344,32 @@ export function App({ quizId }: { quizId: string | null }) {
     const previousTryId = [before.current, lastTry.current, store.load().previous]
       .find((t) => t && t.nicknameKey === nickname.key)?.tryId;
     const reply = await startTry(quiz.id, nickname, previousTryId);
+    // A weak-first practice try: the same try the server drew, shown with the weak-concept questions first.
+    // The server is told nothing new; only the order on this device changes.
+    const questions = weakIds && weakIds.length > 0 ? orderWeakFirst(reply.questions, weakIds) : reply.questions;
     // The time counts from now, when the server's reply arrived. The server decides at the finish.
     const startedAt = Date.now();
     const durationMs = Math.min(limitMs(quiz), Math.max(0, reply.endsAt - reply.startedAt));
     const timer = new QuizTimer(durationMs / 1000, () => Date.now(), () => performance.now());
     store.startTry({
       tryId: reply.tryId, nicknameKey: nickname.key, startedAt, endsAt: startedAt + durationMs, seenAt: startedAt,
-      questions: reply.questions, answers: {}, checks: {},
+      questions, answers: {}, checks: {}, ...(weakIds && weakIds.length > 0 ? { weakFirst: true as const } : {}),
     });
     sessionTries.current.set(nickname.key, (sessionTries.current.get(nickname.key) ?? 0) + 1);
     lastTry.current = { tryId: reply.tryId, nicknameKey: nickname.key };
     keepStanding(nickname.key, reply.standing);
     checkLog.current.set(reply.tryId, []);
-    setView({ kind: 'quiz', loaded, run: { tryId: reply.tryId, nickname, questions: reply.questions, timer, answers: {} } });
+    setView({ kind: 'quiz', loaded, run: { tryId: reply.tryId, nickname, questions, timer, answers: {}, ...(weakIds && weakIds.length > 0 ? { weakFirst: true } : {}) } });
   };
 
   /** Starts the next try from the results page, with the same checks as Start. Rejects with an AppError. */
-  const retry = async (loaded: Loaded, nickname: Nickname): Promise<void> => {
+  const retry = async (loaded: Loaded, nickname: Nickname, weakIds?: readonly GroupId[]): Promise<void> => {
     const { quiz } = loaded;
     const open = availability({ opensAt: quiz.opensAt?.getTime() ?? null, closesAt: quiz.closesAt?.getTime() ?? null }, Date.now());
     if (open === 'notYet' && quiz.opensAt) throw new AppError('unavailable', opensMessage(quiz.opensAt));
     if (open !== 'open') throw new AppError('unavailable', NOT_AVAILABLE);
     if (quiz.tryLimit > 0 && triesUsed(loaded, nickname.key) >= quiz.tryLimit) throw new AppError('invalid', TRY_LIMIT_REACHED);
-    await begin(loaded, nickname, true);
+    await begin(loaded, nickname, true, weakIds);
   };
 
   const triesUsed = (loaded: Loaded, key: string): number =>
@@ -390,7 +404,7 @@ export function App({ quizId }: { quizId: string | null }) {
     checkLog.current.set(saved.tryId, checksInOrder(saved));
     setView({
       kind: 'quiz', loaded,
-      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true, ...(saved.reachedLast ? { reachedLast: true } : {}) },
+      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true, ...(saved.reachedLast ? { reachedLast: true } : {}), ...(saved.weakFirst ? { weakFirst: true } : {}), ...(saved.marked ? { marked: saved.marked } : {}) },
     });
     return true;
   };
@@ -400,30 +414,20 @@ export function App({ quizId }: { quizId: string | null }) {
       <Layout area="plain" title="Open your quiz link">
         <section class="panel stack">
           <p>Open the quiz link your teacher gave you.</p>
-          <p><a href="teacher.html">Teacher sign-in</a></p>
+          <ol class="link-steps">
+            <li>Ask your teacher for the quiz link.</li>
+            <li>Open the link on this device.</li>
+            <li>Type a nickname and start.</li>
+          </ol>
+          <p class="teacher-quiet"><a href="teacher.html">Teacher sign-in</a></p>
         </section>
       </Layout>
     );
   }
-  if (view.kind === 'loading') {
-    return (
-      <Layout area="plain" title="Quiz">
-        <section class="panel"><p role="status">Loading the quiz...</p></section>
-      </Layout>
-    );
-  }
+  if (view.kind === 'loading') return <LoadingQuiz />;
   if (view.kind === 'error') return <LoadError error={view.error} onRetry={() => quizId !== null && void load(quizId)} />;
   if (view.kind === 'notYet') {
-    return (
-      <Layout area="plain" title="Not open yet">
-        <section class="panel stack">
-          <p>{opensMessage(view.opensAt)}</p>
-          <div class="row">
-            <button type="button" class="btn" onClick={() => quizId !== null && void load(quizId)}>Try again</button>
-          </div>
-        </section>
-      </Layout>
-    );
+    return <NotYet opensAt={view.opensAt} onRecheck={() => quizId !== null && void load(quizId)} />;
   }
   if (view.kind === 'start') {
     const { loaded } = view;
@@ -472,6 +476,8 @@ export function App({ quizId }: { quizId: string | null }) {
         timer={run.timer}
         answers={run.answers}
         onSave={(answers) => loaded.store.saveAnswers(answers, Date.now())}
+        marked={run.marked ?? []}
+        onMarkedChange={(marked) => loaded.store.saveMarked(run.tryId, marked)}
         reachedLast={run.reachedLast === true}
         onReachedLast={() => loaded.store.saveReachedLast(run.tryId)}
         onFinish={(answers, reason) => finish(loaded, run, answers, reason)}
@@ -498,8 +504,61 @@ export function App({ quizId }: { quizId: string | null }) {
       limitReached={loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}
       {...(ranking ? { ranking } : {})}
       onRetry={() => retry(loaded, result.nickname)}
+      onPractiseWeak={(ids) => retry(loaded, result.nickname, ids)}
+      {...(result.weakFirst ? { weakFirst: true } : {})}
       {...(save.state === 'failed' && save.again ? { onSaveAgain: () => { void send(loaded, sent); } } : {})}
     />
+  );
+}
+
+/** While the quiz loads: a turning wheel, and a hint if it takes a while. */
+function LoadingQuiz() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 8_000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <Layout area="plain" title="Quiz">
+      <section class="panel stack" aria-busy="true">
+        <p role="status" class="loading-line"><span class="spinner" aria-hidden="true" />Loading the quiz...</p>
+        {slow && <p class="soft" role="status">Still loading...</p>}
+      </section>
+    </Layout>
+  );
+}
+
+/** Before the quiz opens: the exact time, a rough "how long", and a recheck the moment it opens. */
+function NotYet({ opensAt, onRecheck }: { opensAt: Date; onRecheck: () => void }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      const wait = opensAt.getTime() - Date.now();
+      if (wait <= 0) {
+        onRecheck();
+        return;
+      }
+      // Timers cannot wait longer than about 25 days, so a far-off opening re-arms instead.
+      timer = setTimeout(arm, Math.min(wait + 250, 2_147_483_647));
+    };
+    arm();
+    const tick = setInterval(() => setNow(new Date()), 30_000);
+    return () => {
+      if (timer) clearTimeout(timer);
+      clearInterval(tick);
+    };
+  }, [opensAt]);
+  return (
+    <Layout area="plain" title="Not open yet">
+      <section class="panel stack">
+        <p>{opensMessage(opensAt)}</p>
+        <p class="opens-in">{opensInText(opensAt, now)}</p>
+        <div class="row">
+          <button type="button" class="btn" onClick={onRecheck}>Try again</button>
+        </div>
+      </section>
+    </Layout>
   );
 }
 

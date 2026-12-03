@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { collection, doc, setDoc, Timestamp, writeBatch } from 'firebase/firestore';
-import { COURSE, type TestTeacher, admin, finishQuizNow, fixedQuestion, readDoc, readTries, seedQuiz, seedTeacher, signInAs } from './helpers';
+import { COURSE, type TestTeacher, admin, builtIn, finishQuizNow, fixedQuestion, readDoc, readTries, seedQuiz, seedTeacher, signInAs } from './helpers';
 
 const MIN = 60_000;
 const COUNT = '**/*:runAggregationQuery*';
@@ -22,7 +22,13 @@ const questionsTable = (page: Page) => page.getByRole('region', { name: 'Questio
 /** The row of one nickname in the Nicknames table, as its cells' text. */
 const nickRow = (page: Page, name: string) => nicknames(page).getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
 const details = (page: Page, name: string) => page.getByRole('region', { name: `Tries of ${name}` });
-const cells = (row: Locator) => row.getByRole('cell').allInnerTexts().then((t) => t.map((x) => x.trim()));
+// Phone card rows repeat each header as a visual label; strip it back off.
+const cells = (row: Locator) => row.getByRole('cell').evaluateAll((els) => els.map((el) => {
+  let t = (el as HTMLElement).innerText.trim();
+  const label = el.getAttribute('data-label');
+  if (label && t.startsWith(label)) t = t.slice(label.length).replace(/^\s+/, '');
+  return t;
+}));
 
 async function signInTeacher(page: Page, info: TestInfo, who = 'res', name = 'Rana Results'): Promise<TestTeacher> {
   const p = await signInAs(page, { email: mail(info, who), name });
@@ -102,10 +108,22 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await expect(nicknames(page).getByRole('row').nth(2)).toContainText('علي');
   await expect(nicknames(page).getByRole('row').nth(3)).toContainText('Ben Kid');
   const local = (ms: number) => page.evaluate((m) => new Date(m).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }), ms);
-  expect((await cells(nickRow(page, 'Ann Kid'))).slice(0, 10)).toEqual(['Ann Kid', '3', '2', '0', '1', '2 / 2', '2 / 2', S1, '3', await local(now - 2 * MIN)]);
-  expect((await cells(nickRow(page, 'Ben Kid'))).slice(0, 10)).toEqual(['Ben Kid', '2', '1', '1', '0', '1 / 2', '1 / 2', S1, '1', await local(now - 39 * MIN)]);
+  expect((await cells(nickRow(page, 'Ann Kid'))).slice(0, 10)).toEqual(['Ann Kid', '3', '2', '0', '1', '2 / 2', '2 / 2', `${S1} 1/2 · 50%\nNext weakest: ${S2} 1/2 · 50%`, '3', await local(now - 2 * MIN)]);
+  expect((await cells(nickRow(page, 'Ben Kid'))).slice(0, 10)).toEqual(['Ben Kid', '2', '1', '1', '0', '1 / 2', '1 / 2', `${S1} 1/2 · 50%`, '1', await local(now - 39 * MIN)]);
   expect((await cells(nickRow(page, 'علي'))).slice(0, 10)).toEqual(['علي', '1', '1', '0', '0', '2 / 2', '2 / 2', 'None', '2', await local(now - 9 * MIN)]);
   await expect(nickRow(page, 'علي').getByRole('cell', { name: 'علي', exact: true })).toHaveAttribute('dir', 'auto');
+
+  // Sorting and searching change only what is shown.
+  await page.getByLabel('Sort by').selectOption({ label: 'Best score (low to high)' });
+  await expect(nicknames(page).getByRole('row').nth(1)).toContainText('Ben Kid');
+  await expect(nicknames(page).getByRole('row').nth(2)).toContainText('Ann Kid');
+  await expect(nicknames(page).getByRole('row').nth(3)).toContainText('علي');
+  await page.getByLabel('Search nicknames').fill('ann');
+  await expect(nicknames(page).getByRole('row')).toHaveCount(2);
+  await expect(page.getByText('Showing 1 of 3 nicknames.')).toBeVisible();
+  await page.getByLabel('Search nicknames').fill('');
+  await page.getByLabel('Sort by').selectOption({ label: 'Last active' });
+  await expect(nicknames(page).getByRole('row').nth(1)).toContainText('Ann Kid');
 
   // Percent correct counts only the finished tries that drew each question.
   const qs = questionsTable(page).getByRole('row');
@@ -166,8 +184,10 @@ test('the tables scroll inside their own area and the page does not', async ({ p
   const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
   if (info.project.name === 'phone') {
+    // Card rows: everything fits without sideways scrolling.
     const box = nicknames(page).locator('.table-scroll');
-    expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(nickRow(page, 'Wide Kid').getByRole('button', { name: 'Show tries: Wide Kid' })).toBeVisible();
   }
 });
 
@@ -424,7 +444,7 @@ test.describe('with the quiz server', () => {
     await page.goto(`./?quiz=${encodeURIComponent(quizId)}`);
     await page.getByLabel('Nickname').fill(nickname);
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 2')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible({ timeout: 30_000 });
     for (let i = 0; i < 2; i++) {
       if (right) await page.getByRole('radio', { name: '4' }).check();
       if (i < 1) await page.getByRole('button', { name: 'Next' }).click();
@@ -461,4 +481,35 @@ test.describe('with the quiz server', () => {
     await expect(row.getByRole('cell').nth(6)).toHaveText('Student');
     await expect(row.getByRole('cell').nth(7)).toHaveText(/^[0-3]$/);
   });
+});
+
+test('the concept card shows the class score per concept, weakest first', async ({ page }, info) => {
+  const t = await signInTeacher(page, info, 'concepts', 'Cora Concepts');
+  const now = Date.now();
+  // Content order: the teacher-written question (Other questions), Coordinates, then two Loops.
+  const quiz = await seedQuiz({
+    teacherId: t.uid, name: 'Concept quiz',
+    questions: [...builtIn('1A', '1B', '4A'), fixedQuestion('t1')], questionsPerTry: 4,
+  });
+  await seedTry(quiz, { nickname: 'Ana', start: now - 30 * MIN, finish: now - 25 * MIN, indexes: [0, 1, 2, 3], results: [1, 1, 0, 0], sectionCounts: { s1: 1, s2: 1, s3: 2 }, sectionScores: { s1: 1, s2: 1, s3: 0 } });
+  await seedTry(quiz, { nickname: 'Bob', start: now - 20 * MIN, finish: now - 15 * MIN, indexes: [0, 1, 2, 3], results: [0, 1, 1, 0], sectionCounts: { s1: 1, s2: 1, s3: 2 }, sectionScores: { s1: 0, s2: 1, s3: 1 } });
+  await seedTry(quiz, { nickname: 'Cid', start: now - 2 * MIN, indexes: [0, 1, 2, 3], sectionCounts: { s1: 1, s2: 1, s3: 2 } }); // in progress: not counted
+
+  await openResults(page);
+  await chooser(page).selectOption({ label: 'Concept quiz' });
+  const card = page.getByRole('region', { name: 'Concepts' });
+  await expect(card.getByRole('heading', { name: 'Concepts' })).toBeVisible();
+  await expect(card.getByText('Weakest first. From finished tries.')).toBeVisible();
+  // Loops 1/4 (25%), Other questions 1/2 (50%), Coordinates 2/2 (100%).
+  const rows = card.locator('.concept-row');
+  await expect(rows).toHaveCount(3);
+  expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-concept')))).toEqual(['loops', 'other', 'coordinates']);
+  await expect(rows.nth(0)).toContainText('Loops');
+  await expect(rows.nth(0)).toContainText('1 of 4 · 25%');
+  await expect(rows.nth(0)).toContainText('Needs practice');
+  await expect(rows.nth(1)).toContainText('Other questions');
+  await expect(rows.nth(1)).toContainText('1 of 2 · 50%');
+  await expect(rows.nth(2)).toContainText('Coordinates');
+  await expect(rows.nth(2)).toContainText('2 of 2 · 100%');
+  await expect(rows.nth(2)).not.toContainText('Needs practice');
 });

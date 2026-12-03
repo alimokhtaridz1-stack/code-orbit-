@@ -1,21 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Answer } from '../data/schema';
 import { studentMessage } from '../data/errors';
 import type { CheckReply, Nickname, PublicQuiz, StudentQuestion } from '../data/student';
 import { currentStreak, milestoneReached } from '../quiz/streak';
 import { withAnswerKey } from '../quiz/studentView';
-import type { QuizTimer } from '../quiz/timer';
+import { timerWarning, type QuizTimer } from '../quiz/timer';
 import { Dialog } from '../ui/Dialog';
 import { Layout } from '../ui/Layout';
-import { Question } from '../ui/Question';
+import { answerTypeOf, Question } from '../ui/Question';
 import { Guide, guideStyles } from './Guide';
 import { Icon } from '../ui/icons';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
 import { WithRanking, type RankingView } from './Ranking';
 import type { FinishReason } from './deviceStore';
+import { finishCheckItems, isAnswered, markedItems, unansweredItems } from './finishCheck';
+import { keyAction, type KeyInput } from './keyboard';
+import { isMarked, toggleMarked } from './marked';
 
 export type { FinishReason } from './deviceStore';
+export { isAnswered } from './finishCheck';
 /** A practice check as the page knows it: right or wrong, in the order of checking. */
 export type CheckedQuestion = { questionId: string; right: boolean };
 /**
@@ -33,8 +37,8 @@ export type PracticeProps = {
    */
   details?: () => Promise<Record<string, CheckReply>>;
 };
-/** Practice checks say Right and Not right. */
-export const CHECK_WORDS = { good: 'Right', bad: 'Not right' };
+/** Practice checks encourage: a right answer is cheered, a wrong one points at the reason below. */
+export const CHECK_WORDS = { good: 'Right! Nice work.', bad: 'Not right — see why below.' };
 export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. You may see it on your results.';
 export type QuizProps = {
   quiz: PublicQuiz;
@@ -47,6 +51,10 @@ export type QuizProps = {
   answers?: Record<string, Answer>;
   /** Called after every change, and every 15 seconds so the device store sees the clock move on. */
   onSave?: (answers: Record<string, Answer>) => void;
+  /** Questions marked for review, saved on this device. Marks are never sent to the quiz server. */
+  marked?: string[];
+  /** Called with the new marks whenever a question is marked or unmarked. */
+  onMarkedChange?: (marked: string[]) => void;
   /** True when the student reached the last question before (a resumed try): Finish stays shown. */
   reachedLast?: boolean;
   /** Called once, when the student first reaches the last question. */
@@ -61,12 +69,24 @@ export type QuizProps = {
 
 const HEARTBEAT_MS = 15_000;
 
-/** True when the answer says something: an empty text or no ticked box does not count. */
-export function isAnswered(a: Answer | undefined): boolean {
-  if (!a) return false;
-  if (a.type === 'text') return a.value.trim() !== '';
-  if (a.type === 'multiple') return a.choiceIds.length > 0;
-  return true;
+/** True on phone-width screens, where the question numbers fold behind a button. */
+function useNarrow(): boolean {
+  const query = (): MediaQueryList | null => {
+    try {
+      return window.matchMedia('(max-width: 768px)');
+    } catch {
+      return null;
+    }
+  };
+  const [narrow, setNarrow] = useState(() => query()?.matches ?? false);
+  useEffect(() => {
+    const q = query();
+    if (!q) return undefined;
+    const change = () => setNarrow(q.matches);
+    q.addEventListener('change', change);
+    return () => q.removeEventListener('change', change);
+  }, []);
+  return narrow;
 }
 
 export const clock = (seconds: number): string => {
@@ -74,14 +94,38 @@ export const clock = (seconds: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/** A key press described for keyboard answering: where it was pressed decides what it may do. */
+function keyInputOf(e: KeyboardEvent): KeyInput {
+  const el = e.target instanceof HTMLElement ? e.target : null;
+  const field = el?.closest<HTMLInputElement>('input');
+  // Radio buttons and checkboxes are choices, not text fields: the number keys still choose there.
+  const inEditable = !!el && (el.isContentEditable || !!el.closest('textarea, select') || (!!field && field.type !== 'radio' && field.type !== 'checkbox'));
+  return {
+    key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat,
+    dialogOpen: !!document.querySelector('dialog[open]'),
+    inEditable,
+    inRadiogroup: !!el?.closest('[role="radiogroup"]'),
+    inNav: !!el?.closest('.question-nav'),
+  };
+}
+
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
-export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, reachedLast: reachedBefore = false, onReachedLast, onFinish, practice, ranking }: QuizProps) {
+export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, marked: markedBefore, onMarkedChange, reachedLast: reachedBefore = false, onReachedLast, onFinish, practice, ranking }: QuizProps) {
   const [index, setIndex] = useState(0);
   const [reachedLast, setReachedLast] = useState(reachedBefore);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
+  const [marked, setMarked] = useState<string[]>(() => [...(markedBefore ?? [])]);
   const [left, setLeft] = useState(() => timer.remaining());
   const [confirming, setConfirming] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [guideAnnounce, setGuideAnnounce] = useState(0);
+  const [savedCount, setSavedCount] = useState(0);
+  const [navOpen, setNavOpen] = useState(false);
+  const [navFocus, setNavFocus] = useState(0);
+  const narrow = useNarrow();
+  const navId = useId();
+  const guideRegionId = useId();
+  const navButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const seenGuides = useRef(new Set<string>());
   const latest = useRef(answers);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -94,11 +138,15 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const [checked, setChecked] = useState<CheckedQuestion[]>(() => [...(practice?.checks ?? [])]);
   const [replies, setReplies] = useState<Record<string, CheckReply>>({});
   const [detailsFailed, setDetailsFailed] = useState(false);
+  const [detailsLoading, setDetailsLoading] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState('');
   const [burst, setBurst] = useState<Burst | null>(null);
   const checkedRef = useRef(checked);
   checkedRef.current = checked;
+  const practiceRef = useRef(practice);
+  practiceRef.current = practice;
+  const detailsBusy = useRef(false);
   const checkBusy = useRef(false);
   const mounted = useRef(true);
   const result = useRef<HTMLDivElement>(null);
@@ -107,10 +155,12 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
 
   const q = questions[index]!;
   const styles = guideStyles(q);
+  const firstDrawingId = questions.find((x) => x.target || x.choices.some((c) => c.drawing))?.questionId;
+  const gridNote = q.questionId === firstDrawingId ? 'full' as const : 'collapsed' as const;
+  const multiple = answerTypeOf(q) === 'multiple';
   const answeredCount = questions.filter((x) => isAnswered(answers[x.questionId])).length;
   const checkOf = new Map(checked.map((c) => [c.questionId, c]));
   const streak = currentStreak(checked.map((c) => c.right));
-  const unanswered = questions.length - answeredCount;
 
   // The leaving warning is added before the page is painted, so it is there as soon as the try shows.
   const warnOnLeave = useRef(true);
@@ -160,9 +210,13 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   }, [timer]);
 
   // A resumed practice try: the correct answers and explanations of earlier checks come from the quiz server.
-  useEffect(() => {
-    if (!practice?.details) return;
-    practice.details().then((all) => {
+  // If they cannot be loaded, the student can ask again; a successful retry moves the keyboard to the result.
+  const loadDetails = (fromRetry: boolean) => {
+    const details = practiceRef.current?.details;
+    if (!details || detailsBusy.current) return;
+    detailsBusy.current = true;
+    setDetailsLoading(true);
+    details().then((all) => {
       if (!mounted.current) return;
       setReplies((now) => ({ ...all, ...now }));
       // A check the server kept but whose reply never arrived: added in question order.
@@ -170,9 +224,17 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       const added = questions.filter((x) => Object.hasOwn(all, x.questionId) && !known.has(x.questionId))
         .map((x) => ({ questionId: x.questionId, right: all[x.questionId]!.right === true }));
       if (added.length > 0) setChecked((now) => [...now, ...added.filter((a) => !now.some((c) => c.questionId === a.questionId))]);
+      setDetailsFailed(false);
+      if (fromRetry) focusResult.current = true;
     }, () => {
       if (mounted.current) setDetailsFailed(true);
+    }).finally(() => {
+      detailsBusy.current = false;
+      if (mounted.current) setDetailsLoading(false);
     });
+  };
+  useEffect(() => {
+    loadDetails(false);
   }, []);
 
   // After a check, the keyboard goes to its result, which says right or not right and shows the correct answer.
@@ -188,11 +250,13 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     const unseen = styles.filter((st) => !seenGuides.current.has(st));
     unseen.forEach((st) => seenGuides.current.add(st));
     setGuideOpen(unseen.length > 0);
+    if (unseen.length > 0) setGuideAnnounce((n) => n + 1);
   }, [q.questionId]);
 
   // Keyboard and screen reader users start at the question, and stay with it after Previous, Next or a number.
   useEffect(() => {
     heading.current?.focus();
+    setNavFocus(index);
   }, [index]);
 
   useEffect(() => {
@@ -215,11 +279,17 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     }
     setIndex(target);
   };
+  const toggleMark = () => {
+    const next = toggleMarked(marked, q.questionId);
+    setMarked(next);
+    onMarkedChange?.(next);
+  };
   const answer = (questionId: string, a: Answer) => {
     if (checkOf.has(questionId)) return; // a checked question is locked
     const next = { ...latest.current, [questionId]: a };
     latest.current = next;
     setAnswers(next);
+    setSavedCount((n) => n + 1);
     callbacks.current.onSave?.(next);
   };
 
@@ -245,7 +315,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       setReplies((all) => ({ ...all, [questionId]: reply }));
       focusResult.current = true;
     } catch (e) {
-      if (mounted.current) setCheckError(studentMessage(e));
+      if (mounted.current) setCheckError(`${studentMessage(e)} Your answer is still here. Try Check again.`);
     } finally {
       checkBusy.current = false;
       if (mounted.current) setChecking(false);
@@ -254,56 +324,126 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const shownCheck = checkOf.get(q.questionId);
   const shownReply = replies[q.questionId];
 
-  const low = left <= 60;
-  const announce = left <= 60 ? '1 minute left.' : left <= 300 ? '5 minutes left.' : '';
+  // Keyboard answering: 1 to 4 choose, arrows move. Answers go through answer(), so a checked question
+  // stays locked. The controller removes the listener when the question, the checks or the page change.
+  useEffect(() => {
+    const controller = new AbortController();
+    const onKey = (e: KeyboardEvent) => {
+      const action = keyAction(keyInputOf(e), q, latest.current[q.questionId], index, questions.length);
+      if (!action) return;
+      e.preventDefault();
+      if (action.kind === 'answer') answer(q.questionId, action.answer);
+      else go(action.to);
+    };
+    window.addEventListener('keydown', onKey, { signal: controller.signal });
+    return () => controller.abort();
+  }, [index, questions, checked]);
+
+  const warning = timerWarning(left);
+  const announce = warning.text;
+  const timerLabel = warning.tier === 'one' ? 'Less than 1 minute left' : warning.tier === 'two' ? 'Less than 2 minutes left' : '';
   const timerChip = (
-    <span class={`chip timer ${low ? 'low' : ''}`} role="timer">
+    <span class={`chip timer ${warning.tier === 'one' ? 'low' : warning.tier === 'two' ? 'warn' : ''}`} role="timer">
       <span>Time left</span>
       <span class="timer-value">{clock(left)}</span>
+      {timerLabel && <span class="timer-left-label">{timerLabel}</span>}
     </span>
   );
 
+  const navKey = (e: KeyboardEvent, i: number) => {
+    const last = questions.length - 1;
+    const to = e.key === 'ArrowRight' ? Math.min(last, i + 1)
+      : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
+        : e.key === 'Home' ? 0
+          : e.key === 'End' ? last
+            : null;
+    if (to === null) return;
+    e.preventDefault();
+    setNavFocus(to);
+    navButtons.current[to]?.focus();
+  };
+
   return (
-    <Layout area="plain" title={quiz.name} user={{ name: nickname.nickname }} extra={timerChip}>
+    <Layout area="plain" title={quiz.name} homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
+      <p class="visually-hidden" aria-live="polite">{guideAnnounce > 0 && <span key={guideAnnounce}>Block guide opened.</span>}</p>
       <WithRanking narrow="hide" {...(ranking ? { view: ranking } : {})}>
-      <nav class="question-nav" aria-label="Questions">
-        {questions.map((x, i) => {
-          const done = isAnswered(answers[x.questionId]);
-          const c = checkOf.get(x.questionId);
-          const state = c ? `checked, ${c.right ? 'right' : 'not right'}` : done ? 'answered' : 'not answered';
-          return (
-            <button
-              key={x.questionId} type="button"
-              class={`question-link ${done || c ? 'answered' : ''} ${c && !c.right ? 'checked-wrong' : ''}`}
-              aria-current={i === index ? 'step' : undefined}
-              aria-label={`Question ${i + 1}, ${state}`}
-              onClick={() => go(i)}
-            >
-              <span>{i + 1}</span>
-              {(done || c) && <Icon name={c && !c.right ? 'cross' : 'check'} />}
-            </button>
-          );
-        })}
-      </nav>
-      <section class="panel stack quiz-panel" aria-labelledby="question-heading">
-        <div class="row between">
-          <h2 id="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
-          {styles.length > 0 && !guideOpen && (
-            <button type="button" class="btn alt small-btn" ref={showGuide} onClick={() => setGuideOpen(true)}>Show block guide</button>
-          )}
-        </div>
-        <div class="progress-row">
-          <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
-          <span class="small soft">Answered {answeredCount} of {questions.length}</span>
-          {practice && (
-            <span class="celebrate-at streak-at">
-              <span class="streak-count"><Icon name="star" />In a row: {streak}</span>
-              <Celebration burst={burst} align="end" />
+      <div class="question-nav-wrap">
+        {narrow && (
+          <button
+            type="button" class="btn alt small-btn nav-toggle" aria-expanded={navOpen} aria-controls={navId}
+            onClick={() => setNavOpen((o) => !o)}
+          >
+            Question {index + 1} of {questions.length}
+          </button>
+        )}
+        <nav class="question-nav" id={navId} aria-label="Questions" hidden={narrow && !navOpen}>
+          {questions.map((x, i) => {
+            const done = isAnswered(answers[x.questionId]);
+            const c = checkOf.get(x.questionId);
+            const flag = isMarked(marked, x.questionId);
+            const state = `${c ? `checked, ${c.right ? 'right' : 'not right'}` : done ? 'answered' : 'not answered'}${flag ? ', marked for review' : ''}`;
+            return (
+              <button
+                key={x.questionId} type="button"
+                ref={(el) => { navButtons.current[i] = el; }}
+                class={`question-link ${c ? (c.right ? 'checked-right' : 'checked-wrong') : done ? 'answered' : ''}`}
+                tabIndex={i === navFocus ? 0 : -1}
+                aria-current={i === index ? 'step' : undefined}
+                aria-label={`Question ${i + 1}, ${state}`}
+                onClick={() => go(i)}
+                onFocus={() => setNavFocus(i)}
+                onKeyDown={(e) => navKey(e, i)}
+              >
+                <span>{i + 1}</span>
+                {c ? <Icon name={c.right ? 'check' : 'cross'} /> : done && <span class="nav-dot" aria-hidden="true" />}
+                {flag && <Icon name="flag" class="nav-flag" />}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+      <section class="panel quiz-panel" aria-labelledby="question-heading">
+        <div class="quiz-sticky-top">
+          {timerChip}
+          <div class="progress-row">
+            <span class="progress-wrap">
+              <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
+              <span class="progress-tick" aria-hidden="true" style={{ left: `${((index + 0.5) / questions.length) * 100}%` }} />
             </span>
+            <span class="progress-caption">Answered {answeredCount} · Question {index + 1} of {questions.length}</span>
+            {practice && (
+              <span class="celebrate-at streak-at">
+                <span class="streak-count"><Icon name="star" />In a row: {streak}</span>
+                <Celebration burst={burst} align="end" />
+              </span>
+            )}
+          </div>
+          {/* Always here, so a student can finish whenever they are ready. Not while a Check waits for the
+              quiz server, so the results always include that check. */}
+          <button type="button" class="btn quiz-finish" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+        </div>
+        <div class="row between">
+          <h2 key={index} id="question-heading" class="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
+          <button
+            type="button" class={`btn alt small-btn mark-toggle${isMarked(marked, q.questionId) ? ' marked' : ''}`}
+            aria-pressed={isMarked(marked, q.questionId)} onClick={toggleMark}
+          >
+            <Icon name="flag" />{isMarked(marked, q.questionId) ? 'Marked for review' : 'Mark for review'}
+          </button>
+          {styles.length > 0 && (
+            <button
+              type="button" class="btn alt small-btn" ref={showGuide}
+              aria-expanded={guideOpen} aria-controls={guideRegionId}
+              onClick={() => (guideOpen ? closeGuide() : setGuideOpen(true))}
+            >
+              {guideOpen ? 'Hide block guide' : 'Show block guide'}
+            </button>
           )}
         </div>
-        {guideOpen && styles.map((s) => <Guide key={s} style={s} onClose={closeGuide} />)}
+        <div id={guideRegionId} hidden={!guideOpen}>
+          {guideOpen && styles.map((s) => <Guide key={s} style={s} onClose={closeGuide} />)}
+        </div>
         {shownCheck ? (
           shownReply ? (
             <Question
@@ -312,13 +452,24 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
               answer={answers[q.questionId]}
               onAnswer={() => undefined}
               review={{ correct: shownCheck.right, words: CHECK_WORDS, focusRef: result }}
+              gridNote={gridNote}
             />
           ) : (
             <>
-              <Question key={`${q.questionId} checked`} question={q} answer={answers[q.questionId]} onAnswer={() => undefined} review={{ correct: shownCheck.right }} />
+              <Question key={`${q.questionId} checked`} question={q} answer={answers[q.questionId]} onAnswer={() => undefined} review={{ correct: shownCheck.right }} gridNote={gridNote} />
               <div class="stack question-result" ref={result} tabIndex={-1}>
                 <Verdict correct={shownCheck.right} words={CHECK_WORDS} />
                 <p class="soft" role="status">{detailsFailed ? CHECK_DETAILS_MISSING : 'Loading the correct answer...'}</p>
+                {detailsFailed && (
+                  <div class="row">
+                    <button
+                      type="button" class="btn alt small-btn" disabled={detailsLoading} aria-busy={detailsLoading || undefined}
+                      onClick={() => loadDetails(true)}
+                    >
+                      {detailsLoading && <span class="spinner" aria-hidden="true" />}Try loading again
+                    </button>
+                  </div>
+                )}
               </div>
             </>
           )
@@ -328,51 +479,88 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
             question={q}
             answer={answers[q.questionId]}
             onAnswer={(a) => answer(q.questionId, a)}
+            gridNote={gridNote}
           />
         )}
-        {practice && !shownCheck && (
-          <div class="check-row">
-            <button
-              type="button" class="btn" disabled={checking || !isAnswered(answers[q.questionId])}
-              onClick={() => void check()}
-            >
-              {checking ? 'Checking...' : 'Check'}
-            </button>
-            <span class="small soft">You cannot change this answer after Check.</span>
-          </div>
-        )}
-        {checkError && <p class="message error" role="alert">{checkError}</p>}
-        <div class="row between quiz-actions">
-          <div class="row">
-            <button type="button" class="btn alt" disabled={index === 0} onClick={() => go(index - 1)}>Previous</button>
-            <button type="button" class="btn alt" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
-          </div>
-          {/* Not while a Check waits for the quiz server, so the results always include that check. */}
-          {(reachedLast || index === questions.length - 1) && (
-            <button type="button" class="btn" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+        {multiple && !shownCheck && !practice && <p class="multiple-hint">Pick all that fit.</p>}
+        <div class="quiz-bottom">
+          {practice && !shownCheck && (
+            <div class="check-row">
+              <button
+                type="button" class="btn" disabled={checking || !isAnswered(answers[q.questionId])} aria-busy={checking || undefined}
+                onClick={() => void check()}
+              >
+                {checking && <span class="spinner" aria-hidden="true" />}{checking ? 'Checking...' : 'Check'}
+              </button>
+              {isAnswered(answers[q.questionId]) ? (
+                <span class="lock-warning"><Icon name="alert" />You cannot change this answer after Check.</span>
+              ) : (
+                <span class="check-hint">Choose an answer, then Check</span>
+              )}
+              {multiple && <span class="multiple-hint">Check you picked all that fit.</span>}
+            </div>
           )}
+          {checkError && <p class="message error" role="alert">{checkError}</p>}
+          <div class="row between quiz-actions">
+            <div class="row">
+              <button type="button" class="btn alt" disabled={index === 0} onClick={() => go(index - 1)}>Previous</button>
+              <button type="button" class="btn alt" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
+            </div>
+            <span class="answer-saved" aria-live="polite">{savedCount > 0 && <span key={savedCount}>Answer saved</span>}</span>
+          </div>
+          <p class="keyboard-hint">Keyboard: 1-4 choose · arrows move between questions. In a text answer, press Tab first.</p>
         </div>
       </section>
       </WithRanking>
       {confirming && (
         <Dialog
           title="Finish the quiz?"
-          confirmLabel="Yes"
-          cancelLabel="No"
+          confirmLabel="Finish quiz"
+          cancelLabel="Keep answering"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
             finishRef.current('student');
           }}
         >
-          <p>
-            {unanswered === 0
-              ? 'You have answered every question.'
-              : `You have ${unanswered} unanswered ${unanswered === 1 ? 'question' : 'questions'}.`}
-          </p>
+          <FinishCheck
+            items={finishCheckItems(questions, answers, marked)}
+            onJump={(to) => {
+              setConfirming(false);
+              if (to === index) {
+                // After the dialog closes (it would take the focus back), land on the question heading.
+                requestAnimationFrame(() => heading.current?.focus());
+              } else go(to);
+            }}
+          />
           <p>You cannot change your answers after this.</p>
         </Dialog>
       )}
     </Layout>
+  );
+}
+
+/** The finish check: what is not answered yet and what is marked, each a button back to its question. */
+function FinishCheck({ items, onJump }: { items: ReturnType<typeof finishCheckItems>; onJump: (to: number) => void }) {
+  const missing = unansweredItems(items);
+  const flagged = markedItems(items);
+  if (missing.length === 0 && flagged.length === 0) return <p>You have answered every question.</p>;
+  const list = (label: string, group: typeof missing) => group.length > 0 && (
+    <div class="finish-check-group">
+      <p class="finish-check-label">{label}</p>
+      <div class="row finish-check-list">
+        {group.map((i) => (
+          <button key={i.questionId} type="button" class="btn alt small-btn" onClick={() => onJump(i.index)}>
+            Go to question {i.index + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      {list('Not answered yet:', missing)}
+      {list('Marked for review:', flagged)}
+    </>
   );
 }

@@ -25,3 +25,7 @@ export function useErrorCheck(): (e: unknown) => AppError {
 /** A date and time in the teacher's local time. */
 export const when = (d: Date | undefined): string =>
   d ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '-';
+
+/** Like `when`, with seconds: for "Loaded ..." stamps, so a Refresh visibly moves the time. */
+export const whenWithSeconds = (d: Date | undefined): string =>
+  d ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }) : '-';

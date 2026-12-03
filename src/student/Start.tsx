@@ -56,7 +56,7 @@ export const studentMenu = (quizId: string, current: 'start' | 'results', onResu
   { id: 'start', label: 'Start', icon: 'start', current: current === 'start', href: `?quiz=${encodeURIComponent(quizId)}` },
   current === 'results'
     ? { id: 'results', label: 'Results', icon: 'results', current: true, onSelect: onResults ?? (() => undefined) }
-    : { id: 'results', label: 'Results', icon: 'results', disabled: true },
+    : { id: 'results', label: 'Results', icon: 'results', disabled: true, hint: 'Results appear after you finish' },
 ];
 
 /** The message for a start that was refused or failed. */
@@ -108,19 +108,23 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
   const start = async (raw: string) => {
     if (starting.current) return;
     setError('');
+    const refuse = (message: string) => {
+      setError(message);
+      nicknameBox.current?.focus();
+    };
     const checked = cleanNickname(raw);
     if (!checked.ok) {
-      setError(checked.message);
+      refuse(checked.message);
       return;
     }
     const now = Date.now();
     const open = availability({ opensAt: quiz.opensAt?.getTime() ?? null, closesAt: quiz.closesAt?.getTime() ?? null }, now);
     if (open !== 'open') {
-      setError(open === 'notYet' && quiz.opensAt ? opensMessage(quiz.opensAt) : NOT_AVAILABLE);
+      refuse(open === 'notYet' && quiz.opensAt ? opensMessage(quiz.opensAt) : NOT_AVAILABLE);
       return;
     }
     if (quiz.tryLimit > 0 && triesUsed(checked.key) >= quiz.tryLimit) {
-      setError(TRY_LIMIT_REACHED);
+      refuse(TRY_LIMIT_REACHED);
       return;
     }
     starting.current = true;
@@ -152,6 +156,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
     <Layout
       area="student"
       title="Start"
+      homeHref={`?quiz=${encodeURIComponent(quiz.id)}`}
       user={{ name: clean.ok ? clean.nickname : 'Welcome', detail: 'Student' }}
       menu={studentMenu(quiz.id, 'start')}
     >
@@ -160,9 +165,26 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
         <dl class="quiz-details">
           <div><dt>Course</dt><dd dir="auto">{quiz.courseName}</dd></div>
           <div><dt>Questions</dt><dd>{questionsText(quiz)}</dd></div>
-          <div><dt>Sections</dt><dd>{quiz.sectionIds.length}</dd></div>
           <div><dt>Time limit</dt><dd>{quiz.timeLimitMinutes} minutes</dd></div>
         </dl>
+        <div class="how-it-works stack tight">
+          <h3>How it works</h3>
+          <ul>
+            {quiz.practiceMode ? (
+              <>
+                <li>Check each answer as you go.</li>
+                <li>Check locks that answer.</li>
+              </>
+            ) : quiz.showAnswers ? (
+              <li>You see the answers at the end.</li>
+            ) : (
+              <li>At the end you see your score, not the answers.</li>
+            )}
+            <li>You can skip a question and come back.</li>
+            <li>Finish any time.</li>
+            <li>If time runs out, the quiz finishes for you.</li>
+          </ul>
+        </div>
       </section>
 
       <section class="panel stack" aria-labelledby={`${id}-try`}>
@@ -172,10 +194,10 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             <p>You have an unfinished try as <strong dir="auto">{running.nickname}</strong>.</p>
             <p><span class="chip">Time left: {clock(left)}</span></p>
             <div class="row">
-              <button type="button" class="btn" disabled={busy} onClick={() => onContinue()}>Continue your try</button>
+              <button type="button" class="btn" disabled={busy} aria-busy={busy || undefined} onClick={() => onContinue()}>Continue your try</button>
               {againAllowed && (
-                <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => setDialog('again')}>
-                  {busy ? 'Starting...' : 'Start again'}
+                <button type="button" class="btn alt small-btn" disabled={busy} aria-busy={busy || undefined} onClick={() => setDialog('again')}>
+                  {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Start again'}
                 </button>
               )}
             </div>
@@ -194,17 +216,23 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
               <label for={`${id}-nickname`}>Nickname</label>
               <input
                 id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
-                ref={nicknameBox} value={nickname} readOnly={busy} aria-describedby={quiz.ranking ? `${id}-hint ${id}-ranking` : `${id}-hint`}
+                ref={nicknameBox} value={nickname} readOnly={busy}
+                aria-describedby={[`${id}-hint`, ...(quiz.ranking ? [`${id}-ranking`] : []), ...(error ? [`${id}-error`] : [])].join(' ')}
                 aria-invalid={error !== '' && !clean.ok ? true : undefined}
                 onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
               />
-              <p id={`${id}-hint`} class="soft small">{NICKNAME_MESSAGE}</p>
+              <p id={`${id}-hint`} class="nickname-hint"><Icon name="alert" /><span>{NICKNAME_MESSAGE}</span></p>
               {quiz.ranking && <p id={`${id}-ranking`} class="small ranking-hint"><span class="star-sign" aria-hidden="true">★</span>{RANKING_HINT}</p>}
             </div>
+            {quiz.tryLimit > 0 && clean.ok && (
+              <p class="tries-left">Tries left on this device: {Math.max(0, quiz.tryLimit - triesUsed(clean.key))}</p>
+            )}
             {limitReached && <p class="message" role="status">{TRY_LIMIT_REACHED}</p>}
-            {error && <p class="message error" role="alert">{error}</p>}
+            {error && <p id={`${id}-error`} class="message error" role="alert">{error}</p>}
             <div class="row">
-              <button type="submit" class="btn" disabled={busy || limitReached}>{busy ? 'Starting...' : 'Start quiz'}</button>
+              <button type="submit" class="btn" disabled={busy || limitReached} aria-busy={busy || undefined}>
+                {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Start quiz'}
+              </button>
             </div>
             {slow && <p class="message" role="status">{SLOW_START}</p>}
           </form>

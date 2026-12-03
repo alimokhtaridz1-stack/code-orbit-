@@ -71,7 +71,7 @@ async function studentQuiz(page: Page) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await page.getByLabel('Nickname').fill('Careful Cat');
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
   for (let i = 0; i < 3; i++) {
     await page.getByRole('radio', { name: '4' }).check();
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();

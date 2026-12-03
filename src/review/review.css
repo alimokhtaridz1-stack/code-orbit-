@@ -55,6 +55,11 @@
   background: var(--raised);
   color: var(--heading);
 }
+.section-nav a[aria-current='true'] {
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 600;
+}
 .section-nav li:nth-child(4n + 2) .order-number {
   background: #ffe1ef;
   color: var(--pink-text);
@@ -100,11 +105,48 @@
 
 @media (max-width: 900px) {
   .review-columns {
-    grid-template-columns: minmax(0, 1fr);
+    display: block;
   }
+  .review-sections {
+    margin-top: 28px;
+  }
+  /* One sideways row of chips that stays at the top, instead of a tall list before the questions. */
   .section-nav {
-    position: static;
+    position: sticky;
+    z-index: 20;
+    top: 8px;
+    display: flex;
+    gap: var(--space-2);
     max-height: none;
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    scrollbar-width: thin;
+  }
+  .section-nav ol {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .section-nav li {
+    flex: none;
+  }
+  .section-nav a {
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: var(--panel);
+    white-space: nowrap;
+  }
+  .section-nav a[aria-current='true'] {
+    border-color: var(--blue);
+    background: var(--raised);
+  }
+  /* Jumps land below the sticky chip row, so the heading stays in sight. */
+  .review-sections > section {
+    scroll-margin-top: 84px;
   }
 }

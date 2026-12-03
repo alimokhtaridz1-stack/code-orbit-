@@ -335,3 +335,40 @@ describe('deviceStore', () => {
     });
   });
 });
+
+describe('deviceStore marks for review', () => {
+  it('keeps marks across a reload, and only for the try they belong to', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.startTry(mkTry());
+    a.saveMarked(T1, ['q2']);
+    expect(fresh(mem).load().current?.marked).toEqual(['q2']);
+    a.saveMarked(T2, ['q1']); // another try's marks are not kept
+    expect(fresh(mem).load().current?.marked).toEqual(['q2']);
+    a.saveMarked(T1, []);
+    expect(fresh(mem).load().current?.marked).toBeUndefined();
+  });
+
+  it('does not change marks once the try is finishing', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.startTry(mkTry());
+    a.saveMarked(T1, ['q1']);
+    a.markFinishing(T1, 'student', {});
+    a.saveMarked(T1, ['q2']);
+    expect(fresh(mem).load().current?.marked).toEqual(['q1']);
+  });
+
+  it('drops damaged marks but keeps the try: marks never score', () => {
+    const mem = new MemStorage();
+    const put = (marked: unknown) => mem.setItem(KEY, raw({ current: { ...mkTry(), marked } }));
+    for (const bad of ['q1', [1], ['q1', 'q1'], ['nope'], ['q1', 'nope'], null]) {
+      put(bad);
+      const rec = fresh(mem).load();
+      expect(rec.current?.tryId).toBe(T1);
+      expect(rec.current?.marked).toBeUndefined();
+    }
+    put(['q2', 'q1']);
+    expect(fresh(mem).load().current?.marked).toEqual(['q2', 'q1']);
+  });
+});

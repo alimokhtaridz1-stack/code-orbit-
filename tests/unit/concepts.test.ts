@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONCEPTS, conceptGroups, conceptScores, TEMPLATE_CONCEPT, weakConcepts, type ConceptScore } from '../../src/quiz/concepts';
+import { CONCEPTS, conceptGroups, conceptScores, filterWrong, orderWeakFirst, TEMPLATE_CONCEPT, weakConcepts, type ConceptScore } from '../../src/quiz/concepts';
 import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { TEMPLATES } from '../../src/quiz/templates/registry';
@@ -122,5 +122,45 @@ describe('weakConcepts', () => {
   it('is empty when nothing is weak', () => {
     expect(weakConcepts([s('loops', 70), s('mix', 100)])).toEqual([]);
     expect(weakConcepts([])).toEqual([]);
+  });
+});
+
+describe('filterWrong', () => {
+  it('keeps only the questions that were not right, and drops empty groups', () => {
+    const questions = shownOf(builtIn('1A', '1B', '4A', '7A'));
+    const groups = conceptGroups(questions);
+    const right = rightOf(['builtin-1A-v1', 'builtin-7A-v1']);
+    const wrong = filterWrong(groups, right);
+    expect(wrong.map((g) => `${g.id}:${g.questions.map((q) => q.questionId).join(',')}`))
+      .toEqual(['coordinates:builtin-4A-v1', 'loops:builtin-1B-v1']);
+  });
+
+  it('is empty when every question was right, and keeps all when none was', () => {
+    const groups = conceptGroups(shownOf(builtIn('1A', '4A')));
+    const allRight = rightOf(['builtin-1A-v1', 'builtin-4A-v1']);
+    expect(filterWrong(groups, allRight)).toEqual([]);
+    expect(filterWrong(groups, {}).map((g) => g.id)).toEqual(['coordinates', 'loops']);
+  });
+});
+
+describe('orderWeakFirst', () => {
+  it('puts weak-concept questions first, keeping the order inside each part', () => {
+    const questions = shownOf(builtIn('1A', '4A', '1B', '7A', '5A'));
+    const ordered = orderWeakFirst(questions, ['loops', 'lists']);
+    expect(ordered.map((q) => q.questionId)).toEqual([
+      'builtin-1A-v1', 'builtin-1B-v1', 'builtin-5A-v1', 'builtin-4A-v1', 'builtin-7A-v1',
+    ]);
+  });
+
+  it('counts teacher-written questions as Other questions', () => {
+    const questions = [...shownOf(builtIn('1A')), ...shownOf([fixed('t1')])];
+    expect(orderWeakFirst(questions, ['other']).map((q) => q.questionId)).toEqual(['t1', 'builtin-1A-v1']);
+  });
+
+  it('changes nothing when no concept is weak, and never changes the given list', () => {
+    const questions = shownOf(builtIn('4A', '1A'));
+    expect(orderWeakFirst(questions, []).map((q) => q.questionId)).toEqual(['builtin-4A-v1', 'builtin-1A-v1']);
+    orderWeakFirst(questions, ['loops']);
+    expect(questions.map((q) => q.questionId)).toEqual(['builtin-4A-v1', 'builtin-1A-v1']);
   });
 });

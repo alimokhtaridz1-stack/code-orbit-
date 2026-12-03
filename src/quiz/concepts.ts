@@ -70,3 +70,21 @@ export const isWeak = (s: ConceptScore): boolean => s.percent < WEAK_BELOW;
 export function weakConcepts(scores: readonly ConceptScore[]): ConceptScore[] {
   return scores.filter(isWeak);
 }
+
+/**
+ * The questions with the weak concepts first: a stable partition, so the order inside each part is the
+ * order given. Teacher-written questions count as Other questions. A new list; nothing is changed.
+ */
+export function orderWeakFirst<Q extends ConceptQuestion>(questions: readonly Q[], weakIds: readonly GroupId[]): Q[] {
+  const weak = new Set(weakIds);
+  const first = questions.filter((q) => weak.has(conceptOf(q.templateId)));
+  const rest = questions.filter((q) => !weak.has(conceptOf(q.templateId)));
+  return [...first, ...rest];
+}
+
+/** Only the questions that were not right, grouped as before. Groups left empty are dropped. */
+export function filterWrong<Q extends ConceptQuestion>(groups: readonly ConceptGroup<Q>[], right: Record<string, boolean>): ConceptGroup<Q>[] {
+  return groups
+    .map((g) => ({ ...g, questions: g.questions.filter((q) => right[q.questionId] !== true) }))
+    .filter((g) => g.questions.length > 0);
+}

@@ -44,12 +44,6 @@
 .message .icon {
   color: var(--warn);
 }
-.small-btn {
-  min-height: 40px;
-  padding: 6px 14px;
-  font-size: 0.875rem;
-}
-
 .timer {
   gap: 8px;
   padding: 6px 14px;
@@ -66,14 +60,39 @@
 .plain-head .chip.timer {
   margin-bottom: 0;
 }
-.timer.low {
+.timer.warn {
   border-color: var(--warn);
   background: var(--warn-bg);
   color: var(--warn-text);
 }
+.timer.low {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.timer.warn::before,
 .timer.low::before {
   content: '!';
   font-weight: 700;
+}
+.timer-left-label {
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* The last minute pulses, only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .timer.low {
+    animation: timer-pulse 1s ease-in-out infinite;
+  }
+}
+@keyframes timer-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
 }
 .question-nav {
   display: flex;
@@ -100,10 +119,26 @@
   background: var(--deep);
 }
 .question-link.answered {
+  border-color: var(--blue);
+  background: var(--deep);
+  color: var(--heading);
+  font-weight: 600;
+}
+.question-link.checked-right {
   border-color: var(--good);
   background: var(--good-bg);
   color: var(--good);
   font-weight: 600;
+}
+.nav-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.question-link[aria-current] .nav-dot {
+  background: #fff;
 }
 .question-link .icon {
   width: 14px;
@@ -150,13 +185,40 @@
   border-radius: 99px;
   background: linear-gradient(90deg, var(--blue), var(--violet));
 }
+.mark-toggle.marked {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.question-link .nav-flag {
+  width: 0.85em;
+  height: 0.85em;
+  color: var(--warn-text);
+}
+.finish-check-label {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.finish-check-list {
+  flex-wrap: wrap;
+}
+.weak-practice {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.weak-practice-note {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
 .quiz-actions {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
 .guide {
   padding: 16px 18px;
-  border: 2px solid #c3d1f5;
+  border: 2px solid var(--line-strong);
   border-radius: 16px;
   background: var(--deep);
 }
@@ -169,7 +231,7 @@
 .score {
   justify-self: start;
   padding: 14px 22px;
-  border: 2px solid #c3d1f5;
+  border: 2px solid var(--line-strong);
   border-radius: 18px;
   background: var(--raised);
   color: var(--heading);
@@ -189,10 +251,31 @@
   flex-wrap: wrap;
   gap: 6px 12px;
   align-items: center;
+  width: 100%;
+  min-height: 44px;
   padding: 10px 14px;
+  border: 0;
   border-inline-start: 5px solid var(--blue);
   border-radius: 12px;
   background: var(--deep);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.concept-row:hover {
+  background: var(--raised);
+}
+.result-group-title,
+.results-top {
+  scroll-margin-top: 16px;
+}
+.result-group-title:focus {
+  outline: none;
+}
+.result-group-title:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 .concept-row.weak {
   border-color: var(--warn);
@@ -230,6 +313,22 @@
   height: 100%;
   border-radius: 99px;
   background: linear-gradient(90deg, var(--blue), var(--violet));
+  width: var(--fill, 0%);
+}
+/* Bars fill up to their percent when the results show. Reduced motion gets the filled bar at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .concept-bar span,
+  .score-meter span {
+    animation: fill-up 0.9s ease-out;
+  }
+}
+@keyframes fill-up {
+  from {
+    width: 0;
+  }
+  to {
+    width: var(--fill, 0%);
+  }
 }
 .concept-row.weak .concept-bar span {
   background: var(--warn);
@@ -307,6 +406,64 @@
   gap: 8px 14px;
   align-items: center;
 }
+/* Before an answer is chosen, the hint says what to do. Once chosen, the lock warning takes its place. */
+.check-hint {
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.lock-warning {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  border: 2px solid var(--warn);
+  border-radius: 99px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.lock-warning .icon {
+  color: var(--warn);
+}
+.keyboard-hint {
+  color: var(--soft);
+  font-size: 1rem;
+}
+/* The score fills up: the bar, its percent, and the time used. */
+.score-meter-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 560px;
+}
+.score-meter {
+  flex: 1 1 auto;
+  height: 16px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--deep);
+}
+.score-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--blue), var(--violet));
+  width: var(--fill, 0%);
+}
+.score-percent {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.time-used {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
 .streak-count {
   display: inline-flex;
   gap: 6px;
@@ -376,6 +533,7 @@
   display: inline-flex;
   gap: 10px;
   align-items: center;
+  max-width: min(320px, calc(100vw - 32px));
   padding: 12px 24px;
   border: 3px solid var(--sun);
   border-radius: 99px;
@@ -384,7 +542,8 @@
   color: var(--heading);
   font-size: clamp(1.05rem, 4vw, 1.3rem);
   font-weight: 700;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
   animation: badge-pop 1.5s ease-out both;
 }
 .streak-badge {
@@ -582,9 +741,46 @@
   font-size: 1.1rem;
 }
 .ranking-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
   color: var(--heading);
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+.ranking-fold summary::-webkit-details-marker {
+  display: none;
+}
+.ranking-fold summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.ranking-fold[open] summary::after {
+  transform: rotate(225deg);
+}
+.ranked-narrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.ranked-narrow .results-score {
+  order: 1;
+}
+.ranked-narrow .ranking-fold {
+  order: 2;
+}
+.ranked-narrow .results-questions {
+  order: 3;
+}
+.ranked-narrow .results-bottom {
+  order: 4;
 }
 .ranking-fold[open] summary {
   margin-bottom: 10px;
@@ -631,18 +827,16 @@
 .ranking-name {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ranking-you {
   flex: none;
-  padding: 0 8px;
+  padding: 2px 8px;
   white-space: nowrap;
   border-radius: 99px;
   background: var(--blue);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .medal {
@@ -672,4 +866,222 @@
 
 .ranking-row .star-count {
   flex: none;
+}
+
+/* Phase 3: student pages */
+.link-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+.teacher-quiet {
+  font-size: 0.875rem;
+}
+.teacher-quiet a {
+  color: var(--soft);
+}
+.loading-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.loading-line .spinner {
+  color: var(--blue);
+}
+.opens-in {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.how-it-works ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.nickname-hint {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--text);
+  font-size: 1rem;
+}
+.nickname-hint .icon {
+  margin-top: 2px;
+  color: var(--warn);
+}
+.tries-left {
+  color: var(--heading);
+  font-weight: 600;
+}
+.nav-entry-wrap {
+  display: grid;
+}
+.menu-hint {
+  padding: 0 14px 8px 52px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.side-link[aria-disabled='true'] {
+  color: var(--soft);
+  cursor: not-allowed;
+}
+.side-link[aria-disabled='true'] .icon {
+  color: var(--soft);
+}
+.side-link[aria-disabled='true']:hover {
+  background: none;
+}
+@media (max-width: 900px) {
+  .menu-hint {
+    padding: 0 10px 6px 44px;
+  }
+}
+
+/* The quiz: time, progress and Finish stay in sight while scrolling. A flex column lets the bars stick. */
+.quiz-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* Scrolled-to and focused things stop below the sticky bars instead of hiding under them. On phones the
+   sticky code panel (top 158px, up to 30dvh tall) sits above the choices, so they stop below it too. */
+.quiz-panel .choice,
+.quiz-panel .question-heading,
+.quiz-panel .order-item,
+.quiz-panel input[type='text'] {
+  scroll-margin-top: 150px;
+  scroll-margin-bottom: 120px;
+}
+@media (max-width: 768px) {
+  .quiz-panel .choice,
+  .quiz-panel .order-item,
+  .quiz-panel input[type='text'] {
+    scroll-margin-top: calc(170px + 30dvh);
+  }
+}
+.quiz-sticky-top {
+  position: sticky;
+  z-index: 20;
+  top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: 0 6px 18px #2a3c8a1f;
+}
+.quiz-sticky-top .progress-row {
+  flex: 1 1 220px;
+}
+.quiz-finish {
+  margin-inline-start: auto;
+}
+.progress-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 160px;
+  align-items: center;
+}
+.progress-wrap progress {
+  flex: 1 1 auto;
+}
+.progress-tick {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--pink-text);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.progress-caption {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.question-heading {
+  scroll-margin-top: 150px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .question-heading {
+    animation: heading-flash 0.9s ease-out;
+  }
+}
+@keyframes heading-flash {
+  0% {
+    background: var(--raised);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.question-nav-wrap {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.question-nav[hidden] {
+  display: none;
+}
+.question-nav-wrap .question-nav {
+  justify-self: stretch;
+}
+.guide-timer-note {
+  color: var(--warn);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.multiple-hint {
+  color: var(--heading);
+  font-weight: 600;
+}
+.answer-saved {
+  min-height: 1.4em;
+  color: var(--good);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.quiz-bottom {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (max-width: 768px) {
+  .quiz-bottom {
+    position: sticky;
+    z-index: 20;
+    bottom: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-m);
+    background: var(--panel);
+    box-shadow: 0 -6px 18px #2a3c8a1f;
+  }
+  .plain .content > h1 {
+    font-size: 1.3rem;
+  }
+  .question-heading {
+    scroll-margin-top: 170px;
+  }
+}
+.results-bottom {
+  padding: 4px 2px;
+}
+.back-to-top {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.result-list .your-answer-line {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }

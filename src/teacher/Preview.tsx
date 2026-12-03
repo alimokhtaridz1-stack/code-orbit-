@@ -37,10 +37,17 @@ export function AddedBy({ author }: { author: Author }) {
 }
 
 /** A valid question as students see it, with its answer and explanation. Changing-value questions can show new values. */
-export function Preview({ question, author }: { question: QuestionDef; author: Author }) {
+export function Preview({ question, author, onHide }: { question: QuestionDef; author: Author; onHide?: () => void }) {
   const [made, setMade] = useState<Made>(() => tryMake(question));
   const [answer, setAnswer] = useState<Answer>();
-  if (made.kind === 'error') return <p role="alert" class="message error">{made.message}</p>;
+  if (made.kind === 'error') {
+    return (
+      <div class="stack tight">
+        <p role="alert" class="message error"><Icon name="alert" /><span>{made.message}</span></p>
+        {onHide && <div class="row"><button type="button" class="btn alt small-btn" onClick={onHide}>Hide preview</button></div>}
+      </div>
+    );
+  }
   const shown = made.attempt.questions[0]!;
   const viewBox = sharedViewBox(shown.choices.flatMap((c) => (c.drawing ? [c.drawing] : [])));
   const changing = question.kind === 'generated';
@@ -65,6 +72,11 @@ export function Preview({ question, author }: { question: QuestionDef; author: A
         </div>
         <Explanation lines={shown.explanation} />
       </section>
+      {onHide && (
+        <div class="row">
+          <button type="button" class="btn alt small-btn" onClick={onHide}>Hide preview</button>
+        </div>
+      )}
     </div>
   );
 }

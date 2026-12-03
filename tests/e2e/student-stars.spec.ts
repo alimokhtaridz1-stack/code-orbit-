@@ -1,5 +1,5 @@
 // Blue stars and the link's ranking (npm run test:e2e -- student-stars): the quiz server awards stars at the finish,
-// the results show them, and the ranking sits on the left on wide screens and folds above the results on narrow
+// the results show them, and the ranking sits on the left on wide screens and folds below the score on narrow
 // ones. Also the Task F follow-ups: Finish waits for a Check, Continue always restores checks, the badge placement.
 import { expect, test, type Page } from '@playwright/test';
 import { finishQuizNow, goToLastQuestion, fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
@@ -13,7 +13,7 @@ async function startQuiz(page: Page, id: string, nickname: string, total = 3) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Answers every question: `right` of them with 4, the rest with 5, then finishes. */
@@ -44,7 +44,7 @@ test.describe('blue stars', () => {
     await expect(page.getByText('other students using the same link can see your nickname and star count')).toHaveCount(0);
     await page.getByLabel('Nickname').fill('Comet Kid');
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
 
     // The quiz page: the ranking on the left of the questions.
     const aside = page.getByRole('complementary', { name: 'Ranking' });
@@ -73,7 +73,7 @@ test.describe('blue stars', () => {
     expect(tries.find((t) => t.nickname === 'Comet Kid')?.stars).toBe(3);
   });
 
-  test('at 360 px the ranking folds above the results as "Ranking"; the quiz page has none', async ({ page }) => {
+  test('at 360 px the ranking folds below the score as "Ranking"; the quiz page has none', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const id = await seedQuiz({ shuffle: false });
     await seedPlayers(id, [['Luna Bot', 4]]);
@@ -84,9 +84,13 @@ test.describe('blue stars', () => {
     const fold = page.locator('details.ranking-fold');
     await expect(fold).toBeVisible();
     await expect(fold.locator('summary')).toHaveText('Ranking');
-    expect(await fold.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
-    expect((await box(page, 'details.ranking-fold')).y).toBeLessThan((await box(page, '.score')).y);
+    // The board has players, so the fold starts open: "Ranking" never reads as an empty heading.
+    expect(await fold.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
+    expect((await box(page, 'details.ranking-fold')).y).toBeGreaterThan((await box(page, '.score')).y);
+    await expect(fold.locator('.ranking-row.you')).toContainText('Tiny Tara');
     await fold.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    expect(await fold.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
     await page.keyboard.press('Enter');
     await expect(fold.locator('.ranking-row.you')).toContainText('Tiny Tara');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -118,13 +122,13 @@ test.describe('blue stars', () => {
     await expect(page.locator('.stars-total')).toHaveText(FIRST_STAR);
 
     for (let n = 0; n < 2; n++) {
-      await page.getByRole('button', { name: 'Retry' }).click();
-      await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+      await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
       await playAndFinish(page, 3);
       await expect(page.locator('.stars-won')).toHaveText('You earned ★★★ 3 stars!');
     }
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
     await playAndFinish(page, 3);
     await expect(page.locator('.stars-limit')).toHaveText(STAR_LIMIT);
     await expect(page.locator('.stars-won, .stars-none')).toHaveCount(0);
@@ -152,7 +156,7 @@ test.describe('blue stars', () => {
     page.on('request', (r) => { if (r.url().includes('public%2Fboard') || r.url().includes('public/board')) boardReads++; });
     await page.getByLabel('Nickname').fill('Quiet Quinn');
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.ranking, .ranking-fold')).toHaveCount(0);
     await playAndFinish(page, 3);
     await expect(page.locator('.stars-won')).toHaveText('You earned ★★★ 3 stars!');
@@ -180,11 +184,11 @@ test.describe('practice follow-ups', () => {
     await expect(page.getByRole('button', { name: 'Checking...' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Finish quiz' })).toBeDisabled();
     release();
-    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right', { timeout: 30_000 });
+    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right! Nice work.', { timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Finish quiz' })).toBeEnabled();
     await finishQuizNow(page);
     await expect(page.getByText('You scored 1 of 5.')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Best streak: 1 in a row')).toBeVisible();
+    await expect(page.getByText(/Best streak:/)).toHaveCount(0);
   });
 
   test('Continue restores checks from the quiz server even when the device has none', async ({ page }) => {
@@ -206,7 +210,7 @@ test.describe('practice follow-ups', () => {
     page.on('request', (r) => { if (r.url().endsWith('/resumeTry')) resumes++; });
     await page.reload();
     await page.getByRole('button', { name: 'Continue your try' }).click();
-    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right', { timeout: 30_000 });
+    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right! Nice work.', { timeout: 30_000 });
     await expect(page.locator('.quiz-panel .correct-answer')).toContainText('4');
     await expect(page.getByText('In a row: 1')).toBeVisible();
     expect(resumes).toBe(1);
@@ -220,7 +224,7 @@ test.describe('practice follow-ups', () => {
       if (i > 0) await page.getByRole('button', { name: 'Next' }).click();
       await page.getByRole('radio', { name: '4', exact: true }).check();
       await page.getByRole('button', { name: 'Check', exact: true }).click();
-      await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right', { timeout: 30_000 });
+      await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right! Nice work.', { timeout: 30_000 });
     }
     const badge = page.locator('.streak-badge');
     await expect(badge).toHaveText('3 in a row!');
@@ -230,7 +234,7 @@ test.describe('practice follow-ups', () => {
     // Just above the chip, lined up with its end: it covers neither the chip nor the "Answered" text.
     expect(b.y + b.height).toBeLessThanOrEqual(chip.y + 1);
     expect(Math.abs((b.x + b.width) - (chip.x + chip.width))).toBeLessThan(2);
-    const answered = await box(page, '.progress-row .small');
+    const answered = await box(page, '.progress-caption');
     expect(b.y + b.height).toBeLessThanOrEqual(answered.y + 1);
     // Out of the page flow: the question below does not move.
     expect(await page.locator('.celebration').evaluate((e) => getComputedStyle(e).position)).toBe('absolute');

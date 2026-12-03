@@ -17,22 +17,42 @@ export type QuestionResultProps = {
   focusRef?: Ref<HTMLDivElement>;
 };
 
-/** The bottom part of a question in review mode. */
+/**
+ * The bottom part of a question in review mode. A right answer shows one box: it is the correct answer, so
+ * saying it twice helps nobody. A wrong answer shows both, so they can be compared.
+ */
 export function QuestionResult({ question, answer, correct, viewBox, words, focusRef }: QuestionResultProps) {
+  const hasExplanation = question.explanation.some((line) => line.trim() !== '');
   return (
     <div class="stack question-result" ref={focusRef} tabIndex={focusRef ? -1 : undefined}>
       <Verdict correct={correct} {...(words ? { words } : {})} />
-      <div class="answer-pair">
-        <div class={`answer-box your-answer ${correct ? 'good' : 'bad'}`}>
-          <div class="answer-title">Your answer</div>
-          <AnswerView answer={givenAnswer(question, answer)} viewBox={viewBox} />
+      {correct ? (
+        <div class="answer-pair">
+          <div class="answer-box correct-answer good">
+            <div class="answer-title">Correct answer</div>
+            <AnswerView answer={correctAnswer(question)} viewBox={viewBox} />
+          </div>
         </div>
-        <div class="answer-box correct-answer good">
-          <div class="answer-title">Correct answer</div>
-          <AnswerView answer={correctAnswer(question)} viewBox={viewBox} />
+      ) : (
+        <div class="answer-pair">
+          <div class="answer-box your-answer bad">
+            <div class="answer-title">Your answer</div>
+            <AnswerView answer={givenAnswer(question, answer)} viewBox={viewBox} />
+          </div>
+          <div class="answer-box correct-answer good">
+            <div class="answer-title">Correct answer</div>
+            <AnswerView answer={correctAnswer(question)} viewBox={viewBox} />
+          </div>
         </div>
-      </div>
-      <Explanation lines={question.explanation} />
+      )}
+      {hasExplanation ? (
+        <Explanation lines={question.explanation} />
+      ) : !correct && (
+        <div class="explanation">
+          <div class="answer-title">Explanation</div>
+          <p>Look at the correct answer above — what is different from yours?</p>
+        </div>
+      )}
     </div>
   );
 }

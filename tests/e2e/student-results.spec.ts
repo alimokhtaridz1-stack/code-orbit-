@@ -27,7 +27,7 @@ async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) 
   await open(page, id);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible();
 }
 
 async function finishQuiz(page: Page) {
@@ -84,7 +84,7 @@ async function expectNoSectionTitles(page: Page) {
 /** Answers every teacher-written question (What is 2 + 2?) right and leaves the built-in ones unanswered. */
 async function answerFixedOnly(page: Page, total: number) {
   for (let i = 1; i <= total; i++) {
-    await expect(page.getByText(`Question ${i} of ${total}`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Question ${i} of ${total}` })).toBeVisible();
     if (await page.getByText(/What is 2 \+ 2\?/).count()) await page.getByRole('radio', { name: '4', exact: true }).check();
     if (i < total) await page.getByRole('button', { name: 'Next' }).click();
   }
@@ -110,7 +110,8 @@ test.describe('results', () => {
     await expect(first.getByRole('heading', { name: 'Question 1' })).toBeVisible();
     await expect(first.getByText('What is 2 + 2? (f1)')).toBeVisible();
     await expect(first.locator('.verdict')).toHaveText('Correct');
-    await expect(first.locator('.your-answer')).toContainText('4');
+    // A right answer shows one box: it is the correct answer.
+    await expect(first.locator('.your-answer')).toHaveCount(0);
     await expect(first.locator('.correct-answer')).toContainText('4');
     await expect(first.locator('.explanation')).toContainText('Add them.');
     const second = questions.nth(1);
@@ -130,7 +131,7 @@ test.describe('results', () => {
     expect(missing).toEqual([]);
   });
 
-  test('with answers turned off: score, sections and right or wrong only', async ({ page }) => {
+  test('with answers turned off: score, sections, your answers and right or wrong only', async ({ page }) => {
     const id = await seedQuiz({ showAnswers: false, shuffle: false });
     await startQuiz(page, id, 'Hidden Hal');
     await page.getByRole('radio', { name: '4' }).check();
@@ -141,7 +142,7 @@ test.describe('results', () => {
     await expect(page.getByText(ANSWERS_OFF, { exact: true })).toBeVisible();
     await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
     await expect(page.locator('.correct-answer')).toHaveCount(0);
-    await expect(page.locator('.your-answer')).toHaveCount(0);
+    await expect(page.locator('.result-list .your-answer-line')).toHaveText(['Your answer: 4', 'Your answer: No answer', 'Your answer: No answer']);
     await expect(page.locator('.explanation')).toHaveCount(0);
     await expect(page.getByText('Add them.')).toHaveCount(0);
     await expect(page.getByText('Correct answer')).toHaveCount(0);
@@ -159,7 +160,7 @@ test.describe('results', () => {
     await expect(saveState(page)).toHaveText(SAVED);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
-    await expect(page.getByRole('button', { name: 'Results' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
   });
 });
 
@@ -208,8 +209,8 @@ test.describe('retry', () => {
       const tries: Shown[][] = [];
       for (let i = 0; i < 3; i++) {
         if (i > 0) {
-          await page.getByRole('button', { name: 'Retry' }).click();
-          await expect(page.getByText('Question 1 of 28')).toBeVisible({ timeout: 30_000 });
+          await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+          await expect(page.getByRole('heading', { name: 'Question 1 of 28' })).toBeVisible({ timeout: 30_000 });
         }
         await finishQuiz(page);
         await expect(saveState(page)).toHaveText(SAVED, { timeout: 30_000 });
@@ -258,7 +259,7 @@ test.describe('retry', () => {
     }
   });
 
-  test('with storage blocked, Retry still gets new values from the try in page memory', async ({ page }) => {
+  test('with storage blocked, Try the quiz again still gets new values from the try in page memory', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
     });
@@ -269,8 +270,8 @@ test.describe('retry', () => {
     let last: Shown[] = [];
     for (let i = 0; i < 4; i++) {
       if (i > 0) {
-        await page.getByRole('button', { name: 'Retry' }).click();
-        await expect(page.getByText('Question 1 of 2')).toBeVisible({ timeout: 30_000 });
+        await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+        await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible({ timeout: 30_000 });
       }
       await finishQuiz(page);
       await expect(saveState(page)).toHaveText(SAVED);
@@ -284,21 +285,21 @@ test.describe('retry', () => {
     expect(await readTries(id)).toHaveLength(4);
   });
 
-  test('the try limit hides Retry once it is reached', async ({ page }) => {
+  test('the try limit hides Try the quiz again once it is reached', async ({ page }) => {
     const id = await seedQuiz({ tryLimit: 2 });
     await startQuiz(page, id, 'Twice Tom');
     await finishQuiz(page);
     await expect(saveState(page)).toHaveText(SAVED);
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await finishQuiz(page);
     await expect(saveState(page)).toHaveText(SAVED);
-    await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try the quiz again' })).toHaveCount(0);
     await expect(page.getByText(TRY_LIMIT_REACHED)).toBeVisible();
     expect(await readTries(id)).toHaveLength(2);
   });
 
-  test('Retry waits for a save or Continue without saving; that try stays unfinished unless its save finishes later', async ({ page }) => {
+  test('Try the quiz again waits for a save or Continue without saving; that try stays unfinished unless its save finishes later', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Wait Wes');
     await page.getByRole('radio', { name: '4' }).check();
@@ -309,16 +310,16 @@ test.describe('retry', () => {
     await expect(page.locator('.score')).toHaveCount(0);
     await expect(saveState(page)).toHaveText(SAVING);
 
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText(SCORE_PENDING)).toBeVisible();
     expect(await readTries(id)).toHaveLength(1);
 
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Continue without saving' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     const tries = await readTries(id);
     expect(tries.map((t) => t.status)).toEqual(['started', 'started']);
 
@@ -335,7 +336,7 @@ test.describe('retry', () => {
     await closeQuiz(id);
     await finishQuiz(page);
     await expect(saveState(page)).toHaveText(SAVED);
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
     await expect(page.getByText(NOT_AVAILABLE)).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByText(/^You scored \d of 3\.$/)).toBeVisible();
@@ -354,7 +355,7 @@ test.describe('saving the result', () => {
     await expect(saveState(page)).toHaveText(NOT_SAVED, { timeout: 10_000 });
     await expect(page.getByText(SCORE_PENDING)).toBeVisible();
     await expect(page.locator('.score')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save again' }).first()).toBeVisible();
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
     // Coming back online sends the same finish again by itself.
     await context.setOffline(false);
@@ -406,22 +407,22 @@ test.describe('saving the result', () => {
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
   });
 
-  test('a connection error offers Try again, which saves the same try', async ({ page }) => {
+  test('a connection error offers Save again, which saves the same try', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Again Ava');
     await page.evaluate(() => { (window as Hooks).__codeOrbitFinishFault = 'connection'; });
     await finishQuiz(page);
     await expect(saveState(page)).toHaveText(NOT_SAVED);
     await page.evaluate(() => { delete (window as Hooks).__codeOrbitFinishFault; });
-    await page.getByRole('button', { name: 'Try again' }).click();
+    await page.getByRole('button', { name: 'Save again' }).first().click();
     await expect(saveState(page)).toHaveText(SAVED);
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save again' })).toHaveCount(0);
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
     expect(tries[0]).toMatchObject({ status: 'finished' });
   });
 
-  test('a finish whose reply was lost is sent again with Try again, and the server gives the stored result', async ({ page }) => {
+  test('a finish whose reply was lost is sent again with Save again, and the server gives the stored result', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Lost Reply');
     await page.getByRole('radio', { name: '4' }).check();
@@ -435,7 +436,7 @@ test.describe('saving the result', () => {
     await expect(saveState(page)).toHaveText(NOT_SAVED);
     await expect.poll(async () => (await readTries(id)).map((t) => t.status)).toEqual(['finished']);
     await page.unroute(FINISH);
-    await page.getByRole('button', { name: 'Try again' }).click();
+    await page.getByRole('button', { name: 'Save again' }).first().click();
     await expect(saveState(page)).toHaveText(SAVED);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
     const tries = await readTries(id);
@@ -457,12 +458,12 @@ test.describe('saving the result', () => {
     });
     await finishQuiz(page);
     await expect(saveState(page)).toHaveText(UNCONFIRMED);
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save again' })).toHaveCount(0);
     await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
     await expect(page.getByText(REFUSED, { exact: true })).toHaveCount(0);
   });
 
-  test('deleting the quiz during a try says Not saved, and Retry says the quiz is not available', async ({ page }) => {
+  test('deleting the quiz during a try says Not saved, and Try the quiz again says the quiz is not available', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Gone Gus');
     await page.getByRole('radio', { name: '4' }).check();
@@ -471,8 +472,8 @@ test.describe('saving the result', () => {
     // The quiz server knows the try is gone, so nothing was saved.
     await expect(saveState(page)).toHaveText(REFUSED);
     await expect(page.getByText(SCORE_MISSING)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByRole('button', { name: 'Save again' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('This result is not saved.');
     await expect(dialog).not.toContainText('unfinished');
@@ -481,17 +482,17 @@ test.describe('saving the result', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
   });
 
-  test('a save refused for certain before it is sent says Not saved, with no Try again', async ({ page }) => {
+  test('a save refused for certain before it is sent says Not saved, with no Save again', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Bad Bea');
     await page.evaluate(() => { (window as Hooks).__codeOrbitFinishFault = 'invalid'; });
     await finishQuiz(page);
     await expect(saveState(page)).toHaveText(REFUSED);
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save again' })).toHaveCount(0);
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
   });
 
-  test('the finished page warns before leaving until the result is saved', async ({ page }) => {
+  test('the finished page warns before leaving while saving and after saving', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Warn Wyn');
     await holdFinish(page);
@@ -505,10 +506,12 @@ test.describe('saving the result', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await releaseFinish(page);
     await expect(saveState(page)).toHaveText(SAVED);
-    let asked = false;
-    page.on('dialog', (x) => { asked = true; void x.dismiss(); });
+    // Saved, but the results are lost on reload, so leaving still warns.
+    const dialog2 = page.waitForEvent('dialog');
     await page.close({ runBeforeUnload: true });
-    await expect.poll(() => page.isClosed()).toBe(true);
-    expect(asked).toBe(false);
+    const d2 = await dialog2;
+    expect(d2.type()).toBe('beforeunload');
+    await d2.dismiss();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
   });
 });

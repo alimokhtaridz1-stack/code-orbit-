@@ -19,6 +19,7 @@ export const BY_CODE = 'invite-code';
 type Data = { requests: TeacherRequest[]; teachers: Teacher[]; quizzes: QuizSummary[] };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };
 type Confirm =
+  | { kind: 'approve'; request: TeacherRequest }
   | { kind: 'reject'; request: TeacherRequest }
   | { kind: 'remove'; teacher: Teacher; quizzes: QuizSummary[] }
   | { kind: 'close'; quiz: QuizSummary };
@@ -68,7 +69,7 @@ export function Teachers({ person }: TeacherPageProps) {
   };
 
   const top = (
-    <div class="row between">
+    <div class="row end">
       <button type="button" class="btn alt small-btn" onClick={() => { setNote(null); void load(); }}>
         <Icon name="refresh" /> Refresh
       </button>
@@ -84,7 +85,7 @@ export function Teachers({ person }: TeacherPageProps) {
         <section class="panel stack">
           {state.kind === 'loading' ? <p class="soft">Loading teachers...</p> : (
             <>
-              <p role="alert" class="message error">{state.error.message}</p>
+              <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
               <div class="row"><button type="button" class="btn" onClick={() => void load()}>Try again</button></div>
             </>
           )}
@@ -108,7 +109,7 @@ export function Teachers({ person }: TeacherPageProps) {
           <span class="grow" dir="auto">{q.name}</span>
           <span class={`chip ${q.status}`}>{q.status === 'open' ? 'Open' : 'Closed'}</span>
           {q.status === 'open' && (
-            <button type="button" class="btn alt small-btn" disabled={busy} aria-label={`Close link: ${q.name}`}
+            <button type="button" class="btn danger small-btn" disabled={busy} aria-label={`Close link: ${q.name}`}
               onClick={() => setConfirm({ kind: 'close', quiz: q })}>
               Close link
             </button>
@@ -117,6 +118,15 @@ export function Teachers({ person }: TeacherPageProps) {
       ))}
     </ul>
   );
+  const quizDetails = (list: QuizSummary[]) => {
+    const openCount = list.filter((q) => q.status === 'open').length;
+    return (
+      <details class="teacher-quizzes">
+        <summary>{list.length} {list.length === 1 ? 'quiz' : 'quizzes'} · {openCount} open</summary>
+        {quizList(list)}
+      </details>
+    );
+  };
 
   return (
     <div class="stack">
@@ -132,11 +142,10 @@ export function Teachers({ person }: TeacherPageProps) {
                 <span class="soft" dir="auto">{r.email}</span>
                 <span class="small soft">Asked {when(r.createdAt)}</span>
                 <div class="row">
-                  <button type="button" class="btn small-btn" disabled={busy}
-                    onClick={() => void change(() => approveTeacher(r.uid, person.uid), <><bdi>{r.name}</bdi> can now use the teacher pages.</>)}>
+                  <button type="button" class="btn small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'approve', request: r })}>
                     Approve
                   </button>
-                  <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'reject', request: r })}>
+                  <button type="button" class="btn danger small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'reject', request: r })}>
                     Reject
                   </button>
                 </div>
@@ -156,9 +165,9 @@ export function Teachers({ person }: TeacherPageProps) {
                 <span class="soft" dir="auto">{t.email}</span>
                 <span class="small soft">{t.approvedBy === BY_CODE ? 'Approved with the code' : 'Approved'} {when(t.approvedAt)}</span>
                 <h3 class="small-title">Quizzes</h3>
-                {quizList(quizzesOf(t.uid))}
+                {quizDetails(quizzesOf(t.uid))}
                 <div class="row">
-                  <button type="button" class="btn alt small-btn" disabled={busy}
+                  <button type="button" class="btn danger small-btn" disabled={busy}
                     onClick={() => setConfirm({ kind: 'remove', teacher: t, quizzes: quizzesOf(t.uid) })}>
                     Remove teacher
                   </button>
@@ -178,22 +187,29 @@ export function Teachers({ person }: TeacherPageProps) {
           <ul class="card-list">
             {[...others].map(([uid, list]) => (
               <li key={uid} class="stack tight">
+                <span class="chip closed">Removed</span>
                 <span class="small soft">User ID: <code>{uid}</code></span>
-                {quizList(list)}
+                {quizDetails(list)}
               </li>
             ))}
           </ul>
         </section>
       )}
 
+      {confirm?.kind === 'approve' && (
+        <Dialog title="Approve this teacher?" confirmLabel="Approve" onCancel={() => setConfirm(null)}
+          onConfirm={() => void change(() => approveTeacher(confirm.request.uid, person.uid), <><bdi>{confirm.request.name}</bdi> can now use the teacher pages.</>)}>
+          <p>Approve <bdi>{confirm.request.name}</bdi> (<bdi>{confirm.request.email}</bdi>)? They will be able to use the teacher pages.</p>
+        </Dialog>
+      )}
       {confirm?.kind === 'reject' && (
-        <Dialog title="Reject this request?" confirmLabel="Reject request" onCancel={() => setConfirm(null)}
+        <Dialog title="Reject this request?" confirmLabel="Reject request" confirmVariant="danger" onCancel={() => setConfirm(null)}
           onConfirm={() => void change(() => rejectRequest(confirm.request.uid), 'The request was rejected.')}>
           <p><bdi>{confirm.request.name}</bdi> (<bdi>{confirm.request.email}</bdi>) will not get access. They can ask again.</p>
         </Dialog>
       )}
       {confirm?.kind === 'remove' && (
-        <Dialog title="Remove this teacher?" confirmLabel="Remove teacher" onCancel={() => setConfirm(null)}
+        <Dialog title="Remove this teacher?" confirmLabel="Remove teacher" confirmVariant="danger" onCancel={() => setConfirm(null)}
           onConfirm={() => void change(() => removeTeacher(confirm.teacher.uid, person.uid), <><bdi>{confirm.teacher.name}</bdi> was removed.</>)}>
           <p><bdi>{confirm.teacher.name}</bdi> (<bdi>{confirm.teacher.email}</bdi>)</p>
           <p class="message">{REMOVE_WARNING}</p>
@@ -208,7 +224,7 @@ export function Teachers({ person }: TeacherPageProps) {
         </Dialog>
       )}
       {confirm?.kind === 'close' && (
-        <Dialog title="Close this link?" confirmLabel="Close link" onCancel={() => setConfirm(null)}
+        <Dialog title="Close this link?" confirmLabel="Close link" confirmVariant="danger" onCancel={() => setConfirm(null)}
           onConfirm={() => void change(() => closeQuiz(confirm.quiz.id), 'The link was closed.')}>
           <p dir="auto"><strong>{confirm.quiz.name}</strong></p>
           <p>{CLOSE_NOTE}</p>
