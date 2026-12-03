@@ -1,9 +1,10 @@
+import { useState } from 'preact/hooks';
 import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 
 const none = () => undefined;
 const STUDENT_MENU: MenuItem[] = [
   { id: 'start', label: 'Start', icon: 'start', current: true, onSelect: none },
-  { id: 'results', label: 'Results', icon: 'results', disabled: true },
+  { id: 'results', label: 'Results', icon: 'results', disabled: true, hint: 'Results appear after you finish' },
 ];
 const TEACHER_MENU: MenuItem[] = [
   { id: 'quizzes', label: 'Quizzes', icon: 'quizzes', current: true, href: 'review.html?layout=teacher' },
@@ -17,6 +18,7 @@ const TEACHER_TABS: TabItem[] = [
 /** Sample content, so the trainer can see the menu layouts. Only the review page uses it. */
 export function LayoutExample({ area }: { area: 'student' | 'teacher' }) {
   const student = area === 'student';
+  const [sample, setSample] = useState(student ? 'Star7' : '221 exam practice');
   return (
     <Layout
       area={area}
@@ -31,7 +33,10 @@ export function LayoutExample({ area }: { area: 'student' | 'teacher' }) {
         <p class="soft">This shows the menu and the look. The buttons do nothing. The real page comes later.</p>
         <label class="stack">
           {student ? 'Nickname' : 'Quiz name'}
-          <input type="text" autocomplete="off" value={student ? 'Star7' : '221 exam practice'} />
+          <input
+            type="text" autocomplete="off" value={sample}
+            onInput={(e) => setSample(e.currentTarget.value)}
+          />
         </label>
         <div class="row">
           <button type="button" class="btn">{student ? 'Start quiz' : 'Create link'}</button>

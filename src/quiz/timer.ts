@@ -5,6 +5,17 @@ export function timeLimitMinutes(questionCount: number): number {
 
 const finite = (n: number): number => (Number.isFinite(n) ? n : 0);
 
+/** How urgent the time left is: the last minute, the last 2 minutes, the last 5 minutes, or none of those. */
+export type TimerWarningTier = 'none' | 'five' | 'two' | 'one';
+
+/** The warning for a time left: its tier for the timer's look, and the words to announce. */
+export function timerWarning(secondsLeft: number): { tier: TimerWarningTier; text: string } {
+  if (secondsLeft <= 60) return { tier: 'one', text: 'Less than 1 minute left.' };
+  if (secondsLeft <= 120) return { tier: 'two', text: 'Less than 2 minutes left.' };
+  if (secondsLeft <= 300) return { tier: 'five', text: '5 minutes left.' };
+  return { tier: 'none', text: '' };
+}
+
 /**
  * Counts time on two clocks (both in milliseconds) and trusts the one that has run longer,
  * so changing the computer's date or time cannot give extra time.

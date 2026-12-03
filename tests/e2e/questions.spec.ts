@@ -213,6 +213,9 @@ test('errors appear next to the fields, focus moves to the first one, and incomp
   const f = form(page);
   await f.getByRole('radio', { name: 'Fixed question' }).check();
   await f.getByRole('radio', { name: 'Choose one' }).check();
+  // Save is disabled until something changes; type and clear so it can be pressed.
+  await f.getByLabel('Title', { exact: true }).fill('x');
+  await f.getByLabel('Title', { exact: true }).fill('');
   await save(page);
   const title = f.getByLabel('Title', { exact: true });
   await expect(title).toBeFocused();
@@ -349,7 +352,7 @@ test('a saved changing-value question can be edited, duplicated and deleted; ran
   // Edit: everything reloads into the form, and saving keeps the same ID.
   await bankLink(page).click();
   await showMine(page);
-  await expect(card(page, 'My letters')).toContainText('Changing values: 9A Find a letter');
+  await expect(card(page, 'My letters')).toContainText('Changing values · Find a letter');
   await card(page, 'My letters').getByRole('button', { name: 'Edit' }).click();
   await expect(f.getByRole('heading', { name: 'Edit question' })).toBeVisible();
   await expect(f.getByRole('radio', { name: 'Changing values' })).toBeChecked();

@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   cancelRequest, emailSignIn, emailSignUp, refreshUser, requestAccess, resendVerification, sendReset, signIn, signOut, type Person,
 } from '../data/auth';
-import { NOT_VERIFIED_YET, PASSWORD_HINT, popupFailed, RESEND_SECONDS, RESET_SENT } from '../data/emailAuth';
+import { BAD_EMAIL, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, passwordProblem, popupFailed, RESEND_SECONDS, RESET_SENT, signUpName } from '../data/emailAuth';
 import { codeMessage, redeemCode } from '../data/teacherCode';
 import { toAppError } from '../data/errors';
 import { NAME_SHOWN } from '../privacy/copy';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
+import { useDirty } from './dirty';
 
 export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
 export const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
@@ -22,15 +25,26 @@ export const CODE_INVITE = 'Enter it to start now.';
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
 const outside = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
-/** Signs out. The page changes when Firebase reports it. */
+/** Signs out. The page changes when Firebase reports it. With unsaved changes it asks first. */
 export function SignOutButton() {
   const [error, setError] = useState('');
+  const [asking, setAsking] = useState(false);
+  const { anyDirty } = useDirty();
+  const leave = () => {
+    setAsking(false);
+    signOut().then(() => setError(''), (e) => setError(toAppError(e).message));
+  };
   return (
     <span class="row">
-      <button type="button" class="btn alt small-btn" onClick={() => signOut().then(() => setError(''), (e) => setError(toAppError(e).message))}>
+      <button type="button" class="btn alt small-btn" onClick={() => (anyDirty ? setAsking(true) : leave())}>
         Sign out
       </button>
       {error && <span role="alert" class="small">{error}</span>}
+      {asking && (
+        <Dialog title="Sign out?" confirmLabel="Sign out" cancelLabel="Stay" onCancel={() => setAsking(false)} onConfirm={leave}>
+          <p>You have unsaved changes. They will be lost.</p>
+        </Dialog>
+      )}
     </span>
   );
 }
@@ -76,7 +90,7 @@ export function SignIn() {
     void google.run(async () => { await signIn(); }, (e) => setPopupHint(popupFailed(e)));
   };
   return (
-    <Layout area="plain" title="Teacher sign-in">
+    <Layout area="plain" homeHref="#home" title="Teacher sign-in">
       <div class="signin stack">
         <section class="panel stack signin-card" aria-label="Sign in">
           <div class="stack tight">
@@ -86,7 +100,7 @@ export function SignIn() {
             </button>
             <p class="small soft">{NAME_SHOWN}</p>
           </div>
-          {google.error && !popupHint && <p role="alert" class="message error">{google.error}</p>}
+          {google.error && !popupHint && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
           {/* A blocked or closed pop-up shows only this hint, announced politely. The region is always there (hidden and
               out of the layout while empty), so screen readers announce the hint when it appears. */}
           <div role="status" class={popupHint ? undefined : 'visually-hidden'}>{popupHint && <p class="message small">{POPUPS}</p>}</div>
@@ -115,15 +129,18 @@ const EyeIcon = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-type PasswordProps = { id: string; value: string; autoComplete: string; describedBy?: string; onInput: (v: string) => void; what?: string };
+type PasswordProps = {
+  id: string; value: string; autoComplete: string; describedBy?: string; invalid?: boolean;
+  inputRef?: (el: HTMLInputElement | null) => void; onInput: (v: string) => void; what?: string;
+};
 
 /** A password (or code) field with a button that shows or hides what is typed. */
-function PasswordInput({ id, value, autoComplete, describedBy, onInput, what = 'password' }: PasswordProps) {
+function PasswordInput({ id, value, autoComplete, describedBy, invalid, inputRef, onInput, what = 'password' }: PasswordProps) {
   const [shown, setShown] = useState(false);
   return (
     <div class="password-field">
-      <input id={id} {...(shown ? { type: 'text' as const } : { type: 'password' as const })} dir="ltr" autoComplete={autoComplete} spellcheck={false} autoCapitalize="off"
-        value={value} aria-describedby={describedBy} onInput={(e) => onInput(e.currentTarget.value)} />
+      <input id={id} ref={inputRef} {...(shown ? { type: 'text' as const } : { type: 'password' as const })} dir="ltr" autoComplete={autoComplete} spellcheck={false} autoCapitalize="off"
+        value={value} aria-invalid={invalid ? 'true' : undefined} aria-describedby={describedBy} onInput={(e) => onInput(e.currentTarget.value)} />
       <button type="button" class="eye-btn" aria-label={shown ? `Hide ${what}` : `Show ${what}`} aria-pressed={shown}
         aria-controls={id} onClick={() => setShown((s) => !s)}>
         <EyeIcon open={!shown} />
@@ -132,6 +149,8 @@ function PasswordInput({ id, value, autoComplete, describedBy, onInput, what = '
   );
 }
 
+type EmailField = 'name' | 'email' | 'password';
+
 /** Email and password: sign in, create an account, or reset the password. */
 function EmailSignIn() {
   const [mode, setMode] = useState<EmailMode>('signIn');
@@ -139,9 +158,12 @@ function EmailSignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<EmailField, string>>>({});
   const step = useStep();
   const heading = useRef<HTMLHeadingElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement | null>(null);
   const first = useRef(true);
   useEffect(() => {
     // After switching, start reading at the new form: its heading, or the Email field when it has none.
@@ -153,11 +175,31 @@ function EmailSignIn() {
     setMode(m);
     setPassword('');
     setSent('');
+    setFieldErrors({});
     step.setError('');
+  };
+  /** Plain checks that need no server. They never say whether an email has an account. */
+  const validate = (): Partial<Record<EmailField, string>> => {
+    const out: Partial<Record<EmailField, string>> = {};
+    if (mode === 'signUp' && signUpName(name) === '') out.name = NAME_NEEDED;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) out.email = BAD_EMAIL;
+    if (mode === 'signUp') {
+      const problem = passwordProblem(password);
+      if (problem) out.password = problem;
+    } else if (mode === 'signIn' && password === '') out.password = 'Enter your password.';
+    return out;
   };
   const submit = (e: Event) => {
     e.preventDefault();
     setSent('');
+    const found = validate();
+    setFieldErrors(found);
+    const firstBad = (['name', 'email', 'password'] as EmailField[]).find((f) => found[f]);
+    if (firstBad) {
+      step.setError('');
+      ({ name: nameField.current, email: emailField.current, password: passwordField.current })[firstBad]?.focus();
+      return;
+    }
     void step.run(async () => {
       if (mode === 'signIn') await emailSignIn(email, password);
       else if (mode === 'signUp') await emailSignUp(name, email, password);
@@ -167,6 +209,8 @@ function EmailSignIn() {
       }
     });
   };
+  const fieldError = (f: EmailField) => fieldErrors[f] && <p id={`email-${f}-error`} class="field-error small">{fieldErrors[f]}</p>;
+  const described = (f: EmailField, hint?: string) => [hint, fieldErrors[f] ? `email-${f}-error` : undefined].filter(Boolean).join(' ') || undefined;
   const switcher = (m: EmailMode, label: string, cls = 'text-btn') => (
     <button type="button" class={cls} onClick={() => go(m)}>{label}</button>
   );
@@ -180,15 +224,19 @@ function EmailSignIn() {
           {mode === 'signUp' && (
             <div class="stack tight">
               <label for="email-name">Your name</label>
-              <input id="email-name" type="text" dir="auto" autoComplete="name" maxLength={200} value={name} aria-describedby="email-name-hint"
+              <input id="email-name" ref={nameField} type="text" dir="auto" autoComplete="name" maxLength={200} value={name}
+                aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={described('name', 'email-name-hint')}
                 onInput={(e) => setName(e.currentTarget.value)} />
               <p id="email-name-hint" class="small soft">Other teachers see it next to questions you add.</p>
+              {fieldError('name')}
             </div>
           )}
           <div class="stack tight">
             <label for="email-address">Email</label>
             <input id="email-address" ref={emailField} type="email" dir="ltr" autoComplete={mode === 'signUp' ? 'email' : 'username'} spellcheck={false}
-              autoCapitalize="off" value={email} onInput={(e) => setEmail(e.currentTarget.value)} />
+              autoCapitalize="off" value={email} aria-invalid={fieldErrors.email ? 'true' : undefined} aria-describedby={described('email')}
+              onInput={(e) => setEmail(e.currentTarget.value)} />
+            {fieldError('email')}
           </div>
           {mode !== 'reset' && (
             <div class="stack tight">
@@ -197,8 +245,17 @@ function EmailSignIn() {
                 {mode === 'signIn' && switcher('reset', 'Forgot password?', 'text-btn small')}
               </div>
               <PasswordInput id="email-password" value={password} autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
-                describedBy="email-password-hint" onInput={setPassword} />
-              <p id="email-password-hint" class="small soft">{mode === 'signUp' ? PASSWORD_HINT : LOGISCOOL_HINT}</p>
+                invalid={!!fieldErrors.password} inputRef={(el) => { passwordField.current = el; }}
+                describedBy={described('password', mode === 'signUp' ? 'email-password-hint email-password-hint2' : 'email-password-hint')} onInput={setPassword} />
+              {mode === 'signUp' ? (
+                <>
+                  <p id="email-password-hint" class="small soft">{PASSWORD_HINT}</p>
+                  <p id="email-password-hint2" class="small soft">{LOGISCOOL_HINT}</p>
+                </>
+              ) : (
+                <p id="email-password-hint" class="small soft">{LOGISCOOL_HINT}</p>
+              )}
+              {fieldError('password')}
             </div>
           )}
           {mode === 'signUp' && <p class="small soft">We'll email you a link to verify your address.</p>}
@@ -207,8 +264,8 @@ function EmailSignIn() {
           </button>
         </fieldset>
       </form>
-      {step.error && <p role="alert" class="message error">{step.error}</p>}
-      <p role="status" class={sent ? 'message' : undefined}>{sent}</p>
+      {step.error && <p role="alert" class="message error"><Icon name="alert" /><span>{step.error}</span></p>}
+      {sent && <p role="status" class="message">{sent}</p>}
       {mode === 'signIn' && (
         <div class="stack tight">
           <p class="small soft">{OWNER_APPROVES}</p>
@@ -249,7 +306,7 @@ export function VerifyEmail({ person, onVerified }: { person: Person; onVerified
   });
 
   return (
-    <Layout area="plain" title="Check your email" user={{ name: person.name || person.email }} extra={<SignOutButton />}>
+    <Layout area="plain" homeHref="#home" title="Check your email" user={{ name: person.name || person.email }} extra={<SignOutButton />}>
       <section class="panel stack">
         <p>We sent an email to <bdi>{person.email}</bdi>.</p>
         <p>{CHECK_EMAIL}</p>
@@ -257,9 +314,11 @@ export function VerifyEmail({ person, onVerified }: { person: Person; onVerified
           <button type="button" class="btn" disabled={step.busy} onClick={() => void check()}>I&apos;ve verified, continue</button>
           <button type="button" class="btn alt" disabled={step.busy || wait > 0} onClick={() => void resend()}>Send the email again</button>
         </div>
-        {wait > 0 && <p class="small soft">You can send it again in {wait} seconds.</p>}
-        {step.error && <p role="alert" class="message error">{step.error}</p>}
-        <p role="status" class={note ? 'message' : undefined}>{note}</p>
+        {wait > 0
+          ? <p class="small soft">You can send it again in {wait} seconds.</p>
+          : <p class="small soft" role="status">You can send the email again now.</p>}
+        {step.error && <p role="alert" class="message error"><Icon name="alert" /><span>{step.error}</span></p>}
+        {note && <p role="status" class="message">{note}</p>}
         <p class="soft small">No email? Check your spam folder. Wrong address? Sign out and create the account again.</p>
         <PrivacyLink />
       </section>
@@ -277,20 +336,27 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const idText = useRef<HTMLElement>(null);
 
-  const act = async (fn: () => Promise<void>) => {
+  const act = async (fn: () => Promise<void>, isCheck = false) => {
     setBusy(true);
     setError('');
     try {
       await fn();
       await onChanged();
+      // Still on this screen after checking: say when the check happened.
+      if (isCheck) setCheckedAt(new Date());
     } catch (e) {
       setError(toAppError(e).message);
     } finally {
       setBusy(false);
     }
   };
+  const checkAgain = () => void act(async () => undefined, true);
+  const checkedText = checkedAt
+    ? `Checked ${checkedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} — still waiting`
+    : '';
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(person.uid);
@@ -303,9 +369,9 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
   };
 
   return (
-    <Layout area="plain" title={requested ? 'Waiting for approval' : 'Ask for access'} user={{ name: person.name || person.email }} extra={<SignOutButton />}>
+    <Layout area="plain" homeHref="#home" title={requested ? 'Waiting for approval' : 'Ask for access'} user={{ name: person.name || person.email }} extra={<SignOutButton />}>
       <section class="panel stack access-panel">
-        {ended && <p role="alert" class="message error">{ACCESS_ENDED}</p>}
+        {ended && <p role="alert" class="message error"><Icon name="alert" /><span>{ACCESS_ENDED}</span></p>}
         {requested
           ? <p>{REQUEST_SENT}</p>
           : !ended && <p>You don't have teacher access yet.</p>}
@@ -313,17 +379,18 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
         <div class="row">
           {requested ? (
             <>
-              <button type="button" class="btn" disabled={busy} onClick={() => void act(async () => undefined)}>Check again</button>
+              <button type="button" class="btn" disabled={busy} onClick={checkAgain}>Check again</button>
               <button type="button" class="btn alt" disabled={busy} onClick={() => void act(() => cancelRequest(person.uid))}>Cancel request</button>
             </>
           ) : (
             <>
               <button type="button" class="btn" disabled={busy} onClick={() => void act(() => requestAccess(person))}>Ask for access</button>
-              <button type="button" class="btn alt" disabled={busy} onClick={() => void act(async () => undefined)}>Check again</button>
+              <button type="button" class="btn alt" disabled={busy} onClick={checkAgain}>Check again</button>
             </>
           )}
         </div>
-        {error && <p role="alert" class="message error">{error}</p>}
+        {checkedText && <p class="small soft" role="status">{checkedText}</p>}
+        {error && <p role="alert" class="message error"><Icon name="alert" /><span>{error}</span></p>}
       </section>
       {/* After the owner removed this account, only the owner can let it back in (the server refuses the code too). */}
       {!ended && <CodeForm onApproved={onChanged} />}
@@ -346,12 +413,18 @@ function CodeForm({ onApproved }: { onApproved: () => Promise<void> }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const codeField = useRef<HTMLInputElement | null>(null);
+
+  const fail = (text: string) => {
+    setNote({ text, error: true });
+    requestAnimationFrame(() => codeField.current?.focus());
+  };
 
   const submit = async (e: Event) => {
     e.preventDefault();
     if (busy) return;
     if (!code.trim()) {
-      setNote({ text: 'Enter the teacher code.', error: true });
+      fail('Enter the teacher code.');
       return;
     }
     setBusy(true);
@@ -359,13 +432,14 @@ function CodeForm({ onApproved }: { onApproved: () => Promise<void> }) {
     try {
       const reply = await redeemCode(code);
       setCode('');
-      setNote({ text: codeMessage(reply), error: reply.result !== 'ok' });
-      if (reply.result === 'ok') {
+      if (reply.result !== 'ok') fail(codeMessage(reply));
+      else {
+        setNote({ text: codeMessage(reply), error: false });
         window.location.hash = '#home';
         await onApproved();
       }
     } catch (err) {
-      setNote({ text: toAppError(err).message, error: true });
+      fail(toAppError(err).message);
     } finally {
       setBusy(false);
     }
@@ -377,13 +451,15 @@ function CodeForm({ onApproved }: { onApproved: () => Promise<void> }) {
       <p class="soft small" id="code-hint">{CODE_INVITE}</p>
       <form class="stack tight" onSubmit={(e) => void submit(e)} noValidate>
         <label for="teacher-code">Teacher code</label>
-        <PasswordInput id="teacher-code" value={code} autoComplete="off" describedBy="code-hint" what="code" onInput={setCode} />
+        <PasswordInput id="teacher-code" value={code} autoComplete="off" what="code" onInput={setCode}
+          invalid={!!note?.error} inputRef={(el) => { codeField.current = el; }}
+          describedBy={note?.error ? 'code-hint code-error' : 'code-hint'} />
         <div class="row">
           <button type="submit" class="btn" disabled={busy}>{busy ? 'Checking...' : 'Use code'}</button>
         </div>
       </form>
       {note && (note.error
-        ? <p role="alert" class="message error">{note.text}</p>
+        ? <p id="code-error" role="alert" class="message error"><Icon name="alert" /><span>{note.text}</span></p>
         : <p role="status" class="message">{note.text}</p>)}
     </section>
   );

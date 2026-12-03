@@ -102,6 +102,17 @@ describe('dashboardStats', () => {
     expect(dashboardStats([], NOW).averageBestPercent).toBeNull();
   });
 
+  it('averageBestPercent rounds a true half up, not down on floating point', () => {
+    // Best shares 1/5, 1/8, 0/8, 4/8, 0/4 average exactly 16.5%, which floating point stores as
+    // 16.499999999999996; the page must show 17.
+    const tries = [
+      fin('a', { totalScore: 1, questionCount: 5 }), fin('b', { totalScore: 1, questionCount: 8 }),
+      fin('c', { totalScore: 0, questionCount: 8 }), fin('d', { totalScore: 4, questionCount: 8 }),
+      fin('e', { totalScore: 0, questionCount: 4 }),
+    ];
+    expect(dashboardStats([quiz({ tries })], NOW).averageBestPercent).toBe(17);
+  });
+
   it('averageBestPercent uses each quiz length, so quizzes of different lengths mix fairly', () => {
     const short = quiz({ id: 's', tries: [fin('a', { totalScore: 2, questionCount: 4 })] }); // 50%
     const long = quiz({ id: 'l', tries: [fin('a', { totalScore: 27, questionCount: 28 }), fin('b', { totalScore: 14, questionCount: 28 })] }); // 96.4%, 50%

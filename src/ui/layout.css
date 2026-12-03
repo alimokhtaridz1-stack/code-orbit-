@@ -13,14 +13,32 @@
 .skip-link:not(:focus) {
   clip-path: inset(50%);
 }
+.skip-link:focus-visible {
+  clip-path: none;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 4px 16px #1b214240;
+}
 .brand {
   display: flex;
   gap: 10px;
   align-items: center;
+  min-height: 44px;
   color: var(--heading);
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: 0.01em;
+  text-decoration: none;
+}
+.brand:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.back-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
 }
 .brand svg {
   width: 38px;
@@ -29,6 +47,7 @@
 }
 .layout {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 .with-menu {
   display: grid;
@@ -39,11 +58,12 @@
   flex-direction: column;
   min-width: 0;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 .side {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-5);
   padding: 22px 16px;
   border-inline-end: 1px solid var(--line);
   background: var(--panel);
@@ -115,13 +135,36 @@
 }
 .side-link:disabled,
 .tab:disabled {
+  color: var(--soft);
   cursor: not-allowed;
-  opacity: 0.6;
+}
+.side-link:disabled .icon {
+  color: var(--soft);
 }
 .side-link .lock {
   width: 1.1em;
   height: 1.1em;
   margin-inline-start: auto;
+}
+/* A turned-off menu item with its reason under it (Layout renders the hint). Shared by every menu. */
+.nav-entry-wrap {
+  display: grid;
+}
+.menu-hint {
+  padding: 0 14px 8px 52px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.side-link[aria-disabled='true'] {
+  color: var(--soft);
+  cursor: not-allowed;
+}
+.side-link[aria-disabled='true'] .icon {
+  color: var(--soft);
+}
+.side-link[aria-disabled='true']:hover {
+  background: none;
 }
 .page-head {
   padding: 18px clamp(16px, 3vw, 40px) 0;
@@ -135,7 +178,7 @@
   padding-bottom: 18px;
 }
 .page-title h1 {
-  font-size: 1.35rem;
+  font-size: 1.5rem;
 }
 .page-title .icon {
   width: 40px;
@@ -151,7 +194,7 @@
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .tab {
   min-height: 46px;
@@ -200,11 +243,16 @@
 .plain .content > h1 {
   font-size: clamp(1.6rem, 2.8vw, 2.1rem);
 }
+/* Long reading text keeps a comfortable line length on plain pages. */
+.plain .content p,
+.plain .content li {
+  max-width: 70ch;
+}
 .notice {
   padding: 18px 16px 22px;
   border-top: 1px solid var(--line);
   color: var(--soft);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 
@@ -252,5 +300,57 @@
   .side-link {
     width: auto;
     gap: 10px;
+  }
+  .menu-hint {
+    padding: 0 10px 6px 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Teacher pages on phones: a shorter header, so the page itself starts sooner. Nothing is hidden. */
+  .layout.teacher .side {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .layout.teacher .brand {
+    font-size: 1.05rem;
+  }
+  .layout.teacher .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  .layout.teacher .profile svg {
+    width: 30px;
+    height: 30px;
+  }
+  .layout.teacher .side nav {
+    gap: 4px;
+  }
+  .layout.teacher .side-link {
+    min-height: 44px;
+    padding: 6px 10px;
+    gap: 8px;
+    font-size: 0.9375rem;
+  }
+  .layout.teacher .page-head {
+    padding: 10px 12px 0;
+  }
+  .layout.teacher .page-title {
+    padding-bottom: 8px;
+  }
+  .layout.teacher .page-title h1 {
+    font-size: 1.3rem;
+  }
+  .layout.teacher .page-title .icon {
+    width: 34px;
+    height: 34px;
+    padding: 6px;
+  }
+  .layout.teacher .tab {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  .layout.teacher .content {
+    padding: 16px 12px;
   }
 }

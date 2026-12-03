@@ -2,7 +2,7 @@
 .question {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
   container-type: inline-size;
 }
 .prompt {
@@ -27,7 +27,38 @@
 .order {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
+}
+.answer-label {
+  color: var(--heading);
+  font-weight: 600;
+}
+.grid-note summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--heading);
+  font-weight: 600;
+  cursor: pointer;
+}
+.grid-note .note {
+  margin-top: 6px;
+}
+/* On phones the code stays in sight while the choices below it are answered. */
+@media (max-width: 768px) {
+  .question-parts {
+    display: flex;
+    flex-direction: column;
+  }
+  .question-media {
+    position: sticky;
+    z-index: 10;
+    top: 158px;
+    max-height: 30dvh;
+    overflow-y: auto;
+    padding-bottom: 4px;
+    background: var(--panel);
+  }
 }
 @container (min-width: 720px) {
   .question-parts.two {
@@ -43,6 +74,15 @@
 .choices.compact {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Choices with drawings need room: one per row on phones, two per row on wider screens. */
+.choices.compact:has(.choice.has-drawing) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 560px) {
+  .choices.compact:has(.choice.has-drawing) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .choice {
   display: flex;
   flex-wrap: wrap;
@@ -52,7 +92,7 @@
   min-height: 60px;
   padding: 12px 16px;
   border: 2px solid var(--edge);
-  border-radius: 16px;
+  border-radius: var(--radius-m);
   background: var(--panel);
   box-shadow: 0 3px 0 var(--line);
   cursor: pointer;
@@ -73,7 +113,7 @@
 .choice.selected {
   border-color: var(--blue);
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--blue), 0 3px 0 #b7c8f2;
+  box-shadow: inset 0 0 0 1px var(--blue), 0 3px 0 var(--line-strong);
 }
 .choice:has(input:focus-visible) {
   outline: 3px solid var(--focus);
@@ -85,14 +125,73 @@
 .choice:has(input:disabled) {
   cursor: default;
 }
+/* The keyboard number for this choice, on the first four. */
+.choice-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  background: var(--deep);
+  color: var(--chip-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.choice.selected .choice-key {
+  border-color: var(--blue);
+  background: var(--panel);
+}
+/* The tick on the chosen card. */
+.choice-tick {
+  flex: none;
+  color: var(--blue);
+}
+/* In review: the correct card is green, the student's wrong pick is red, each with its words. */
+.choice.review-correct {
+  border-color: var(--good);
+  background: var(--good-bg);
+  box-shadow: inset 0 0 0 1px var(--good), 0 3px 0 var(--line-strong);
+}
+.choice.review-wrong {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  box-shadow: inset 0 0 0 1px var(--bad), 0 3px 0 var(--line-strong);
+}
+.review-tag {
+  flex: none;
+  padding: 2px 10px;
+  border: 2px solid currentColor;
+  border-radius: 99px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.review-correct .review-tag,
+.review-correct .choice-tick {
+  color: var(--good);
+}
+.review-wrong .review-tag,
+.review-wrong .choice-tick {
+  color: var(--bad);
+}
+.review-correct .choice-key {
+  border-color: var(--good);
+  background: var(--panel);
+}
+.review-wrong .choice-key {
+  border-color: var(--bad);
+  background: var(--panel);
+}
 
 .drawing {
   display: block;
   width: 100%;
   max-width: 340px;
   height: auto;
-  border: 1px solid #c3d1f5;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
   background: #fff;
 }
 .choice.has-drawing {
@@ -104,8 +203,14 @@
 }
 .grid-lines {
   fill: none;
-  stroke: #dbe3f6;
+  stroke: #b9c6e4;
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.grid-lines-major {
+  fill: none;
+  stroke: #8da3d4;
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
 .pen-line {
@@ -161,7 +266,7 @@
   min-height: 60px;
   padding: 6px 8px;
   border: 2px solid var(--edge);
-  border-radius: 16px;
+  border-radius: var(--radius-m);
   background: var(--panel);
   box-shadow: 0 3px 0 var(--line);
   cursor: grab;
@@ -180,10 +285,21 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
+  align-content: center;
+  width: 44px;
   min-height: 44px;
   color: var(--soft);
   touch-action: none; /* dragging here moves the item, not the page */
+}
+.drag-handle .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 3.4; /* thick round ends turn the grip lines into dots */
+}
+.drag-word {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 .order-number {
   display: grid;
@@ -208,24 +324,38 @@
   gap: 4px;
 }
 .order-buttons button {
-  display: grid;
-  place-items: center;
-  width: 44px;
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
   height: 44px;
-  padding: 0;
+  padding: 0 8px;
   border: 2px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--radius-s);
   background: var(--deep);
   color: var(--sky);
 }
-.order-buttons button:hover:not(:disabled) {
+.order-buttons button .icon {
+  width: 18px;
+  height: 18px;
+}
+.move-word {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.order-buttons button:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: var(--blue);
   background: var(--blue);
   color: #fff;
 }
-.order-buttons button:disabled {
+.order-buttons button:disabled,
+.order-buttons button[aria-disabled='true'] {
+  border-color: var(--line-strong);
+  background: var(--deep);
+  color: var(--soft);
   cursor: not-allowed;
-  opacity: 0.35;
 }
 .order-saved,
 .verdict {
@@ -253,6 +383,25 @@
   background: var(--bad-bg);
   color: var(--bad);
 }
+/* The verdict pops in, so right and wrong land with a little life. Still for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .verdict {
+    animation: verdict-pop 0.35s ease-out;
+  }
+}
+@keyframes verdict-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 .question-result {
   margin-top: 8px;
 }
@@ -265,7 +414,7 @@
   min-width: 0;
   padding: 14px 16px;
   border-inline-start: 5px solid;
-  border-radius: 12px;
+  border-radius: var(--radius-s);
   background: var(--deep);
 }
 .answer-box.good {
@@ -297,7 +446,7 @@
   list-style: none;
 }
 .shown-answer .drawing {
-  max-width: 190px;
+  max-width: 260px;
   margin-top: 8px;
 }
 .explanation {

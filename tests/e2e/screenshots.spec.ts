@@ -121,7 +121,7 @@ async function studentRun(page: Page, id: string, nickname: string, size: string
   await shot(page, `student-start-${size}`, true);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('radio', { name: '4', exact: true }).check();
   await shot(page, `student-quiz-${size}`, true);
   for (let i = 0; i < 3; i++) {
@@ -190,11 +190,11 @@ test('student: practice check with the streak badge', async ({ browser }, info) 
     await page.goto(`./?quiz=${encodeURIComponent(id)}`);
     await page.getByLabel('Nickname').fill(`Pia ${size}`);
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 4')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 4' })).toBeVisible({ timeout: 30_000 });
     for (let i = 0; i < 3; i++) {
       await page.getByRole('radio', { name: '4', exact: true }).check();
       await page.getByRole('button', { name: 'Check', exact: true }).click();
-      await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right', { timeout: 30_000 });
+      await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right! Nice work.', { timeout: 30_000 });
       if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
     }
     await expect(page.locator('.streak-badge')).toBeVisible();

@@ -4,7 +4,7 @@ import { fixedQuestion, seedFinishedTry, seedQuiz, seedTeacher, signInAs, type T
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
-const stat = (page: Page, label: string) => page.locator('.stats div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+const stat = (page: Page, label: string) => page.locator('.stats div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd').first();
 
 async function signInTeacher(page: Page, info: TestInfo): Promise<TestTeacher> {
   const p = await signInAs(page, { email: mail(info, 'home'), name: 'Hana Home' });
@@ -19,9 +19,9 @@ test('a new teacher sees the menu, the empty message and the quick actions', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
   await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
   await expect(page.getByText('You have no quiz links yet.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create link' })).toHaveAttribute('href', '#create');
+  await expect(page.getByRole('link', { name: 'Create link' }).first()).toHaveAttribute('href', '#create');
   await expect(page.getByRole('link', { name: 'Add question' })).toHaveAttribute('href', '#add');
-  await page.getByRole('link', { name: 'Create link' }).click();
+  await page.getByRole('link', { name: 'Create link' }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
@@ -53,11 +53,21 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await expect(hardest.getByRole('listitem')).toHaveCount(3);
   await expect(hardest.getByRole('listitem').first()).toContainText('Fixed h2');
   await expect(hardest.getByRole('listitem').first()).toContainText('0% correct');
+  await expect(hardest.getByRole('listitem').first()).toContainText('0/5 correct');
   await expect(hardest.getByRole('listitem').nth(1)).toContainText('60% correct');
   await hardest.getByRole('button', { name: 'Preview question 2: Fixed h2' }).click();
   await expect(hardest.getByText('Hardest prompt here')).toBeVisible();
   await expect(hardest.getByText('Correct answer')).toBeVisible();
-  await expect(hardest.getByText('Values change for each student.')).toBeVisible();
+  // A fixed question's values do not change, so the changing-values note stays away.
+  await expect(hardest.getByText('Values change for each student.')).toHaveCount(0);
+
+  // The quick list and a recent try both open Results with this quiz chosen.
+  await expect(page.getByRole('region', { name: 'Your quiz links' }).getByRole('button', { name: 'Copy link: Week 3 quiz' })).toBeVisible();
+  await recent.getByRole('link', { name: 'Results: Week 3 quiz' }).first().click();
+  await expect(page.getByRole('link', { name: 'Student results' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByLabel('Quiz', { exact: true })).toHaveValue(quiz);
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(stat(page, 'Finished tries')).toHaveText('5');
 
   await seedFinishedTry(quiz, { nickname: 'Late1', total: 4, questionResults: [1, 1, 1, 1] });
   await expect(stat(page, 'Finished tries')).toHaveText('5');

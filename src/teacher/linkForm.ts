@@ -14,6 +14,16 @@ export function quizLink(id: string, pageHref: string): string {
   return url.href;
 }
 
+/**
+ * A quiz link ID in its two parts: the readable label and the 16-character code after the last hyphen.
+ * An ID without that shape stays whole as the label, with an empty code.
+ */
+export function linkParts(id: string): { label: string; code: string } {
+  const at = id.lastIndexOf('-');
+  if (at <= 0 || id.length - at - 1 !== 16) return { label: id, code: '' };
+  return { label: id.slice(0, at), code: id.slice(at + 1) };
+}
+
 /** The questions a new link starts with: the 28 built-in questions for 221 and 212, none for other courses. */
 export const defaultPick = (courseId: string): Set<string> => new Set(builtInQuestions(courseId).map((q) => q.id));
 
@@ -97,4 +107,26 @@ export function pickerSections(
 /** The selected questions in the order shown (course section order), without unsupported ones. */
 export function chosenQuestions(sections: readonly PickSection[], picked: ReadonlySet<string>): QuestionDef[] {
   return sections.flatMap((s) => s.entries.flatMap((e) => (e.question && picked.has(e.id) ? [e.question] : [])));
+}
+
+/** True when a question title contains the search text (capitals and outside spaces do not matter). */
+export function titleMatches(title: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return q === '' || title.toLowerCase().includes(q);
+}
+
+/** The items whose title matches the search text, in the same order. A new list; nothing is changed. */
+export function filterQuestionsByTitle<T extends { title: string }>(items: readonly T[], query: string): T[] {
+  return items.filter((x) => titleMatches(x.title, query));
+}
+
+/** The title a picker row is searched by: the question's, or the unsupported question's. */
+export const pickEntryTitle = (e: PickEntry): string => (e.question ? e.question.title : e.unsupported.title);
+
+/** Picker sections showing only the rows whose title matches, without sections left empty. */
+export function filterPickSections(sections: readonly PickSection[], query: string): PickSection[] {
+  if (query.trim() === '') return sections.map((s) => ({ ...s, entries: [...s.entries] }));
+  return sections
+    .map((s) => ({ ...s, entries: s.entries.filter((e) => titleMatches(pickEntryTitle(e), query)) }))
+    .filter((s) => s.entries.length > 0);
 }

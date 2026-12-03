@@ -4,8 +4,10 @@ import { addStarterCourses, saveCourse } from '../data/owner';
 import { listCourses } from '../data/teacher';
 import { starterNote, type Course } from '../quiz/courses';
 import { LIMITS, validateCourse, type FieldError } from '../quiz/validate';
+import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, type TeacherPageProps } from './access';
+import { useReportDirty } from './dirty';
 import { LiveMessages, type Note } from './LiveMessages';
 
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; courses: Course[] };
@@ -81,8 +83,10 @@ export function Courses(_props: TeacherPageProps) {
     <div class="stack">
       <div class="row between">
         <div class="row">
-          <button type="button" class="btn" disabled={busy} onClick={() => void addStarters()}>Add starter courses</button>
-          <button type="button" class="btn alt" disabled={editing?.kind === 'new'} onClick={() => open({ kind: 'new' })}>Add a course</button>
+          {courses.length === 0 && state.kind === 'ready' ? (
+            <button type="button" class="btn" disabled={busy} onClick={() => void addStarters()}>Add starter courses</button>
+          ) : null}
+          <button type="button" class={courses.length === 0 ? 'btn alt' : 'btn'} disabled={editing?.kind === 'new'} onClick={() => open({ kind: 'new' })}>Add a course</button>
         </div>
         <button type="button" class="btn alt small-btn" onClick={() => { setNote(null); void load(); }}>
           <Icon name="refresh" /> Refresh
@@ -91,6 +95,12 @@ export function Courses(_props: TeacherPageProps) {
       <p class="soft small">
         Courses and sections cannot be deleted: hide a course instead. Changes affect only new quiz links.
       </p>
+      {courses.length > 0 && (
+        <div class="row">
+          <button type="button" class="btn alt small-btn" disabled={busy} onClick={() => void addStarters()}>Add starter courses</button>
+          <span class="small soft">Adds any missing starter courses.</span>
+        </div>
+      )}
       <LiveMessages note={note} focusRef={statusRef} />
       {editing?.kind === 'new' && form(editing)}
       <section class="panel stack" aria-labelledby="courses-title">
@@ -98,7 +108,7 @@ export function Courses(_props: TeacherPageProps) {
         {state.kind === 'loading' && <p class="soft">Loading courses...</p>}
         {state.kind === 'error' && (
           <>
-            <p role="alert" class="message error">{state.error.message}</p>
+            <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
             <div class="row"><button type="button" class="btn" onClick={() => void load()}>Try again</button></div>
           </>
         )}
@@ -111,8 +121,8 @@ export function Courses(_props: TeacherPageProps) {
                   <>
                     <h3 dir="auto">{c.name}</h3>
                     <span class="small soft">ID: <code>{c.id}</code></span>
-                    <span class={`chip ${c.active ? 'open' : 'closed'}`}>
-                      {c.active ? 'Shown for new quizzes and questions' : 'Hidden from new quizzes and questions'}
+                    <span class={`chip ${c.active ? 'open' : 'closed'}`} title={c.active ? 'Shown for new quizzes and questions' : 'Hidden from new quizzes and questions'}>
+                      {c.active ? 'Shown' : 'Hidden'}
                     </span>
                     <ol class="course-sections">
                       {c.sections.map((s) => <li key={s.id}><span dir="auto">{s.title}</span></li>)}
@@ -146,8 +156,12 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
   const [failure, setFailure] = useState('');
   const [moved, setMoved] = useState<{ index: number; dir: 'up' | 'down' } | null>(null);
   const [announce, setAnnounce] = useState('');
+  const [askingCancel, setAskingCancel] = useState(false);
   const checkError = useErrorCheck();
   const savedIds = new Set(isNew ? [] : initial.sections.map((s) => s.id));
+  const dirty = id !== initial.id || name !== initial.name || active !== initial.active
+    || JSON.stringify(sections) !== JSON.stringify(initial.sections.map((s) => ({ id: s.id, title: s.title })));
+  useReportDirty('courses', dirty);
 
   const fieldId = (path: string): string => {
     const m = /^sections\.(\d+)/.exec(path);
@@ -189,6 +203,12 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
     while (used.has(`s${n}`)) n++;
     return [...all, { id: `s${n}`, title: '' }];
   });
+  /** Only a section that was never saved can be removed; saved sections stay (courses are never deleted). */
+  const removeSection = (i: number) => {
+    setSections((all) => all.filter((_, j) => j !== i));
+    setAnnounce(`Section ${i + 1} removed.`);
+    requestAnimationFrame(() => document.getElementById(`${uid}-add`)?.focus());
+  };
 
   const save = async (e: Event) => {
     e.preventDefault();
@@ -259,8 +279,13 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
                   <button type="button" id={`${uid}-down-${i}`} class="btn alt icon-btn" aria-label={`Move section ${i + 1} down`} disabled={i === sections.length - 1} onClick={() => move(i, 1)}>
                     <Icon name="down" />
                   </button>
+                  {!savedIds.has(s.id) && (
+                    <button type="button" class="btn danger icon-btn" aria-label={`Remove section ${i + 1}`} disabled={sections.length <= LIMITS.courseSections.min} onClick={() => removeSection(i)}>
+                      <Icon name="cross" />
+                    </button>
+                  )}
                 </div>
-                {!savedIds.has(s.id) && <span class="small soft">New section</span>}
+                {!savedIds.has(s.id) && <span class="small soft">New section — not saved yet, so it can be removed.</span>}
                 {errorText(path)}
               </li>
             );
@@ -274,11 +299,18 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
         </div>
         {errorText('sections')}
       </fieldset>
-      {failure && <p role="alert" class="message error">{failure}</p>}
+      {failure && <p role="alert" class="message error"><Icon name="alert" /><span>{failure}</span></p>}
       <div class="row">
         <button type="submit" class="btn" disabled={saving}>{saving ? 'Saving...' : 'Save course'}</button>
-        <button type="button" class="btn alt" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button type="button" class="btn alt" disabled={saving} onClick={() => (dirty ? setAskingCancel(true) : onCancel())}>Cancel</button>
+        {dirty && <span class="chip">Unsaved changes</span>}
       </div>
+      {askingCancel && (
+        <Dialog title="Cancel without saving?" confirmLabel="Discard changes" cancelLabel="Keep editing" confirmVariant="danger"
+          onCancel={() => setAskingCancel(false)} onConfirm={() => { setAskingCancel(false); onCancel(); }}>
+          <p>You have unsaved changes. They will be lost.</p>
+        </Dialog>
+      )}
     </form>
   );
 }

@@ -52,6 +52,23 @@ test.describe('landing and sign-out', () => {
     await expect(h1(page)).toHaveText('Teacher sign-in');
   });
 
+  test('signing out with unsaved changes asks first; Stay keeps the work', async ({ page }, info) => {
+    const p = await signInAs(page, { email: mail(info, 'uma'), name: 'Uma Unsaved' });
+    await seedOwner(p.uid);
+    await page.reload();
+    await page.goto('teacher.html#courses');
+    await page.getByRole('button', { name: 'Add a course' }).click();
+    await page.getByLabel('Course name').fill('Unsaved course');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign out?' });
+    await expect(dialog).toContainText('You have unsaved changes. They will be lost.');
+    await dialog.getByRole('button', { name: 'Stay' }).click();
+    await expect(page.getByLabel('Course name')).toHaveValue('Unsaved course');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out' }).click();
+    await expect(h1(page)).toHaveText('Teacher sign-in');
+  });
+
   test('pending, rejected and removed accounts land on the right screen, also on a fresh page', async ({ page }, info) => {
     const p = await signInAs(page, { email: mail(info, 'pia'), name: 'Pia Pending' });
     await expect(h1(page)).toHaveText('Ask for access');

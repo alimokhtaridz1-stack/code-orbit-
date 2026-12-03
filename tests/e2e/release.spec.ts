@@ -111,7 +111,7 @@ test('a whole student quiz contacts only the site and the emulators, and stores 
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await page.getByLabel('Nickname').fill('Quiet Fox');
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
   for (let i = 0; i < 3; i++) {
     await page.getByRole('radio', { name: '4' }).check();
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
@@ -155,6 +155,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   await page.reload();
   const request = page.getByRole('listitem').filter({ hasText: mail(info, 'tess') });
   await request.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('dialog', { name: 'Approve this teacher?' }).getByRole('button', { name: 'Approve' }).click();
   await expect(page.locator('[role="status"]:not(:empty)').first()).toHaveText('Tess Teacher can now use the teacher pages.');
 
   // The teacher adds a question.
@@ -199,13 +200,13 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   await student.getByLabel('Nickname').fill('Rocket Kid');
   await student.getByRole('button', { name: 'Start quiz' }).click();
   for (let round = 0; round < 3; round++) {
-    await expect(student.getByText('Question 1 of 1')).toBeVisible({ timeout: 30_000 });
+    await expect(student.getByRole('heading', { name: 'Question 1 of 1' })).toBeVisible({ timeout: 30_000 });
     await expect(student.getByText('Which word is a colour?')).toBeVisible();
     if (round !== 1) await student.getByRole('radio', { name: 'Blue' }).check();
     await finishQuizNow(student);
     await expect(student.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(student.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
-    if (round < 2) await student.getByRole('button', { name: 'Retry' }).click();
+    if (round < 2) await student.getByRole('button', { name: 'Try the quiz again' }).first().click();
   }
   await expect.poll(async () => (await readTries(quizId)).filter((t) => t.status === 'finished').length).toBe(3);
 

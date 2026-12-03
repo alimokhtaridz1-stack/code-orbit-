@@ -17,18 +17,87 @@
 }
 .message.error {
   border-color: var(--bad);
+  background: var(--bad-bg);
 }
 .message .icon {
   color: var(--gold);
 }
-.small-btn {
-  min-height: 40px;
-  padding: 6px 14px;
-  font-size: 0.875rem;
+.message.error .icon {
+  color: var(--bad);
 }
-.icon-btn {
-  min-width: 46px;
-  padding: 6px 10px;
+.row.end {
+  justify-content: flex-end;
+}
+.stats dd.stat-sub {
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.chip.good-chip {
+  border-color: var(--good);
+  background: var(--good-bg);
+  color: var(--good);
+}
+.chip.bad-chip {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.chip .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.clickable-row {
+  cursor: pointer;
+}
+.clickable-row:hover {
+  background: var(--deep);
+}
+.next-weakest summary {
+  cursor: pointer;
+  color: var(--sky);
+}
+.try-questions summary,
+.pick-summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--heading);
+}
+.try-questions .item-list {
+  margin-top: 8px;
+}
+.teacher-quizzes summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--heading);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.teacher-quizzes .item-list {
+  margin-top: 6px;
+}
+.danger-row {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+}
+.sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 10px 0 4px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.counter {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.option-item.correct-row {
+  padding: 10px;
+  border: 1px solid var(--good);
+  border-radius: 12px;
+  background: var(--good-bg);
 }
 .user-id {
   padding: 4px 8px;
@@ -65,6 +134,110 @@
   font-size: 1.5rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The class concept card on Results: weakest first, like the students' concept rows. */
+.concept-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.concept-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-inline-start: 5px solid var(--blue);
+  border-radius: 12px;
+  background: var(--deep);
+}
+.concept-row.weak {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.concept-name {
+  flex: 1 1 8em;
+  min-width: 0;
+  color: var(--heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.concept-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.concept-weak {
+  padding: 2px 10px;
+  border: 2px solid currentColor;
+  border-radius: 99px;
+  color: var(--warn-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.concept-bar {
+  flex: 1 1 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--panel);
+}
+.concept-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--blue), var(--violet));
+  width: var(--fill, 0%);
+}
+.concept-row.weak .concept-bar span {
+  background: var(--warn);
+}
+
+/* The big Show link view: made to be read from the back of a classroom. */
+.show-link {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.quick-link .show-link {
+  flex: 1 1 100%;
+}
+.show-link h3 {
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.show-link-open,
+.show-link-closed {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.show-link-open {
+  color: var(--good);
+}
+.show-link-closed {
+  color: var(--bad);
+}
+.show-link-url {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--deep);
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.show-link-code {
+  margin: 0;
+  font-size: 1.25rem;
 }
 .data-table {
   width: 100%;
@@ -198,9 +371,16 @@ input[aria-invalid='true'] {
 .live-messages {
   display: grid;
   gap: 8px;
+  border-radius: 10px;
 }
 .live-messages .empty {
   margin: 0;
+}
+/* The wrapper takes focus after a change, so its focus must be easy to see. */
+.live-messages:focus,
+.live-messages:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 .not-final {
   display: block;
@@ -593,4 +773,82 @@ body {
 }
 .access-foot {
   gap: 4px 14px;
+}
+
+/* Picker sections fold with <details>; the summary keeps the section name and chosen count. */
+.pick-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 1.05rem;
+}
+details.pick-section > .stack {
+  padding-bottom: 6px;
+}
+
+@media (max-width: 560px) {
+  /* Choice rows stack: the text field takes the full width, controls wrap under it. */
+  .option-row {
+    flex-wrap: wrap;
+  }
+  .option-row input[type='text'] {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Wide tables become cards: each row is a card and each cell carries its column name,
+     so nothing needs sideways scrolling and actions stay in reach. */
+  .data-table.card-rows,
+  .data-table.card-rows tbody,
+  .data-table.card-rows tr,
+  .data-table.card-rows td {
+    display: block;
+    width: 100%;
+  }
+  .data-table.card-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .data-table.card-rows tr {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--deep);
+  }
+  .data-table.card-rows td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    white-space: normal;
+  }
+  .data-table.card-rows td:last-child {
+    border-bottom: 0;
+  }
+  .data-table.card-rows td::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    color: var(--soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .data-table.card-rows.sticky-first td:first-child {
+    position: static;
+    background: transparent;
+  }
+  .data-table.card-rows .btn {
+    width: 100%;
+  }
 }

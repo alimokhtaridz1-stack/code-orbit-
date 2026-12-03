@@ -96,7 +96,8 @@ export function dashboardStats(quizzes: DashboardQuiz[], now: number): Dashboard
     triesLast7Days,
     finished,
     unfinished,
-    averageBestPercent: bests.length ? Math.round((bests.reduce((a, b) => a + b, 0) / bests.length) * 100) : null,
+    // The tiny nudge keeps a true 16.5% from showing as 16 (16.499999999999996 in floating point).
+    averageBestPercent: bests.length ? Math.round((bests.reduce((a, b) => a + b, 0) / bests.length) * 100 + 1e-9) : null,
     recent: recent.slice(0, RECENT_LIMIT).map(({ id: _id, ...r }) => r),
     hardest,
     complete: quizzes.every((q) => q.complete),

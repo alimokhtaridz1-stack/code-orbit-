@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import type { Answer } from '../data/schema';
 import type { FinishReply, PublicQuiz, StudentQuestion } from '../data/student';
 import { withAnswerKey } from '../quiz/studentView';
-import { conceptGroups, conceptScores, isWeak, weakConcepts } from '../quiz/concepts';
+import { conceptGroups, conceptScores, filterWrong, isWeak, weakConcepts, type GroupId } from '../quiz/concepts';
+import { scorePercent, bestStreakFor } from '../quiz/score';
 import { bestStreak } from '../quiz/streak';
 import { ordinal, type Standing } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
@@ -10,10 +11,11 @@ import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { plainText } from '../ui/plainText';
 import { Question } from '../ui/Question';
+import { choiceName } from '../ui/shownAnswer';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
 import { FIRST_STAR, StarCount, WithRanking, type RankingView } from './Ranking';
-import type { FinishReason } from './Quiz';
+import { clock, type FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
 
@@ -23,6 +25,7 @@ export const ALL_STRONG = 'Great work! Every concept went well in this try.';
 export const WEAK_LABEL = 'Needs practice';
 /** Before the quiz server's reply: only the server marks a try. */
 export const SCORE_PENDING = 'Getting your score...';
+export const QUESTIONS_PENDING = 'Your questions will appear here when your score is ready.';
 export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
 export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
@@ -47,6 +50,10 @@ export type ResultsProps = {
   saveState: SaveState;
   /** Starts the next try. Resolves once it is saved and shown; rejects with an AppError, and the results stay. */
   onRetry: () => Promise<void>;
+  /** Starts a weak-first practice try for these weak concepts. Same saving and errors as onRetry. */
+  onPractiseWeak?: (ids: GroupId[]) => Promise<void>;
+  /** This try showed its weak-concept questions first: its best streak counts in the order shown. */
+  weakFirst?: boolean;
   /** Sends the same result again. Only given after the save was rejected for a connection problem or the limit. */
   onSaveAgain?: () => void;
   /** The soft try limit is used up on this device, so there is no Retry. */
@@ -60,9 +67,10 @@ export type ResultsProps = {
  * Everything about the score comes from the quiz server's reply; the correct answers and explanations only
  * when the reply has them (the quiz shows answers).
  */
-export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onSaveAgain, limitReached, ranking }: ResultsProps) {
+export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onPractiseWeak, weakFirst, onSaveAgain, limitReached, ranking }: ResultsProps) {
   const id = useId();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<null | 'retry' | 'weak'>(null);
+  const [wrongOnly, setWrongOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState('');
@@ -75,11 +83,10 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
     return () => { mounted.current = false; };
   }, []);
 
-  // Leaving now could lose a result that is not saved yet. The listener is added before the page is painted and
-  // reads the state of the latest render, so the warning starts when the results show and stops as soon as Saved
-  // shows (an effect would run a frame later either way).
+  // Leaving loses this page: an unsaved result, or the shown results (a reload starts again at Start). The
+  // listener is added before the page is painted and reads the state of the latest render.
   const unsaved = useRef(false);
-  unsaved.current = saveState === 'saving' || saveState === 'failed';
+  unsaved.current = reply !== undefined || saveState === 'saving' || saveState === 'failed';
   useLayoutEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (!unsaved.current) return;
@@ -90,14 +97,14 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
 
-  const retry = async () => {
+  const startNext = async (start: () => Promise<void>) => {
     if (starting.current) return;
     starting.current = true;
     setError('');
     setBusy(true);
     const slowTimer = setTimeout(() => { if (mounted.current) setSlow(true); }, SLOW_AFTER_MS);
     try {
-      await onRetry();
+      await start();
     } catch (e) {
       if (mounted.current) setError(startError(e));
     } finally {
@@ -120,7 +127,24 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
   const shownAnswers = reply?.answers ? new Map(reply.answers.map((a) => [a.questionId, a])) : null;
   const menu = studentMenu(quiz.id, 'results', () => top.current?.focus());
   const endedBy = reply?.endedBy ?? reason;
-  const best = reply ? bestStreak(checks ?? reply.results.map((r) => r.right === true)) : null;
+  const best = reply ? (checks && !weakFirst ? bestStreak(checks) : bestStreakFor(questions, right)) : null;
+  const percent = reply ? scorePercent(reply.totalScore, reply.questionCount) : 0;
+  const wrongCount = reply ? questions.filter((q) => right[q.questionId] !== true).length : 0;
+  const shownGroups = wrongOnly ? filterWrong(groups, right) : groups;
+  // A concept row jumps to its questions. With Wrong only on, a concept with nothing wrong is hidden,
+  // so the filter comes off first and the jump follows once its questions are back.
+  const goToGroup = (conceptId: string) => {
+    const jump = () => {
+      const target = document.getElementById(`${id}-group-${conceptId}`);
+      target?.scrollIntoView();
+      target?.focus({ preventScroll: true });
+    };
+    if (document.getElementById(`${id}-group-${conceptId}`)) jump();
+    else if (wrongOnly) {
+      setWrongOnly(false);
+      setTimeout(jump, 50);
+    }
+  };
 
   // The celebration plays once, when the score shows, for a best streak of 3 or more.
   const [burst, setBurst] = useState<Burst | null>(null);
@@ -132,13 +156,22 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
   }, [best]);
 
   return (
-    <Layout area="student" title="Quiz finished" user={{ name: nickname, detail: 'Student' }} menu={menu}>
+    <Layout area="student" title="Quiz finished" homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: nickname, detail: 'Student' }} menu={menu}>
       <WithRanking {...(ranking ? { view: ranking } : {})}>
-      <section class="panel stack" aria-labelledby={`${id}-name`}>
+      <section class="panel stack results-score" aria-labelledby={`${id}-name`}>
         {endedBy === 'timer' && <p class="message">Time is up.</p>}
-        <h2 id={`${id}-name`} dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
+        <h2 id={`${id}-name`} class="results-top" dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
         {reply ? (
-          <p class="score">You scored {reply.totalScore} of {reply.questionCount}.</p>
+          <>
+            <p class="score" aria-live="polite">You scored {reply.totalScore} of {reply.questionCount}.</p>
+            <div class="score-meter-row">
+              <div class="score-meter" role="progressbar" aria-label="Score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+                <span style={`--fill: ${percent}%`} />
+              </div>
+              <span class="score-percent">{percent}%</span>
+            </div>
+            <p class="time-used">Time used: {clock(reply.secondsUsed)} of {clock(quiz.timeLimitMinutes * 60)}.</p>
+          </>
         ) : (
           <p class="soft score-pending">{saveState === 'saving' || saveState === 'failed' ? SCORE_PENDING : SCORE_MISSING}</p>
         )}
@@ -150,11 +183,17 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
             </p>
             <ul class="concept-list">
               {concepts.map((c) => (
-                <li key={c.id} class={`concept-row${isWeak(c) ? ' weak' : ''}`} data-concept={c.id}>
-                  <span class="concept-name">{c.title}</span>
-                  <span class="concept-count">{c.right} of {c.total}</span>
-                  {isWeak(c) && <span class="concept-weak">{WEAK_LABEL}</span>}
-                  <span class="concept-bar" aria-hidden="true"><span style={{ width: `${c.percent}%` }} /></span>
+                <li key={c.id}>
+                  <button
+                    type="button" class={`concept-row${isWeak(c) ? ' weak' : ''}`} data-concept={c.id}
+                    onClick={() => goToGroup(c.id)}
+                  >
+                    <span class="visually-hidden">{c.title}, {c.right} of {c.total}, {c.percent} percent{isWeak(c) ? `. ${WEAK_LABEL}.` : '.'}</span>
+                    <span class="concept-name" aria-hidden="true">{c.title}</span>
+                    <span class="concept-count" aria-hidden="true">{c.right} of {c.total}</span>
+                    {isWeak(c) && <span class="concept-weak" aria-hidden="true">{WEAK_LABEL}</span>}
+                    <span class="concept-bar" aria-hidden="true"><span style={`--fill: ${c.percent}%`} /></span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -163,7 +202,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         {reply && (
           <div class="rewards">
             <span class="celebrate-at">
-              <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>
+              {best !== null && best >= 2 && <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>}
               <Celebration burst={burst} align="start" delayMs={REWARD_DELAY_MS} />
             </span>
             {reply.stars && <StarsEarned earned={reply.stars.earned} limitReached={reply.stars.limitReached} standing={reply.stars.standing} ranking={quiz.ranking} />}
@@ -172,32 +211,58 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         <div class="row">
           <p role="status" class={`save-state ${saveState}`}>{SAVE_TEXT[saveState]}</p>
           {saveState === 'failed' && onSaveAgain && (
-            <button type="button" class="btn alt small-btn" onClick={onSaveAgain}>Try again</button>
+            <button type="button" class="btn alt small-btn" onClick={onSaveAgain}>Save again</button>
           )}
         </div>
         <div class="row quiz-actions">
           {limitReached ? (
             <p class="message" role="status">{TRY_LIMIT_REACHED}</p>
           ) : (
-            <button
-              type="button" class="btn" disabled={busy}
-              onClick={() => (saveState === 'saved' ? void retry() : setConfirming(true))}
-            >
-              {busy ? 'Starting...' : 'Retry'}
-            </button>
+            <>
+              <button
+                type="button" class="btn" disabled={busy} aria-busy={busy || undefined}
+                onClick={() => (saveState === 'saved' ? void startNext(onRetry) : setConfirming('retry'))}
+              >
+                {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Try the quiz again'}
+              </button>
+              {weak.length > 0 && onPractiseWeak && (
+                <span class="weak-practice">
+                  <button
+                    type="button" class="btn alt" disabled={busy} aria-busy={busy || undefined}
+                    onClick={() => (saveState === 'saved' ? void startNext(() => onPractiseWeak(weak.map((c) => c.id))) : setConfirming('weak'))}
+                  >
+                    {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Practise my weak concepts'}
+                  </button>
+                  <span class="weak-practice-note">Starts a new try with your weak-concept questions first.</span>
+                </span>
+              )}
+            </>
           )}
         </div>
         {error && <p class="message error" role="alert">{error}</p>}
         {slow && <p class="message" role="status">{SLOW_START}</p>}
       </section>
 
-      {reply && (
-        <section class="panel stack" aria-labelledby={`${id}-questions`}>
+      {!reply && (saveState === 'saving' || saveState === 'failed') && (
+        <section class="panel stack results-questions" aria-labelledby={`${id}-questions`}>
           <h2 id={`${id}-questions`}>Questions</h2>
+          <p class="soft">{QUESTIONS_PENDING}</p>
+        </section>
+      )}
+
+      {reply && (
+        <section class="panel stack results-questions" aria-labelledby={`${id}-questions`}>
+          <div class="row between">
+            <h2 id={`${id}-questions`}>Questions</h2>
+            <button type="button" class="btn alt small-btn" aria-pressed={wrongOnly} onClick={() => setWrongOnly((w) => !w)}>
+              Wrong only ({wrongCount})
+            </button>
+          </div>
           {!shownAnswers && <p class="message">{ANSWERS_OFF}</p>}
-          {groups.map((g) => (
+          {wrongOnly && shownGroups.length === 0 && <p class="message" role="status">No wrong answers. Every question was right.</p>}
+          {shownGroups.map((g) => (
             <div key={g.id} class="stack result-section">
-              <h3>{g.title}</h3>
+              <h3 id={`${id}-group-${g.id}`} class="result-group-title" tabIndex={-1}>{g.title}</h3>
               {shownAnswers ? (
                 g.questions.map((q) => {
                   const a = shownAnswers.get(q.questionId);
@@ -222,6 +287,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                     <li key={q.questionId} data-question={q.questionId} data-section={q.sectionId} data-number={number.get(q.questionId)}>
                       <span class="result-name">Question {number.get(q.questionId)}</span>
                       <span class="soft" dir="auto">{plainText(q.prompt)}</span>
+                      <span class="your-answer-line">Your answer: <span dir="auto">{yourAnswerText(q, answers[q.questionId])}</span></span>
                       <Verdict correct={right[q.questionId] === true} />
                     </li>
                   ))}
@@ -232,15 +298,48 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         </section>
       )}
 
+      <div class="results-bottom row">
+        {!limitReached && (
+          <button
+            type="button" class="btn" disabled={busy} aria-busy={busy || undefined}
+            onClick={() => (saveState === 'saved' ? void startNext(onRetry) : setConfirming('retry'))}
+          >
+            {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Try the quiz again'}
+          </button>
+        )}
+        {!limitReached && weak.length > 0 && onPractiseWeak && (
+          <button
+            type="button" class="btn alt" disabled={busy} aria-busy={busy || undefined}
+            onClick={() => (saveState === 'saved' ? void startNext(() => onPractiseWeak(weak.map((c) => c.id))) : setConfirming('weak'))}
+          >
+            {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Practise my weak concepts'}
+          </button>
+        )}
+        {saveState === 'failed' && onSaveAgain && (
+          <button type="button" class="btn alt small-btn" onClick={onSaveAgain}>Save again</button>
+        )}
+        <a
+          href={`#${id}-name`} class="back-to-top"
+          onClick={(e) => {
+            e.preventDefault();
+            top.current?.focus();
+            top.current?.scrollIntoView();
+          }}
+        >
+          Back to top
+        </a>
+      </div>
+
       </WithRanking>
       {confirming && (
         <Dialog
           title="Continue without saving?"
           confirmLabel="Continue without saving"
-          onCancel={() => setConfirming(false)}
+          onCancel={() => setConfirming(null)}
           onConfirm={() => {
-            setConfirming(false);
-            void retry();
+            const which = confirming;
+            setConfirming(null);
+            void startNext(which === 'weak' && onPractiseWeak ? () => onPractiseWeak(weak.map((c) => c.id)) : onRetry);
           }}
         >
           {saveState === 'unconfirmed' ? (
@@ -256,6 +355,25 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
       )}
     </Layout>
   );
+}
+
+/** The student's own answer as short text, for the answers-off list. Built only from what this page already has. */
+function yourAnswerText(q: StudentQuestion, answer: Answer | undefined): string {
+  if (!answer) return 'No answer';
+  const nameOf = (choiceId: string) => {
+    const i = q.choices.findIndex((c) => c.id === choiceId);
+    return i >= 0 ? choiceName(q.choices[i]!, i) : '';
+  };
+  if (answer.type === 'single') return nameOf(answer.choiceId) || 'No answer';
+  if (answer.type === 'multiple') {
+    const names = q.choices.filter((c) => answer.choiceIds.includes(c.id)).map((c) => choiceName(c, q.choices.indexOf(c)));
+    return names.length > 0 ? names.join(', ') : 'No answer';
+  }
+  if (answer.type === 'order') {
+    const names = answer.itemIds.map(nameOf).filter((n) => n !== '');
+    return names.length > 0 ? names.join(', ') : 'No answer';
+  }
+  return answer.value.trim() || 'No answer';
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { finishedLate, questionStats, summarizeResults, tryStatus } from '../../src/data/results';
+import { nicknamesCsv, triesCsv } from '../../src/data/csv';
+import { conceptStats, filterGroups, finishedLate, needsPracticeDetail, questionStats, sortGroups, summarizeResults, tryStatus } from '../../src/data/results';
 import type { AttemptRecord } from '../../src/data/schema';
 
 const SECTIONS = ['s1', 's2', 's3'];
@@ -201,5 +202,138 @@ describe('questionStats', () => {
       { seen: 1, right: 1, percent: 100 },
       { seen: 0, right: 0, percent: null },
     ]);
+  });
+});
+
+describe('needsPracticeDetail', () => {
+  it('ranks sections weakest first with pooled fractions and percents', () => {
+    const records = [rec(fin(0, { s1: 2, s2: 1, s3: 2 })), rec(fin(1, { s1: 1, s2: 1, s3: 2 }))];
+    expect(needsPracticeDetail(records, SECTIONS)).toEqual([
+      { id: 's2', earned: 2, possible: 4, percent: 50 },
+      { id: 's1', earned: 3, possible: 4, percent: 75 },
+      { id: 's3', earned: 4, possible: 4, percent: 100 },
+    ]);
+    // The weakest entry is the group's needsPractice section.
+    expect(sum(records).groups[0]!.needsPractice).toBe('s2');
+  });
+
+  it('ties keep the earlier section first, and exact fractions rank before rounded percents', () => {
+    const tie = [rec(fin(0, { s1: 1, s2: 1, s3: 2 }))];
+    expect(needsPracticeDetail(tie, SECTIONS).map((x) => x.id)).toEqual(['s1', 's2', 's3']);
+    const big = { s1: 3, s2: 1_000_000, s3: 1 };
+    const exact = [rec({ ...fin(0, { s1: 1, s2: 333_333, s3: 1 }), sectionCounts: big })];
+    // Both round to 33%, but 333333/1000000 is below 1/3.
+    expect(needsPracticeDetail(exact, SECTIONS).map((x) => [x.id, x.percent])).toEqual([['s2', 33], ['s1', 33], ['s3', 100]]);
+  });
+
+  it('ignores unfinished tries and sections nobody drew; empty without finished tries', () => {
+    expect(needsPracticeDetail([rec({ start: 0 })], SECTIONS)).toEqual([]);
+    expect(needsPracticeDetail([], SECTIONS)).toEqual([]);
+    const r = rec({ ...fin(0, { s1: 0, s2: 1, s3: 2 }), sectionCounts: { s2: 2, s3: 2 } });
+    expect(needsPracticeDetail([r, rec({ start: 5 })], SECTIONS)).toEqual([
+      { id: 's2', earned: 1, possible: 2, percent: 50 },
+      { id: 's3', earned: 2, possible: 2, percent: 100 },
+    ]);
+  });
+
+  it('a perfect nickname still ranks, with the weakest at 100% (the page shows None)', () => {
+    const perfect = [rec(fin(0, { s1: 2, s2: 2, s3: 2 }))];
+    expect(needsPracticeDetail(perfect, SECTIONS)[0]).toEqual({ id: 's1', earned: 2, possible: 2, percent: 100 });
+    expect(sum(perfect).groups[0]!.needsPractice).toBe('none');
+  });
+});
+
+describe('sortGroups and filterGroups', () => {
+  const records = [
+    rec({ nickname: 'Zed', ...fin(0, { s1: 2, s2: 2, s3: 2 }) }), // best 6, active at 5
+    rec({ nickname: 'amy', ...fin(10, { s1: 1, s2: 0, s3: 0 }) }), // best 1, active at 15
+    rec({ nickname: 'Bob', ...fin(20, { s1: 1, s2: 1, s3: 1 }) }), // best 3, active at 25
+    rec({ nickname: 'NoFin', start: 30 }), // no finished try, active at 30
+    rec({ nickname: 'amy2', ...fin(5, { s1: 1, s2: 0, s3: 0 }) }), // best 1, active at 10
+  ];
+  const groups = sum(records).groups;
+  const keys = (list: typeof groups) => list.map((g) => g.key);
+
+  it('lastActive is the summary order: newest activity first', () => {
+    expect(keys(groups)).toEqual(['nofin', 'bob', 'amy', 'amy2', 'zed']);
+    expect(keys(sortGroups(groups, 'lastActive'))).toEqual(keys(groups));
+  });
+
+  it('bestAsc puts the lowest best first, ties by recent activity, no finished try last', () => {
+    expect(keys(sortGroups(groups, 'bestAsc'))).toEqual(['amy', 'amy2', 'bob', 'zed', 'nofin']);
+  });
+
+  it('nickname sorts A-Z without capitals mattering', () => {
+    expect(keys(sortGroups(groups, 'nickname'))).toEqual(['amy', 'amy2', 'bob', 'nofin', 'zed']);
+  });
+
+  it('filter matches part of a nickname, capitals aside; empty search keeps all', () => {
+    expect(keys(filterGroups(groups, 'AMY'))).toEqual(['amy', 'amy2']);
+    expect(keys(filterGroups(groups, '  bob '))).toEqual(['bob']);
+    expect(filterGroups(groups, 'nobody')).toEqual([]);
+    expect(keys(filterGroups(groups, ''))).toEqual(keys(groups));
+  });
+
+  it('sorting and filtering never change the groups or records the CSV downloads use', () => {
+    const summary = sum(records);
+    const sections = SECTIONS.map((id) => ({ id, name: id.toUpperCase() }));
+    const titles = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'];
+    const beforeNames = nicknamesCsv(summary, sections);
+    const beforeTries = triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records));
+    const orderBefore = keys(summary.groups);
+    const recordsBefore = summary.groups.map((g) => g.records.map((r) => r.id));
+
+    const shown = filterGroups(sortGroups(summary.groups, 'bestAsc'), 'a');
+    expect(shown.length).toBeGreaterThan(0);
+    sortGroups(summary.groups, 'nickname');
+    filterGroups(summary.groups, 'zed');
+
+    expect(keys(summary.groups)).toEqual(orderBefore);
+    expect(summary.groups.map((g) => g.records.map((r) => r.id))).toEqual(recordsBefore);
+    expect(nicknamesCsv(summary, sections)).toBe(beforeNames);
+    expect(triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records))).toBe(beforeTries);
+    // The sorted list is a new list, not the summary's own.
+    expect(sortGroups(summary.groups, 'bestAsc')).not.toBe(summary.groups);
+  });
+});
+
+describe('conceptStats', () => {
+  // Content order: two Loops, one Coordinates, one Lists, two teacher-written (Other questions).
+  const content = [
+    { templateId: '1A' }, { templateId: '1B' }, { templateId: '4A' }, { templateId: '5A' }, {}, {},
+  ] as const;
+  const row = (c: { id: string; right: number; total: number; percent: number }) => `${c.id} ${c.right}/${c.total} ${c.percent}`;
+
+  it('pools right and seen per concept across finished tries, weakest first', () => {
+    const records = [
+      rec(fin(0, {}, { questionResults: [1, 0, 1, 0, 1, 0] })), // all six, in order
+      rec(fin(10, {}, { questionIndexes: [0, 2, 4], questionResults: [0, 1, 1] })), // drew Loops, Coordinates, Other
+      rec({ start: 20, questionResults: [1, 1, 1, 1, 1, 1] }), // still started: ignored
+      rec(fin(30, {})), // finished without results: ignored
+    ];
+    // Loops 1/3 (33), Coordinates 2/2 (100), Lists 0/1 (0), Other 2/3 (67).
+    expect(conceptStats(records, content).map(row)).toEqual([
+      'lists 0/1 0', 'loops 1/3 33', 'other 2/3 67', 'coordinates 2/2 100',
+    ]);
+  });
+
+  it('breaks percent ties by exam order, with Other questions last', () => {
+    const records = [rec(fin(0, {}, { questionResults: [1, 0, 1, 0, 0, 1] }))];
+    // Loops 1/2, Coordinates 1/1, Lists 0/1, Other 1/2: Loops and Other tie at 50.
+    expect(conceptStats(records, content).map(row)).toEqual([
+      'lists 0/1 0', 'loops 1/2 50', 'other 1/2 50', 'coordinates 1/1 100',
+    ]);
+  });
+
+  it('matches what students see: teacher-written questions count as Other questions', () => {
+    const stats = conceptStats([rec(fin(0, {}, { questionResults: [0, 0, 0, 0, 1, 1] }))], content);
+    expect(stats.find((c) => c.id === 'other')).toMatchObject({ title: 'Other questions', right: 2, total: 2, percent: 100 });
+    expect(stats.map((c) => c.title)).toContain('Loops');
+  });
+
+  it('is empty with no finished tries or no questions seen', () => {
+    expect(conceptStats([], content)).toEqual([]);
+    expect(conceptStats([rec({ start: 0 })], content)).toEqual([]);
+    expect(conceptStats([rec(fin(0, {}, { questionResults: [1] }))], [])).toEqual([]);
   });
 });

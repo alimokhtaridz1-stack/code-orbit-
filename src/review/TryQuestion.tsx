@@ -64,7 +64,7 @@ export function TryQuestion({ def, seed, name, children }: TryQuestionProps) {
             <Icon name="refresh" /> New values
           </button>
         )}
-        <button type="button" class="btn alt" onClick={() => setShowResults(!showResults)}>
+        <button type="button" class="btn alt" aria-pressed={showResults} onClick={() => setShowResults(!showResults)}>
           {showResults ? 'Show question' : 'Show results view'}
         </button>
         <span class="try-result" role="status">

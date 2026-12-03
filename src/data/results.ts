@@ -1,3 +1,5 @@
+import { CONCEPTS, conceptOf, OTHER, type ConceptScore, type GroupId } from '../quiz/concepts';
+import type { TemplateId } from '../quiz/types';
 import type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
 
 export type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
@@ -23,13 +25,16 @@ const own = (o: Record<string, number> | undefined, id: string): number =>
 const byStartThenId = (a: AttemptRecord, b: AttemptRecord): number =>
   a.startedAt.getTime() - b.startedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** One section's pooled score across finished tries, with its rounded percentage. */
+export type SectionPractice = { id: string; earned: number; possible: number; percent: number };
+
 /**
- * The section with the lowest total percentage across the finished tries.
- * Compares by cross-multiplying, so nothing is rounded. A tie goes to the earlier section.
+ * Sections ranked weakest first by pooled percentage across the finished tries. Compares by
+ * cross-multiplying, so nothing is rounded before ranking; a tie keeps the earlier section first.
+ * Sections no finished try drew (possible 0) are left out.
  */
-function needsPractice(finished: AttemptRecord[], sectionIds: string[]): string | 'none' | null {
-  if (finished.length === 0) return null;
-  let worst: { id: string; earned: number; possible: number } | undefined;
+function sectionRanking(finished: AttemptRecord[], sectionIds: string[]): SectionPractice[] {
+  const rows: SectionPractice[] = [];
   for (const id of sectionIds) {
     let earned = 0;
     let possible = 0;
@@ -37,10 +42,67 @@ function needsPractice(finished: AttemptRecord[], sectionIds: string[]): string 
       possible += own(r.sectionCounts, id);
       earned += own(r.sectionScores, id);
     }
-    if (possible <= 0) continue;
-    if (!worst || earned * worst.possible < worst.earned * possible) worst = { id, earned, possible };
+    if (possible > 0) rows.push({ id, earned, possible, percent: Math.round((earned / possible) * 100) });
   }
+  // Stable sort: equal percentages keep section order.
+  return rows.sort((a, b) => a.earned * b.possible - b.earned * a.possible);
+}
+
+/**
+ * The weakest sections of a nickname's finished tries, weakest first (see sectionRanking).
+ * The first entry is the "needs practice" section when it is not perfect; the second is the
+ * next weakest. Empty when there are no finished tries or no section was drawn.
+ */
+export function needsPracticeDetail(records: AttemptRecord[], sectionIds: string[]): SectionPractice[] {
+  return sectionRanking(records.filter((r) => r.status === 'finished'), sectionIds);
+}
+
+/**
+ * The section with the lowest total percentage across the finished tries.
+ * Compares by cross-multiplying, so nothing is rounded. A tie goes to the earlier section.
+ */
+function needsPractice(finished: AttemptRecord[], sectionIds: string[]): string | 'none' | null {
+  if (finished.length === 0) return null;
+  const worst = sectionRanking(finished, sectionIds)[0];
   return worst && worst.earned < worst.possible ? worst.id : 'none';
+}
+
+/** How the nickname list is ordered on the results page. `lastActive` is the summary's own order. */
+export type GroupSort = 'lastActive' | 'bestAsc' | 'nickname';
+
+const byKey = (a: NicknameGroup, b: NicknameGroup): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+/**
+ * The groups in the chosen order, as a new list: the input list and its records are never changed,
+ * so downloads made from the summary stay the same whatever order is shown. Best score low to high
+ * puts nicknames with no finished try last; ties keep the most recently active first.
+ */
+export function sortGroups(groups: readonly NicknameGroup[], mode: GroupSort): NicknameGroup[] {
+  const out = [...groups];
+  if (mode === 'bestAsc') {
+    out.sort((a, b) => {
+      if (a.best === null && b.best === null) return b.lastActive.getTime() - a.lastActive.getTime() || byKey(a, b);
+      if (a.best === null) return 1;
+      if (b.best === null) return -1;
+      return a.best - b.best || b.lastActive.getTime() - a.lastActive.getTime() || byKey(a, b);
+    });
+  } else if (mode === 'nickname') {
+    out.sort((a, b) => {
+      const an = a.nickname.toLowerCase();
+      const bn = b.nickname.toLowerCase();
+      return (an < bn ? -1 : an > bn ? 1 : 0) || byKey(a, b);
+    });
+  } else {
+    out.sort((a, b) => b.lastActive.getTime() - a.lastActive.getTime() || byKey(a, b));
+  }
+  return out;
+}
+
+/** The groups whose nickname contains the search text (capitals do not matter). A new list; nothing is changed. */
+export function filterGroups(groups: readonly NicknameGroup[], query: string): NicknameGroup[] {
+  const q = query.trim().toLowerCase();
+  if (q === '') return [...groups];
+  return groups.filter((g) => g.nickname.toLowerCase().includes(q));
 }
 
 /** Whole stars 0-3 on a finished try; anything else counts 0. */
@@ -83,6 +145,39 @@ export function questionStats(records: AttemptRecord[], questionCount: number): 
   }
   for (const q of out) q.percent = q.seen ? Math.round((q.right / q.seen) * 100) : null;
   return out;
+}
+
+const CONCEPT_ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, OTHER];
+
+/**
+ * The class score per concept, weakest first: right and seen pooled over the finished tries, the same
+ * concepts students see on their results (a question's concept comes from its template ID; a teacher-written
+ * question counts as Other questions). Percent ties keep exam order, with Other questions last. Concepts no
+ * finished try drew are left out. `contentQuestions` is the quiz's questions in content order.
+ */
+export function conceptStats(
+  records: AttemptRecord[], contentQuestions: readonly { templateId?: TemplateId }[],
+): ConceptScore[] {
+  const pooled = new Map<GroupId, { right: number; total: number }>();
+  contentQuestions.forEach((q, i) => {
+    const id = conceptOf(q.templateId);
+    for (const r of records) {
+      if (r.status !== 'finished') continue;
+      const v = resultFor(r, i);
+      if (v === null) continue;
+      const row = pooled.get(id) ?? { right: 0, total: 0 };
+      row.total += 1;
+      row.right += v;
+      pooled.set(id, row);
+    }
+  });
+  const rows: ConceptScore[] = [];
+  for (const c of CONCEPT_ORDER) {
+    const row = pooled.get(c.id);
+    if (row && row.total > 0) rows.push({ id: c.id, title: c.title, right: row.right, total: row.total, percent: Math.round((row.right / row.total) * 100) });
+  }
+  // Weakest first, comparing by cross-multiplying so nothing is rounded before ranking; a tie keeps exam order.
+  return rows.sort((a, b) => a.right * b.total - b.right * a.total);
 }
 
 /** Groups tries by nickname key and sums them up for the teacher. Does not change the records. */

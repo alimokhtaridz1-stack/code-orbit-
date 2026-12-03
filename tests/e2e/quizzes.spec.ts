@@ -90,7 +90,7 @@ async function startAsStudent(page: Page, link: string, nickname: string, total:
   await page.goto(link);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe('the new link form', () => {
@@ -152,6 +152,15 @@ test.describe('the new link form', () => {
     await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
     await row.getByRole('button', { name: `Preview: ${mine.title}` }).click();
     await expect(row.getByText('My own prompt about text')).toBeVisible();
+
+    // Searching by title narrows the picker without changing the selection.
+    await form.getByLabel('Search questions').fill(mine.title);
+    await expect(picker(page).getByRole('checkbox')).toHaveCount(1);
+    await expect(picker(page).getByRole('listitem').filter({ hasText: mine.title }).first()).toBeVisible();
+    await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
+    await form.getByLabel('Search questions').fill('');
+    await expect(form.getByText('Suggested — edit if needed')).toBeVisible();
+    await expect(form.getByText(/The first word is part of the link students open/)).toBeVisible();
     await expect(row.getByRole('region', { name: 'Answer' })).toContainText('4');
 
     // A built-in question can be previewed too.
@@ -345,7 +354,10 @@ test.describe('quiz actions', () => {
     await expect(renamed.getByRole('form', { name: 'Link settings: Renamed quiz' })).toBeFocused();
     const settings = renamed.getByRole('group', { name: 'Link settings' });
     await expect(settings.getByText('Questions per try: 3 (fixed when the link was made)')).toBeVisible();
+    await expect(settings.getByRole('button', { name: 'Save settings' })).toBeDisabled();
+    await expect(settings.getByText('No changes')).toBeVisible();
     await settings.getByLabel('Try limit').selectOption({ label: '2 tries' });
+    await expect(settings.getByRole('button', { name: 'Save settings' })).toBeEnabled();
     await settings.getByRole('checkbox', { name: 'Practice mode' }).check();
     await settings.getByRole('checkbox', { name: 'Ranking' }).uncheck();
     await settings.getByRole('checkbox', { name: 'Show answers after finishing' }).uncheck();
@@ -469,4 +481,33 @@ test.describe('quiz actions', () => {
     await links(page).getByRole('button', { name: 'Try again' }).click();
     await expect(links(page).getByText('You have no quiz links yet. Create one above.')).toBeVisible({ timeout: 30_000 });
   });
+});
+
+test('Show link opens the big projector view with the full link, its code and the open state', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  const id = await seedQuiz({ teacherId: t.uid, name: 'Projector quiz', label: 'tara-projector' });
+  const closed = await seedQuiz({ teacherId: t.uid, name: 'Closed projector quiz', label: 'tara-closed', status: 'closed' });
+  await page.goto('teacher.html#create');
+  const card = quizCard(page, 'Projector quiz');
+  await card.getByRole('button', { name: 'Show link: Projector quiz' }).click();
+  const view = card.locator('.show-link');
+  await expect(view.getByRole('heading', { name: 'Projector quiz' })).toBeFocused();
+  await expect(view).toContainText('Open — students can start this quiz.');
+  await expect(view.locator('.show-link-url')).toContainText(`?quiz=${id}`);
+  await expect(view.locator('.show-link-code')).toContainText(`Link code: ${id.slice(-16)}`);
+  await expect(view.getByRole('link', { name: 'Open link: Projector quiz' })).toHaveAttribute('href', new RegExp(`\\?quiz=${id}$`));
+  await view.getByRole('button', { name: 'Hide' }).click();
+  await expect(view).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Show link: Projector quiz' })).toBeFocused();
+
+  const closedCard = quizCard(page, 'Closed projector quiz');
+  await closedCard.getByRole('button', { name: 'Show link: Closed projector quiz' }).click();
+  await expect(closedCard.locator('.show-link')).toContainText('Closed — students cannot start this quiz.');
+  await expect(closedCard.locator('.show-link-url')).toContainText(`?quiz=${closed}`);
+
+  // Home's quick list has the same big view.
+  await page.goto('teacher.html#home');
+  const row = page.getByRole('listitem').filter({ hasText: 'Projector quiz' });
+  await row.getByRole('button', { name: 'Show link: Projector quiz' }).click();
+  await expect(row.locator('.show-link-url')).toContainText(`?quiz=${id}`);
 });

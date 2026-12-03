@@ -29,6 +29,10 @@ export type SavedTry = {
   checkOrder?: string[];
   /** Set once the student has reached the last question, so Finish stays shown after a reload. */
   reachedLast?: true;
+  /** Questions marked for review, by question ID. Device only: marks are never sent to the quiz server. */
+  marked?: string[];
+  /** Set on a weak-first practice try, so its best streak still counts in the order shown after a reload. */
+  weakFirst?: true;
   /**
    * Set when Finish was pressed (or the time ran out). The try can never be continued after this; opening the
    * page sends the same finish again, and the quiz server gives the stored result if the first one arrived.
@@ -145,10 +149,16 @@ function toSavedTry(x: unknown): SavedTry | null {
   for (const [k, a] of Object.entries(x.answers)) answers[k] = a as Answer;
   const checks: Record<string, StoredCheck> = Object.create(null);
   for (const [k, c] of Object.entries(x.checks)) checks[k] = { right: (c as StoredCheck).right };
+  // Marks never score, so damaged marks are dropped and the try is kept: only unique IDs of its questions stay.
+  const questionIds = new Set(x.questions.map((q) => q.questionId));
+  const marked = isStrArr(x.marked) && new Set(x.marked).size === x.marked.length && x.marked.every((id) => questionIds.has(id))
+    ? [...x.marked] : undefined;
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
     questions: x.questions, answers, checks, ...(isStrArr(x.checkOrder) ? { checkOrder: [...x.checkOrder] } : {}),
     ...(x.reachedLast === true ? { reachedLast: true as const } : {}),
+    ...(marked && marked.length > 0 ? { marked } : {}),
+    ...(x.weakFirst === true ? { weakFirst: true as const } : {}),
     ...(finishing ? { finishing } : {}),
   };
 }
@@ -218,9 +228,11 @@ export class DeviceStore {
     }
   }
 
-  private write(rec: DeviceRecord): void {
-    if (!this.ok || !this.storage) return;
+  /** True when the record was written to the device. */
+  private write(rec: DeviceRecord): boolean {
+    if (!this.ok || !this.storage) return false;
     try { this.storage.setItem(this.key, JSON.stringify(rec)); } catch { this.ok = false; }
+    return this.ok;
   }
 
   load(): DeviceRecord {
@@ -240,10 +252,22 @@ export class DeviceStore {
     this.write(rec);
   }
 
-  saveAnswers(answers: Record<string, Answer>, now?: number): void {
+  /** Keeps the answers of the running try. True only when they were written to the device. */
+  saveAnswers(answers: Record<string, Answer>, now?: number): boolean {
     const rec = this.read();
-    if (!rec.current || rec.current.finishing) return; // answers are fixed once Finish is pressed
+    if (!rec.current || rec.current.finishing) return false; // answers are fixed once Finish is pressed
     rec.current = { ...rec.current, answers, seenAt: Math.max(rec.current.seenAt, now ?? 0) };
+    return this.write(rec);
+  }
+
+  /** Keeps the review marks of the try with this ID: unique IDs of its questions only. Marks are never sent anywhere. */
+  saveMarked(tryId: string, marked: readonly string[]): void {
+    const rec = this.read();
+    if (!rec.current || rec.current.tryId !== tryId || rec.current.finishing) return;
+    const ids = new Set(rec.current.questions.map((q) => q.questionId));
+    const clean = [...new Set(marked)].filter((id) => ids.has(id));
+    const { marked: _old, ...rest } = rec.current;
+    rec.current = { ...rest, ...(clean.length > 0 ? { marked: clean } : {}) };
     this.write(rec);
   }
 

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { csvFileName, nicknamesCsv, triesCsv } from '../data/csv';
 import type { AppError } from '../data/errors';
-import { questionStats, summarizeResults } from '../data/results';
+import { conceptStats, filterGroups, needsPracticeDetail, questionStats, sortGroups, summarizeResults, type GroupSort } from '../data/results';
+import { isWeak } from '../quiz/concepts';
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
 import {
   deleteNickname, deleteTry, getQuiz, listQuizzes, loadTries, mergeNickname, TRY_GROUP, TRY_STOP,
@@ -9,12 +10,13 @@ import {
 } from '../data/teacher';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
-import { useErrorCheck, when, type TeacherPageProps } from './access';
+import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './access';
 import { stoppedChange } from './changeNotes';
 import { handOffDuplicate } from './CreateQuiz';
 import { LiveMessages, type Note } from './LiveMessages';
 import { NicknameDetails, scoreOf, withCount } from './NicknameDetails';
 import { DELETED, QuizActions, type QuizChange } from './QuizActions';
+import { takeResultsHandoff } from './resultsHandoff';
 
 export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
 export const DELETE_REMINDER = 'Delete the results at the end of the course.';
@@ -63,7 +65,12 @@ export function Results({ person }: TeacherPageProps) {
   const [progress, setProgress] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Change | null>(null);
   const [resume, setResume] = useState<Change | null>(null); // a change that stopped partway
+  const [sort, setSort] = useState<GroupSort>('lastActive');
+  const [search, setSearch] = useState('');
+  const [loadedCount, setLoadedCount] = useState<number | null>(null);
   const run = useRef(0);
+  const showTriesBtns = useRef(new Map<string, HTMLButtonElement>());
+  const handoff = useRef<string | null | undefined>(undefined); // read once, on the first list load
   const listRun = useRef(0);
   const chosenRef = useRef<string | null>(null);
   const noteRef = useRef<HTMLDivElement>(null);
@@ -84,6 +91,7 @@ export function Results({ person }: TeacherPageProps) {
         d.records.push(...page.records);
         d.after = page.next;
         d.more = page.next !== undefined;
+        setLoadedCount(d.records.length);
       }
     } catch (e) {
       if (n !== run.current || chosenRef.current !== d.quizId) return;
@@ -97,6 +105,7 @@ export function Results({ person }: TeacherPageProps) {
   const loadResults = async (quizId: string, quiet = false): Promise<void> => {
     const n = ++run.current;
     if (!quiet) setState({ kind: 'loading' });
+    setLoadedCount(0);
     setLoadingMore(true);
     try {
       const quiz = await getQuiz(quizId);
@@ -123,6 +132,7 @@ export function Results({ person }: TeacherPageProps) {
     chosenRef.current = id;
     setChosen(id);
     setOpen(null);
+    setSearch('');
     setResume(null);
     if (id) void loadResults(id);
     else {
@@ -140,7 +150,13 @@ export function Results({ person }: TeacherPageProps) {
       if (n !== listRun.current) return;
       setList({ kind: 'ready', quizzes });
       const keep = quizzes.some((q) => q.id === chosenRef.current);
-      if (!keep) choose(quizzes[0]?.id ?? null);
+      if (!keep) {
+        // Home may have asked for one quiz (a recent-try click); it is read once and cleared.
+        if (handoff.current === undefined) handoff.current = takeResultsHandoff();
+        const asked = handoff.current;
+        handoff.current = null;
+        choose(quizzes.find((q) => q.id === asked)?.id ?? quizzes[0]?.id ?? null);
+      }
     } catch (e) {
       if (n === listRun.current && !quiet) setList({ kind: 'error', error: checkError(e) });
     }
@@ -183,6 +199,14 @@ export function Results({ person }: TeacherPageProps) {
     const list = data.quiz.content.sections.flatMap((s) => s.questions.map((q) => ({ title: q.title, section: s.title })));
     const stats = questionStats(data.records, list.length);
     return list.map((q, i) => ({ ...q, ...stats[i]! }));
+  }, [data]);
+  // The class score per concept, weakest first: the same concepts students see on their results.
+  const concepts = useMemo(() => {
+    if (!data) return [];
+    const content = data.quiz.content.sections.flatMap((s) => s.questions.map((q) => ({
+      templateId: q.kind === 'generated' ? q.templateId : undefined,
+    })));
+    return conceptStats(data.records, content);
   }, [data]);
 
   /** Makes a change, then loads the results again. Only what Firebase confirmed is shown. */
@@ -233,25 +257,32 @@ export function Results({ person }: TeacherPageProps) {
     })();
   };
 
+  const noTries = !!data && complete && data.records.length === 0;
   const toolbar = (
-    <div class="row between">
-      <span role="status" class="small soft">
-        {loadingMore ? 'Loading...' : data ? `Loaded ${when(data.loadedAt)}` : ''}
-      </span>
-      <div class="row">
-        <button type="button" class="btn alt small-btn" disabled={!downloadable} onClick={() => data && download(
-          csvFileName(data.quiz.name, 'tries', new Date()),
-          triesCsv(data.quiz.name, sections.map((s) => ({ id: s.id, name: s.title })), questions.map((q) => q.title), summary!.groups.flatMap((g) => g.records), undefined,
-            { limitMinutes: data.quiz.timeLimitMinutes, now: data.loadedAt }),
-        )}>Download tries CSV</button>
-        <button type="button" class="btn alt small-btn" disabled={!downloadable} onClick={() => data && download(
-          csvFileName(data.quiz.name, 'nicknames', new Date()),
-          nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title }))),
-        )}>Download nicknames CSV</button>
-        <button type="button" class="btn alt small-btn" disabled={loadingMore || busy} onClick={refresh}>
-          <Icon name="refresh" /> Refresh
-        </button>
+    <div class="stack tight">
+      <div class="row between">
+        <span role="status" class="small soft">
+          {loadingMore ? `Loaded ${loadedCount ?? 0} tries…` : data ? `Loaded ${whenWithSeconds(data.loadedAt)}` : ''}
+        </span>
+        <div class="row">
+          <button type="button" class="btn alt small-btn" disabled={!downloadable} title={noTries ? 'No tries yet' : undefined}
+            aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => data && download(
+            csvFileName(data.quiz.name, 'tries', new Date()),
+            // Downloads always read the summary in its own order, never the sorted or filtered list shown.
+            triesCsv(data.quiz.name, sections.map((s) => ({ id: s.id, name: s.title })), questions.map((q) => q.title), summary!.groups.flatMap((g) => g.records), undefined,
+              { limitMinutes: data.quiz.timeLimitMinutes, now: data.loadedAt }),
+          )}>Download tries CSV</button>
+          <button type="button" class="btn alt small-btn" disabled={!downloadable} title={noTries ? 'No tries yet' : undefined}
+            aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => data && download(
+            csvFileName(data.quiz.name, 'nicknames', new Date()),
+            nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title }))),
+          )}>Download nicknames CSV</button>
+          <button type="button" class="btn alt small-btn" disabled={loadingMore || busy} onClick={refresh}>
+            <Icon name="refresh" /> Refresh
+          </button>
+        </div>
       </div>
+      {noTries && <p id="results-csv-hint" class="small soft">No tries yet, so there is nothing to download.</p>}
     </div>
   );
 
@@ -259,7 +290,7 @@ export function Results({ person }: TeacherPageProps) {
   if (list.kind === 'error') {
     return (
       <section class="panel stack">
-        <p role="alert" class="message error">{list.error.message}</p>
+        <p role="alert" class="message error"><Icon name="alert" /><span>{list.error.message}</span></p>
         <div class="row"><button type="button" class="btn" onClick={() => void loadList(false)}>Try again</button></div>
       </section>
     );
@@ -267,6 +298,17 @@ export function Results({ person }: TeacherPageProps) {
   const current = list.quizzes.find((q) => q.id === chosen);
   const group = summary?.groups.find((g) => g.key === open);
   const perTry = data?.quiz.questionsPerTry ?? 0;
+  const visibleGroups = summary ? filterGroups(sortGroups(summary.groups, sort), search) : [];
+  const contentQuestions = data
+    ? data.quiz.content.sections.flatMap((s) => s.questions.map((q) => ({
+      title: q.title, templateId: q.kind === 'generated' ? q.templateId : undefined,
+    })))
+    : [];
+  const closeDetails = () => {
+    const key = open;
+    setOpen(null);
+    if (key) requestAnimationFrame(() => showTriesBtns.current.get(key)?.focus());
+  };
 
   return (
     <div class="stack">
@@ -302,7 +344,7 @@ export function Results({ person }: TeacherPageProps) {
         {state.kind === 'loading' && <p class="soft">Loading the results...</p>}
         {state.kind === 'error' && (
           <>
-            <p role="alert" class="message error">{state.error.message}</p>
+            <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
             <div class="row"><button type="button" class="btn" onClick={() => chosen && void loadResults(chosen)}>Try again</button></div>
           </>
         )}
@@ -347,40 +389,97 @@ export function Results({ person }: TeacherPageProps) {
             <p class="small soft">
               Each try has {perTry} {perTry === 1 ? 'question' : 'questions'}.
             </p>
+            {concepts.length > 0 && (
+              <section class="stack tight concept-card" aria-labelledby="results-concepts">
+                <h3 id="results-concepts">Concepts</h3>
+                <p class="small soft">Weakest first. From finished tries.</p>
+                <ul class="concept-list">
+                  {concepts.map((c) => (
+                    <li key={c.id} class={`concept-row${isWeak(c) ? ' weak' : ''}`} data-concept={c.id}>
+                      <span class="visually-hidden">{c.title}, {c.right} of {c.total}, {c.percent} percent{isWeak(c) ? '. Needs practice.' : '.'}</span>
+                      <span class="concept-name" aria-hidden="true">{c.title}</span>
+                      <span class="concept-count" aria-hidden="true">{c.right} of {c.total} · {c.percent}%</span>
+                      {isWeak(c) && <span class="concept-weak" aria-hidden="true">Needs practice</span>}
+                      <span class="concept-bar" aria-hidden="true"><span style={`--fill: ${c.percent}%`} /></span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </section>
 
           <section class="panel stack" aria-labelledby="results-nicknames">
             <h2 id="results-nicknames">Nicknames</h2>
-            <div class="table-scroll">
-              <table class="data-table sticky-first">
-                <thead>
-                  <tr>
-                    <th scope="col">Nickname</th><th scope="col">Tries</th><th scope="col">Finished</th><th scope="col">Unfinished</th>
-                    <th scope="col">In progress</th><th scope="col">Best</th><th scope="col">Latest</th><th scope="col">Needs practice</th>
-                    <th scope="col">Stars</th><th scope="col">Last active</th><th scope="col">Details</th>
+            <p class="small soft">
+              Finished: completed. In progress: started, time not up yet. Unfinished: started, time ran out.
+              Stars are total stars (0-3 per finished try).
+            </p>
+            <div class="form-grid">
+              <div class="stack tight">
+                <label for="results-sort">Sort by</label>
+                <select id="results-sort" value={sort} onChange={(e) => setSort(e.currentTarget.value as GroupSort)}>
+                  <option value="lastActive">Last active</option>
+                  <option value="bestAsc">Best score (low to high)</option>
+                  <option value="nickname">Nickname A-Z</option>
+                </select>
+              </div>
+              <div class="stack tight">
+                <label for="results-search">Search nicknames</label>
+                <input id="results-search" type="text" dir="auto" value={search} placeholder="Type part of a nickname"
+                  onInput={(e) => setSearch(e.currentTarget.value)} />
+              </div>
+            </div>
+            {search.trim() !== '' && (
+              <p class="small soft" role="status">Showing {visibleGroups.length} of {summary.groups.length} nicknames.</p>
+            )}
+            {visibleGroups.length === 0 ? (
+              <p class="soft">No nicknames match this search.</p>
+            ) : (
+            <div class="table-scroll" role="region" aria-label="Nicknames table" tabIndex={0}>
+              <table class="data-table sticky-first card-rows" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Nickname</th><th scope="col" role="columnheader">Tries</th><th scope="col" role="columnheader">Finished</th><th scope="col" role="columnheader">Unfinished</th>
+                    <th scope="col" role="columnheader">In progress</th><th scope="col" role="columnheader">Best</th><th scope="col" role="columnheader">Latest</th><th scope="col" role="columnheader">Needs practice</th>
+                    <th scope="col" role="columnheader">Stars</th><th scope="col" role="columnheader">Last active</th><th scope="col" role="columnheader">Details</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {summary.groups.map((g) => {
+                <tbody role="rowgroup">
+                  {visibleGroups.map((g) => {
                     const finished = g.records.filter((r) => r.status === 'finished');
                     const best = finished.find((r) => (r.totalScore ?? 0) === g.best);
-                    const practice = g.needsPractice === null ? '-' : g.needsPractice === 'none' ? 'None'
-                      : sections.find((s) => s.id === g.needsPractice)?.title ?? g.needsPractice;
+                    const detail = needsPracticeDetail(g.records, sections.map((s) => s.id));
+                    const weakest = detail[0];
+                    const next = detail[1];
+                    const titleOf = (id: string) => sections.find((s) => s.id === id)?.title ?? id;
                     return (
-                      <tr key={g.key}>
-                        <td dir="auto">{g.nickname}</td>
-                        <td class="num">{g.tries}</td>
-                        <td class="num">{g.finished}</td>
-                        <td class="num">{g.unfinished}</td>
-                        <td class="num">{g.inProgress}</td>
-                        <td class="num">{scoreOf(best)}</td>
-                        <td class="num">{scoreOf(finished.at(-1))}</td>
-                        <td dir="auto" class="wrap">{practice}</td>
-                        <td class="num">{g.stars}</td>
-                        <td>{when(g.lastActive)}</td>
-                        <td>
+                      <tr key={g.key} role="row">
+                        <td role="cell" data-label="Nickname" dir="auto">{g.nickname}</td>
+                        <td role="cell" data-label="Tries" class="num">{g.tries}</td>
+                        <td role="cell" data-label="Finished" class="num">{g.finished}</td>
+                        <td role="cell" data-label="Unfinished" class="num">{g.unfinished}</td>
+                        <td role="cell" data-label="In progress" class="num">{g.inProgress}</td>
+                        <td role="cell" data-label="Best" class="num">{scoreOf(best)}</td>
+                        <td role="cell" data-label="Latest" class="num">{scoreOf(finished.at(-1))}</td>
+                        <td role="cell" data-label="Needs practice" dir="auto" class="wrap">
+                          {g.needsPractice === null ? '-' : g.needsPractice === 'none' || !weakest ? 'None' : (
+                            <>
+                              <span>{titleOf(weakest.id)} {weakest.earned}/{weakest.possible} · {weakest.percent}%</span>
+                              {next && next.earned < next.possible && (
+                                <details class="next-weakest">
+                                  <summary>Next weakest: {titleOf(next.id)} {next.earned}/{next.possible} · {next.percent}%</summary>
+                                  <span class="small soft">The second-weakest section in finished tries.</span>
+                                </details>
+                              )}
+                            </>
+                          )}
+                        </td>
+                        <td role="cell" data-label="Stars" class="num">{g.stars}</td>
+                        <td role="cell" data-label="Last active">{when(g.lastActive)}</td>
+                        <td role="cell" data-label="Details">
                           <button type="button" class="btn alt small-btn" aria-expanded={open === g.key} aria-label={`Show tries: ${g.nickname}`}
-                            onClick={() => setOpen(open === g.key ? null : g.key)}>
+                            ref={(el) => { if (el) showTriesBtns.current.set(g.key, el); else showTriesBtns.current.delete(g.key); }}
+                            onClick={() => (open === g.key ? closeDetails() : setOpen(g.key))}>
                             {open === g.key ? 'Hide tries' : 'Show tries'}
                           </button>
                         </td>
@@ -390,21 +489,23 @@ export function Results({ person }: TeacherPageProps) {
                 </tbody>
               </table>
             </div>
+            )}
           </section>
 
           {group && (
             <NicknameDetails
-              group={group} groups={summary.groups} sections={sections} limitMinutes={data.quiz.timeLimitMinutes} now={data.loadedAt} busy={busy}
+              group={group} groups={summary.groups} sections={sections} questions={contentQuestions}
+              limitMinutes={data.quiz.timeLimitMinutes} now={data.loadedAt} busy={busy}
               onDeleteTry={(record, number) => setConfirm({ kind: 'deleteTry', group, record, number })}
               onDeleteAll={() => setConfirm({ kind: 'deleteNickname', group })}
               onMerge={(into) => setConfirm({ kind: 'merge', from: group, into })}
-              onClose={() => setOpen(null)}
+              onClose={closeDetails}
             />
           )}
 
           <section class="panel stack" aria-labelledby="results-questions">
             <h2 id="results-questions">Questions</h2>
-            <div class="table-scroll">
+            <div class="table-scroll" role="region" aria-label="Questions table, scroll sideways" tabIndex={0}>
               <table class="data-table">
                 <thead>
                   <tr><th scope="col">#</th><th scope="col">Question</th><th scope="col">Section</th><th scope="col">Finished tries with it</th><th scope="col">Correct</th></tr>
@@ -427,19 +528,19 @@ export function Results({ person }: TeacherPageProps) {
       )}
 
       {confirm?.kind === 'merge' && (
-        <Dialog title="Merge nicknames?" confirmLabel="Merge nicknames" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
+        <Dialog title="Merge nicknames?" confirmLabel="Merge nicknames" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
           <p>Move every try of <strong dir="auto">{withCount(confirm.from)}</strong> into <strong dir="auto">{withCount(confirm.into)}</strong>.</p>
           <p>This cannot be undone.</p>
         </Dialog>
       )}
       {confirm?.kind === 'deleteNickname' && (
-        <Dialog title="Delete this nickname's tries?" confirmLabel="Delete tries" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
+        <Dialog title="Delete this nickname's tries?" confirmLabel="Delete tries" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
           <p>Delete every try of <strong dir="auto">{withCount(confirm.group)}</strong> in this quiz.</p>
           <p>This cannot be undone.</p>
         </Dialog>
       )}
       {confirm?.kind === 'deleteTry' && (
-        <Dialog title="Delete this try?" confirmLabel="Delete try" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
+        <Dialog title="Delete this try?" confirmLabel="Delete try" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={() => apply(confirm)}>
           <p>Try {confirm.number} of <strong dir="auto">{confirm.group.nickname}</strong>, started {when(confirm.record.startedAt)}.</p>
           <p>This cannot be undone.</p>
         </Dialog>

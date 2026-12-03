@@ -5,8 +5,10 @@
 @import './code.css';
 
 /* A light, bright theme: white cards on a pale page, with vivid accents.
-   Every text colour below is at least 4.5:1 on --panel, --page, --deep and --raised.
-   Colours marked "fill" are for shapes and decoration only, never for text. */
+   Text colours are at least 4.5:1 on --panel, --page and --deep. On --raised,
+   --warn is 4.14:1 and --good is 4.46:1, so on --raised use --warn-text (5.60:1)
+   or a darker colour for text. Colours marked "fill" are for shapes and
+   decoration only, never for text. */
 :root {
   color-scheme: light;
   /* surfaces */
@@ -15,6 +17,7 @@
   --deep: #eef3ff; /* boxes inside a card */
   --raised: #e1e9ff; /* chips, chosen and current things */
   --line: #d9e1f5; /* thin dividers, decoration only */
+  --line-strong: #c3d1f5; /* stronger dividers, chip borders and button edges */
   --edge: #6b7bb0; /* borders of things you can use: at least 3:1 on every surface */
   /* text */
   --text: #1b2142;
@@ -25,8 +28,9 @@
   /* bright accents. --pink, --sun, --orange, --cyan and --green are for fills and borders only, never text:
      they are too light on the page background. Use --pink-text and the meaning colours for text. */
   --blue: #2563eb;
-  --blue-top: #2f6df0;
+  --blue-top: #2456c8; /* white button text on this is 6.48:1 */
   --blue-low: #1a45ad; /* the pressed edge under blue buttons */
+  --disabled-fill: #55639a; /* flat fill for buttons that are off: white text on it is 5.77:1 */
   --pink: #e6247f; /* fill */
   --pink-text: #b3125f;
   --sun: #ffc21a; /* fill */
@@ -37,7 +41,9 @@
   /* meaning */
   --good: #0f7a3f;
   --good-bg: #e6f7ee;
-  --bad: #b4182c;
+  --bad: #b4182c; /* white text on this is 6.76:1 */
+  --bad-hover: #9c1426;
+  --bad-low: #7d0f1e; /* the pressed edge under danger buttons */
   --bad-bg: #ffe8eb;
   --warn: #b45309;
   --warn-text: #8a4b00;
@@ -48,7 +54,16 @@
   --ink: #1a2150;
   --ink-text: #f1f5ff;
   --rainbow: linear-gradient(90deg, var(--cyan), var(--blue) 22%, var(--violet) 40%, var(--pink) 58%, var(--orange) 78%, var(--sun));
-  --radius: 20px;
+  /* spacing and corner sizes, so pages share one scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 20px;
+  --radius: var(--radius-l);
   --shadow: 0 1px 2px #1b214214, 0 8px 24px #2a3c8a17;
   /* Poppins has no Arabic letters, so Arabic uses the fonts after it. */
   --font: 'Poppins', 'Segoe UI', 'Geeza Pro', 'Noto Sans Arabic', Tahoma, system-ui, sans-serif;
@@ -98,6 +113,9 @@ h3 {
   line-height: 1.25;
   text-wrap: balance;
 }
+h1 {
+  font-size: 1.5rem;
+}
 h2 {
   font-size: 1.4rem;
 }
@@ -146,20 +164,20 @@ button {
   min-width: 0;
   padding: clamp(18px, 2.6vw, 28px);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-l);
   background: var(--panel);
   box-shadow: var(--shadow);
 }
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-content: start;
 }
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
 }
 .between {
@@ -175,7 +193,7 @@ button {
   display: inline-flex;
   align-items: center;
   padding: 4px 12px;
-  border: 1px solid #c3d1f5;
+  border: 1px solid var(--line-strong);
   border-radius: 99px;
   background: var(--raised);
   color: var(--chip-text);
@@ -189,7 +207,7 @@ button {
 /* Buttons sit on a darker edge, like a key you can press. */
 .btn {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   justify-content: center;
   min-height: 48px;
@@ -214,17 +232,67 @@ button {
 .btn.alt {
   border-color: var(--blue);
   background: var(--panel);
-  box-shadow: 0 3px 0 #c3d1f5;
+  box-shadow: 0 3px 0 var(--line-strong);
   color: var(--sky);
 }
 .btn.alt:hover {
   background: var(--deep);
   color: var(--heading);
 }
-.btn:disabled {
+.btn.danger {
+  background: var(--bad);
+  box-shadow: 0 4px 0 var(--bad-low), 0 8px 18px #b4182c38;
+}
+.btn.danger:hover {
+  background: var(--bad-hover);
+  box-shadow: 0 4px 0 var(--bad-low), 0 10px 24px #b4182c55;
+}
+/* Buttons that are off use flat colours, not see-through ones, so their words stay easy to read. */
+.btn:disabled,
+.btn:disabled:hover {
+  background: var(--disabled-fill);
   box-shadow: none;
+  color: #fff;
   cursor: not-allowed;
-  opacity: 0.5;
+}
+.btn.alt:disabled,
+.btn.alt:disabled:hover {
+  border-color: var(--line-strong);
+  background: var(--deep);
+  box-shadow: none;
+  color: var(--soft);
+}
+/* Smaller buttons, shared by every page. */
+.small-btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+/* A small waiting wheel. It only turns when motion is welcome; otherwise it sits still. */
+.spinner {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  border: 3px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.2em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spinner-turn 0.8s linear infinite;
+  }
+}
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 input[type='text'],
@@ -234,7 +302,7 @@ textarea {
   min-height: 48px;
   padding: 10px 14px;
   border: 2px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--radius-s);
   background: var(--panel);
 }
 input[type='text']:focus-visible,
@@ -253,11 +321,11 @@ input[type='checkbox'] {
 
 .dialog {
   width: min(480px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
   border: 0;
   border-top: 6px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-l);
   background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--panel) var(--rainbow) border-box;
   box-shadow: 0 20px 60px #1b21424d;
   color: var(--text);
@@ -267,6 +335,16 @@ input[type='checkbox'] {
 }
 .dialog .row {
   justify-content: flex-end;
+}
+@media (max-width: 400px) {
+  /* On narrow phones the dialog buttons stack, full width, in their usual order. */
+  .dialog .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dialog .row .btn {
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -286,6 +364,58 @@ input[type='checkbox'] {
     box-shadow: 0 1px 0 var(--blue-low);
   }
   .btn.alt:active:not(:disabled) {
-    box-shadow: 0 0 0 #c3d1f5;
+    box-shadow: 0 0 0 var(--line-strong);
+  }
+  .btn.danger:active:not(:disabled) {
+    box-shadow: 0 1px 0 var(--bad-low);
+  }
+  /* Rows that make room during a drag glide; the dragged row itself follows the pointer at once. */
+  .order-item:not(.dragging) {
+    transition: transform 0.15s ease;
+  }
+}
+
+/* Printing: plain black on white, with nothing cut off. */
+@media print {
+  body {
+    border-top: 0;
+    border-image: none;
+    background: #fff;
+    color: #000;
+  }
+  h1,
+  h2,
+  h3 {
+    color: #000;
+  }
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+  }
+  .panel,
+  .choice,
+  .order-item {
+    border-color: #999;
+  }
+  .code,
+  .table-scroll,
+  .dialog {
+    overflow: visible;
+  }
+  .code-visual {
+    width: auto;
+  }
+  .lego-script,
+  .lego-loop-body {
+    flex-wrap: wrap;
+  }
+  .code.can-scroll::before,
+  .code.can-scroll::after,
+  .code.scrolled::before {
+    content: none;
+  }
+  .skip-link {
+    display: none;
   }
 }

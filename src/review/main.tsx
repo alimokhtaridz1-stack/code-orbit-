@@ -7,4 +7,7 @@ import './review.css';
 const layout = new URLSearchParams(location.search).get('layout');
 const page = layout === 'student' || layout === 'teacher' ? <LayoutExample area={layout} /> : <ReviewPage />;
 
-render(page, document.getElementById('app')!);
+// The page starts with a loading line inside #app; clear it so the app replaces it.
+const root = document.getElementById('app')!;
+root.replaceChildren();
+render(page, root);

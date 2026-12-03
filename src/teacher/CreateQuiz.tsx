@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import { bankAuthor, type UnsupportedQuestion } from '../data/bank';
 import type { AppError } from '../data/errors';
 import {
-  createQuiz, IdTakenError, listCourses, listQuizzes, loadBank, newQuizId, type Quiz, type QuizSummary, type SavedQuestion,
+  createQuiz, getPublicQuiz, IdTakenError, listCourses, listQuizzes, loadBank, newQuizId,
+  type PublicQuiz, type Quiz, type QuizSummary, type SavedQuestion,
 } from '../data/teacher';
 import type { QuestionDef } from '../quiz/content';
 import type { Course } from '../quiz/courses';
@@ -12,7 +13,8 @@ import { timeLimitMinutes } from '../quiz/timer';
 import { LIMITS, textLength } from '../quiz/validate';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
-import { chosenQuestions, createOnce, defaultPick, pickerSections, quizLink, type PickEntry } from './linkForm';
+import { useReportDirty } from './dirty';
+import { chosenQuestions, createOnce, defaultPick, filterPickSections, pickerSections, quizLink, type PickEntry } from './linkForm';
 import { LiveMessages, type Note } from './LiveMessages';
 import { AddedBy, Preview } from './Preview';
 import { questionKind } from './Questions';
@@ -84,6 +86,9 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   const [open, setOpen] = useState<string | null>(null); // the shown preview
   const [checkedNewer, setCheckedNewer] = useState<Set<string>>(new Set());
   const [listVersion, setListVersion] = useState(0);
+  const [listCount, setListCount] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [folded, setFolded] = useState<Set<string>>(new Set()); // picker sections the teacher folded
   const run = useRef(0);
   const busy = useRef(false);
   /** The ID of this form's link, made once and kept until saving is confirmed (a repeat then saves nothing new). */
@@ -123,8 +128,20 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   const active = data?.courses.filter((c) => c.active) ?? [];
   const course = active.find((c) => c.id === form.courseId);
   const sections = course && data ? pickerSections(course, data.bank, data.unsupported, form.kept) : [];
+  const shownSections = filterPickSections(sections, search);
   const chosen = chosenQuestions(sections, form.picked);
   const count = chosen.length;
+  // Unsaved changes, for the sign-out question: anything typed or picked beyond a fresh form.
+  const pickedDirty = (() => {
+    const fresh = defaultPick(form.courseId);
+    if (form.picked.size !== fresh.size) return true;
+    for (const id of form.picked) if (!fresh.has(id)) return true;
+    return false;
+  })();
+  const formDirty = !done && (form.name.trim() !== '' || form.label !== null || form.perTry !== null || form.time !== null
+    || form.opens !== '' || form.closes !== '' || form.tryLimit !== 0 || !form.shuffle || !form.showAnswers
+    || form.practiceMode || !form.ranking || form.kept.size > 0 || pickedDirty);
+  useReportDirty('create', formDirty);
   const firstName = (person.name || '').trim().split(/\s+/)[0] ?? '';
   const label = form.label ?? suggestLabel({ teacherFirstName: firstName, courseId: form.courseId, quizName: form.name });
   const perTryText = form.perTry ?? String(defaultQuestionsPerTry(count));
@@ -184,7 +201,8 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     if (first) {
       setNote({ text: 'Some fields need changes. See the messages next to them.', error: true });
       const el = document.getElementById(FIELD_IDS[first]);
-      (el?.matches('input, select') ? el : el?.querySelector<HTMLElement>('input:enabled, button'))?.focus();
+      if (first === 'questions') document.getElementById(`${u}-pick-search`)?.focus();
+      else (el?.matches('input, select') ? el : el?.querySelector<HTMLElement>('input:enabled, button'))?.focus();
       return;
     }
     if (!course) return;
@@ -354,8 +372,9 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <div class="form-grid">
           <div class="stack tight">
             <label for={FIELD_IDS.name}>Quiz name</label>
-            <input id={FIELD_IDS.name} ref={nameRef} type="text" dir="auto" value={form.name} {...described('name')}
+            <input id={FIELD_IDS.name} ref={nameRef} type="text" dir="auto" value={form.name} {...described('name', `${u}-name-hint`)}
               onInput={(e) => set({ name: e.currentTarget.value })} />
+            <p id={`${u}-name-hint`} class="small soft">1-{LIMITS.titleLength} characters · {textLength(form.name)} / {LIMITS.titleLength}</p>
             {err('name')}
           </div>
           <div class="stack tight">
@@ -368,8 +387,12 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </div>
           <div class="stack tight">
             <label for={FIELD_IDS.label}>Link label</label>
-            <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-hint`)}
+            <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-note ${u}-label-hint`)}
               onInput={(e) => set({ label: e.currentTarget.value })} />
+            <p id={`${u}-label-note`} class="small soft">
+              {form.label === null && <><span class="chip">Suggested — edit if needed</span>{' '}</>}
+              The first word is part of the link students open.
+            </p>
             <p id={`${u}-label-hint`} class="small soft">{LABEL_HINT}</p>
             {err('label')}
           </div>
@@ -384,23 +407,37 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <p class="pick-total" role="status">{count === 1 ? '1 question selected' : `${count} questions selected`}</p>
             <button type="button" class="btn alt small-btn" disabled={form.picked.size === 0} onClick={() => set({ picked: new Set() })}>Clear all</button>
           </div>
+          <div class="stack tight">
+            <label for={`${u}-pick-search`}>Search questions</label>
+            <input id={`${u}-pick-search`} type="text" dir="auto" value={search} placeholder="Type part of a question title"
+              onInput={(e) => setSearch(e.currentTarget.value)} />
+          </div>
           {err('questions')}
           {course && sections.length === 0 && <p class="soft">There are no questions for this course yet. Add some in the question bank.</p>}
-          {sections.map((s) => {
-            const usable = s.entries.filter((x) => !x.unsupported).map((x) => x.id);
+          {course && sections.length > 0 && shownSections.length === 0 && <p class="soft">No questions match this search.</p>}
+          {shownSections.map((s) => {
+            const full = sections.find((x) => x.id === s.id)!;
+            const usable = full.entries.filter((x) => !x.unsupported).map((x) => x.id);
             const n = usable.filter((id) => form.picked.has(id)).length;
             return (
-              <div key={s.id} class="stack tight pick-section">
-                <div class="row between">
-                  <h3 class="small-title" dir="auto">{s.title}</h3>
-                  <span class="small soft">{n} selected</span>
+              <details key={s.id} class="pick-section" open={search.trim() !== '' || !folded.has(s.id)}
+                onToggle={(e) => setFolded((all) => {
+                  const next = new Set(all);
+                  if (e.currentTarget.open) next.delete(s.id); else next.add(s.id);
+                  return next;
+                })}>
+                <summary class="pick-summary">
+                  <span dir="auto">{s.title}</span>
+                  <span class="small soft"> — {n} chosen</span>
+                </summary>
+                <div class="stack tight">
+                  <div class="row">
+                    <button type="button" class="btn alt small-btn" aria-label={`Select all: ${s.title}`} disabled={n === usable.length} onClick={() => pick(usable, true)}>Select all</button>
+                    <button type="button" class="btn alt small-btn" aria-label={`Clear: ${s.title}`} disabled={n === 0} onClick={() => pick(usable, false)}>Clear</button>
+                  </div>
+                  <ul class="pick-list" aria-label={s.title}>{s.entries.map(row)}</ul>
                 </div>
-                <div class="row">
-                  <button type="button" class="btn alt small-btn" aria-label={`Select all: ${s.title}`} disabled={n === usable.length} onClick={() => pick(usable, true)}>Select all</button>
-                  <button type="button" class="btn alt small-btn" aria-label={`Clear: ${s.title}`} disabled={n === 0} onClick={() => pick(usable, false)}>Clear</button>
-                </div>
-                <ul class="pick-list" aria-label={s.title}>{s.entries.map(row)}</ul>
-              </div>
+              </details>
             );
           })}
         </fieldset>
@@ -449,9 +486,12 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           {toggle(`${u}-ranking`, 'Ranking', form.ranking, (v) => set({ ranking: v }), RANKING_HINT)}
         </div>
         <p class="small soft">Later changes to questions or courses do not change this link.</p>
-        <div class="row">
-          <button type="submit" class="btn">Create link</button>
-          {saving && <span class="soft" role="status">Creating the link...</span>}
+        <div class="row between sticky-bar">
+          <span>{count} chosen</span>
+          <span class="row">
+            {saving && <span class="soft" role="status">Creating the link...</span>}
+            <button type="submit" class="btn">Create link</button>
+          </span>
         </div>
       </fieldset>
     </form>
@@ -459,13 +499,18 @@ export function CreateQuiz({ person }: TeacherPageProps) {
 
   return (
     <div class="stack">
+      <div class="row">
+        <button type="button" class="btn alt small-btn" onClick={() => document.getElementById('quiz-links')?.scrollIntoView({ block: 'start' })}>
+          Your quiz links{listCount === null ? '' : ` (${listCount})`}
+        </button>
+      </div>
       <section class="panel stack" aria-labelledby={`${u}-new`} ref={formTop}>
         <h2 id={`${u}-new`}>New quiz link</h2>
         <LiveMessages note={note} focusRef={noteRef} />
         {load.kind === 'loading' && <p class="soft">Loading courses and questions...</p>}
         {load.kind === 'error' && (
           <>
-            <p role="alert" class="message error">{load.error.message}</p>
+            <p role="alert" class="message error"><Icon name="alert" /><span>{load.error.message}</span></p>
             <div class="row"><button type="button" class="btn" onClick={() => void loadAll()}>Try again</button></div>
           </>
         )}
@@ -496,7 +541,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </div>
         )}
       </section>
-      <QuizList person={person} version={listVersion} onDuplicate={duplicate} />
+      <QuizList person={person} version={listVersion} onDuplicate={duplicate} onCount={setListCount} />
     </div>
   );
 }
@@ -504,21 +549,43 @@ export function CreateQuiz({ person }: TeacherPageProps) {
 type ListState = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; quizzes: QuizSummary[] };
 
 /** The teacher's quiz links, newest first, each with its actions. Loads when opened, after changes and with Refresh. */
-function QuizList({ person, version, onDuplicate }: { person: TeacherPageProps['person']; version: number; onDuplicate: (q: Quiz) => void }) {
+function QuizList({ person, version, onDuplicate, onCount }: {
+  person: TeacherPageProps['person']; version: number; onDuplicate: (q: Quiz) => void; onCount: (n: number) => void;
+}) {
   const [state, setState] = useState<ListState>({ kind: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
+  const [facts, setFacts] = useState<Map<string, PublicQuiz>>(new Map());
   const run = useRef(0);
   const noteRef = useRef<HTMLDivElement>(null);
   const checkError = useErrorCheck();
 
+  /** Course, questions per try and minutes for each card; the cards show at once and gain facts as they load. */
+  const loadFacts = async (quizzes: QuizSummary[], n: number) => {
+    const settled = await Promise.allSettled(quizzes.map((q) => getPublicQuiz(q.id)));
+    if (n !== run.current) return;
+    const next = new Map<string, PublicQuiz>();
+    settled.forEach((r, i) => {
+      if (r.status === 'fulfilled') next.set(quizzes[i]!.id, r.value);
+    });
+    setFacts(next);
+  };
+
   const load = async (quiet: boolean) => {
     const n = ++run.current;
     if (!quiet) setState({ kind: 'loading' });
+    else setRefreshing(true);
     try {
       const quizzes = await listQuizzes(person.uid);
-      if (n === run.current) setState({ kind: 'ready', quizzes });
+      if (n === run.current) {
+        setState({ kind: 'ready', quizzes });
+        onCount(quizzes.length);
+        void loadFacts(quizzes, n);
+      }
     } catch (e) {
       if (n === run.current && !(quiet && state.kind === 'ready')) setState({ kind: 'error', error: checkError(e) });
+    } finally {
+      if (n === run.current) setRefreshing(false);
     }
   };
   useEffect(() => {
@@ -545,11 +612,13 @@ function QuizList({ person, version, onDuplicate }: { person: TeacherPageProps['
       {state.kind === 'loading' && <p class="soft">Loading your quiz links...</p>}
       {state.kind === 'error' && (
         <>
-          <p role="alert" class="message error">{state.error.message}</p>
+          <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
           <div class="row"><button type="button" class="btn" onClick={() => void load(false)}>Try again</button></div>
         </>
       )}
-      {state.kind === 'ready' && state.quizzes.length === 0 && <p class="soft">You have no quiz links yet. Create one above.</p>}
+      {state.kind === 'ready' && state.quizzes.length === 0 && (refreshing
+        ? <p class="soft">Loading your quiz links...</p>
+        : <p class="soft">You have no quiz links yet. Create one above.</p>)}
       {state.kind === 'ready' && state.quizzes.length > 0 && (
         <ul class="card-list">
           {state.quizzes.map((q) => (
@@ -563,6 +632,12 @@ function QuizList({ person, version, onDuplicate }: { person: TeacherPageProps['
                 {q.opensAt && <> · Opens {when(q.opensAt)}</>}
                 {q.closesAt && <> · Closes {when(q.closesAt)}</>}
               </p>
+              {facts.get(q.id) && (
+                <p class="small soft">
+                  {facts.get(q.id)!.courseName && <><span dir="auto">{facts.get(q.id)!.courseName}</span> · </>}
+                  {facts.get(q.id)!.questionsPerTry} {facts.get(q.id)!.questionsPerTry === 1 ? 'question' : 'questions'} per try · {facts.get(q.id)!.timeLimitMinutes} minutes
+                </p>
+              )}
               <QuizActions quiz={q} onChanged={changed} onDuplicate={onDuplicate} />
             </li>
           ))}

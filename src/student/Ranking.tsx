@@ -15,6 +15,8 @@ export type RankingView = {
   board: { state: 'loading' } | { state: 'failed' } | { state: 'ready'; board: Board };
   /** This student: nickname and key, and their stars and place from the quiz server (when known). */
   me: { nickname: string; key: string; standing?: Standing };
+  /** Loads the ranking again, after a failed load. */
+  onRetry?: () => void;
 };
 
 function useWide(): boolean {
@@ -60,7 +62,18 @@ function Medal() {
 function RankingList({ view }: { view: RankingView }) {
   const { board, me } = view;
   if (board.state === 'loading') return <p class="soft small">Loading the ranking...</p>;
-  if (board.state === 'failed') return <p class="soft small">{RANKING_FAILED}</p>;
+  if (board.state === 'failed') {
+    return (
+      <>
+        <p class="soft small">{RANKING_FAILED}</p>
+        {view.onRetry && (
+          <div class="row">
+            <button type="button" class="btn alt small-btn" onClick={view.onRetry}>Load ranking again</button>
+          </div>
+        )}
+      </>
+    );
+  }
   const standing = me.standing;
   const isMine = (row: { nickname: string }) => {
     const c = cleanNickname(row.nickname);
@@ -105,8 +118,8 @@ function RankingList({ view }: { view: RankingView }) {
 }
 
 /**
- * The page with the link's ranking: on the left at 1024 px and wider, otherwise folded in a "Ranking" box above
- * the page (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking.
+ * The page with the link's ranking: on the left at 1024 px and wider, otherwise folded in a "Ranking" box below
+ * the score panel (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking.
  */
 export function WithRanking({ view, narrow = 'fold', children }: { view?: RankingView; narrow?: 'fold' | 'hide'; children: ComponentChildren }) {
   const id = useId();
@@ -115,13 +128,13 @@ export function WithRanking({ view, narrow = 'fold', children }: { view?: Rankin
   if (!wide) {
     if (narrow === 'hide') return <>{children}</>;
     return (
-      <>
-        <details class="panel ranking-fold">
+      <div class="ranked-narrow">
+        {children}
+        <details class="panel ranking-fold" open={view.board.state === 'ready' && view.board.board.top.length > 0}>
           <summary>Ranking</summary>
           <div class="stack tight ranking-body"><RankingList view={view} /></div>
         </details>
-        {children}
-      </>
+      </div>
     );
   }
   return (
