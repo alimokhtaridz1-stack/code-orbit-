@@ -49,8 +49,11 @@ export type QuizProps = {
   timer: QuizTimer;
   /** Answers saved on this device, when a try continues after a refresh. */
   answers?: Record<string, Answer>;
-  /** Called after every change, and every 15 seconds so the device store sees the clock move on. */
-  onSave?: (answers: Record<string, Answer>) => void;
+  /**
+   * Called after every change, and every 15 seconds so the device store sees the clock move on.
+   * Returns true when the answers were written to the device; only then does the page say "Answer saved".
+   */
+  onSave?: (answers: Record<string, Answer>) => boolean | void;
   /** Questions marked for review, saved on this device. Marks are never sent to the quiz server. */
   marked?: string[];
   /** Called with the new marks whenever a question is marked or unmarked. */
@@ -104,7 +107,8 @@ function keyInputOf(e: KeyboardEvent): KeyInput {
     key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat,
     dialogOpen: !!document.querySelector('dialog[open]'),
     inEditable,
-    inRadiogroup: !!el?.closest('[role="radiogroup"]'),
+    // Arrows stay with the choices (radio group, tick boxes, order list) instead of changing the question.
+    inRadiogroup: !!el?.closest('[role="radiogroup"], .choices, .order'),
     inNav: !!el?.closest('.question-nav'),
   };
 }
@@ -289,8 +293,8 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     const next = { ...latest.current, [questionId]: a };
     latest.current = next;
     setAnswers(next);
-    setSavedCount((n) => n + 1);
-    callbacks.current.onSave?.(next);
+    // "Answer saved" only when the device really kept it (storage can be refused, for example in private mode).
+    if (callbacks.current.onSave?.(next) === true) setSavedCount((n) => n + 1);
   };
 
   /** Practice: the quiz server marks this answer once; the question is locked and shows the result. */
@@ -419,9 +423,11 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
               </span>
             )}
           </div>
-          {/* Always here, so a student can finish whenever they are ready. Not while a Check waits for the
-              quiz server, so the results always include that check. */}
-          <button type="button" class="btn quiz-finish" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+          {/* Shown once the student has reached the last question, and kept after that (also after a reload).
+              Not while a Check waits for the quiz server, so the results always include that check. */}
+          {(reachedLast || index === questions.length - 1) && (
+            <button type="button" class="btn quiz-finish" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+          )}
         </div>
         <div class="row between">
           <h2 key={index} id="question-heading" class="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
@@ -515,8 +521,8 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       {confirming && (
         <Dialog
           title="Finish the quiz?"
-          confirmLabel="Finish quiz"
-          cancelLabel="Keep answering"
+          confirmLabel="Yes"
+          cancelLabel="No"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);

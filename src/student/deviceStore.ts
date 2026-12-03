@@ -228,9 +228,11 @@ export class DeviceStore {
     }
   }
 
-  private write(rec: DeviceRecord): void {
-    if (!this.ok || !this.storage) return;
+  /** True when the record was written to the device. */
+  private write(rec: DeviceRecord): boolean {
+    if (!this.ok || !this.storage) return false;
     try { this.storage.setItem(this.key, JSON.stringify(rec)); } catch { this.ok = false; }
+    return this.ok;
   }
 
   load(): DeviceRecord {
@@ -250,11 +252,12 @@ export class DeviceStore {
     this.write(rec);
   }
 
-  saveAnswers(answers: Record<string, Answer>, now?: number): void {
+  /** Keeps the answers of the running try. True only when they were written to the device. */
+  saveAnswers(answers: Record<string, Answer>, now?: number): boolean {
     const rec = this.read();
-    if (!rec.current || rec.current.finishing) return; // answers are fixed once Finish is pressed
+    if (!rec.current || rec.current.finishing) return false; // answers are fixed once Finish is pressed
     rec.current = { ...rec.current, answers, seenAt: Math.max(rec.current.seenAt, now ?? 0) };
-    this.write(rec);
+    return this.write(rec);
   }
 
   /** Keeps the review marks of the try with this ID: unique IDs of its questions only. Marks are never sent anywhere. */
