@@ -190,15 +190,17 @@ test.describe('Start', () => {
     await expect(page.getByText('Correct answer')).toHaveCount(0);
   });
 
-  test('Finish quiz is always there, and its check lists what is not answered yet', async ({ page }) => {
+  test('Finish quiz shows from the last question on, and its check lists what is not answered yet', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Last Lou');
     const finish = page.getByRole('button', { name: 'Finish quiz' });
-    // Finish is there from the first question, so a student can finish whenever they are ready.
-    await expect(finish).toBeVisible();
+    // Finish is not shown until the student reaches the last question; then it stays.
+    await expect(finish).toHaveCount(0);
     await page.getByRole('button', { name: 'Next' }).click();
+    await expect(finish).toHaveCount(0);
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
+    await expect(finish).toBeVisible();
     await page.getByRole('button', { name: 'Previous' }).click();
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -207,7 +209,7 @@ test.describe('Start', () => {
     await expect(dialog).toContainText('Finish the quiz?');
     await expect(dialog).toContainText('Not answered yet:');
     await expect(dialog.getByRole('button', { name: 'Go to question 2' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Keep answering' }).click();
+    await dialog.getByRole('button', { name: 'No' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
@@ -217,7 +219,7 @@ test.describe('Start', () => {
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await expect(finish).toBeVisible();
     await finish.click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish quiz' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'finished', endedBy: 'student' });
@@ -287,7 +289,7 @@ test.describe('taking the quiz', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Not answered yet:');
     await expect(dialog.getByRole('button', { name: 'Go to question 2' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Keep answering' }).click();
+    await dialog.getByRole('button', { name: 'No' }).click();
     await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
 

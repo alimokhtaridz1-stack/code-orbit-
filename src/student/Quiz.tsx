@@ -423,9 +423,11 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
               </span>
             )}
           </div>
-          {/* Always here, so a student can finish whenever they are ready. Not while a Check waits for the
-              quiz server, so the results always include that check. */}
-          <button type="button" class="btn quiz-finish" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+          {/* Shown once the student has reached the last question, and kept after that (also after a reload).
+              Not while a Check waits for the quiz server, so the results always include that check. */}
+          {(reachedLast || index === questions.length - 1) && (
+            <button type="button" class="btn quiz-finish" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+          )}
         </div>
         <div class="row between">
           <h2 key={index} id="question-heading" class="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
@@ -519,8 +521,8 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       {confirming && (
         <Dialog
           title="Finish the quiz?"
-          confirmLabel="Finish quiz"
-          cancelLabel="Keep answering"
+          confirmLabel="Yes"
+          cancelLabel="No"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);

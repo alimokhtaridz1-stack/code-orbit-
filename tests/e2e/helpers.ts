@@ -248,5 +248,5 @@ export async function goToLastQuestion(page: Page): Promise<void> {
 export async function finishQuizNow(page: Page): Promise<void> {
   await goToLastQuestion(page);
   await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish quiz' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
 }
