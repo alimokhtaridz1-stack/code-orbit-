@@ -138,9 +138,11 @@ describe('the one-time setup script', () => {
     expect(r.status).toBe(0);
   });
 
-  it('only trusts GitHub tokens from this repository, its owner, build/quiz-app and deploy.yml', () => {
+  it('only trusts GitHub tokens from this repository, its owner, build/quiz-app, deploy.yml and a push or manual run', () => {
     expect(setup).toContain(CONDITION);
-    expect(setup).toContain("assertion.job_workflow_ref.startsWith('${REPO}/.github/workflows/deploy.yml@')");
+    expect(setup).toContain("assertion.job_workflow_ref == '${REPO}/.github/workflows/deploy.yml@${BRANCH_REF}'");
+    expect(setup).toContain("assertion.event_name in ['push', 'workflow_dispatch']");
+    expect(setup).not.toContain('startsWith');
     expect(setup).toContain('REPO=alimokhtaridz1-stack/code-orbit-\n');
     expect(setup).toContain('OWNER=alimokhtaridz1-stack\n');
     expect(setup).toContain('BRANCH_REF=refs/heads/build/quiz-app\n');

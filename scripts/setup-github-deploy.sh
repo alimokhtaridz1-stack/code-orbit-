@@ -7,8 +7,8 @@
 # .env.production.local, so GitHub publishes with the new settings.
 #
 # It sets up keyless sign-in (Workload Identity Federation): Google accepts short-lived GitHub tokens, but only from
-# the repository alimokhtaridz1-stack/code-orbit-, the branch build/quiz-app and the workflow deploy.yml. No key file,
-# no GitHub secret. It never prints the settings file. It never reads or changes the teacher code.
+# the repository alimokhtaridz1-stack/code-orbit-, the branch build/quiz-app, the workflow deploy.yml and a push or a
+# manual run. No key file, no GitHub secret. It never prints the settings file. It never reads or changes the teacher code.
 set -euo pipefail
 
 PROJECT_ID=code-orbit-8545e
@@ -27,7 +27,7 @@ RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 ENV_FILE=.env.production.local
 
 ATTRIBUTE_MAPPING="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.ref=assertion.ref"
-ATTRIBUTE_CONDITION="assertion.repository == '${REPO}' && assertion.repository_owner == '${OWNER}' && assertion.ref == '${BRANCH_REF}' && assertion.job_workflow_ref.startsWith('${REPO}/.github/workflows/deploy.yml@')"
+ATTRIBUTE_CONDITION="assertion.repository == '${REPO}' && assertion.repository_owner == '${OWNER}' && assertion.ref == '${BRANCH_REF}' && assertion.job_workflow_ref == '${REPO}/.github/workflows/deploy.yml@${BRANCH_REF}' && assertion.event_name in ['push', 'workflow_dispatch']"
 
 say() { printf '%s\n' "$*"; }
 stop() { printf 'Stopped: %s\n' "$*" >&2; exit 1; }
@@ -37,7 +37,7 @@ command -v gcloud >/dev/null || stop "gcloud is missing. Run this in Google Clou
 [ -s "$ENV_FILE" ] || stop "$ENV_FILE is missing or empty in this folder. Put the production settings there first (SETUP.md section 7)."
 
 say "1/6 Project and Google Cloud services"
-gcloud config set project "$PROJECT_ID" --quiet >/dev/null 2>&1
+gcloud config set project "$PROJECT_ID" --quiet >/dev/null
 gcloud services enable --project "$PROJECT_ID" \
   iamcredentials.googleapis.com sts.googleapis.com secretmanager.googleapis.com cloudresourcemanager.googleapis.com \
   firebasehosting.googleapis.com cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com \
@@ -80,8 +80,8 @@ done
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --project "$PROJECT_ID" \
   --member="serviceAccount:${SA_EMAIL}" --role=roles/iam.serviceAccountUser --quiet >/dev/null
 say "    roles/iam.serviceAccountUser on the runtime account only"
-# A deploy makes sure the runtime account may read the teacher code: it may manage access to that one secret only.
-# It does not get to read the code itself through GitHub: the workflow never asks for it.
+# A deploy makes sure the runtime account may read the teacher code: it may manage that one secret only.
+# This role could also read or change the code, but the workflow never does: it only lets the deploy keep access right.
 if gcloud secrets describe "$TEACHER_SECRET" --project "$PROJECT_ID" >/dev/null 2>&1; then
   gcloud secrets add-iam-policy-binding "$TEACHER_SECRET" --project "$PROJECT_ID" \
     --member="serviceAccount:${SA_EMAIL}" --role=roles/secretmanager.admin --quiet >/dev/null
