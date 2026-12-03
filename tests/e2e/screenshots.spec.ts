@@ -6,7 +6,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from '@playwrigh
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import type { QuestionDef } from '../../src/quiz/content';
-import { admin, builtIn, fixedQuestion, seedFinishedTry, seedPlayers, seedQuiz, seedTeacher, signInAs, waitForBoard } from './helpers';
+import { admin, builtIn, finishQuizNow, fixedQuestion, seedFinishedTry, seedPlayers, seedQuiz, seedTeacher, signInAs, waitForBoard } from './helpers';
 
 const DIR = 'shots';
 const DESKTOP = { width: 1280, height: 900 };
@@ -128,8 +128,7 @@ async function studentRun(page: Page, id: string, nickname: string, size: string
     await page.getByRole('radio', { name: '4', exact: true }).check();
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByText('You scored 3 of 3.')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.stars-won')).toBeVisible();
   await shot(page, `student-results-${size}`, true);

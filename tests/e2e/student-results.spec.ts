@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CONCEPTS, OTHER } from '../../src/quiz/concepts';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { builtInQuestions } from '../../src/quiz/content';
-import { builtIn, closeQuiz, deleteQuizAll, deleteTryAll, fixedQuestion, readTries, seedQuiz } from './helpers';
+import { builtIn, closeQuiz, deleteQuizAll, deleteTryAll, finishQuizNow, fixedQuestion, readTries, seedQuiz } from './helpers';
 
 const SAVING = 'Saving...';
 const SAVED = 'Saved';
@@ -31,8 +31,7 @@ async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) 
 }
 
 async function finishQuiz(page: Page) {
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
 }
 

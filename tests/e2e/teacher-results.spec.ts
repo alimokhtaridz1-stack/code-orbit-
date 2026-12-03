@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { collection, doc, setDoc, Timestamp, writeBatch } from 'firebase/firestore';
-import { admin, COURSE, fixedQuestion, readDoc, readTries, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
+import { COURSE, type TestTeacher, admin, finishQuizNow, fixedQuestion, readDoc, readTries, seedQuiz, seedTeacher, signInAs } from './helpers';
 
 const MIN = 60_000;
 const COUNT = '**/*:runAggregationQuery*';
@@ -429,8 +429,7 @@ test.describe('with the quiz server', () => {
       if (right) await page.getByRole('radio', { name: '4' }).check();
       if (i < 1) await page.getByRole('button', { name: 'Next' }).click();
     }
-    await page.getByRole('button', { name: 'Finish quiz' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
   }

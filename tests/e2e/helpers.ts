@@ -231,3 +231,16 @@ export async function waitForBoard(quizId: string, players: number): Promise<voi
     await new Promise((r) => setTimeout(r, 250));
   }
 }
+
+/** Goes to the last question with Next. The Finish quiz button is only shown there. */
+export async function goToLastQuestion(page: Page): Promise<void> {
+  const next = page.getByRole('button', { name: 'Next' });
+  while (await next.isEnabled()) await next.click();
+}
+
+/** Goes to the last question, presses Finish quiz and answers Yes in the confirmation. */
+export async function finishQuizNow(page: Page): Promise<void> {
+  await goToLastQuestion(page);
+  await page.getByRole('button', { name: 'Finish quiz' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+}

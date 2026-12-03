@@ -3,7 +3,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { STARTER_COURSES } from '../../src/quiz/courses';
-import { admin, readTries, seedOwner, seedQuiz, signInAs } from './helpers';
+import { admin, finishQuizNow, readTries, seedOwner, seedQuiz, signInAs } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NOT_READY = 'Not ready for real students.';
@@ -116,8 +116,7 @@ test('a whole student quiz contacts only the site and the emulators, and stores 
     await page.getByRole('radio', { name: '4' }).check();
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
   await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
 
@@ -203,8 +202,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
     await expect(student.getByText('Question 1 of 1')).toBeVisible({ timeout: 30_000 });
     await expect(student.getByText('Which word is a colour?')).toBeVisible();
     if (round !== 1) await student.getByRole('radio', { name: 'Blue' }).check();
-    await student.getByRole('button', { name: 'Finish quiz' }).click();
-    await student.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(student);
     await expect(student.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(student.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
     if (round < 2) await student.getByRole('button', { name: 'Retry' }).click();

@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef } from 'preact/hooks';
 export type DialogProps = {
   title: string;
   confirmLabel: string;
+  cancelLabel?: string; // default "Cancel"
   onConfirm: () => void;
   onCancel: () => void; // Cancel button or Escape
   children?: ComponentChildren;
@@ -15,7 +16,7 @@ const FOCUSABLE = 'a[href], button:enabled, input:enabled, select:enabled, texta
  * Open while it is rendered: the parent removes it after onConfirm or onCancel.
  * showModal() makes the rest of the page inert, so it cannot be used.
  */
-export function Dialog({ title, confirmLabel, onConfirm, onCancel, children }: DialogProps) {
+export function Dialog({ title, confirmLabel, cancelLabel = 'Cancel', onConfirm, onCancel, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const removed = useRef(false);
   const id = useId();
@@ -69,7 +70,7 @@ export function Dialog({ title, confirmLabel, onConfirm, onCancel, children }: D
         <h2 id={`${id}-title`} dir="auto">{title}</h2>
         <div id={`${id}-body`} class="stack">{children}</div>
         <div class="row">
-          <button type="button" class="btn alt" onClick={onCancel}>Cancel</button>
+          <button type="button" class="btn alt" onClick={onCancel}>{cancelLabel}</button>
           <button type="button" class="btn" onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>

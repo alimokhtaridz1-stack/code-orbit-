@@ -2,7 +2,7 @@
 // the results show them, and the ranking sits on the left on wide screens and folds above the results on narrow
 // ones. Also the Task F follow-ups: Finish waits for a Check, Continue always restores checks, the badge placement.
 import { expect, test, type Page } from '@playwright/test';
-import { fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
+import { finishQuizNow, goToLastQuestion, fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
 
 const RANKING_HINT = 'Your nickname may appear in the ranking.';
 const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
@@ -22,8 +22,7 @@ async function playAndFinish(page: Page, right: number, total = 3) {
     await page.getByRole('radio', { name: i < right ? '4' : '5', exact: true }).check();
     if (i < total - 1) await page.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByText(`You scored ${right} of ${total}.`)).toBeVisible({ timeout: 30_000 });
 }
 
@@ -175,6 +174,7 @@ test.describe('practice follow-ups', () => {
       await held;
       await route.continue();
     });
+    await goToLastQuestion(page);
     await page.getByRole('radio', { name: '4', exact: true }).check();
     await page.getByRole('button', { name: 'Check', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Checking...' })).toBeDisabled();
@@ -182,8 +182,7 @@ test.describe('practice follow-ups', () => {
     release();
     await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right', { timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Finish quiz' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Finish quiz' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(page);
     await expect(page.getByText('You scored 1 of 5.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Best streak: 1 in a row')).toBeVisible();
   });
@@ -236,8 +235,7 @@ test.describe('practice follow-ups', () => {
     // Out of the page flow: the question below does not move.
     expect(await page.locator('.celebration').evaluate((e) => getComputedStyle(e).position)).toBe('absolute');
 
-    await page.getByRole('button', { name: 'Finish quiz' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(page);
     await expect(page.getByText('You scored 3 of 5.')).toBeVisible({ timeout: 30_000 });
     await expect(badge).toHaveText('3 in a row!');
     const score = await box(page, '.score');

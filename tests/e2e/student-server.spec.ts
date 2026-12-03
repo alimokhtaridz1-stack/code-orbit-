@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { builtInQuestions } from '../../src/quiz/content';
-import { builtQuestions, fixedQuestion, readTries, seedQuiz } from './helpers';
+import { builtQuestions, finishQuizNow, fixedQuestion, readTries, seedQuiz } from './helpers';
 
 const COURSE = STARTER_COURSES[0]!;
 const builtIn28 = () => builtInQuestions(COURSE.id);
@@ -24,8 +24,7 @@ async function startQuiz(page: Page, id: string, nickname: string, total: number
 }
 
 async function finishQuiz(page: Page) {
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
 }
 

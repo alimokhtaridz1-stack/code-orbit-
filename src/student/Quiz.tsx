@@ -338,14 +338,17 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
             <button type="button" class="btn alt" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
           </div>
           {/* Not while a Check waits for the quiz server, so the results always include that check. */}
-          <button type="button" class="btn" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+          {index === questions.length - 1 && (
+            <button type="button" class="btn" disabled={checking} onClick={() => setConfirming(true)}>Finish quiz</button>
+          )}
         </div>
       </section>
       </WithRanking>
       {confirming && (
         <Dialog
           title="Finish the quiz?"
-          confirmLabel="Finish"
+          confirmLabel="Yes"
+          cancelLabel="No"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);

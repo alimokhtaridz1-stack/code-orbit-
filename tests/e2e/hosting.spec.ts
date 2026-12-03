@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { headersFor } from '../../scripts/hosting.mjs';
-import { seedQuiz, signInAs } from './helpers';
+import { finishQuizNow, seedQuiz, signInAs } from './helpers';
 
 const { hosting } = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../firebase.json'), 'utf8'));
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
@@ -76,8 +76,7 @@ async function studentQuiz(page: Page) {
     await page.getByRole('radio', { name: '4' }).check();
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
   await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
 }

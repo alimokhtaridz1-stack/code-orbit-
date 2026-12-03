@@ -1,7 +1,7 @@
 // Practice mode (npm run test:e2e -- student-practice): Check marks one question on the quiz server, locks it and
 // shows right or wrong with the correct answer; streak celebrations; the best streak on every results page.
 import { expect, test, type Page } from '@playwright/test';
-import { fixedQuestion, seedQuiz } from './helpers';
+import { finishQuizNow, goToLastQuestion, fixedQuestion, seedQuiz } from './helpers';
 
 const five = () => ['f1', 'f2', 'f3', 'f4', 'f5'].map((id) => fixedQuestion(id));
 const badge = (page: Page) => page.locator('.streak-badge');
@@ -26,8 +26,7 @@ async function next(page: Page) {
 }
 
 async function finishQuiz(page: Page) {
-  await page.getByRole('button', { name: 'Finish quiz' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
 }
 
@@ -150,6 +149,7 @@ test.describe('practice mode', () => {
       await answerAndCheck(page, '4');
     }
     await expect(badge(page)).toHaveText('3 in a row!');
+    await goToLastQuestion(page);
     await expect(page.getByRole('button', { name: 'Finish quiz' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });

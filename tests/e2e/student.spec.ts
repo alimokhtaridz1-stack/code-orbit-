@@ -1,6 +1,6 @@
 // Student Start and quiz pages against the emulator build (npm run test:e2e -- student).
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import { builtIn, closeQuiz, fixedQuestion, moveTryStart, readTries, seedQuiz } from './helpers';
+import { builtIn, closeQuiz, finishQuizNow, fixedQuestion, moveTryStart, readTries, seedQuiz } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
@@ -175,11 +175,34 @@ test.describe('Start', () => {
     expect(tries[0]).toMatchObject({ nickname: 'Slow Sam', nicknameKey: 'slow sam', status: 'started' });
   });
 
+  test('Finish quiz is only on the last question and asks Yes or No first', async ({ page }) => {
+    const id = await seedQuiz();
+    await startQuiz(page, id, 'Last Lou');
+    const finish = page.getByRole('button', { name: 'Finish quiz' });
+    for (const n of [1, 2]) {
+      await expect(page.getByText(`Question ${n} of 3`)).toBeVisible();
+      await expect(finish).toHaveCount(0);
+      await page.getByRole('button', { name: 'Next' }).click();
+    }
+    await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    await expect(finish).toBeVisible();
+    await finish.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Finish the quiz?');
+    await dialog.getByRole('button', { name: 'No' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
+    await finish.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
+    expect((await readTries(id))[0]).toMatchObject({ status: 'finished', endedBy: 'student' });
+  });
+
   test('the soft try limit stops a new try for the same nickname on this device', async ({ page }) => {
     const id = await seedQuiz({ tryLimit: 1 });
     await startQuiz(page, id, 'Limit Lee');
-    await page.getByRole('button', { name: 'Finish quiz' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(page);
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await open(page, id);
     await expect(page.getByLabel('Nickname')).toHaveValue('Limit Lee');
@@ -238,12 +261,11 @@ test.describe('taking the quiz', () => {
     await page.getByRole('button', { name: 'Finish quiz' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('You have 1 unanswered question.');
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: 'No' }).click();
     await expect(page.getByText('Question 3 of 3')).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
 
-    await page.getByRole('button', { name: 'Finish quiz' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     const [row] = await readTries(id);
@@ -474,8 +496,7 @@ test.describe('this device remembers the try', () => {
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await page.getByRole('button', { name: 'Finish quiz' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+    await finishQuizNow(page);
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     expect((await readTries(id)).map((t) => t.status).sort()).toEqual(['finished', 'started']);
   });
