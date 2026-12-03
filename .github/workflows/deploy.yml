@@ -1,0 +1,95 @@
+# Publishes the site, the database rules and indexes, and the quiz server to the real Firebase project.
+#
+# When it runs:
+# - after every push to build/quiz-app whose "Tests" run passed (tests.yml calls this file as its last job), or
+# - by hand: GitHub > Actions > Deploy > Run workflow, on the branch build/quiz-app.
+# It never runs for pull requests, forks or other branches.
+#
+# How it signs in: GitHub gives this job a short-lived token, and Google swaps it for a short-lived token of the service
+# account github-deploy (keyless: no key file, no GitHub secret). Google only accepts tokens from this repository's
+# build/quiz-app branch and this workflow file. The site owner sets that up once with scripts/setup-github-deploy.sh.
+# Until then the "Sign in to Google Cloud" step fails and nothing is published.
+#
+# The production settings (.env.production.local) come from Secret Manager (CODE_ORBIT_ENV_PRODUCTION) and are never
+# printed. The teacher code (TEACHER_INVITE_CODE) stays in Secret Manager: this workflow never reads or sets it.
+name: Deploy
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    # Only this repository, only the branch build/quiz-app, only after a push (through Tests) or a manual run.
+    if: >-
+      github.repository == 'alimokhtaridz1-stack/code-orbit-' &&
+      github.ref == 'refs/heads/build/quiz-app' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    # One publish at a time. A newer one waits; a running one is never stopped half-way.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The exact commit the tests passed on (for a manual run: the tip of build/quiz-app).
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+      - name: Sign in to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/175922670367/locations/global/workloadIdentityPools/github/providers/code-orbit
+          service_account: github-deploy@code-orbit-8545e.iam.gserviceaccount.com
+          # Asking for a token makes this step test the sign-in now, so a missing setup stops the run here.
+          token_format: access_token
+      - name: Explain a failed sign-in
+        if: failure() && steps.auth.outcome == 'failure'
+        run: |
+          echo "::error title=Not published::Google Cloud did not accept this GitHub run, so nothing was published. If the one-time setup was never done, run in Cloud Shell: cd ~/code-orbit- && git pull && bash scripts/setup-github-deploy.sh"
+          exit 1
+      - name: Production settings from Secret Manager
+        run: |
+          umask 077
+          if ! command -v gcloud >/dev/null; then
+            echo "::error title=Not published::The Google Cloud command line (gcloud) is missing on this runner. Nothing was published."
+            exit 1
+          fi
+          if ! gcloud secrets versions access latest --secret=CODE_ORBIT_ENV_PRODUCTION --project code-orbit-8545e > .env.production.local; then
+            echo "::error title=Not published::Could not read the production settings (secret CODE_ORBIT_ENV_PRODUCTION). Re-run scripts/setup-github-deploy.sh in Cloud Shell. Nothing was published."
+            exit 1
+          fi
+          if [ ! -s .env.production.local ]; then
+            echo "::error title=Not published::The production settings (secret CODE_ORBIT_ENV_PRODUCTION) are empty. Nothing was published."
+            exit 1
+          fi
+          printf 'FUNCTIONS_REGION=%s\n' 'me-central1' > functions/.env.code-orbit-8545e
+          echo "Production settings are ready (not shown)."
+      - name: Publish
+        # --force: no questions in this unattended run. Source is the truth: functions, Firestore indexes and field
+        # settings that are not in this commit are deleted, and the Artifact Registry clean-up policy is set.
+        # The hosting predeploy in firebase.json runs typecheck, unit tests, build, check:build and check:hosting first.
+        run: npx firebase deploy --only functions,firestore,hosting --project code-orbit-8545e --non-interactive --force
+      - name: Check the live site
+        run: node scripts/check-live.mjs https://code-practice-uae-2027.web.app
+      - name: Remove the settings files
+        if: always()
+        run: rm -f .env.production.local functions/.env.code-orbit-8545e

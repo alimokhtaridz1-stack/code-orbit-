@@ -1,6 +1,6 @@
 # Runs every automated check on each push to the build branch and on pull requests.
-# It only tests: it never publishes the site and never contacts a real Firebase project
-# (all emulator runs use the made-up project demo-code-orbit).
+# The tests never contact a real Firebase project (all emulator runs use the made-up project demo-code-orbit).
+# After a push to build/quiz-app whose tests all passed, the last job calls deploy.yml, which publishes the site.
 name: Tests
 
 on:
@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push stops an older run, except on build/quiz-app: there a run may be publishing, which must finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/build/quiz-app' }}
 
 jobs:
   tests:
@@ -100,3 +101,17 @@ jobs:
           name: screenshots
           path: shots/
           retention-days: 7
+
+  deploy:
+    # Publishes only after a push to build/quiz-app in this repository, and only when every test above passed.
+    # Never for pull requests or forks. See deploy.yml.
+    needs: tests
+    if: >-
+      success() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/build/quiz-app' &&
+      github.repository == 'alimokhtaridz1-stack/code-orbit-'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
