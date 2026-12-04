@@ -18,7 +18,7 @@ test.describe('landing and sign-out', () => {
     await seedOwner(p.uid);
     await page.reload();
     await expect(h1(page)).toHaveText('Home');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions', 'Settings']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions', 'Settings']);
     for (const hash of [...TEACHER_PAGES, '#teachers', '#courses']) {
       await page.goto(`teacher.html${hash}`);
       await expect(menu(page)).toBeVisible();
@@ -35,7 +35,7 @@ test.describe('landing and sign-out', () => {
     await seedTeacher({ ...p, name: 'Tess Teacher' });
     await page.reload();
     await expect(h1(page)).toHaveText('Home');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
     for (const hash of TEACHER_PAGES) {
       await page.goto(`teacher.html${hash}`);
       await expect(menu(page)).toBeVisible();

@@ -40,7 +40,7 @@ describe('when a failed Google pop-up falls back to the full-page sign-in', () =
 describe('a pop-up that stays silent', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('counts as failed after the timeout, so the page never sits on "Signing in..."', async () => {
+  it('counts as failed after the timeout, so the page never sits on "Signing in…"', async () => {
     vi.useFakeTimers();
     const silent = new Promise<string>(() => undefined);
     const raced = racePopupTimeout(silent, 1500);

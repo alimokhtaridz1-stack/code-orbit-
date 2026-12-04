@@ -89,6 +89,53 @@
 .landing .stack.tight {
   gap: 6px;
 }
+.landing.stack {
+  gap: var(--space-6);
+}
+.landing-signin-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  font-weight: 600;
+  text-decoration: none;
+}
+.landing-signin-link:hover {
+  border-color: var(--blue);
+  background: var(--deep);
+}
+.card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-inline-end: var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  color: var(--sky);
+  vertical-align: -8px;
+}
+.landing-card {
+  display: flex;
+  flex-direction: column;
+}
+.landing-card .card-note {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+@media (max-width: 719px) {
+  .landing-card-student {
+    order: -1;
+  }
+}
+.landing-privacy {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
 .landing-top {
   display: flex;
   flex-wrap: wrap;
@@ -116,26 +163,6 @@
 }
 .landing-cta {
   margin-top: auto;
-}
-.landing-google {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 10px 20px;
-  border: 1px solid #747775;
-  border-radius: 14px;
-  background: #fff;
-  color: #1f1f1f;
-  font-weight: 600;
-  text-decoration: none;
-}
-.landing-google:hover {
-  background: #f2f5fb;
-}
-.google-logo {
-  flex: none;
 }
 .landing-steps {
   display: grid;
@@ -303,7 +330,7 @@
 }
 .dash-stars {
   display: inline-flex;
-  color: var(--warn);
+  color: var(--blue);
 }
 .dash-stars .icon {
   width: 1.1em;
@@ -338,6 +365,17 @@
 }
 .landing-faq summary::marker {
   color: var(--sky);
+}
+.landing-faq summary::after {
+  content: '›' / '';
+  margin-inline-start: auto;
+  color: var(--sky);
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1;
+}
+.landing-faq details[open] summary::after {
+  transform: rotate(90deg);
 }
 .landing-faq details p {
   padding: 0 14px 14px;

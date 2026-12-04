@@ -165,7 +165,7 @@ test.describe('Start', () => {
     await page.getByLabel('Nickname').fill('Slow Sam');
     const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start quiz' }).dblclick();
-    const starting = page.getByRole('button', { name: 'Starting...' });
+    const starting = page.getByRole('button', { name: 'Starting…' });
     await expect(starting).toBeDisabled();
     await expect(page.getByText(SLOW)).toHaveCount(0);
     await expect(page.getByText(SLOW)).toBeVisible({ timeout: 20_000 });
@@ -247,7 +247,7 @@ test.describe('taking the quiz', () => {
     await expect(page.getByRole('navigation', { name: 'Student menu' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeFocused();
     await expect(page.locator('.timer')).toBeVisible();
-    await expect(page.getByText('Answered 0 · Question 1 of 3')).toBeVisible();
+    await expect(page.getByText('Answered 0 of 3')).toBeVisible();
     // Topic names are internal labels: no section tabs and no "Section X of Y" line.
     await expect(page.getByText('Nested loops', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Section \d+ of \d+/)).toHaveCount(0);
@@ -262,7 +262,7 @@ test.describe('taking the quiz', () => {
     const firstCode = await page.locator('.code-text').textContent();
     await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled();
     await page.getByRole('radio').first().check();
-    await expect(page.getByText('Answered 1 · Question 1 of 3')).toBeVisible();
+    await expect(page.getByText('Answered 1 of 3')).toBeVisible();
     await expect(nav.getByRole('button', { name: 'Question 1, answered' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Next' }).click();
@@ -275,7 +275,7 @@ test.describe('taking the quiz', () => {
     await expect(page.getByRole('radio').first()).toBeChecked();
     await page.getByRole('radio').nth(1).check(); // changed answer
     await expect(page.getByRole('radio').first()).not.toBeChecked();
-    await expect(page.getByText('Answered 1 · Question 1 of 3')).toBeVisible();
+    await expect(page.getByText('Answered 1 of 3')).toBeVisible();
 
     // Skip question 2 by choosing question 3.
     await nav.getByRole('button', { name: 'Question 3, not answered' }).click();
@@ -283,7 +283,7 @@ test.describe('taking the quiz', () => {
     await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeFocused();
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
     await page.getByRole('radio', { name: '4' }).check();
-    await expect(page.getByText('Answered 2 · Question 3 of 3')).toBeVisible();
+    await expect(page.getByText('Answered 2 of 3')).toBeVisible();
 
     await page.getByRole('button', { name: 'Finish quiz' }).click();
     const dialog = page.getByRole('dialog');
@@ -385,7 +385,7 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible();
     await expect(page.locator('.question .prompt')).toHaveText(prompt!);
     await expect(page.getByRole('radio').nth(2)).toBeChecked();
-    await expect(page.getByText('Answered 1 · Question 1 of 2')).toBeVisible();
+    await expect(page.getByText('Answered 1 of 2')).toBeVisible();
     const after = await timerSeconds(page);
     expect(after).toBeLessThanOrEqual(before);
     expect(after).toBeGreaterThan(before - 30);
@@ -403,7 +403,7 @@ test.describe('this device remembers the try', () => {
     await page.getByRole('button', { name: 'Start again' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Start again' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
-    await expect(page.getByText('Answered 0 · Question 1 of 3')).toBeVisible();
+    await expect(page.getByText('Answered 0 of 3')).toBeVisible();
     expect(await readTries(id)).toHaveLength(2);
   });
 
@@ -478,7 +478,7 @@ test.describe('this device remembers the try', () => {
     const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start again' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Start again' }).click();
-    await expect(page.getByRole('button', { name: 'Starting...' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Starting…' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();
     await release();
     await expect(page.getByRole('heading', { name: 'Question 1 of 1' })).toBeVisible({ timeout: 30_000 });

@@ -17,14 +17,14 @@ async function signInTeacher(page: Page, info: TestInfo): Promise<TestTeacher> {
 test('a new teacher sees the menu, the empty message and the quick actions', async ({ page }, info) => {
   await signInTeacher(page, info);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
-  await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+  await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
   await expect(page.getByText('You have no quiz links yet.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create link' }).first()).toHaveAttribute('href', '#create');
   await expect(page.getByRole('link', { name: 'Add question' })).toHaveAttribute('href', '#add');
   await page.getByRole('link', { name: 'Create link' }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz links');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz links');
 });
 
 test('shows counts, recent tries and hardest questions with a preview; Refresh loads new tries', async ({ page }, info) => {
@@ -39,7 +39,7 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await page.reload();
   const overviewStat = (label: string) => page.locator('.overview-grid div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd').first();
   await expect(overviewStat('Active links')).toHaveText('2');
-  await expect(stat(page, 'Closed quizzes')).toHaveText('1');
+  await expect(stat(page, 'Closed links')).toHaveText('1');
   await expect(stat(page, 'Finished tries')).toHaveText('5');
   await expect(stat(page, 'Tries (last 7 days)')).toHaveText('5');
   await expect(overviewStat('Average best score')).toHaveText('75%'); // 3 of 4 for every nickname
@@ -58,7 +58,7 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await expect(hardest.getByRole('listitem').nth(1)).toContainText('60% correct');
   await hardest.getByRole('button', { name: 'Preview question 2: Fixed h2' }).click();
   await expect(hardest.getByText('Hardest prompt here')).toBeVisible();
-  await expect(hardest.getByText('Correct answer')).toBeVisible();
+  await expect(hardest.getByText('Correct answer', { exact: true })).toBeVisible();
   // A fixed question's values do not change, so the changing-values note stays away.
   await expect(hardest.getByText('Values change for each student.')).toHaveCount(0);
 
@@ -72,7 +72,7 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await expect(week3.getByRole('button', { name: 'Copy link: Week 3 quiz' })).toBeVisible();
   const other = cards.locator('.quiz-card').filter({ hasText: 'Other open quiz' });
   await expect(other).toContainText('No tries yet.');
-  await expect(cards.getByText('1 closed link. See it in Create link.')).toBeVisible();
+  await expect(cards.getByText('1 closed link. See it on the Create link page.')).toBeVisible();
   await week3.getByRole('button', { name: 'Show link: Week 3 quiz' }).click();
   await expect(week3.getByText('Open — students can start this quiz.')).toBeVisible();
   await week3.getByRole('button', { name: 'Hide' }).click();
@@ -104,6 +104,16 @@ test('says the numbers are incomplete when a quiz cannot be read', async ({ page
   const t = await signInTeacher(page, info);
   await seedQuiz({ teacherId: t.uid, name: 'Damaged quiz', contentJson: () => '{"version":1' });
   await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.getByText('Some results could not be loaded. Try Refresh.')).toBeVisible();
+  await expect(page.getByText('Some results could not be loaded. Press Refresh to load them again.')).toBeVisible();
   await expect(page.locator('.stats dd').first()).toContainText('Not final');
+});
+
+test('an open link closing within a week is marked Closes soon', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  await seedQuiz({ teacherId: t.uid, name: 'Closing this week', closesAt: new Date(Date.now() + 3 * 24 * 3_600_000) });
+  await seedQuiz({ teacherId: t.uid, name: 'Open all term', closesAt: new Date(Date.now() + 30 * 24 * 3_600_000) });
+  await page.reload();
+  const links = page.getByRole('region', { name: 'Your open quiz links' });
+  await expect(links.getByRole('listitem').filter({ hasText: 'Closing this week' })).toContainText('Closes soon');
+  await expect(links.getByRole('listitem').filter({ hasText: 'Open all term' })).not.toContainText('Closes soon');
 });

@@ -18,6 +18,7 @@ import { AppError, guard, toAppError } from './errors';
 import { firestore, randomHexId } from './firebase';
 import { parseAttempt, parsePublicQuiz, parseQuiz, parseSummary, type PublicQuiz, type Quiz, type QuizSummary } from './quizDoc';
 import { historyWindow, loadAllPages, nicknameHistorySummary, type NicknameHistorySummary } from './results';
+import { studentIdHistorySummary, type StudentIdHistorySummary } from './studentIds';
 import type { AttemptRecord, QuestionDoc, QuizContentDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
 
 export type { PublicQuiz, Quiz, QuizSummary } from './quizDoc';
@@ -514,6 +515,67 @@ export async function loadStudentIds(quizId: string, tryIds: readonly string[]):
     }
   }
   return out;
+}
+
+/** One other link where a student ID was used, with the nicknames used there. */
+export type StudentIdHistoryEntry = StudentIdHistorySummary & {
+  quizId: string; quizName: string; status: QuizStatus;
+  /** The student ID that matched (a nickname can carry two). */
+  studentId: string;
+  /** True when only the HISTORY_PER_QUIZ most recent matched tries were read. */
+  truncated: boolean;
+};
+
+/**
+ * Tries carrying any of these student IDs on the teacher's other links, newest links first. Bounded
+ * like the nickname history: at most HISTORY_QUIZ_SCAN other links are checked, and at most
+ * HISTORY_PER_QUIZ + 1 matched tries are read per link and student ID, newest first (an identity's
+ * createdAt is its try's start time; the query needs the attemptIdentities studentId + createdAt
+ * composite index in firestore.indexes.json). Only the teacher's own links are queried, and the
+ * rules allow identity reads only to that link's teacher, so no other teacher's IDs can appear.
+ * `scanned` and `totalOthers` say how many links were checked; `idsSearched` and `totalIds` say how
+ * many of the nickname's student IDs were searched (at most IDENTITY_QUERY_GROUP).
+ */
+export async function loadStudentIdHistory(
+  uid: string, studentIds: readonly string[], excludeQuizId: string,
+): Promise<{ entries: StudentIdHistoryEntry[]; scanned: number; totalOthers: number; idsSearched: number; totalIds: number }> {
+  const distinct = [...new Set(studentIds)];
+  const ids = distinct.slice(0, IDENTITY_QUERY_GROUP);
+  if (ids.length === 0) return { entries: [], scanned: 0, totalOthers: 0, idsSearched: 0, totalIds: 0 };
+  const summaries = await listQuizzes(uid);
+  const others = summaries.filter((s) => s.id !== excludeQuizId);
+  const scanned = others.slice(0, HISTORY_QUIZ_SCAN);
+  const entries: StudentIdHistoryEntry[] = [];
+  for (const s of scanned) {
+    // One query per student ID, so a busy ID can never crowd another ID's matches out of the cap.
+    const byId = new Map<string, string[]>();
+    for (const studentId of ids) {
+      const idSnap = await guard(getDocsFromServer(query(identities(s.id), where('studentId', '==', studentId), orderBy('createdAt', 'desc'), limit(HISTORY_PER_QUIZ + 1))));
+      const list = idSnap.docs.map((d) => d.id);
+      if (list.length > 0) byId.set(studentId, list);
+    }
+    if (byId.size === 0) continue;
+    const tryIds = [...byId.values()].flat();
+    const snap = await guard(getDocsFromServer(query(attempts(s.id), where(documentId(), 'in', tryIds))));
+    const records = new Map(snap.docs.map((d) => [d.id, parseAttempt(d.id, d.data())]));
+    for (const [studentId, matched] of byId) {
+      const found = matched.map((id) => records.get(id)).filter((r): r is AttemptRecord => r !== undefined)
+        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+      if (found.length === 0) continue;
+      const { window, truncated: windowTruncated } = historyWindow(found, HISTORY_PER_QUIZ);
+      entries.push({
+        quizId: s.id, quizName: s.name, status: s.status, studentId,
+        // More identities than the window proves older tries exist, even if some identities'
+        // tries are gone (an interrupted delete) and the window itself came back short.
+        truncated: windowTruncated || matched.length > HISTORY_PER_QUIZ,
+        ...studentIdHistorySummary(window),
+      });
+    }
+  }
+  entries.sort((a, b) => b.lastActive - a.lastActive
+    || (a.quizId < b.quizId ? -1 : a.quizId > b.quizId ? 1 : 0)
+    || (a.studentId < b.studentId ? -1 : a.studentId > b.studentId ? 1 : 0));
+  return { entries, scanned: scanned.length, totalOthers: others.length, idsSearched: ids.length, totalIds: distinct.length };
 }
 
 /** Deletes one try with its built questions and its student ID, in one batch. */

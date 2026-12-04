@@ -268,8 +268,8 @@ test('every changing-value type works in a future course; ranges, custom words a
     await type.selectOption({ value: tpl.id });
     await expect(f.getByLabel('Title', { exact: true })).toHaveValue(tpl.title);
     for (const r of Object.values(tpl.ranges)) {
-      await expect(f.getByLabel(`${r.label} min`, { exact: true })).toHaveValue(String(r.min));
-      await expect(f.getByLabel(`${r.label} max`, { exact: true })).toHaveValue(String(r.max));
+      await expect(f.getByLabel(`${r.label} Min`, { exact: true })).toHaveValue(String(r.min));
+      await expect(f.getByLabel(`${r.label} Max`, { exact: true })).toHaveValue(String(r.max));
     }
     await f.getByRole('button', { name: 'Preview' }).click();
     const preview = f.locator('.preview');
@@ -286,20 +286,20 @@ test('every changing-value type works in a future course; ranges, custom words a
 
   // A narrower range saves; a wider one, a min above max, or too few values show errors.
   await type.selectOption({ value: '2B' });
-  await f.getByLabel('Side length S min', { exact: true }).fill('20');
+  await f.getByLabel('Side length S Min', { exact: true }).fill('20');
   await save(page);
-  await expect(f.getByLabel('Side length S min', { exact: true })).toBeFocused();
-  await expect(f.getByLabel('Side length S min', { exact: true })).toHaveAccessibleDescription(/Use values from 30 to 70/);
-  await f.getByLabel('Side length S min', { exact: true }).fill('50');
-  await f.getByLabel('Side length S max', { exact: true }).fill('40');
+  await expect(f.getByLabel('Side length S Min', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Side length S Min', { exact: true })).toHaveAccessibleDescription(/Use values from 30 to 70/);
+  await f.getByLabel('Side length S Min', { exact: true }).fill('50');
+  await f.getByLabel('Side length S Max', { exact: true }).fill('40');
   await save(page);
-  await expect(f.getByLabel('Side length S min', { exact: true })).toHaveAccessibleDescription(/Min cannot be more than max/);
-  await f.getByLabel('Side length S max', { exact: true }).fill('abc');
+  await expect(f.getByLabel('Side length S Min', { exact: true })).toHaveAccessibleDescription(/Min cannot be more than max/);
+  await f.getByLabel('Side length S Max', { exact: true }).fill('abc');
   await save(page);
-  await expect(f.getByLabel('Side length S max', { exact: true })).toBeFocused();
-  await expect(f.getByLabel('Side length S max', { exact: true })).toHaveAccessibleDescription(/Max must be a number/);
-  await f.getByLabel('Side length S min', { exact: true }).fill('40');
-  await f.getByLabel('Side length S max', { exact: true }).fill('50');
+  await expect(f.getByLabel('Side length S Max', { exact: true })).toBeFocused();
+  await expect(f.getByLabel('Side length S Max', { exact: true })).toHaveAccessibleDescription(/Max must be a number/);
+  await f.getByLabel('Side length S Min', { exact: true }).fill('40');
+  await f.getByLabel('Side length S Max', { exact: true }).fill('50');
   await save(page);
   await expect(savedNote(page)).toBeVisible();
   let saved = await savedQuestions(t.uid);
@@ -340,8 +340,8 @@ test('a saved changing-value question can be edited, duplicated and deleted; ran
   await f.getByRole('radio', { name: 'Changing values' }).check();
   await f.getByLabel('Question type').selectOption({ value: '9A' });
   await f.getByLabel('Title', { exact: true }).fill('My letters');
-  await f.getByLabel('Letter number I min', { exact: true }).fill('3');
-  await f.getByLabel('Letter number I max', { exact: true }).fill('4');
+  await f.getByLabel('Letter number I Min', { exact: true }).fill('3');
+  await f.getByLabel('Letter number I Max', { exact: true }).fill('4');
   await f.getByRole('checkbox', { name: 'Use my own word list' }).check();
   await f.getByLabel('Words', { exact: true }).fill('planet rocket garden');
   await save(page);
@@ -358,11 +358,11 @@ test('a saved changing-value question can be edited, duplicated and deleted; ran
   await expect(f.getByRole('radio', { name: 'Changing values' })).toBeChecked();
   await expect(f.getByLabel('Question type')).toHaveValue('9A');
   await expect(f.getByLabel('Section')).toHaveValue('s9');
-  await expect(f.getByLabel('Letter number I min', { exact: true })).toHaveValue('3');
-  await expect(f.getByLabel('Letter number I max', { exact: true })).toHaveValue('4');
+  await expect(f.getByLabel('Letter number I Min', { exact: true })).toHaveValue('3');
+  await expect(f.getByLabel('Letter number I Max', { exact: true })).toHaveValue('4');
   await expect(f.getByRole('checkbox', { name: 'Use my own word list' })).toBeChecked();
   await expect(f.getByLabel('Words', { exact: true })).toHaveValue('planet rocket garden');
-  await f.getByLabel('Letter number I max', { exact: true }).fill('5');
+  await f.getByLabel('Letter number I Max', { exact: true }).fill('5');
   await save(page);
   await expect(savedNote(page)).toBeVisible();
   let saved = await savedQuestions(t.uid);
@@ -406,8 +406,8 @@ test('range numbers are parsed strictly with one message, and removing a row kee
   const f = form(page);
   await f.getByRole('radio', { name: 'Changing values' }).check();
   await f.getByLabel('Question type').selectOption({ value: '2B' });
-  const min = f.getByLabel('Side length S min', { exact: true });
-  const max = f.getByLabel('Side length S max', { exact: true });
+  const min = f.getByLabel('Side length S Min', { exact: true });
+  const max = f.getByLabel('Side length S Max', { exact: true });
   for (const bad of ['1,000', '0x10', '1e2', '', '4.']) {
     await min.fill(bad);
     await save(page);
@@ -501,8 +501,8 @@ test.describe('pictures', () => {
     const attempts: [string, RegExp][] = [
       ['Bad Name.gif', /Use a simple file name/],
       ['missing-pic.png', /could not be found\. Check the name/],
-      ['fake-pic.png', /not a PNG, JPEG or WebP picture/],
-      ['photo.jpg', /not a PNG, JPEG or WebP picture/],
+      ['fake-pic.png', /The file name does not match the picture type/],
+      ['photo.jpg', /The file name does not match the picture type/],
       ['big-pic.png', /larger than 2 MB/],
     ];
     for (const [name, message] of attempts) {

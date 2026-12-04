@@ -19,9 +19,9 @@ export const HELP_BEST_BELOW = 50;
 export const HELP_CONCEPT_BELOW = 50;
 export const HELP_MIN_QUESTIONS = 3;
 export const HELP_DEFINITION =
-  `A nickname needs help when its best score is under ${HELP_BEST_BELOW}%, ` +
-  `or a concept is under ${HELP_CONCEPT_BELOW}% over ${HELP_MIN_QUESTIONS} or more questions, in finished tries. ` +
-  `Each nickname is counted once per link.`;
+  `A nickname needs help when its best score is under ${HELP_BEST_BELOW}%. ` +
+  `It also needs help when a concept is under ${HELP_CONCEPT_BELOW}% over ${HELP_MIN_QUESTIONS} or more questions. ` +
+  `Only finished tries count. Each nickname is counted once per link.`;
 
 /** One nickname on one link that needs help, with why. */
 export type NeedingHelp = {
@@ -123,6 +123,11 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 const RECENT_LIMIT = 10;
 const HARDEST_MIN_TRIES = 5;
 const HARDEST_COUNT = 3;
+
+/** An open link whose closing time is within the next 7 days (the Home "Closes soon" chip). */
+export function closingSoon(closesAt: number | null, now: number): boolean {
+  return closesAt !== null && closesAt > now && closesAt - now <= 7 * 24 * 60 * 60 * 1000;
+}
 
 /** The numbers on the teacher's Home page. Pure; the caller says what "now" is. */
 export function dashboardStats(quizzes: DashboardQuiz[], now: number): DashboardStats {

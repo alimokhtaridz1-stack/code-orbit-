@@ -34,20 +34,22 @@ export function classReportFileName(quizName: string, now: Date): string {
 const CSS = `
   @page { size: A4; margin: 14mm; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; background: #fff; margin: 0; font-size: 12pt; line-height: 1.4; }
-  h1 { font-size: 20pt; margin: 0 0 2mm; }
-  h2 { font-size: 14pt; margin: 7mm 0 2mm; border-bottom: 1.5pt solid #1c2430; padding-bottom: 1mm; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b2142; background: #fff; margin: 0; font-size: 12pt; line-height: 1.4; }
+  .brand { color: #2563eb; font-size: 11pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 1mm; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; padding-bottom: 2mm; border-bottom: 2.5pt solid #2563eb; }
+  h2 { font-size: 14pt; margin: 7mm 0 2mm; border-bottom: 1.5pt solid #2563eb; padding-bottom: 1mm; color: #1b2142; }
   p { margin: 0 0 2mm; }
   .meta { color: #444; font-size: 10.5pt; }
   table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; }
+  thead { display: table-header-group; }
   th, td { border: 0.6pt solid #8a93a1; padding: 1.2mm 1.6mm; text-align: left; font-size: 10.5pt; }
-  th { background: #eef1f5; }
+  th { background: #e8eefc; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .snapshot td { font-size: 13pt; font-weight: 700; }
-  .band-good { background: #e6f4e6; }
-  .band-practice { background: #fdf3d7; }
-  .band-again { background: #fbe4e4; }
-  .class-row td, .class-row th { font-weight: 700; background: #eef1f5; }
+  .band-good { background: #e3f6ec; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .band-practice { background: #fdf3d7; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .band-again { background: #fde8e8; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .class-row td, .class-row th { font-weight: 700; background: #e8eefc; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .foot { margin-top: 8mm; border-top: 0.6pt solid #8a93a1; padding-top: 2mm; color: #444; font-size: 10pt; }
   .note { color: #444; font-size: 10pt; }
   tr { break-inside: avoid; }
@@ -95,6 +97,7 @@ export function buildClassReportHtml(input: ClassReportInput): string {
 <html lang="en">
 <head><meta charset="utf-8"><title>Class report: ${esc(input.quizName)}</title><style>${CSS}</style></head>
 <body>
+<p class="brand">Code Orbit</p>
 <h1>Class report: <span dir="auto">${esc(input.quizName)}</span></h1>
 <p class="meta">${input.courseName ? `<span dir="auto">${esc(input.courseName)}</span> · ` : ''}Made ${esc(whenText(input.generatedAt))}. Results are for practice, not official grades. Nicknames are not verified.</p>
 <h2>Class snapshot</h2>

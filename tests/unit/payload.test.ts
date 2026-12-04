@@ -107,7 +107,14 @@ describe('payload validation', () => {
   it('a payload is at most 64 KB', () => {
     expect(MAX_PAYLOAD_BYTES).toBe(65536);
     const answers = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`q${i}`, { type: 'text', value: 'é'.repeat(1000) }]));
-    expect(refused(() => parseFinishInput({ ...base, answers, endedBy: 'student' }))).toMatch(/too big/);
+    // The student sees a plain sentence; the reason stays in the server log detail.
+    expect(refused(() => parseFinishInput({ ...base, answers, endedBy: 'student' }))).toBe('Something went wrong. Try again.');
+    try {
+      parseFinishInput({ ...base, answers, endedBy: 'student' });
+      throw new Error('expected the input to be refused');
+    } catch (e) {
+      expect((e as PayloadError).detail).toMatch(/too big/);
+    }
     const fits = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`q${i}`, { type: 'text', value: 'x'.repeat(2000) }]));
     expect(() => parseFinishInput({ ...base, answers: fits, endedBy: 'student' })).not.toThrow();
   });

@@ -35,7 +35,7 @@ test('overview cards, needing help, search, filters and quiz details', async ({ 
   await expect(overview.getByText(/best score is under 50%/)).toBeVisible();
   await expect(overview.getByText(/counted once per link/)).toBeVisible();
   await expect(overview.getByRole('heading', { name: 'Nicknames needing help' })).toBeVisible();
-  await expect(overview.getByText(/Started today on open links, in your local day/)).toBeVisible();
+  await expect(overview.getByText(/Started today on open links \(your local time\)/)).toBeVisible();
   const help = overview.locator('.help-list');
   await expect(help.getByText('Sam')).toBeVisible();
   await expect(help.getByText(/Best score 25%/)).toBeVisible();
@@ -43,7 +43,7 @@ test('overview cards, needing help, search, filters and quiz details', async ({ 
 
   // Recent activity shows stars and the star rule.
   const recent = page.getByRole('region', { name: 'Recent tries' });
-  await expect(recent.getByText(/1 star for 70% or more/)).toBeVisible();
+  await expect(recent.getByText(/70% or more earns 1 star/)).toBeVisible();
   await expect(recent.getByRole('row').filter({ hasText: 'Kim' })).toContainText('3');
 
   // Search narrows the link list; a search with no match offers Clear search.

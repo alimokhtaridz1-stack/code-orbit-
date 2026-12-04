@@ -9,7 +9,7 @@ import { admin, fixedQuestion, readDoc, readTries, seedFinishedTry, seedQuiz, se
 
 const LABEL_HINT = "Students can see this. Don't use students' names.";
 const TRY_HINT = 'Students can get around this by changing device or nickname.';
-const PER_TRY_HINT = 'Each try picks this many of the selected questions, from every section.';
+const PER_TRY_HINT = 'Students get this many of the selected questions in each try, from every section.';
 const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
 const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
@@ -50,7 +50,7 @@ async function signInTeacher(page: Page, info: TestInfo, courses: Course[] = [],
   const p = await signInAs(page, { email: mail(info, 'tara'), name }, 'teacher.html#create');
   await seedTeacher({ ...p, name });
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quizzes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz links');
   await expect(page.getByRole('link', { name: 'Create link' })).toHaveAttribute('aria-current', 'page');
   return { ...p, name };
 }
@@ -224,7 +224,7 @@ test.describe('the new link form', () => {
       await route.continue().catch(() => undefined);
     });
     await create(page).dblclick();
-    await expect(form.getByText('Creating the link...')).toBeVisible();
+    await expect(form.getByText('Creating the link…')).toBeVisible();
     await expect(form.getByLabel('Quiz name')).toBeDisabled();
     await expect(create(page)).toBeDisabled();
     await expect(linkBox(page)).toBeVisible({ timeout: 30_000 });
@@ -381,13 +381,13 @@ test.describe('quiz actions', () => {
     await page.reload();
     const card = quizCard(page, 'Delete me');
     await card.getByRole('button', { name: 'Delete: Delete me' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Delete this quiz?' });
-    await expect(dialog).toContainText('Its link stops working, and all its student results are deleted. This cannot be undone.');
+    const dialog = page.getByRole('dialog', { name: 'Delete this quiz link?' });
+    await expect(dialog).toContainText('The link stops working, and all its student results are deleted. This cannot be undone.');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(card).toBeVisible();
     expect(await readDoc(`quizzes/${id}`)).toBeDefined();
     await card.getByRole('button', { name: 'Delete: Delete me' }).click();
-    await page.getByRole('dialog', { name: 'Delete this quiz?' }).getByRole('button', { name: 'Delete quiz' }).click();
+    await page.getByRole('dialog', { name: 'Delete this quiz link?' }).getByRole('button', { name: 'Delete quiz link' }).click();
     await expect(page.getByText('The quiz and its results were deleted.')).toBeVisible({ timeout: 30_000 });
     await expect(quizCard(page, 'Delete me')).toHaveCount(0);
     expect(await readDoc(`quizzes/${id}`)).toBeUndefined();
@@ -403,7 +403,7 @@ test.describe('quiz actions', () => {
     await page.reload();
     await page.route(COUNT, (route) => route.abort());
     await quizCard(page, 'Half deleted').getByRole('button', { name: 'Delete: Half deleted' }).click();
-    await page.getByRole('dialog', { name: 'Delete this quiz?' }).getByRole('button', { name: 'Delete quiz' }).click();
+    await page.getByRole('dialog', { name: 'Delete this quiz link?' }).getByRole('button', { name: 'Delete quiz link' }).click();
     const card = quizCard(page, 'Half deleted');
     await expect(card.getByText('Deleting stopped partway. The link is closed, but some results are not deleted yet.', { exact: false })).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText('Closed', { exact: true })).toBeVisible();
@@ -425,7 +425,7 @@ test.describe('quiz actions', () => {
     await admin((d) => updateDoc(doc(d, 'quizzes', id), { teacherId: 'someone-else' }));
     const card = quizCard(page, 'Not closable');
     await card.getByRole('button', { name: 'Delete: Not closable' }).click();
-    await page.getByRole('dialog', { name: 'Delete this quiz?' }).getByRole('button', { name: 'Delete quiz' }).click();
+    await page.getByRole('dialog', { name: 'Delete this quiz link?' }).getByRole('button', { name: 'Delete quiz link' }).click();
     await expect(card.getByText('Deleting did not start. The link is still open. Nothing was deleted.', { exact: false })).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText('The link is closed', { exact: false })).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Continue deleting: Not closable' })).toHaveCount(0);

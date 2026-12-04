@@ -13,11 +13,16 @@ const MAX_KEY = 48;
 const MAX_IDS = 20;
 const TRY_ID = /^[0-9a-f]{32}$/;
 
-/** The page sent something the server cannot use. The message is a plain sentence the page can show. */
+/**
+ * The page sent something the server cannot use. The message is a plain sentence the page can show;
+ * `detail` says what was wrong, for the server log only (students never see it).
+ */
 export class PayloadError extends Error {
-  constructor(message: string) {
+  readonly detail: string;
+  constructor(message: string, detail = message) {
     super(message);
     this.name = 'PayloadError';
+    this.detail = detail;
   }
 }
 
@@ -31,7 +36,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 const chars = (s: string): number => [...s].length;
-const bad = (what: string): PayloadError => new PayloadError(`The quiz server could not read the request: ${what}.`);
+const bad = (what: string): PayloadError => new PayloadError('Something went wrong. Try again.', `The quiz server could not read the request: ${what}.`);
 
 function object(data: unknown, required: string[], optional: string[] = []): Obj {
   if (!isObj(data)) throw bad('it is not an object');
@@ -41,7 +46,7 @@ function object(data: unknown, required: string[], optional: string[] = []): Obj
   } catch {
     throw bad('it is not plain data');
   }
-  if (size > MAX_PAYLOAD_BYTES) throw new PayloadError('The request is too big for the quiz server.');
+  if (size > MAX_PAYLOAD_BYTES) throw new PayloadError('Something went wrong. Try again.', 'The request is too big for the quiz server.');
   const allowed = new Set([...required, ...optional]);
   for (const k of Object.keys(data)) if (!allowed.has(k)) throw bad(`"${k}" is not expected`);
   for (const k of required) if (!Object.hasOwn(data, k)) throw bad(`"${k}" is missing`);

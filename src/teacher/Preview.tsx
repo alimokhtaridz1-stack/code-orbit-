@@ -57,7 +57,10 @@ export function Preview({ question, author, onHide }: { question: QuestionDef; a
   };
   return (
     <div class="preview stack">
-      <AddedBy author={author} />
+      <div class="row between">
+        <h3>Preview</h3>
+        <AddedBy author={author} />
+      </div>
       {changing && (
         <div class="row between">
           <p class="small soft">Values change for each student.</p>

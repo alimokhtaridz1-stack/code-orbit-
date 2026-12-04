@@ -1,17 +1,17 @@
 import { Fragment } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { finishedLate, resultFor, scoreOf, tryStatus, withCount } from '../data/results';
-import { HISTORY_PER_QUIZ, loadNicknameHistory, type NicknameHistoryEntry } from '../data/teacher';
+import { HISTORY_PER_QUIZ, loadNicknameHistory, loadStudentIdHistory, type NicknameHistoryEntry, type StudentIdHistoryEntry } from '../data/teacher';
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
 // Student IDs (round 3): the teacher-only IDs of this nickname's tries.
-import { groupStudentIds, type StudentIds } from '../data/studentIds';
+import { alsoUnder, groupStudentIds, sharedStudentIds, type StudentIds } from '../data/studentIds';
 import { CONCEPTS, conceptOf, OTHER } from '../quiz/concepts';
 import { STAR_RULE } from '../quiz/stars';
 import type { TemplateId } from '../quiz/types';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when } from './access';
 
-export const LATE_NOTE = 'Finished late: page was closed or time was changed';
+export const LATE_NOTE = 'Finished late: the page was closed, or the device time was changed.';
 const STATUS = { finished: 'Finished', inProgress: 'In progress', unfinished: 'Unfinished' } as const;
 
 
@@ -77,11 +77,27 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
     );
   };
   useEffect(loadHistory, [teacherUid, quizId, group.key]);
+  type IdHistory = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; entries: StudentIdHistoryEntry[]; scanned: number; totalOthers: number; idsSearched: number; totalIds: number };
+  const [idHistory, setIdHistory] = useState<IdHistory>({ kind: 'loading' });
+  const idHistoryRun = useRef(0);
+  const sidKey = groupStudentIds(group.records, studentIds).join('\u0000');
+  const loadIdHistory = () => {
+    const n = ++idHistoryRun.current;
+    const ids = sidKey === '' ? [] : sidKey.split('\u0000');
+    if (ids.length === 0) return;
+    setIdHistory({ kind: 'loading' });
+    loadStudentIdHistory(teacherUid, ids, quizId).then(
+      (h) => { if (n === idHistoryRun.current) setIdHistory({ kind: 'ready', ...h }); },
+      (e: unknown) => { if (n === idHistoryRun.current) setIdHistory({ kind: 'error', message: checkError(e).message }); },
+    );
+  };
+  useEffect(loadIdHistory, [teacherUid, quizId, sidKey]);
   const headRef = useRef<HTMLHeadingElement>(null);
   const u = useId();
   const others = groups.filter((g) => g.key !== group.key);
   // Student IDs (round 3): distinct IDs of this nickname's tries, most recent first.
   const sids = groupStudentIds(group.records, studentIds);
+  const sharedWith = alsoUnder(sharedStudentIds(groups, studentIds), group.records, studentIds, group.nickname);
   const hasIds = sids.length > 0;
   const target = others.find((g) => g.key === into);
   const finished = group.records.filter((r) => r.status === 'finished');
@@ -113,10 +129,16 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
       </div>
       <div class="stack tight">
         <p class="small soft">
-          Stars: {group.stars} total stars. {STAR_RULE}
+          Total stars: {group.stars}. {STAR_RULE}
           {percents.length > 0 && <> Best: {Math.max(...percents)}% · Latest: {percents[percents.length - 1]}%.</>}
         </p>
         {hasIds && <p class="small soft">The class name / student ID is shown only to you. Other students never see it.</p>}
+        {sharedWith.length > 0 && (
+          <p class="message">
+            <Icon name="alert" />
+            <span>{sids.length === 1 ? 'This student ID also appears under' : 'One of these student IDs also appears under'} {sharedWith.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)} on this link. If it is the same student, merge the nicknames below.</span>
+          </p>
+        )}
         {sectionChips.length > 0 && (
           <div class="row" aria-label="Section scores in finished tries">
             {sectionChips.map((s) => (
@@ -126,7 +148,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
         )}
       </div>
       <div class="table-scroll" role="region" aria-label="Tries table, scroll sideways" tabIndex={0}>
-        <table class="data-table">
+        <table class="data-table card-rows">
           <thead>
             <tr>
               <th scope="col">Try</th>
@@ -146,20 +168,20 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
               const done = r.status === 'finished';
               return (
                 <tr key={r.id}>
-                  <td class="num">{i + 1}</td>
-                  {hasIds && <td dir="auto">{studentIds?.get(r.id) ?? '-'}</td>}
-                  <td>
+                  <td class="num" data-label="Try">{i + 1}</td>
+                  {hasIds && <td dir="auto" data-label="Student ID">{studentIds?.get(r.id) ?? '-'}</td>}
+                  <td data-label="Status">
                     {STATUS[tryStatus(r, limitMinutes, now)]}
                     {finishedLate(r, limitMinutes) && <div class="small late-note">{LATE_NOTE}</div>}
                   </td>
-                  <td class="num">{scoreOf(r)}</td>
-                  {sections.map((s) => <td key={s.id} class="num">{sectionScore(r, s.id)}</td>)}
-                  <td>{when(r.startedAt)}</td>
-                  <td>{done ? timeUsed(r.secondsUsed) : '-'}</td>
-                  <td>{done && r.endedBy ? (r.endedBy === 'timer' ? 'Timer' : 'Student') : '-'}</td>
-                  <td class="num">{done ? String(r.stars ?? 0) : '-'}</td>
-                  <td>
-                    <button type="button" class="btn danger small-btn" disabled={busy} aria-label={`Delete try ${i + 1}`} onClick={() => onDeleteTry(r, i + 1)}>
+                  <td class="num" data-label="Score">{scoreOf(r)}</td>
+                  {sections.map((s) => <td key={s.id} class="num" data-label={s.title}>{sectionScore(r, s.id)}</td>)}
+                  <td data-label="Started">{when(r.startedAt)}</td>
+                  <td data-label="Time used">{done ? timeUsed(r.secondsUsed) : '-'}</td>
+                  <td data-label="Finished by">{done && r.endedBy ? (r.endedBy === 'timer' ? 'Timer' : 'Student') : '-'}</td>
+                  <td class="num" data-label="Stars">{done ? String(r.stars ?? 0) : '-'}</td>
+                  <td data-label="Delete">
+                    <button type="button" class="btn danger-alt small-btn" disabled={busy} aria-label={`Delete try ${i + 1}`} onClick={() => onDeleteTry(r, i + 1)}>
                       Delete
                     </button>
                   </td>
@@ -206,7 +228,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
           Nicknames are not checked, so this may not be the same student. It can help when a student used
           the same nickname on another link.
         </p>
-        {history.kind === 'loading' && <p class="soft" role="status">Looking on your other links...</p>}
+        {history.kind === 'loading' && <p class="soft" role="status">Looking on your other links…</p>}
         {history.kind === 'error' && (
           <div class="stack tight">
             <p role="alert" class="message error"><Icon name="alert" /><span>{history.message}</span></p>
@@ -250,10 +272,66 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
         )}
       </div>
 
+      {hasIds && (
+        <div class="stack tight">
+          <h3>Same student ID on your other links</h3>
+          <p class="small soft">
+            Student IDs are typed by students, so the same ID may not always be the same student.
+            Only you can see these IDs.
+          </p>
+          {idHistory.kind === 'loading' && <p class="soft" role="status">Looking for this student ID on your other links…</p>}
+          {idHistory.kind === 'error' && (
+            <div class="stack tight">
+              <p role="alert" class="message error"><Icon name="alert" /><span>{idHistory.message}</span></p>
+              <div class="row"><button type="button" class="btn alt" onClick={loadIdHistory}>Try again</button></div>
+            </div>
+          )}
+          {idHistory.kind === 'ready' && (
+            idHistory.entries.length === 0 ? (
+              <p class="soft">
+                This student ID was not used on your other links.
+                {idHistory.scanned < idHistory.totalOthers && <> Your {idHistory.scanned} newest other links were checked.</>}
+                {idHistory.idsSearched < idHistory.totalIds && <> Only the {idHistory.idsSearched} newest student IDs were checked, of {idHistory.totalIds}.</>}
+              </p>
+            ) : (
+              <>
+                <ul class="item-list">
+                  {idHistory.entries.map((h) => (
+                    <li key={`${h.quizId}-${h.studentId}`}>
+                      <span class="grow">
+                        <span dir="auto">{h.quizName}</span>
+                        {h.status === 'closed' && <span class="chip closed">Closed</span>}
+                        <span class="small soft">
+                          {' '}· ID <bdi dir="auto">{h.studentId}</bdi> as {h.nicknames.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)}
+                          {h.truncated
+                            ? <> · In the {h.tries} most recent tries: {h.finished} finished</>
+                            : <> · {h.finished} finished {h.finished === 1 ? 'try' : 'tries'} of {h.tries}</>}
+                          {h.bestPercent !== null && <> · Best {h.bestPercent}%</>}
+                          {' '}· Last active {when(new Date(h.lastActive))}
+                        </span>
+                      </span>
+                      <button type="button" class="btn alt small-btn" aria-label={`Open results: ${h.quizName}`} onClick={() => onOpenQuiz(h.quizId)}>
+                        Open results
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {idHistory.scanned < idHistory.totalOthers && (
+                  <p class="small soft">Your {idHistory.scanned} newest other links were checked, of {idHistory.totalOthers}.</p>
+                )}
+                {idHistory.idsSearched < idHistory.totalIds && (
+                  <p class="small soft">Only the {idHistory.idsSearched} newest student IDs were checked, of {idHistory.totalIds}.</p>
+                )}
+              </>
+            )
+          )}
+        </div>
+      )}
+
       <div class="stack tight">
         <h3>Merge nicknames</h3>
         <p class="small soft">
-          For a student who typed their nickname in two ways. Moves every try into the other nickname. This cannot be undone.
+          Use this for a student who typed their nickname in two ways. It moves every try into the other nickname. This cannot be undone.
         </p>
         {others.length === 0 ? (
           <p class="small soft">There is no other nickname to merge into.</p>

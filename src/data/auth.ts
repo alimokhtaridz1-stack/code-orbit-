@@ -64,7 +64,7 @@ function popupTimeout(): number {
 
 /**
  * Google sign-in. The pop-up is tried first. When the pop-up is blocked, closed, cancelled or stays silent
- * (in a fresh tab its helper window can fail without any error, which used to leave the page on "Signing in..."),
+ * (in a fresh tab its helper window can fail without any error, which used to leave the page on "Signing in…"),
  * this falls back to the full-page sign-in: the page leaves for Google and comes back to this page, where
  * finishRedirectSignIn completes the sign-in. Resolves with the person, or null when the page is leaving for
  * Google. When both ways fail — or the move to Google is stopped and the page stays — it rejects with a plain

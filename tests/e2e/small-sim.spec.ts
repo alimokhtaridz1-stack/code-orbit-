@@ -160,7 +160,7 @@ test('small school: 5 trainers, 20 links, under 300 tries — teacher numbers ma
   const t1s = Date.now();
   await page.goto('teacher.html#results');
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: 'Quizzes' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu(page).getByRole('link', { name: 'Quiz links' })).toHaveAttribute('aria-current', 'page');
   await page.locator('#results-choose').selectOption(main);
   await expect(stat(page, 'Nicknames')).toHaveText(String(want.nicknames), { timeout: 60_000 });
   await expect(stat(page, 'Finished tries')).toHaveText(String(want.finished));

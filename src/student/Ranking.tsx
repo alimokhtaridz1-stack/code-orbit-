@@ -5,7 +5,7 @@ import { cleanNickname } from '../quiz/nickname';
 import { ordinal, sharedPlaces, STAR_RULE, starsText, withMine, type Standing } from '../quiz/stars';
 
 export const RANKING_EMPTY = 'No stars yet. Finish a try to earn the first one!';
-export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet.';
+export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet, then load it again.';
 export const FIRST_STAR = 'Earn your first star to join the ranking.';
 /** The ranking shows on the left from this width; below it, folded above the results. */
 const WIDE = '(min-width: 1024px)';
@@ -59,9 +59,9 @@ function Medal() {
 }
 
 /** The top 10 with places (ties share one), the student's row highlighted, else their own line below. */
-function RankingList({ view }: { view: RankingView }) {
+function RankingList({ view, rule = true }: { view: RankingView; rule?: boolean }) {
   const { board, me } = view;
-  if (board.state === 'loading') return <p class="soft small">Loading the ranking...</p>;
+  if (board.state === 'loading') return <p class="soft small">Loading the ranking…</p>;
   if (board.state === 'failed') {
     return (
       <>
@@ -105,7 +105,7 @@ function RankingList({ view }: { view: RankingView }) {
           })}
         </ol>
       )}
-      <p class="soft small ranking-stars-rule">{STAR_RULE}</p>
+      {rule && <p class="soft small ranking-stars-rule">{STAR_RULE}</p>}
       {standing && mine < 0 && (
         standing.place === null || standing.stars <= 0 ? (
           <p class="ranking-me soft small">{FIRST_STAR}</p>
@@ -123,7 +123,7 @@ function RankingList({ view }: { view: RankingView }) {
  * The page with the link's ranking: on the left at 1024 px and wider, otherwise folded in a "Ranking" box below
  * the score panel (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking.
  */
-export function WithRanking({ view, narrow = 'fold', children }: { view?: RankingView; narrow?: 'fold' | 'hide'; children: ComponentChildren }) {
+export function WithRanking({ view, narrow = 'fold', rule = true, children }: { view?: RankingView; narrow?: 'fold' | 'hide'; rule?: boolean; children: ComponentChildren }) {
   const id = useId();
   const wide = useWide();
   if (!view) return <>{children}</>;
@@ -134,7 +134,7 @@ export function WithRanking({ view, narrow = 'fold', children }: { view?: Rankin
         {children}
         <details class="panel ranking-fold" open={view.board.state === 'ready' && view.board.board.top.length > 0}>
           <summary>Ranking</summary>
-          <div class="stack tight ranking-body"><RankingList view={view} /></div>
+          <div class="stack tight ranking-body"><RankingList view={view} rule={rule} /></div>
         </details>
       </div>
     );
@@ -143,7 +143,7 @@ export function WithRanking({ view, narrow = 'fold', children }: { view?: Rankin
     <div class="ranked">
       <aside class="panel ranking" aria-labelledby={`${id}-ranking`}>
         <h2 id={`${id}-ranking`}>Ranking</h2>
-        <div class="stack tight ranking-body"><RankingList view={view} /></div>
+        <div class="stack tight ranking-body"><RankingList view={view} rule={rule} /></div>
       </aside>
       <div class="ranked-main">{children}</div>
     </div>

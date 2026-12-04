@@ -8,7 +8,7 @@ import { EMULATORS, firebaseApp } from './firebase';
 
 export type CodeReply = { result: 'ok' } | { result: 'wrong'; triesLeft: number } | { result: 'locked'; minutes?: number };
 
-export const CODE_OK = 'Code accepted. Opening the teacher pages...';
+export const CODE_OK = 'Code accepted. Opening the teacher pages…';
 export const CODE_SITE_BUSY = 'Too many tries. Try later, or ask the site owner.';
 const CALL_TIMEOUT_MS = 70_000;
 

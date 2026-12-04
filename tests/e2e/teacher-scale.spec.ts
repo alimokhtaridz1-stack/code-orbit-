@@ -51,7 +51,7 @@ test('2,100 tries: Results pages honestly, then totals are exact; Home recent st
   const t0 = Date.now();
   await page.goto('teacher.html#results');
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: 'Quizzes' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu(page).getByRole('link', { name: 'Quiz links' })).toHaveAttribute('aria-current', 'page');
   // Stops at 2,000: banner shows, totals and snapshot stay hidden.
   await expect(page.getByText(/Results are incomplete\. 2000 tries are loaded\./)).toBeVisible({ timeout: 120_000 });
   const firstLoadMs = Date.now() - t0;
@@ -70,7 +70,7 @@ test('2,100 tries: Results pages honestly, then totals are exact; Home recent st
   // Home reads at most 2,000 tries, marks numbers Not final, and recent activity still shows the newest try.
   const t2 = Date.now();
   await page.goto('teacher.html#home');
-  await expect(page.getByText('Some results could not be loaded. Try Refresh.')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText('Some results could not be loaded. Press Refresh to load them again.')).toBeVisible({ timeout: 120_000 });
   const recent = page.getByRole('region', { name: 'Recent tries' });
   await expect(recent.getByRole('row').nth(1)).toContainText('LatestKid');
   console.log(`SCALE-EVIDENCE home at cap: ${Date.now() - t2}ms`);

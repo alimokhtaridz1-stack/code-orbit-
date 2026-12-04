@@ -12,7 +12,7 @@ async function signInTeacher(page: Page, info: TestInfo): Promise<TestTeacher> {
   await seedTeacher({ ...p, name: 'Ruth Report' });
   await page.goto('teacher.html#results');
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: 'Quizzes' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu(page).getByRole('link', { name: 'Quiz links' })).toHaveAttribute('aria-current', 'page');
   return p;
 }
 

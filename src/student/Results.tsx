@@ -25,7 +25,7 @@ export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 export const ALL_STRONG = 'Great work! Every concept went well in this try.';
 export const WEAK_LABEL = 'Needs practice';
 /** Before the quiz server's reply: only the server marks a try. */
-export const SCORE_PENDING = 'Getting your score...';
+export const SCORE_PENDING = 'Getting your score…';
 export const QUESTIONS_PENDING = 'Your questions will appear here when your score is ready.';
 export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
@@ -47,7 +47,7 @@ export function encouragementFor(percent: number): string {
   if (percent >= 90) return 'Excellent work — nearly everything right!';
   if (percent >= 70) return 'Good work — you are getting there!';
   if (percent >= 50) return 'Nice effort — keep going, you are learning!';
-  if (percent > 0) return 'Good try — every try helps you learn. A little practise and you will climb!';
+  if (percent > 0) return 'Good try — every try helps you learn. A little practice and you will climb!';
   return 'Good try — starting is the hardest part. Practise a little and go again!';
 }
 /** The stars and the streak celebration start once the score has shown for a moment. */
@@ -182,7 +182,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
 
   return (
     <Layout area="student" title="Quiz finished" homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: nickname, detail: 'Student' }} menu={menu}>
-      <WithRanking {...(ranking ? { view: ranking } : {})}>
+      <WithRanking rule={false} {...(ranking ? { view: ranking } : {})}>
       <section class="panel stack results-score" aria-labelledby={`${id}-name`}>
         {endedBy === 'timer' && <p class="message">Time is up.</p>}
         <h2 id={`${id}-name`} class="results-top" dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
@@ -216,8 +216,9 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                   >
                     <span class="visually-hidden">{c.title}, {c.right} of {c.total}, {c.percent} percent{isWeak(c) ? `. ${WEAK_LABEL}.` : '.'}</span>
                     <span class="concept-name" aria-hidden="true">{c.title}</span>
-                    <span class="concept-count" aria-hidden="true">{c.right} of {c.total}</span>
+                    <span class="concept-count" aria-hidden="true">{c.right} of {c.total} · {c.percent}%</span>
                     {isWeak(c) && <span class="concept-weak" aria-hidden="true">{WEAK_LABEL}</span>}
+                    <span class="concept-go" aria-hidden="true"><Icon name="go" /></span>
                     <span class="concept-bar" aria-hidden="true"><span style={`--fill: ${c.percent}%`} /></span>
                   </button>
                 </li>
@@ -249,7 +250,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                 type="button" class="btn" disabled={busy} aria-busy={busy || undefined}
                 onClick={() => (saveState === 'saved' ? void startNext(onRetry) : setConfirming('retry'))}
               >
-                {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Try the quiz again'}
+                {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Try the quiz again'}
               </button>
               {weak.length > 0 && onPractiseWeak && (
                 <span class="weak-practice">
@@ -257,9 +258,9 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                     type="button" class="btn alt" disabled={busy} aria-busy={busy || undefined}
                     onClick={() => (saveState === 'saved' ? void startNext(() => onPractiseWeak(weak.map((c) => c.id))) : setConfirming('weak'))}
                   >
-                    {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Practise my weak concepts'}
+                    {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Practise my weak concepts'}
                   </button>
-                  <span class="weak-practice-note">Starts a new try with your weak-concept questions first.</span>
+                  <span class="weak-practice-note">Starts a new try with questions from your weak concepts first.</span>
                 </span>
               )}
             </>
@@ -340,7 +341,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
             type="button" class="btn" disabled={busy} aria-busy={busy || undefined}
             onClick={() => (saveState === 'saved' ? void startNext(onRetry) : setConfirming('retry'))}
           >
-            {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Try the quiz again'}
+            {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Try the quiz again'}
           </button>
         )}
         {!limitReached && weak.length > 0 && onPractiseWeak && (
@@ -348,7 +349,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
             type="button" class="btn alt" disabled={busy} aria-busy={busy || undefined}
             onClick={() => (saveState === 'saved' ? void startNext(() => onPractiseWeak(weak.map((c) => c.id))) : setConfirming('weak'))}
           >
-            {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Practise my weak concepts'}
+            {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Practise my weak concepts'}
           </button>
         )}
         {saveState === 'failed' && onSaveAgain && (

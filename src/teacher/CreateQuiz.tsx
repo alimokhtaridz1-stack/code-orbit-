@@ -23,10 +23,10 @@ import {
   TRY_LIMIT_HINT, tryLimitLabel, type QuizChange,
 } from './QuizActions';
 
-export const PER_TRY_HINT = 'Each try picks this many of the selected questions, from every section.';
+export const PER_TRY_HINT = 'Students get this many of the selected questions in each try, from every section.';
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
 /** A save whose reply was lost had worked: that link is kept, without the changes made since. */
-export const ALREADY_SAVED = 'This link was saved before your last changes. Edit its settings in Your quiz links, or use Duplicate to change its questions.';
+export const ALREADY_SAVED = 'This link was saved before your last changes. To change its settings, find it under Your quiz links below. To change its questions, use Duplicate.';
 const UNSUPPORTED = 'Not available for new links.';
 
 type Data = { courses: Course[]; bank: SavedQuestion[]; unsupported: UnsupportedQuestion[] };
@@ -199,7 +199,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     setErrors(found);
     const first = (Object.keys(FIELD_IDS) as Field[]).find((f) => found[f]);
     if (first) {
-      setNote({ text: 'Some fields need changes. See the messages next to them.', error: true });
+      setNote({ text: 'Some parts need changes. See the messages next to them.', error: true });
       const el = document.getElementById(FIELD_IDS[first]);
       if (first === 'questions') document.getElementById(`${u}-pick-search`)?.focus();
       else (el?.matches('input, select') ? el : el?.querySelector<HTMLElement>('input:enabled, button'))?.focus();
@@ -245,7 +245,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   const duplicate = (quiz: Quiz) => {
     const c = active.find((x) => x.id === quiz.content.courseId);
     if (!c) {
-      setNote({ text: 'The course of this quiz is not available for new links. Ask the site owner to make it active again.', error: true });
+      setNote({ text: 'The course of this quiz is not available for new links. Ask the site owner to show the course again.', error: true });
       formTop.current?.scrollIntoView({ block: 'start' });
       noteRef.current?.focus();
       return;
@@ -387,12 +387,15 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             {err('courseId')}
           </div>
           <div class="stack tight">
-            <label for={FIELD_IDS.label}>Link label</label>
+            <div class="row">
+              <label for={FIELD_IDS.label}>Link label</label>
+              {form.label === null && <span class="chip">Suggested — edit if needed</span>}
+            </div>
             <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-note ${u}-label-hint`)}
               onInput={(e) => set({ label: e.currentTarget.value })} />
             <p id={`${u}-label-note`} class="small soft">
               {form.label === null ? (
-                <><span class="chip">Suggested — edit if needed</span>{' '}Part of the link students open. Made from the course and quiz name; your name is not in the link.</>
+                <>Part of the link students open. Made from the course and quiz name; your name is not in the link.</>
               ) : (
                 <>Part of the link students open. This is your own label; the suggested one came from the course and quiz name.</>
               )}
@@ -458,7 +461,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <label for={FIELD_IDS.time}>Time limit (minutes)</label>
             <input id={FIELD_IDS.time} type="number" inputMode="numeric" min={5} max={120} step={5} value={timeText} {...described('time', `${u}-time-hint`)}
               onInput={(e) => set({ time: e.currentTarget.value })} />
-            <p id={`${u}-time-hint`} class="small soft">5-120 minutes, in steps of 5. Suggested from the questions per try.</p>
+            <p id={`${u}-time-hint`} class="small soft">5-120 minutes, in steps of 5. The suggestion comes from the questions per try.</p>
             {err('time')}
           </div>
           <div class="stack tight">
@@ -493,7 +496,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <div class="row between sticky-bar">
           <span>{count} chosen</span>
           <span class="row">
-            {saving && <span class="soft" role="status">Creating the link...</span>}
+            {saving && <span class="soft" role="status">Creating the link…</span>}
             <button type="submit" class="btn">Create link</button>
           </span>
         </div>
@@ -511,7 +514,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
       <section class="panel stack" aria-labelledby={`${u}-new`} ref={formTop}>
         <h2 id={`${u}-new`}>New quiz link</h2>
         <LiveMessages note={note} focusRef={noteRef} />
-        {load.kind === 'loading' && <p class="soft">Loading courses and questions...</p>}
+        {load.kind === 'loading' && <p class="soft">Loading courses and questions…</p>}
         {load.kind === 'error' && (
           <>
             <p role="alert" class="message error"><Icon name="alert" /><span>{load.error.message}</span></p>
@@ -614,7 +617,7 @@ function QuizList({ person, version, onDuplicate, onCount }: {
         </button>
       </div>
       <LiveMessages note={note} focusRef={noteRef} />
-      {state.kind === 'loading' && <p class="soft">Loading your quiz links...</p>}
+      {state.kind === 'loading' && <p class="soft">Loading your quiz links…</p>}
       {state.kind === 'error' && (
         <>
           <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
@@ -622,7 +625,7 @@ function QuizList({ person, version, onDuplicate, onCount }: {
         </>
       )}
       {state.kind === 'ready' && state.quizzes.length === 0 && (refreshing
-        ? <p class="soft">Loading your quiz links...</p>
+        ? <p class="soft">Loading your quiz links…</p>
         : <p class="soft">You have no quiz links yet. Create one above.</p>)}
       {state.kind === 'ready' && state.quizzes.length > 0 && (
         <div class="stack tight">
@@ -643,7 +646,7 @@ function QuizList({ person, version, onDuplicate, onCount }: {
             <li key={q.id} class="stack tight quiz-card">
               <div class="row between">
                 <h3 dir="auto">{q.name}</h3>
-                <span class={`chip ${q.status === 'closed' ? 'closed' : ''}`}>{q.status === 'closed' ? 'Closed' : 'Open'}</span>
+                <span class={`chip ${q.status === 'closed' ? 'closed' : 'open'}`}>{q.status === 'closed' ? 'Closed' : 'Open'}</span>
               </div>
               <p class="small soft">
                 Created {when(q.createdAt)}

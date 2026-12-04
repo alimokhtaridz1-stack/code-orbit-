@@ -181,7 +181,7 @@ test.describe('practice follow-ups', () => {
     await goToLastQuestion(page);
     await page.getByRole('radio', { name: '4', exact: true }).check();
     await page.getByRole('button', { name: 'Check', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Checking...' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Finish quiz' })).toBeDisabled();
     release();
     await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right! Nice work.', { timeout: 30_000 });

@@ -24,10 +24,10 @@ export const NO_STORAGE = "This device can't remember your try. Don't close this
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
 export { START_PRIVACY } from '../privacy/copy';
 
-/** "20 questions from a bank of 28" when each try draws some of the questions, else the number of questions. */
+/** "20 questions, chosen from 28" when each try draws some of the questions, else the number of questions. */
 export function questionsText(quiz: Pick<PublicQuiz, 'questionCount' | 'questionsPerTry'>): string {
   return quiz.questionsPerTry < quiz.questionCount
-    ? `${quiz.questionsPerTry} questions from a bank of ${quiz.questionCount}`
+    ? `${quiz.questionsPerTry} questions, chosen from ${quiz.questionCount}`
     : String(quiz.questionCount);
 }
 const SLOW_AFTER_MS = 15_000;
@@ -225,7 +225,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             {quiz.practiceMode ? (
               <>
                 <li>Check each answer as you go.</li>
-                <li>Check locks that answer.</li>
+                <li>After Check, you cannot change that answer.</li>
               </>
             ) : quiz.showAnswers ? (
               <li>You see the answers at the end.</li>
@@ -233,14 +233,19 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
               <li>At the end you see your score, not the answers.</li>
             )}
             <li>You can skip a question and come back.</li>
-            <li>Finish any time.</li>
+            <li>You can finish when you reach the last question.</li>
             <li>If time runs out, the quiz finishes for you.</li>
           </ul>
         </div>
       </section>
 
       <section class="panel stack" aria-labelledby={`${id}-try`}>
-        <h2 id={`${id}-try`}>Your try</h2>
+        <div class="row between">
+          <h2 id={`${id}-try`}>Your try</h2>
+          {storageOk && hasSaved && !busy && (
+            <button type="button" class="btn alt small-btn" onClick={() => setDialog('forget')}>Not you? Change</button>
+          )}
+        </div>
         {running ? (
           <>
             <p>You have an unfinished try as <strong dir="auto">{running.nickname}</strong>.</p>
@@ -248,8 +253,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             <div class="row">
               <button type="button" class="btn" disabled={busy} aria-busy={busy || undefined} onClick={() => onContinue()}>Continue your try</button>
               {againAllowed && (
-                <button type="button" class="btn alt small-btn" disabled={busy} aria-busy={busy || undefined} onClick={() => setDialog('again')}>
-                  {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Start again'}
+                <button type="button" class="btn alt" disabled={busy} aria-busy={busy || undefined} onClick={() => setDialog('again')}>
+                  {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Start again'}
                 </button>
               )}
             </div>
@@ -258,7 +263,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
           </>
         ) : (
           <form
-            class="stack"
+            class="stack start-form"
             onSubmit={(e) => {
               e.preventDefault();
               void start(nickname);
@@ -291,8 +296,10 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
                   if (v.trim() === '') store.clearStudentId();
                 }}
               />
-              <p id={`${id}-student-id-hint`} class="small">{STUDENT_ID_HINT}</p>
-              <p id={`${id}-student-id-note`} class="nickname-hint"><Icon name="alert" /><span>{STUDENT_ID_PASSWORD_NOTE}</span></p>
+              <div class="id-hints">
+                <p id={`${id}-student-id-hint`} class="small">{STUDENT_ID_HINT}</p>
+                <p id={`${id}-student-id-note`} class="nickname-hint"><Icon name="alert" /><span>{STUDENT_ID_PASSWORD_NOTE}</span></p>
+              </div>
               {idError && <p id={`${id}-student-id-error`} class="message error" role="alert">{idError}</p>}
             </div>
             {quiz.tryLimit > 0 && clean.ok && (
@@ -301,19 +308,14 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             {limitReached && <p class="message" role="status">{TRY_LIMIT_REACHED}</p>}
             {error && <p id={`${id}-error`} class="message error" role="alert">{error}</p>}
             <div class="row">
-              <button type="submit" class="btn" disabled={busy || limitReached} aria-busy={busy || undefined}>
-                {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting...' : 'Start quiz'}
+              <button type="submit" class="btn start-btn" disabled={busy || limitReached} aria-busy={busy || undefined}>
+                {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Start quiz'}
               </button>
             </div>
             {slow && <p class="message" role="status">{SLOW_START}</p>}
           </form>
         )}
         {!storageOk && <p class="message row"><Icon name="alert" /><span>{NO_STORAGE}</span></p>}
-        {storageOk && hasSaved && !busy && (
-          <div class="row">
-            <button type="button" class="btn alt small-btn" onClick={() => setDialog('forget')}>Not you? Change</button>
-          </div>
-        )}
       </section>
 
       <section class="panel stack" aria-labelledby={`${id}-privacy`}>
@@ -336,7 +338,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             onForget();
           }}
         >
-          <p>This removes your nickname, your class name / student ID and any unfinished try for this quiz from this device, so the next student can type their own. You cannot continue that try after this.</p>
+          <p>This removes your nickname, your class name / student ID and any unfinished try for this quiz from this device. The next student can then type their own. You cannot continue that try after this.</p>
         </Dialog>
       )}
     </Layout>

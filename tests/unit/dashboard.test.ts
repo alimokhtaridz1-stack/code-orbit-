@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dashboardStats, filterLinks, startOfLocalDay, type DashboardQuiz } from '../../src/data/dashboard';
+import { closingSoon, dashboardStats, filterLinks, startOfLocalDay, type DashboardQuiz } from '../../src/data/dashboard';
 import type { AttemptRecord } from '../../src/data/schema';
 
 const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
@@ -244,5 +244,15 @@ describe('dashboardStats with drawn questions', () => {
         { index: 1, title: 'B', percent: 100 },
       ],
     }]);
+  });
+});
+
+describe('closingSoon', () => {
+  it('is true only for a closing time in the next 7 days', () => {
+    expect(closingSoon(NOW + 3 * DAY, NOW)).toBe(true);
+    expect(closingSoon(NOW + 7 * DAY, NOW)).toBe(true);
+    expect(closingSoon(NOW + 7 * DAY + 1, NOW)).toBe(false);
+    expect(closingSoon(NOW - DAY, NOW)).toBe(false);
+    expect(closingSoon(null, NOW)).toBe(false);
   });
 });

@@ -175,7 +175,7 @@ test.describe('owner', () => {
 
   test('teachers do not see Settings and cannot use its links', async ({ page }, info) => {
     await signInTeacher(page, info, 'tom', 'Tom Teacher');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
     for (const hash of ['#teachers', '#courses']) {
       await page.goto(`teacher.html${hash}`);
       await expect(page.getByText(OWNER_ONLY)).toBeVisible();
@@ -250,7 +250,7 @@ test.describe('courses', () => {
     // Errors appear next to the fields, and the first one gets focus.
     await form.getByRole('button', { name: 'Save course' }).click();
     await expect(form.getByLabel('Course ID')).toBeFocused();
-    await expect(form.getByText(/^The course ID must have 1-\d+ letters, numbers, hyphens or underscores/)).toBeVisible();
+    await expect(form.getByText(/^The course ID: use 1-\d+ letters, numbers, hyphens or underscores/)).toBeVisible();
     await expect(form.getByText('The course name cannot be empty.')).toBeVisible();
     await expect(form.getByText('The section name cannot be empty.')).toBeVisible();
     await form.getByLabel('Course ID').fill(id);
@@ -330,7 +330,7 @@ test.describe('pages', () => {
       await route.abort().catch(() => undefined);
     });
     await page.getByRole('button', { name: 'Refresh' }).click();
-    await expect(page.getByText('Loading teachers...')).toBeVisible();
+    await expect(page.getByText('Loading teachers…')).toBeVisible();
     release();
     await expect(page.getByText('Could not connect. Check your internet and try again.')).toBeVisible({ timeout: 30_000 });
     await page.unroute(FIRESTORE);

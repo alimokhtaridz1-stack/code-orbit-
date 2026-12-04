@@ -201,7 +201,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     if (busy) return;
     setBusy(true);
     setNote(null);
-    setProgress('Deleting...');
+    setProgress('Deleting…');
     noteRef.current?.focus();
     // A closed link, or one an earlier delete closed (Continue deleting), may already have lost results.
     let closed = quiz.status === 'closed' || incomplete;
@@ -239,8 +239,8 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     <div class="stack tight quiz-actions">
       <p class="link-line small"><span class="link-text" ref={linkRef}>{link}</span></p>
       <div class="row action-row">
-        <button type="button" class="btn small-btn" aria-label={named('Copy link')} disabled={copying} onClick={() => void copy()}>
-          {copying ? 'Copying...' : 'Copy link'}
+        <button type="button" class="btn alt small-btn" aria-label={named('Copy link')} disabled={copying} onClick={() => void copy()}>
+          {copying ? 'Copying…' : 'Copy link'}
         </button>
         <button type="button" class="btn small-btn" ref={showLinkBtn} aria-label={named('Show link')} aria-expanded={panel === 'showLink'} disabled={busy}
           onClick={() => (panel === 'showLink' ? closePanel() : setPanel('showLink'))}>Show link</button>
@@ -255,7 +255,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
       </div>
       <div class="row action-row danger-row">
         {!closed && (
-          <button type="button" class="btn danger small-btn" aria-label={named('Close link')} disabled={busy} onClick={() => setConfirm('close')}>Close link</button>
+          <button type="button" class="btn danger-alt small-btn" aria-label={named('Close link')} disabled={busy} onClick={() => setConfirm('close')}>Close link</button>
         )}
         {incomplete ? (
           <button type="button" class="btn danger small-btn" aria-label={named('Continue deleting')} disabled={busy} onClick={remove}>Continue deleting</button>
@@ -289,7 +289,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
         <form class="inline-form" ref={settingsRef} tabIndex={-1} aria-label={named('Link settings')} onSubmit={saveSettings}>
           <fieldset class="stack" disabled={busy}>
             <legend>Link settings</legend>
-            {settings.kind === 'loading' && <p class="soft" role="status">Loading the settings...</p>}
+            {settings.kind === 'loading' && <p class="soft" role="status">Loading the settings…</p>}
             {settings.kind === 'error' && (
               <>
                 <p role="alert" class="message error"><Icon name="alert" /><span>{settings.message}</span></p>
@@ -334,9 +334,9 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
         </Dialog>
       )}
       {confirm === 'delete' && (
-        <Dialog title="Delete this quiz?" confirmLabel="Delete quiz" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={remove}>
+        <Dialog title="Delete this quiz link?" confirmLabel="Delete quiz link" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={remove}>
           <p dir="auto"><strong>{quiz.name}</strong></p>
-          <p>Its link stops working, and all its student results are deleted. This cannot be undone.</p>
+          <p>The link stops working, and all its student results are deleted. This cannot be undone.</p>
         </Dialog>
       )}
     </div>
@@ -388,7 +388,7 @@ export function ShowLink({ name, id, open, onClose }: { name: string; id: string
       <p class="small soft">Students open this link and type a nickname. Show it on the projector, or copy it into your class chat.</p>
       <div class="row">
         <button type="button" class="btn" aria-label={`Copy link: ${name}`} disabled={copying} onClick={() => void copy()}>
-          {copying ? 'Copying...' : 'Copy link'}
+          {copying ? 'Copying…' : 'Copy link'}
         </button>
         <a class="btn alt" href={link} target="_blank" rel="noreferrer" aria-label={`Open link: ${name}`}>Open link</a>
         <button type="button" class="btn alt" onClick={onClose}>Hide</button>

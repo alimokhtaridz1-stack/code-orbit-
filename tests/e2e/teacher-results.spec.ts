@@ -11,7 +11,7 @@ const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 const S1 = COURSE.sections[0]!.title;
 const S2 = COURSE.sections[1]!.title;
 const PRACTICE = 'Results are for practice, not official grades.';
-const LATE = 'Finished late: page was closed or time was changed';
+const LATE = 'Finished late: the page was closed, or the device time was changed.';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
@@ -42,7 +42,7 @@ async function signInTeacher(page: Page, info: TestInfo, who = 'res', name = 'Ra
 async function openResults(page: Page): Promise<void> {
   await page.goto('teacher.html#results');
   await page.reload(); // a change of # alone does not load the page again (the access check runs on load)
-  await expect(menu(page).getByRole('link', { name: 'Quizzes' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu(page).getByRole('link', { name: 'Quiz links' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Student results' })).toHaveAttribute('aria-current', 'page');
 }
 
@@ -102,7 +102,9 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await expect(stat(page, 'In progress')).toHaveText('1');
   // Best shares 2/2, 1/2 and 2/2: mean 83%.
   await expect(stat(page, 'Average best score')).toHaveText('83%');
-  await expect(page.getByText('3 of 3 nicknames have a finished try · 1 unfinished try · Each try has 2 questions.')).toBeVisible();
+  await expect(page.getByText('3 with a finished try')).toBeVisible();
+  await expect(page.getByText('2 questions in each try')).toBeVisible();
+  await expect(page.getByText('1 unfinished try in all')).toBeVisible();
   await expect(page.getByText('Results are incomplete', { exact: false })).toHaveCount(0);
 
   await openTab(page, 'Students');
@@ -133,7 +135,7 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   // Hardest questions: with 4 finished tries nothing can be ranked yet; counts cover only tries that drew each question.
   await openTab(page, 'Hardest questions');
   const hard = hardestPanel(page);
-  await expect(hard.getByText('Only 4 finished tries so far. Percents can change a lot.')).toBeVisible();
+  await expect(hard.getByText('Only 4 finished tries so far, so the percentages can still change a lot.')).toBeVisible();
   await expect(hard.getByText('No question has been in 5 finished tries yet, so none can be ranked.')).toBeVisible();
   await expect(hard.getByRole('heading', { name: 'Not enough tries yet' })).toBeVisible();
   await expect(hard.getByText('Question 1: Fixed r1')).toBeVisible();
@@ -345,7 +347,7 @@ test('deletes one try, then a nickname after an interrupted delete, then the who
 
   // The whole quiz, with its quiz actions.
   await page.getByRole('button', { name: 'Delete: Delete quiz' }).click();
-  await page.getByRole('dialog', { name: 'Delete this quiz?' }).getByRole('button', { name: 'Delete quiz' }).click();
+  await page.getByRole('dialog', { name: 'Delete this quiz link?' }).getByRole('button', { name: 'Delete quiz link' }).click();
   await expect(page.getByText('The quiz and its results were deleted.')).toBeVisible({ timeout: 30_000 });
   expect(await readDoc(`quizzes/${quiz}`)).toBeUndefined();
   expect(await readTries(quiz)).toHaveLength(0);

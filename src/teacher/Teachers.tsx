@@ -83,7 +83,7 @@ export function Teachers({ person }: TeacherPageProps) {
         {top}
         {message}
         <section class="panel stack">
-          {state.kind === 'loading' ? <p class="soft">Loading teachers...</p> : (
+          {state.kind === 'loading' ? <p class="soft">Loading teachers…</p> : (
             <>
               <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
               <div class="row"><button type="button" class="btn" onClick={() => void load()}>Try again</button></div>
@@ -109,7 +109,7 @@ export function Teachers({ person }: TeacherPageProps) {
           <span class="grow" dir="auto">{q.name}</span>
           <span class={`chip ${q.status}`}>{q.status === 'open' ? 'Open' : 'Closed'}</span>
           {q.status === 'open' && (
-            <button type="button" class="btn danger small-btn" disabled={busy} aria-label={`Close link: ${q.name}`}
+            <button type="button" class="btn danger-alt small-btn" disabled={busy} aria-label={`Close link: ${q.name}`}
               onClick={() => setConfirm({ kind: 'close', quiz: q })}>
               Close link
             </button>
@@ -130,22 +130,26 @@ export function Teachers({ person }: TeacherPageProps) {
 
   return (
     <div class="stack">
-      {top}
       {message}
       <section class="panel stack" aria-labelledby="requests-title">
-        <h2 id="requests-title">Access requests</h2>
+        <div class="row between">
+          <h2 id="requests-title">Access requests</h2>
+          <button type="button" class="btn alt small-btn" onClick={() => { setNote(null); void load(); }}>
+            <Icon name="refresh" /> Refresh
+          </button>
+        </div>
         {requests.length === 0 ? <p class="soft">No access requests.</p> : (
           <ul class="card-list">
             {requests.map((r) => (
               <li key={r.uid} class="stack tight">
-                <strong dir="auto">{r.name}</strong>
+                <h3 dir="auto">{r.name}</h3>
                 <span class="soft" dir="auto">{r.email}</span>
                 <span class="small soft">Asked {when(r.createdAt)}</span>
                 <div class="row">
                   <button type="button" class="btn small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'approve', request: r })}>
                     Approve
                   </button>
-                  <button type="button" class="btn danger small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'reject', request: r })}>
+                  <button type="button" class="btn danger-alt small-btn" disabled={busy} onClick={() => setConfirm({ kind: 'reject', request: r })}>
                     Reject
                   </button>
                 </div>
@@ -161,13 +165,13 @@ export function Teachers({ person }: TeacherPageProps) {
           <ul class="card-list">
             {teachers.map((t) => (
               <li key={t.uid} class="stack tight">
-                <strong dir="auto">{t.name}</strong>
+                <h3 dir="auto">{t.name}</h3>
                 <span class="soft" dir="auto">{t.email}</span>
                 <span class="small soft">{t.approvedBy === BY_CODE ? 'Approved with the code' : 'Approved'} {when(t.approvedAt)}</span>
                 <h3 class="small-title">Quizzes</h3>
                 {quizDetails(quizzesOf(t.uid))}
                 <div class="row">
-                  <button type="button" class="btn danger small-btn" disabled={busy}
+                  <button type="button" class="btn danger-alt small-btn" disabled={busy}
                     onClick={() => setConfirm({ kind: 'remove', teacher: t, quizzes: quizzesOf(t.uid) })}>
                     Remove teacher
                   </button>
@@ -187,7 +191,7 @@ export function Teachers({ person }: TeacherPageProps) {
           <ul class="card-list">
             {[...others].map(([uid, list]) => (
               <li key={uid} class="stack tight">
-                <span class="chip closed">Removed</span>
+                <span class="chip bad">Removed</span>
                 <span class="small soft">User ID: <code>{uid}</code></span>
                 {quizDetails(list)}
               </li>

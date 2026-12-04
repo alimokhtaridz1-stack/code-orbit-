@@ -58,7 +58,7 @@ export function QuizDetail({ quiz, card, copied, onCopy, onClose }: {
     <section class="panel stack" aria-labelledby="home-quiz-detail">
       <div class="row between">
         <h2 id="home-quiz-detail" tabIndex={-1} ref={headRef} dir="auto">{quiz.name}</h2>
-        <span class={`chip ${quiz.open ? '' : 'closed'}`}>{quiz.open ? 'Open' : 'Closed'}</span>
+        <span class={`chip ${quiz.open ? 'open' : 'closed'}`}>{quiz.open ? 'Open' : 'Closed'}</span>
       </div>
       <div class="row">
         <button type="button" class="btn alt small-btn" onClick={onClose}>Back to links</button>
@@ -67,14 +67,14 @@ export function QuizDetail({ quiz, card, copied, onCopy, onClose }: {
         <button type="button" class="btn alt small-btn" ref={showBtn} aria-label={`Show link: ${quiz.name}`} aria-expanded={shown}
           onClick={() => setShown((v) => !v)}>Show link</button>
       </div>
-      {copied !== null && <span role="status" class="small soft">{copied ? COPIED : 'Could not copy the link. Copy it from Create link.'}</span>}
+      {copied !== null && <span role="status" class="small soft">{copied ? COPIED : 'Copying did not work. Copy the link from the Create link page.'}</span>}
       {shown && (
         <ShowLink name={quiz.name} id={quiz.id} open={quiz.open}
           onClose={() => { setShown(false); requestAnimationFrame(() => showBtn.current?.focus()); }} />
       )}
       <div class="stack tight">
         <h3>Link settings</h3>
-        {settings.kind === 'loading' && <p class="soft" role="status">Loading the settings...</p>}
+        {settings.kind === 'loading' && <p class="soft" role="status">Loading the settings…</p>}
         {settings.kind === 'error' && (
           <div class="stack tight">
             <p role="alert" class="message error"><Icon name="alert" /><span>{settings.message}</span></p>
@@ -82,7 +82,7 @@ export function QuizDetail({ quiz, card, copied, onCopy, onClose }: {
           </div>
         )}
         {settings.kind === 'ready' && (
-          <dl class="stats">
+          <dl class="def-rows">
             <div><dt>Course</dt><dd dir="auto">{settings.quiz.courseName || '-'}</dd></div>
             <div><dt>Questions</dt><dd>{settings.quiz.questionsPerTry} per try, {settings.quiz.questionCount} in the link</dd></div>
             <div><dt>Time limit</dt><dd>{settings.quiz.timeLimitMinutes} minutes</dd></div>
@@ -107,7 +107,7 @@ export function QuizDetail({ quiz, card, copied, onCopy, onClose }: {
           </div>
         ) : (
           <>
-            {!quiz.complete && <p class="small soft">Not final — some tries could not be loaded. Open the results for the full picture.</p>}
+            {!quiz.complete && <p class="small soft">Not final — some tries could not be loaded. Open the results to see everything.</p>}
             <dl class="snapshot-grid">
               <div><dt>Students</dt><dd>{card?.students ?? summary.nicknames}</dd></div>
               <div><dt>Finished tries</dt><dd>{card?.finishedTries ?? summary.finishedTries}</dd></div>
@@ -223,7 +223,7 @@ function QuestionPreview({ quizId, index, generated }: { quizId: string; index: 
     };
   }, [quizId, index]);
 
-  if (state.kind === 'loading') return <p class="soft" role="status">Loading the question...</p>;
+  if (state.kind === 'loading') return <p class="soft" role="status">Loading the question…</p>;
   if (state.kind === 'error') return <p role="alert" class="message error"><Icon name="alert" /><span>{state.message}</span></p>;
   const question = state.attempt.questions[0]!;
   const viewBox = sharedViewBox(question.choices.flatMap((c) => (c.drawing ? [c.drawing] : [])));

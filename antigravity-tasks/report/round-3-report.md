@@ -326,6 +326,64 @@ update); no existing rule was loosened.
 - Small simulation check: `small-sim.spec.ts` 2 passed (desktop +
   phone); typecheck and unit (923) green before the commit. See
   "Scalability simulation" for the numbers.
+- Design polish batches: typecheck + unit (923) green before every
+  commit. A1: build + check:build pass; student + teacher-results +
+  public-pages 51 passed with the 20-students machine limit and two
+  load flakes that passed on fresh rerun. A2: student-results +
+  teacher-results + home + public-pages + email-signin 56 passed.
+  B: student + student-results + student-id + student-stars 61
+  passed (20-students limit aside; two caption assertions updated
+  to the new exact wording, two flakes green on rerun). C:
+  teacher-results + teacher-dashboard + teacher-overview +
+  teacher-report + home 29 passed; quizzes + questions 25 passed.
+  D: public-pages + signin-page + email-signin 26 passed after two
+  fixes (48px sign-in link; the email heading dropped, Question
+  12). The after-pictures run caught the ≤768px layout-selector
+  bug described in the design section; after the fix, teacher
+  phone tests passed (18) and both picture sets are complete (66
+  before, 66 after). The review-page sideways-scroll tests caught
+  the overflow-wrap scoping gap; fixed and green (test:ui 64).
+- English pass batches: typecheck + unit green before every commit
+  (923 unit after batch 1 test updates; batch 2 unit green after
+  updating assertions to the new exact wording). Browser: batch 1
+  student + student-results + student-stars + public-pages 65
+  passed (verdict assertions updated, 20-students limit aside);
+  batch 2 teacher suites 73 passed then 55 + 36 + 1 across reruns
+  as wording assertions were updated (menu "Quiz links", delete
+  dialog, Min/Max labels, star rule, snapshot subs); batch 3
+  functions 74 passed, rules 64, data 44, test:ui 64 passed.
+- Useful features: unit tests written first for `sharedStudentIds`,
+  `alsoUnder`, `closingSoon` and `studentIdHistorySummary` (all
+  green); browser: shared-ID marking + merge hint 1 passed,
+  Closes soon 1 passed, same-ID-on-other-links 1 passed (including
+  the other-teacher exclusion); student-id + teacher-results + home
+  + small-sim batch green after two wording-assertion updates and
+  one load flake rerun. A reviewer (Agent 5 role) checked the
+  features diff for ID isolation, bounded reads and test strength;
+  findings and fixes are recorded with the feature results below.
+- Features review fixes + final verification (commits `4afef8e`,
+  `98eddca`): the reviewer's two must-fixes (production index,
+  ordered most-recent window) and six should-fixes were applied
+  with tests first — new unit pins for last-active, tie-breaking
+  and the composite index, and a browser test proving a 21-try ID
+  shows its 20 most recent tries while a second ID stays complete.
+  Final run on the finished tree: typecheck pass; unit 932
+  passed / 58 files; rules 64 passed; data 44 passed (one 30 s
+  timeout on the 1,001-try delete test under load on the first
+  run, green on rerun); functions 74 passed; review page
+  (test:ui) 64 passed; production build + check:build +
+  check:images pass (index first load 70,682 raw / 22,253 gz;
+  teacher 205,091 / 63,407; privacy 63,600 / 20,803 — all inside
+  budget). Browser: student-id 20 passed, 2 skipped (gated
+  picture tests); teacher-results + home + small-sim 41 passed,
+  1 skipped. Forbidden-path check against the round 2 head:
+  `firestore.rules` gained lines only (the new attemptIdentities
+  rules; no existing rule loosened); `firestore.indexes.json`
+  gained indexes only; functions changes are the approved
+  student-ID writes/cleanup plus the English pass's plain
+  student-facing error with server-side detail — marking and
+  answers untouched. The disclaimer is exact, and a scan found
+  no secrets, emails or personal data in the diff.
 
 - Setup merge (`8896399`): typecheck pass; 817 unit tests pass; build +
   check:build pass with budget table.
@@ -430,6 +488,438 @@ handling, fixed in the spec. Limits, stated plainly: one seeded
 school shape, emulator timings, and no load beyond 276 tries —
 this checks correctness at small scale, not capacity.
 
+## Design polish pass
+
+After the small simulation, every student and teacher page got a
+visible polish pass (owner's 2026-12-04 focus change): spacing,
+hierarchy, buttons, phone layout and consistency, keeping the
+bright colours, logo and block look and every owner decision
+(Finish rule included). A read-only design audit (Agent 5 role)
+ranked the work; before pictures (66) and after pictures (66) of
+every page at 360/768/1280 px are under `files/polish-before/`
+and `files/polish-after/`, made by the same spec
+(`tests/e2e/design-shots.spec.ts`). Batches, each with typecheck +
+unit tests before its commit and targeted browser tests after:
+
+- **Shared system (A1, pushed `dfc6739`).** Spacing/radius tokens
+  made real (`--space-6`, `--radius-pill`, `--text-small` floor);
+  panel padding and page gaps snapped to the scale. One shared
+  `.message` box (teacher warnings were rendering pale blue-grey,
+  not amber); chip meanings unified (`good`/`bad`/`warn`/`open`/
+  `closed`); one input rule for every text-like field; outlined
+  `.btn.danger-alt` for reversible danger; 44px checkbox rows and
+  summaries; tables gained scroll-edge shadows. The header squeeze
+  bug is fixed: a long nickname no longer crushes the logo into a
+  vertical stack (`overflow-wrap:anywhere` moved from `body` to
+  user-text classes, brand never shrinks, profile shrinks first).
+  Teacher pages keep the dotted theme background again.
+- **Shared components (A2).** One concept row (student list and
+  teacher bars), one number tile (Home and Results), Results tabs
+  became a segmented pill control distinct from the page tabs, one
+  Google button, calmer danger buttons (Close link, Remove teacher,
+  per-try Delete and section remove are outlined; solid red now
+  means delete), one primary per row (Show link; Create an account
+  demoted to a text button). Student concept rows now show their
+  percent ("1 of 3 · 33%") and a chevron.
+- **Student pages (B).** Phones: the student header is as compact
+  as the teacher header; the quiz progress caption says only
+  "Answered 2 of 3" (the question number was shown three times);
+  Next is the primary button; the keyboard hint hides on touch
+  screens; Mark/Guide get short labels under 560px (full words stay
+  as accessible names); the bottom bar respects the safe area; the
+  progress tick is readable. Start page: form capped at 560px,
+  Start quiz at least 180px, detail tiles three-across on phones,
+  the two student-ID hints grouped in one soft box, Continue and
+  Start again the same size, "Not you? Change" moved into the
+  heading row. Results: bigger score, bottom actions in a panel,
+  celebration keeps its own space on phones, star rule shown once
+  (score panel; ranking keeps it on other pages). Block guide:
+  numbered steps, sticky Close, scrolls inside 60dvh on phones.
+  Review choices can no longer overlap their tags.
+- **Teacher pages (C).** Results: Print class report is the
+  primary toolbar action, buttons form a 2-column grid on phones;
+  every snapshot tile has its own sub-line (the caption sentence
+  was deleted, its facts moved into the tiles); sort headers show
+  ▲▼ instead of an underline; student IDs sit on their own line in
+  a mono chip; the heatmap highlight and sticky offsets use one
+  variable; the nickname-details tries table becomes phone cards
+  with labels. Home: quick actions grid on phones (Create full
+  width), needing-help rows tinted, its definition moved under the
+  tiles, Open chips are green, link settings are quiet definition
+  rows instead of number tiles, shared empty-state pattern.
+  Create/question forms: fieldsets are sub-cards, the sticky save
+  bar has a shadow and safe-area padding, the "Suggested" chip sits
+  on the label row, the preview is flattened with an H3. Questions:
+  2-column filters on phones, section counts, Clear filters, kind
+  as a chip. Courses: section rows wrap on phones, "n sections"
+  chip. Teachers: Refresh in the section header, names are H3,
+  Removed is a red chip. The printable class report carries Code
+  Orbit branding, brand band tints with print colour adjustment,
+  and a repeating table header (A4/14mm unchanged).
+- **Landing, privacy, sign-in (D).** Landing: Teacher sign-in is a
+  pill link, the student card comes first on phones with an icon,
+  card notes bottom-align, 32px section rhythm, illustration stars
+  are blue like the product, FAQ chevrons, the privacy panel is
+  centred with a lock icon. Privacy: standout panels have a bright
+  site-colour edge, section headings are numbered to match
+  Contents. Sign-in: access/code panels centred; "Checking your
+  access…" shows skeleton bars (shared `.skeleton` styles).
+- **Two bugs found by the pass's own tests and fixed.** (1) The
+  phone-header selector rewrite briefly set `width:30px` on the
+  whole teacher layout at ≤768px; the after-pictures spec caught
+  it (settings panel invisible), fixed and re-verified on the
+  phone project. (2) Scoping `overflow-wrap:anywhere` off `body`
+  let a 200-character unbroken choice overflow; user-text classes
+  (prompt, choice labels, order items, results) now carry it, and
+  the review-page sideways-scroll tests pass again. One audit item
+  was deliberately not taken: a "Sign in with email" H2 — the
+  sign-in tests pin the heading outline (the welcome carries the
+  page H2) and the first-screen fit at 390×844, and both broke;
+  the "or" divider already labels the email form. Recorded as
+  Question 12.
+
+Test evidence per batch is in Tests. Nothing in this pass changed
+behaviour, data, rules or the server; the only copy changes were
+the snapshot sub-lines, the needing-help tile sub and the concept
+percent (all test-pinned to the new exact wording).
+
+## English pass
+
+Every sentence on the site was read (buttons, headings, hints,
+errors, empty states, the privacy page, email-related copy in the
+repo): about 1,700 string instances reviewed from a programmatic
+extraction plus direct reading. The verdict was that the English
+was already short and plain; the fixes below are the complete list
+of changes. The owner will check this copy himself. Tests that
+asserted changed copy were updated to the new exact wording;
+no assertion was weakened. The protected lines ("Unofficial
+practice quiz. Not made or approved by Logiscool.", "Class name /
+student ID", "Do not enter your Logiscool password", "Finish
+quiz") were never changed.
+
+### Glossary (one term per concept)
+
+| Concept | Term used |
+|---|---|
+| Staff role | teacher ("your teacher") — the one "trainer" (review page) changed |
+| The shareable address | quiz link; "link" as the short form; "quiz" = the activity |
+| One go at a quiz | try / tries (never "attempt") |
+| Student name | nickname |
+| Optional ID | Class name / student ID (student side); Student ID / ID (teacher tables) |
+| Records vs number | results = pages/records; score = the number |
+| Ending a try | finish (never "submit") |
+| Practice spelling | practise (verb), practice (noun) — British throughout |
+| Exam topics | concept; course units are sections |
+| Star table | ranking |
+| Connectivity | "Check your internet" everywhere |
+| The server, to students | Code Orbit (never "quiz server") |
+| Loading ellipsis | … everywhere (66 replacements) |
+
+### Every change, before → after
+
+**Landing**
+
+- "…answers practice questions against the clock…" → "…answers
+  practice questions before the time runs out…"
+- "A nickname, never a real name. Teachers see nicknames, scores
+  and stars, and students use the same nickname each time so their
+  progress builds up. A student may also add an optional class name
+  / student ID that only their teacher can see; other students
+  never see it." → "A nickname, never a real name. Teachers see
+  nicknames, scores and stars. Students use the same nickname each
+  time, so their progress builds up. A student may also add a class
+  name / student ID. Only their teacher can see it. Other students
+  never see it."
+- "Code Orbit collects the minimum: … No real names, no student
+  accounts, and no advertising." → "Code Orbit collects as little
+  as possible: … There are no real names, no student accounts and
+  no advertising."
+
+**Student start and quiz**
+
+- "20 questions from a bank of 28" → "20 questions, chosen from 28"
+- "Check locks that answer." → "After Check, you cannot change
+  that answer."
+- "Finish any time." → "You can finish when you reach the last
+  question." (accuracy: the Finish button appears at the last
+  question)
+- "This removes your nickname, … from this device, so the next
+  student can type their own." → "This removes your nickname, …
+  from this device. The next student can then type their own."
+- "Keyboard: 1-4 choose · arrows move between questions. In a text
+  answer, press Tab first." → "Keyboard: press 1–4 to choose an
+  answer. Use the arrow keys to move between questions. In a text
+  answer, press Tab first."
+- "You cannot change this answer after Check." → "You cannot
+  change this answer after you press Check."
+- "Check you picked all that fit." → "Make sure you picked all
+  that fit."
+- "The correct answer could not be loaded. You may see it on your
+  results." → "The correct answer could not be loaded. It may be
+  on your results page."
+
+**Student results, ranking, guide**
+
+- "A little practise and you will climb!" → "A little practice
+  and you will climb!" (grammar)
+- "Starts a new try with your weak-concept questions first." →
+  "Starts a new try with questions from your weak concepts first."
+- Verdict words "Correct" / "Incorrect" → "Right" / "Not right"
+  (one vocabulary; practice Check already said Right/Not right)
+- "The ranking could not be loaded. Check your internet." → "The
+  ranking could not be loaded. Check your internet, then load it
+  again."
+- Star rule unified. Before (teacher/ranking): "Stars: 1 star for
+  70% or more, 2 stars for 90% or more, and 3 stars when every
+  question is right. In practice mode, 1 star when every question
+  was checked and at least half are right. At most 6 stars a day
+  on one link." After (everywhere): "How stars work: 70% or more
+  earns 1 star, 90% or more earns 2 stars, and every question
+  right earns 3 stars. In practice mode, checking every question
+  with at least half right earns 1 star. You can earn up to 6
+  stars a day on this link."
+- Guide: "An hourglass waits for that many seconds." → "The
+  hourglass waits for the seconds shown under it."
+
+**Teacher sign-in**
+
+- "Google sign-in did not finish. Allow pop-ups for this site,
+  then try again, or sign in with email below." → "Google sign-in
+  did not finish. Allow pop-ups for this site, then try again. Or
+  sign in with email below."
+- "Enter it to start now." → "Enter your teacher code to start
+  now."
+- "This password does not meet the site rules." → "This password
+  does not meet the password rules."
+- "The sign-in window was closed before signing in finished." →
+  "The sign-in window was closed before you finished signing in.
+  Try again."
+
+**Teacher home**
+
+- "Mean of each nickname's best" → "Best try of each nickname"
+- "Started today on open links, in your local day" → "Started
+  today on open links (your local time)"
+- "Closed quizzes" → "Closed links"; "Your quizzes" (heading) →
+  "Your quiz links"; menu "Quizzes" → "Quiz links"
+- "Completed tries" (sub under Finished tries) → "Tries students
+  finished"
+- "Some results could not be loaded. Try Refresh." → "Some
+  results could not be loaded. Press Refresh to load them again."
+- "Check your connection, then try again." → "Check your
+  internet, then try again." (Home ×2, Results ×2; QuestionForm
+  "Check your internet connection and try again." → "Check your
+  internet and try again." ×2)
+- "Could not copy the link. Copy it from Create link." →
+  "Copying did not work. Copy the link from the Create link page."
+- "1 closed link. See it in Create link." → "1 closed link. See
+  it on the Create link page." (and the plural form)
+- "The 3 questions with the lowest percent correct…" → "The 3
+  questions with the fewest correct answers…"
+- "Open the results for the full picture." → "Open the results to
+  see everything."
+- Needing-help definition: "A nickname needs help when its best
+  score is under 50%, or a concept is under 50% over 3 or more
+  questions, in finished tries. Each nickname is counted once per
+  link." → "A nickname needs help when its best score is under
+  50%. It also needs help when a concept is under 50% over 3 or
+  more questions. Only finished tries count. Each nickname is
+  counted once per link."
+
+**Create link and quiz actions**
+
+- "This link was saved before your last changes. Edit its settings
+  in Your quiz links, or use Duplicate to change its questions." →
+  "This link was saved before your last changes. To change its
+  settings, find it under Your quiz links below. To change its
+  questions, use Duplicate."
+- "Each try picks this many of the selected questions, from every
+  section." → "Students get this many of the selected questions in
+  each try, from every section."
+- "Some fields need changes." → "Some parts need changes."
+- "Ask the site owner to make it active again." → "Ask the site
+  owner to show the course again."
+- "Suggested from the questions per try." → "The suggestion comes
+  from the questions per try."
+- "Delete this quiz?" / "Delete quiz" → "Delete this quiz link?"
+  / "Delete quiz link"; "Its link stops working…" → "The link
+  stops working…"
+
+**Teacher results**
+
+- "best try of each student" → "best try of each nickname"
+- "Only 4 finished tries so far. Percents can change a lot." →
+  "Only 4 finished tries so far, so the percentages can still
+  change a lot."
+- "Finished late: page was closed or time was changed" →
+  "Finished late: the page was closed, or the device time was
+  changed."
+- "Stars: {n} total stars." → "Total stars: {n}."
+- "For a student who typed their nickname in two ways. Moves
+  every try into the other nickname." → "Use this for a student
+  who typed their nickname in two ways. It moves every try into
+  the other nickname."
+
+**Questions**
+
+- "smaller than the catalogue range" → "smaller than the full
+  range"
+- "This file is not a PNG, JPEG or WebP picture, or its type does
+  not match its name." → "The file name does not match the picture
+  type. Use a PNG, JPEG or WebP picture with a matching name."
+- Question-type options "{id}: {title}" → "{title} ({id})"
+- Range labels "min"/"max" → "Min"/"Max"
+- "{what} must have 1-64 letters…" → "{what}: use 1-64 letters…"
+- "\"{key}\" is not allowed here. Remove it." → "\"{key}\" cannot
+  be saved here. Remove it."
+- "The question needs parameters." → "This question is missing
+  its settings."
+- "The fixed question data is missing." → "This question's data
+  is missing."
+- "The question \"{title}\" is in section \"{sectionId}\", which
+  is not in this course." → "The question \"{title}\" is in a
+  section that is not in this course." (no raw section ID shown)
+- "This ordering question has no order that is not correct." →
+  "This ordering question has no wrong order."
+
+**Privacy page** (meaning unchanged; owner to verify)
+
+- "Visual Programming exam" → "Visual Programming Exam"
+- The 45-word "For each try, Code Orbit saves…" sentence split
+  into two sentences with the same list.
+- "The quiz server also keeps the questions of each try and your
+  answers…" → "Code Orbit also keeps the questions of each try
+  and your answers…"
+- "Your teacher can see everything above except your answers, only
+  for their own quiz links." → "Your teacher can see everything
+  above, except your answers, and only for their own quiz links."
+- "wrong teacher code tries are counted" → "tries with a wrong
+  teacher code are counted"
+- "Google runs the website (Firebase Hosting), Firebase and
+  teacher sign-in" → "Google provides the website hosting,
+  Firebase and teacher sign-in"
+- Sign-in provider line: "Google provides teacher sign-in, with
+  Google or with email and password." → "Google runs teacher
+  sign-in." (the page already says the rest)
+- Device paragraph rewritten with "remembers/keeps" instead of
+  "stores" five times and the long progress sentence split; every
+  fact kept (nickname, try count, optional ID and how to remove
+  it, current try, practice checks, never correct answers, short
+  code after saving, progress list contents, 30-day drop, clear
+  on the results page).
+
+**Server errors and review page**
+
+- Malformed-request errors: students now see "Something went
+  wrong. Try again."; the detail ("The quiz server could not read
+  the request: …", "The request is too big…") is kept in the
+  server log only. The two student-meaningful messages (answer too
+  long, invalid student ID) are unchanged.
+- Review page: "only for the trainer" → "only for the teacher";
+  "New values makes another version…" → "Press New values to make
+  a new version of the question…"; "Teachers will be able to write
+  questions like these." → "Teachers can write questions like
+  these."
+
+**Ellipsis:** loading labels standardised on "…" (66
+replacements across site text and the tests that pin them).
+
+**Owner actions (Firebase console, not changed here).** The
+sign-in copy promises two emails; their templates live in the
+Firebase console (Authentication → Templates). Proposed wording:
+verification subject "Verify your email for Code Orbit", body
+"Hello, Please verify your email address for Code Orbit by
+opening this link: %LINK% If you did not create a Code Orbit
+account, you can ignore this email. Code Orbit is unofficial
+practice for the Logiscool Visual Programming Exam. It is not made
+or approved by Logiscool."; reset subject "Reset your Code Orbit
+password", body "Hello, We received a request to reset the
+password for your Code Orbit teacher account. Open this link to
+choose a new password: %LINK% If you did not ask for this, you
+can ignore this email. Your password will not change. Never use
+your Logiscool password on Code Orbit."; sender name "Code Orbit"
+for both.
+
+## Useful features
+
+Plan (written before building, per the owner's brief). Chosen from
+recorded gaps: round 2's cross-quiz identity request is now
+feasible because student IDs exist; the small simulation showed
+teachers juggling many links; nothing here needs server changes,
+loosened rules, or answers in the browser.
+
+1. **Same student ID on your other links** (teacher Results,
+   nickname details). For each student ID of the open nickname,
+   find tries with the same ID on the teacher's other links
+   (bounded like the nickname history: newest 50 other links,
+   at most 20 matched tries per link, partial coverage stated).
+   Shows the other link, the nickname used there, and finished
+   tries. IDs stay teacher-only: reads go through the existing
+   per-quiz teacher rules; nothing new is stored. This answers
+   round 2's "recognise the same student across quizzes" request
+   for students who add an ID; nicknames without an ID keep the
+   existing same-nickname history.
+2. **Same ID, two nicknames** (teacher Results). When one student
+   ID appears under two nicknames on the same link, the Students
+   table marks it and the details say so, so the teacher can merge
+   the nicknames with the existing tool. Computed from IDs already
+   loaded; no new reads.
+3. **Closes soon** (teacher Home). Open link cards whose closing
+   time is within 7 days get a "Closes soon" chip next to Open, so
+   a trainer sees at a glance which links are about to stop.
+
+Not chosen, with reasons: concept tags for teacher-written
+questions (needs content-schema and server validation changes —
+worth its own round); blank-vs-wrong distinction (needs a marking
+encoding change); most-improved ranking (nice, but the snapshot
+already answers "what to teach next"; recorded as a future idea).
+
+Results are added below as each feature lands, with its tests.
+
+All three features are built, reviewed and merged locally:
+
+- **Same ID, two nicknames** and **Closes soon** (commit
+  `4afef8e`): `sharedStudentIds`/`alsoUnder` mark a shared ID in
+  the Students table ("Same ID as …") and in the details with a
+  merge hint; `closingSoon` flags open links closing within 7
+  days on Home. Unit tests first (boundaries: exactly 7 days
+  counts, 1 ms more does not; past and missing closing times do
+  not); browser tests pass for both.
+- **Same student ID on your other links** (commit `98eddca`):
+  the details view lists the teacher's other links where this
+  nickname's student IDs were used, with the nickname used there,
+  finished tries, best score and last active. Bounds match the
+  nickname history (newest 50 other links, 20 most recent tries
+  per link and ID, partial coverage stated). Reads go only
+  through the existing per-quiz teacher rules; the printable
+  report, cross-quiz nickname history, ranking and student pages
+  carry no IDs (verified by the reviewer and by tests, including
+  another teacher's same-ID link never appearing).
+- **Reviewer findings (Agent 5 role) and fixes.** The reviewer
+  returned "not merge-ready" with two must-fixes on feature 1,
+  both fixed before merge: (1) the studentId query had no
+  production index — the `attemptIdentities` studentId + createdAt
+  composite index was added to `firestore.indexes.json`, pinned
+  by a unit spec test (the emulator cannot catch its absence),
+  and the stale rules-test comment updated; (2) the identity
+  window was unordered, so "most recent" could be false — the
+  query now orders by createdAt (the try's start time), one query
+  per ID so a busy ID cannot crowd out another, and truncation is
+  derived from the identity count. Should-fixes also applied:
+  the 30-ID search cap is stated on the page; truncated entries
+  use the nickname history's "In the N most recent tries"
+  wording; ordering ties break by ID; last active counts finish
+  times; a nickname with two IDs says "One of these student
+  IDs…" in the merge hint. New tests: unit pins for last-active
+  and tie-breaking, the index spec test, and a browser test where
+  an ID with 21 tries shows exactly its 20 most recent (the
+  oldest, only-perfect try excluded) while a second ID's 2 tries
+  still appear complete. One privacy note for the owner: the new
+  composite index stores student ID values inside Firestore's
+  index in the same Firebase project; the rules still gate every
+  read, and no other teacher or student can read them. Deploying
+  the index is an owner action (see Not done).
+
 ## Screenshots
 
 <!-- SCREENSHOTS -->
@@ -454,10 +944,45 @@ is public and screenshots are evidence, not product):
   start-with-student-id-desktop/phone.png,
   teacher-results-with-student-id.png,
   teacher-details-with-student-id.png (visually checked by Agent 3).
+- Design polish: `files/polish-before/` (66 pictures) and
+  `files/polish-after/` (66 pictures), every student and teacher
+  page at 360/768/1280 px, same spec both times so pages compare
+  directly.
 
 ## Not done
 
-<!-- NOT-DONE -->
+- **Pushes after design batch A1 are queued locally.** Batch A1
+  pushed as `dfc6739`. The A2 push card timed out before approval;
+  batches A2–D, the layout fix, the English pass and the features
+  are committed locally on `muse/round-3` and push as one snapshot
+  once the owner approves a fresh card. Nothing was pushed to
+  `build/quiz-app` or `main` at any point.
+- **Concept tags for teacher-written questions** (round 2
+  server-data request): not built. It needs a content-schema change
+  plus server validation, so it belongs to its own round. Teacher-
+  written questions still count as "Other questions", exactly as
+  students see them.
+- **Wrong-answer patterns and per-variant difficulty** (round 2
+  requests): still not built — chosen answers never leave the
+  server, by design. Unchanged from round 2's report.
+- **Large-scale simulation**: deliberately shrunk to the small
+  correctness check (owner's focus change). The 2,100-try scale
+  check from Agent 2 remains the capacity evidence; 20,000 tries
+  were never seeded.
+- **Firebase email templates**: proposed wording is listed in the
+  English pass section as an owner action; the console was not
+  touched.
+- **Firestore indexes deploy**: the same-ID history needs the new
+  `attemptIdentities` composite index in production. It is in
+  `firestore.indexes.json` on the branch; deploying it
+  (`firebase deploy --only firestore:indexes`) is an owner action,
+  like every deploy. Nothing was deployed from this round.
+- **The 20-students browser test** still times out on this test
+  machine, identically at baseline and in every rerun (documented
+  machine limit, not a code failure). It was never weakened,
+  skipped or deleted.
+- **Most-improved nickname** (considered during the features
+  plan): not built; recorded as a future idea.
 
 ## Questions for the owner (safest choice made)
 
@@ -529,6 +1054,36 @@ is public and screenshots are evidence, not product):
     as a nickname? Choice: yes — a teacher who knows "7B-14" will
     naturally type it. The printable report and cross-quiz history
     stay ID-free, as planned.
+12. **No "Sign in with email" heading (design polish).** The audit
+    suggested an H2 over the email form. Choice: not added — the
+    welcome carries the page's H2, and the added heading pushed
+    the Sign in button out of the first screen at 390×844; both
+    are pinned by tests. The "or" divider already labels the form.
+13. **Star rule wording (English pass).** Students and teachers
+    saw two wordings of the same rule. Choice: one wording
+    everywhere, built from the marking constants ("How stars
+    work: 70% or more earns 1 star…"). The student results page
+    keeps its exam/practice variants of the same sentences.
+14. **Malformed-request errors (English pass).** Developer detail
+    ("The quiz server could not read the request: …") could reach
+    a student. Choice: students see "Something went wrong. Try
+    again."; the detail is logged server-side only.
+15. **Useful-features choices.** Same-ID history searches the
+    newest 50 other links (same bound as nickname history) and
+    states partial coverage; "Closes soon" means within 7 days.
+    Concept tags for teacher-written questions were left for a
+    future round (schema + server validation change).
+16. **Student ID index (features review).** The same-ID history
+    queries student IDs newest-first, which needs a composite
+    Firestore index (`attemptIdentities`: studentId, then
+    createdAt). Choice: add the index to `firestore.indexes.json`
+    (config only, no rules change; the rules still allow identity
+    reads only to the quiz's teacher). The index stores ID values
+    inside Firestore's index in the same project. The owner
+    deploys indexes with the app (`firebase deploy --only
+    firestore:indexes`); until then the same-ID section would
+    show its error state in production while everything else
+    works.
 
 ## Push state
 
@@ -538,5 +1093,10 @@ is public and screenshots are evidence, not product):
 - `muse/round-3`: pushed per feature as snapshot commits on top of
   round 2 — setup `dbae4cc`, student experience `7bde211`, teacher
   dashboard `73cda8e`, public pages `7d1a0ef`, student identity
-  `9455972` (local `5197dd8`, including merge `2ff8a2a`). Remaining
-  round 3 stages push as they land.
+  `9455972` (local `5197dd8`, including merge `2ff8a2a`), report
+  push-state `e4d755a`, small simulation `761e7a6`, design batch A1
+  `dfc6739`. Queued locally after the A2 approval card timed out:
+  design batches A2–D, the phone-layout fix, English batches 1–3,
+  the features, and this report's final text. They push as one
+  snapshot on the owner's next approval; local and pushed states
+  are kept separate in every status report until then.

@@ -7,7 +7,7 @@ import { AppError, toAppError } from './errors';
 export const PASSWORD_MIN = 10;
 export const PASSWORD_HINT = 'Use at least 10 characters. Never use your Logiscool password.';
 export const SHORT_PASSWORD = 'Your password is too short. Use at least 10 characters.';
-const POLICY = 'This password does not meet the site rules. Use a longer password with letters and numbers.';
+const POLICY = 'This password does not meet the password rules. Use a longer password with letters and numbers.';
 export const NAME_NEEDED = 'Enter your name. Other teachers see it next to questions you add.';
 export const WRONG_LOGIN = 'Email or password is not right.';
 export const RESET_SENT = 'If this email has an account, we sent a reset link.';

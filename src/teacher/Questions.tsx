@@ -158,7 +158,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
       <div class="stack">
         <p class="soft small">{SHARING}</p>
         {form}
-        {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses...</p></section>}
+        {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses…</p></section>}
         {!editor && problem}
         {!editor && state.kind === 'ready' && !hasCourse && (
           <section class="panel"><p class="soft">There are no courses for new questions yet. Ask the site owner to add a course.</p></section>
@@ -205,7 +205,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
     return (
       <li key={k} class="stack tight">
         <h5 dir="auto">{q.title}</h5>
-        <span class="small soft">{questionKind(q)}</span>
+        <span class="chip">{questionKind(q)}</span>
         <AddedBy author={author} />
         {inCourses && inCourses.length > 1 && (
           <span class="chip" aria-label={`In courses ${inCourses.join(' and ')}`}>{inCourses.join(' + ')}</span>
@@ -274,7 +274,12 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
             {!filterCourse && <span id="bank-section-hint" class="small soft">Choose a course first.</span>}
           </div>
         </div>
-        {state.kind === 'loading' && <p class="soft">Loading the questions...</p>}
+        {filtered && (
+          <div class="row">
+            <button type="button" class="btn alt small-btn" onClick={() => { setSearch(''); setCourseFilter(''); setSectionFilter(''); setOpen(null); }}>Clear filters</button>
+          </div>
+        )}
+        {state.kind === 'loading' && <p class="soft">Loading the questions…</p>}
         {state.kind === 'ready' && view === 'mine' && !hasMine && (
           <p class="soft">You have no questions yet. Add one, or duplicate one from All questions.</p>
         )}
@@ -286,7 +291,10 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
             <h3 dir="auto">{c.name}</h3>
             {c.sections.map((sec) => (
               <div key={sec.id} class="stack tight">
-                <h4 class="small-title" dir="auto">{sec.title}</h4>
+                <div class="row">
+                  <h4 class="small-title" dir="auto">{sec.title}</h4>
+                  <span class="chip">{sec.questions.length} {sec.questions.length === 1 ? 'question' : 'questions'}</span>
+                </div>
                 <ul class="card-list" aria-label={`${c.name}: ${sec.title}`}>{sec.questions.map(row)}</ul>
               </div>
             ))}

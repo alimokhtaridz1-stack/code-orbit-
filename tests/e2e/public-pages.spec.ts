@@ -221,7 +221,7 @@ test.describe('the teacher sign-in page', () => {
     // Signed in: a new account asks for access first.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ask for access', { timeout: 30_000 });
     await expect(page.getByText(email)).toBeVisible();
-    await expect(page.getByText('Signing in...')).toHaveCount(0);
+    await expect(page.getByText('Signing in…')).toHaveCount(0);
 
     // Approved by the owner, the same sign-in opens the teacher pages.
     const uid = (await page.getByTestId('user-id').textContent())!.trim();
@@ -240,7 +240,7 @@ test.describe('the teacher sign-in page', () => {
     await page.addInitScript(gapiStub);
     await page.addInitScript(() => {
       (window as unknown as { __codeOrbitPopupTimeoutMs: number }).__codeOrbitPopupTimeoutMs = 2500;
-      // A window that opens but never answers: the fresh-tab failure behind "Signing in..." for ever.
+      // A window that opens but never answers: the fresh-tab failure behind "Signing in…" for ever.
       window.open = () => ({ closed: false, close() {}, focus() {}, location: { href: '' } }) as unknown as Window;
     });
     await page.goto('teacher.html');
@@ -254,6 +254,6 @@ test.describe('the teacher sign-in page', () => {
     await expect.poll(() => handlerHits, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(googleButton(page)).toBeEnabled({ timeout: 30_000 });
     await expect(googleButton(page)).toHaveText(/Sign in with Google/);
-    await expect(page.getByText('Signing in...')).toHaveCount(0);
+    await expect(page.getByText('Signing in…')).toHaveCount(0);
   });
 });

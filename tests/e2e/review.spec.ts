@@ -17,7 +17,7 @@ const orderTexts = (c: Locator): Promise<string[]> => c.locator('.order-item .or
 /** The correct answer the page shows, as a list of texts. */
 const shownKey = (c: Locator): Promise<string[]> => keyOf(c).locator('.shown-value').allTextContents();
 
-async function check(c: Locator, expected: 'Correct' | 'Incorrect') {
+async function check(c: Locator, expected: 'Right' | 'Not right') {
   await button(c, 'Check my answer').click();
   await expect(c.locator('.try-result')).toHaveText(expected);
 }
@@ -66,7 +66,7 @@ test.describe('review page', () => {
     // Grouped by section, in exam concept order: Coordinates, Loops, Nested loops, Signals, Cloning, Lists, Mix.
     expect(ids).toEqual(['4', '1', '2', '3', '7', '8', '5', '6', '9'].flatMap((n) => IDS.filter((id) => id.startsWith(n))));
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
-    await expect(page.getByText('only for the trainer').first()).toBeVisible();
+    await expect(page.getByText('only for the teacher').first()).toBeVisible();
     await expect(page.getByText('not part of the published site').first()).toBeVisible();
     const c = card(page, '3A');
     await expect(c.getByRole('heading', { name: /3A.*Nested loops: add the inner count/ })).toBeVisible();
@@ -102,18 +102,18 @@ test.describe('review page', () => {
     for (const id of IDS) {
       await test.step(id, async () => {
         await answerCorrectly(page, card(page, id));
-        await check(card(page, id), 'Correct');
+        await check(card(page, id), 'Right');
       });
     }
   });
 
   test('a wrong or missing answer is not marked correct', async ({ page }) => {
     const c = card(page, '3A');
-    await check(c, 'Incorrect');
+    await check(c, 'Not right');
     const key = (await shownKey(c))[0]!;
     const texts = await c.locator('.choice-label').allTextContents();
     await c.getByRole('radio', { name: texts.find((t) => t !== key)!, exact: true }).check();
-    await check(c, 'Incorrect');
+    await check(c, 'Not right');
   });
 
   test('New values changes the values and the answer together', async ({ page }) => {
@@ -210,7 +210,7 @@ test.describe('answers', () => {
     await button(c, 'Show results view').click();
     // The recorded order is shown back: in Your answer, or in Correct answer when it was right.
     const verdict = await c.locator('.verdict').textContent();
-    const box = verdict === 'Correct' ? '.correct-answer' : '.your-answer';
+    const box = verdict === 'Right' ? '.correct-answer' : '.your-answer';
     expect(await c.locator(`${box} .shown-value`).allTextContents()).toEqual(shown);
   });
 
@@ -260,7 +260,7 @@ test.describe('review mode', () => {
       await button(card(page, id), 'Show results view').click();
       const q = card(page, id).locator('.question');
       await expect(q.locator('.your-answer')).toContainText('No answer');
-      await expect(q.locator('.verdict')).toHaveText('Incorrect');
+      await expect(q.locator('.verdict')).toHaveText('Not right');
       await expect(q.locator('.verdict svg')).toHaveCount(1);
       expect(await q.locator('.correct-answer .shown-value').allTextContents()).toEqual(key);
       expect(await q.locator('.explanation p').count()).toBeGreaterThan(0);
@@ -277,7 +277,7 @@ test.describe('review mode', () => {
     await button(c, 'Show question').click();
     await c.getByRole('textbox').fill(` ${key} `);
     await button(c, 'Show results view').click();
-    await expect(c.locator('.verdict')).toHaveText('Correct');
+    await expect(c.locator('.verdict')).toHaveText('Right');
     // A right answer shows one box: it is the correct answer.
     await expect(c.locator('.correct-answer .shown-value')).toHaveText(key);
   });
@@ -485,7 +485,7 @@ test.describe('teacher text', () => {
     await expect(page.locator('.sample-card')).toHaveCount(4);
     for (const type of ['single', 'multiple', 'text', 'order']) {
       await answerCorrectly(page, page.locator(`#sample-${type}`));
-      await check(page.locator(`#sample-${type}`), 'Correct');
+      await check(page.locator(`#sample-${type}`), 'Right');
     }
   });
 

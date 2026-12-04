@@ -245,14 +245,14 @@ export function pictureKind(b: Uint8Array): PictureKind | undefined {
  */
 export async function checkPictureFile(file: string): Promise<string | null> {
   const notFound = `"${file}" could not be found. Check the name, or ask the site owner to add it.`;
-  const wrongType = 'This file is not a PNG, JPEG or WebP picture, or its type does not match its name.';
+  const wrongType = 'The file name does not match the picture type. Use a PNG, JPEG or WebP picture with a matching name.';
   const tooBig = 'This picture is larger than 2 MB. Use a smaller file.';
   let res: Response;
   try {
     // A relative address, so it also works when the site is in a subfolder. The name cannot leave the folder.
     res = await fetch(`images/${file}`, { cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
   } catch {
-    return 'The picture could not be checked. Check your internet connection and try again.';
+    return 'The picture could not be checked. Check your internet and try again.';
   }
   if (!res.ok) return notFound;
   const type = (res.headers.get('content-type') ?? '').toLowerCase();
@@ -262,7 +262,7 @@ export async function checkPictureFile(file: string): Promise<string | null> {
   try {
     blob = await res.blob();
   } catch {
-    return 'The picture could not be checked. Check your internet connection and try again.';
+    return 'The picture could not be checked. Check your internet and try again.';
   }
   if (blob.size > MAX_PICTURE_BYTES) return tooBig;
   const kind = pictureKind(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
@@ -731,14 +731,14 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
             <label for={`${u}-template`}>Question type</label>
             <select id={`${u}-template`} value={f.templateId} disabled={readOnly} {...a11y(['templateId'])} onChange={(e) => chooseTemplate(e.currentTarget.value)}>
               <option value="">Choose a type</option>
-              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.id}: {t.title}</option>)}
+              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.title} ({t.id})</option>)}
             </select>
             {errorText('templateId')}
           </div>
           {template && (
             <fieldset class="stack tight">
               <legend>Ranges</legend>
-              <p class="small soft">You can make a range smaller than the catalogue range, not bigger.</p>
+              <p class="small soft">You can make a range smaller than the full range, not bigger.</p>
               <div class="range-grid">
                 {Object.entries(template.ranges).map(([name, rule], k) => {
                   const r = f.ranges[name] ?? { min: '', max: '' };
@@ -751,7 +751,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
                       <div class="row">
                         {(['min', 'max'] as const).map((end) => (
                           <div key={end} class="stack tight grow">
-                            <label for={`${u}-range-${name}-${end}`}><span class="visually-hidden">{rule.label} </span>{end}</label>
+                            <label for={`${u}-range-${name}-${end}`}><span class="visually-hidden">{rule.label} </span>{end === 'min' ? 'Min' : 'Max'}</label>
                             <input id={`${u}-range-${name}-${end}`} type="text" inputMode="decimal" dir="ltr" autocomplete="off" value={r[end]} readOnly={readOnly}
                               {...a11y([...(parseNumber(r[end]) === undefined ? [`${path}.number`] : []), ...(end === 'min' ? [path] : []), ...(end === 'min' && k === 0 ? ['parameters'] : [])], hint)}
                               onInput={(e) => setEnd(end, e.currentTarget.value)} />
@@ -795,7 +795,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
       <LiveMessages note={s.note} focusRef={noteRef} />
       {!locked && (
         <div class="row sticky-bar">
-          <button type="submit" class="btn" disabled={busy || !s.dirty}>{busy ? 'Working...' : 'Save question'}</button>
+          <button type="submit" class="btn" disabled={busy || !s.dirty}>{busy ? 'Working…' : 'Save question'}</button>
           <button type="button" class="btn alt" disabled={busy} onClick={showPreview}>Preview</button>
           {s.dirty && <span class="chip">Unsaved changes</span>}
           {onNew && s.mode !== 'new' && <button type="button" class="btn alt" disabled={busy} onClick={onNew}>Add another question</button>}

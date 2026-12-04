@@ -35,7 +35,7 @@ export type Board = { top: BoardRow[]; players: number };
 export type TryRef = { tryId: string; nicknameKey: string };
 
 /**
- * How long a call may wait. A cold start of the quiz server takes a few seconds; the page says "Starting..."
+ * How long a call may wait. A cold start of the quiz server takes a few seconds; the page says "Starting…"
  * (and later that it is still waiting) meanwhile, and never gives up early.
  */
 const CALL_TIMEOUT_MS = 70_000;

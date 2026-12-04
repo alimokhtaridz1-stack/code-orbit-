@@ -15,7 +15,7 @@ describe('encouragementFor', () => {
   });
 
   it('uses British spelling', () => {
-    expect(encouragementFor(10)).toContain('practise');
+    expect(encouragementFor(10)).toBe('Good try — every try helps you learn. A little practice and you will climb!');
     expect(encouragementFor(0)).toContain('Practise');
   });
 });

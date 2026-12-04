@@ -105,7 +105,7 @@ export function Courses(_props: TeacherPageProps) {
       {editing?.kind === 'new' && form(editing)}
       <section class="panel stack" aria-labelledby="courses-title">
         <h2 id="courses-title" tabIndex={-1} ref={headingRef}>Courses</h2>
-        {state.kind === 'loading' && <p class="soft">Loading courses...</p>}
+        {state.kind === 'loading' && <p class="soft">Loading courses…</p>}
         {state.kind === 'error' && (
           <>
             <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
@@ -119,7 +119,10 @@ export function Courses(_props: TeacherPageProps) {
               <li key={c.id} class="stack tight">
                 {editing?.kind === 'edit' && editing.course.id === c.id ? form(editing) : (
                   <>
-                    <h3 dir="auto">{c.name}</h3>
+                    <div class="row between">
+                      <h3 dir="auto">{c.name}</h3>
+                      <span class="chip">{c.sections.length} {c.sections.length === 1 ? 'section' : 'sections'}</span>
+                    </div>
                     <span class="small soft">ID: <code>{c.id}</code></span>
                     <span class={`chip ${c.active ? 'open' : 'closed'}`} title={c.active ? 'Shown for new quizzes and questions' : 'Hidden from new quizzes and questions'}>
                       {c.active ? 'Shown' : 'Hidden'}
@@ -280,7 +283,7 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
                     <Icon name="down" />
                   </button>
                   {!savedIds.has(s.id) && (
-                    <button type="button" class="btn danger icon-btn" aria-label={`Remove section ${i + 1}`} disabled={sections.length <= LIMITS.courseSections.min} onClick={() => removeSection(i)}>
+                    <button type="button" class="btn danger-alt icon-btn" aria-label={`Remove section ${i + 1}`} disabled={sections.length <= LIMITS.courseSections.min} onClick={() => removeSection(i)}>
                       <Icon name="cross" />
                     </button>
                   )}
@@ -301,7 +304,7 @@ function CourseForm({ initial, isNew, takenIds, onSaved, onCancel }: FormProps) 
       </fieldset>
       {failure && <p role="alert" class="message error"><Icon name="alert" /><span>{failure}</span></p>}
       <div class="row">
-        <button type="submit" class="btn" disabled={saving}>{saving ? 'Saving...' : 'Save course'}</button>
+        <button type="submit" class="btn" disabled={saving}>{saving ? 'Saving…' : 'Save course'}</button>
         <button type="button" class="btn alt" disabled={saving} onClick={() => (dirty ? setAskingCancel(true) : onCancel())}>Cancel</button>
         {dirty && <span class="chip">Unsaved changes</span>}
       </div>

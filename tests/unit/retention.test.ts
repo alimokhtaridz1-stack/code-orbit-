@@ -71,6 +71,19 @@ describe('expireAt in firestore.indexes.json: TTL backstop plus the index the da
     for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
   });
 
+  it('student IDs have the composite index the teacher history query needs, and no single-field index', () => {
+    // loadStudentIdHistory queries attemptIdentities by studentId, newest first (src/data/teacher.ts).
+    // Without this composite index that query fails in production; the emulator ignores indexes, so
+    // this spec is the only guard. The single-field exemption stays: every studentId query uses the composite.
+    const indexes = spec.indexes as { collectionGroup: string; queryScope: string; fields: { fieldPath: string; order: string }[] }[];
+    expect(indexes).toContainEqual({
+      collectionGroup: 'attemptIdentities', queryScope: 'COLLECTION',
+      fields: [{ fieldPath: 'studentId', order: 'ASCENDING' }, { fieldPath: 'createdAt', order: 'DESCENDING' }],
+    });
+    expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'attemptIdentities' && f.fieldPath === 'studentId'))
+      .toEqual({ collectionGroup: 'attemptIdentities', fieldPath: 'studentId', indexes: [] });
+  });
+
   it('wrong teacher code tries (codeTries) are deleted by TTL after expireAt; nothing queries them by date', () => {
     expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'codeTries')).toEqual({ collectionGroup: 'codeTries', fieldPath: 'expireAt', ttl: true, indexes: [] });
   });

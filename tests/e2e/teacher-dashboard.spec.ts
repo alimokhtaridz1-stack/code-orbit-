@@ -24,7 +24,7 @@ async function signInTeacher(page: Page, info: TestInfo, who = 'dash'): Promise<
 async function openResults(page: Page): Promise<void> {
   await page.goto('teacher.html#results');
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: 'Quizzes' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu(page).getByRole('link', { name: 'Quiz links' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Student results' })).toHaveAttribute('aria-current', 'page');
 }
 
@@ -84,7 +84,9 @@ test('snapshot, Teach next and heatmap match the seeded class', async ({ page },
   await expect(stat(page, 'Finished tries')).toHaveText('14');
   await expect(stat(page, 'Average best score')).toHaveText('58%');
   await expect(stat(page, 'In progress')).toHaveText('1');
-  await expect(page.getByText('12 of 14 nicknames have a finished try · 1 unfinished try · Each try has 8 questions.')).toBeVisible();
+  await expect(page.getByText('12 with a finished try')).toBeVisible();
+  await expect(page.getByText('8 questions in each try')).toBeVisible();
+  await expect(page.getByText('1 unfinished try in all')).toBeVisible();
   await expect(page.getByText('Results loaded. 14 nicknames, 14 finished tries. Weakest concept: Loops, 43%.')).toBeAttached();
 
   const teach = page.locator('.teach-row');
@@ -197,7 +199,7 @@ test('the hardest threshold flips at the fifth finished try after Refresh', asyn
   for (let i = 0; i < 4; i++) await seedTry(quiz, `F${i}`, now - (40 - i * 5) * MIN, [1, 0]);
   await openResults(page);
   await page.getByRole('tab', { name: 'Hardest questions' }).click();
-  await expect(hardest(page).getByText('Only 4 finished tries so far. Percents can change a lot.')).toBeVisible();
+  await expect(hardest(page).getByText('Only 4 finished tries so far, so the percentages can still change a lot.')).toBeVisible();
   await expect(hardest(page).getByRole('heading', { name: 'Not enough tries yet' })).toBeVisible();
   await seedTry(quiz, 'F4', now - 5 * MIN, [0, 0]);
   await page.getByRole('button', { name: 'Refresh' }).click();

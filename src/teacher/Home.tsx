@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
-  dashboardCards, dashboardStats, filterLinks, HELP_DEFINITION,
+  closingSoon, dashboardCards, dashboardStats, filterLinks, HELP_DEFINITION,
   type DashboardQuiz, type DashboardStats, type LinkStatusFilter,
 } from '../data/dashboard';
 import type { AppError } from '../data/errors';
@@ -14,7 +14,7 @@ import { quizLink } from './linkForm';
 import { COPIED, copyLink, ShowLink } from './QuizActions';
 import { handOffResults } from './resultsHandoff';
 
-export const INCOMPLETE = 'Some results could not be loaded. Try Refresh.';
+export const INCOMPLETE = 'Some results could not be loaded. Press Refresh to load them again.';
 
 /** A lazy part of the page failed to load: say so, with a way to try again. */
 const LoadFailed = ({ text, onRetry }: { text: string; onRetry: () => void }) => (
@@ -94,14 +94,14 @@ export function Home({ person }: TeacherPageProps) {
 
   const head = (
     <div class="row between">
-      <div class="row" aria-label="Quick actions">
+      <div class="row quick-actions" aria-label="Quick actions">
         <a class="btn" href="#create">Create link</a>
         <a class="btn alt" href="#results">See results</a>
         <a class="btn alt" href="#add">Add question</a>
       </div>
       <div class="row">
         <span role="status" class="small soft">
-          {refreshing ? 'Loading...' : state.kind === 'ready' ? `Loaded ${whenWithSeconds(state.data.loadedAt)}` : ''}
+          {refreshing ? 'Loading…' : state.kind === 'ready' ? `Loaded ${whenWithSeconds(state.data.loadedAt)}` : ''}
         </span>
         <button type="button" class="btn alt small-btn" disabled={refreshing} onClick={() => void load()}>
           <Icon name="refresh" /> Refresh
@@ -116,7 +116,7 @@ export function Home({ person }: TeacherPageProps) {
         {head}
         <section class="panel stack">
           {state.kind === 'loading'
-            ? <p class="soft">Loading your quizzes...</p>
+            ? <p class="soft">Loading your quizzes…</p>
             : (
               <>
                 <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
@@ -133,9 +133,12 @@ export function Home({ person }: TeacherPageProps) {
       <div class="stack">
         {head}
         <section class="panel stack">
-          <p>You have no quiz links yet.</p>
-          <p class="soft">Create a quiz link to share with your students.</p>
-          <div class="row"><a class="btn" href="#create">Create link</a></div>
+          <div class="empty-state">
+            <Icon name="quizzes" />
+            <p>You have no quiz links yet.</p>
+            <p class="soft">Create a quiz link to share with your students.</p>
+            <div class="row"><a class="btn" href="#create">Create link</a></div>
+          </div>
         </section>
       </div>
     );
@@ -156,14 +159,14 @@ export function Home({ person }: TeacherPageProps) {
   const unfinished = inProgress === null ? stats.unfinished : stats.unfinished - inProgress;
   const overview: [string, string, string][] = [
     ['Active links', String(stats.openQuizzes), 'Students can start these'],
-    ['Tries today', String(stats.triesToday), 'Started today on open links, in your local day'],
-    ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`, 'Mean of each nickname\u2019s best'],
-    ['Nicknames needing help', String(stats.needingHelp.length), HELP_DEFINITION],
+    ['Tries today', String(stats.triesToday), 'Started today on open links (your local time)'],
+    ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`, 'Best try of each nickname'],
+    ['Nicknames needing help', String(stats.needingHelp.length), stats.needingHelp.length > 0 ? 'See the list below' : 'None right now'],
   ];
   const cards: [string, string, string][] = [
-    ['Closed quizzes', String(stats.closedQuizzes), 'Students cannot start these'],
+    ['Closed links', String(stats.closedQuizzes), 'Students cannot start these'],
     ['Tries (last 7 days)', String(stats.triesLast7Days), 'Started in the last 7 days'],
-    ['Finished tries', String(stats.finished), 'Completed tries'],
+    ['Finished tries', String(stats.finished), 'Tries students finished'],
     ['In progress', inProgress === null ? '…' : String(inProgress), 'Started, time not up yet'],
     ['Unfinished tries', String(unfinished), inProgress === null ? 'Started but not finished' : 'Started, time ran out'],
   ];
@@ -206,6 +209,7 @@ export function Home({ person }: TeacherPageProps) {
             </div>
           ))}
         </dl>
+        <p class="small soft">{HELP_DEFINITION}</p>
         {stats.needingHelp.length > 0 ? (
           <div class="stack tight">
             <h3>Nicknames needing help</h3>
@@ -225,14 +229,14 @@ export function Home({ person }: TeacherPageProps) {
             )}
           </div>
         ) : (
-          <p class="soft">{final ? 'No nickname needs help right now.' : 'No nickname needs help in the tries loaded so far.'} {HELP_DEFINITION}</p>
+          <p class="soft">{final ? 'No nickname needs help right now.' : 'No nickname needs help in the tries loaded so far.'}</p>
         )}
       </section>
 
       {detail && (Detail === null ? (panelsFailed ? (
-        <section class="panel stack"><LoadFailed text="The link details could not be loaded. Check your connection, then try again." onRetry={loadPanels} /></section>
+        <section class="panel stack"><LoadFailed text="The link details could not be loaded. Check your internet, then try again." onRetry={loadPanels} /></section>
       ) : (
-        <section class="panel stack"><p class="soft" role="status">Loading the link details...</p></section>
+        <section class="panel stack"><p class="soft" role="status">Loading the link details…</p></section>
       )) : (
         <Detail
           key={detail.id} quiz={detail} card={cardById.get(detail.id)}
@@ -287,7 +291,10 @@ export function Home({ person }: TeacherPageProps) {
                 <li key={q.id} class="stack tight quiz-card">
                   <div class="row between">
                     <h3 dir="auto">{q.name}</h3>
-                    <span class={`chip ${q.open ? '' : 'closed'}`}>{q.open ? 'Open' : 'Closed'}</span>
+                    <span class="row">
+                      {q.open && closingSoon(q.closesAt, now.getTime()) && <span class="chip warn">Closes soon</span>}
+                      <span class={`chip ${q.open ? 'open' : 'closed'}`}>{q.open ? 'Open' : 'Closed'}</span>
+                    </span>
                   </div>
                   {c ? (
                     <>
@@ -322,7 +329,7 @@ export function Home({ person }: TeacherPageProps) {
                       Show link
                     </button>
                   </div>
-                  {copied?.id === q.id && <span role="status" class="small soft">{copied.ok ? COPIED : 'Could not copy the link. Copy it from Create link.'}</span>}
+                  {copied?.id === q.id && <span role="status" class="small soft">{copied.ok ? COPIED : 'Copying did not work. Copy the link from the Create link page.'}</span>}
                   {shownLink === q.id && (
                     <ShowLink
                       name={q.name} id={q.id} open={q.open}
@@ -339,13 +346,13 @@ export function Home({ person }: TeacherPageProps) {
         )}
         {linkStatus === 'open' && closedCount > 0 && (
           <p class="small soft">
-            {closedCount === 1 ? '1 closed link. See it in Create link.' : `${closedCount} closed links. See them in Create link.`}
+            {closedCount === 1 ? '1 closed link. See it on the Create link page.' : `${closedCount} closed links. See them on the Create link page.`}
           </p>
         )}
       </section>
 
       <section class="panel stack" aria-labelledby="home-numbers">
-        <h2 id="home-numbers">Your quizzes</h2>
+        <h2 id="home-numbers">Your quiz links</h2>
         <dl class="stats">
           {cards.map(([label, value, sub]) => (
             <div key={label}>
@@ -364,7 +371,8 @@ export function Home({ person }: TeacherPageProps) {
         <h2 id="home-recent">Recent tries</h2>
         <p class="small soft">{STAR_RULE}</p>
         {stats.recent.length === 0 ? (
-          <div class="stack tight">
+          <div class="empty-state">
+            <Icon name="results" />
             <p class="soft">No finished tries in open quizzes yet. Share a link with your students to get started.</p>
             <div class="row"><a class="btn alt" href="#create">Create link</a></div>
           </div>
@@ -396,13 +404,13 @@ export function Home({ person }: TeacherPageProps) {
 
       <section class="panel stack" aria-labelledby="home-hardest">
         <h2 id="home-hardest">Hardest questions</h2>
-        <p class="small soft">The 3 questions with the lowest percent correct, in open quizzes with 5 or more finished tries.</p>
+        <p class="small soft">The 3 questions with the fewest correct answers, in open quizzes with 5 or more finished tries.</p>
         {hardest.length === 0 ? (
           <p class="soft">None yet.</p>
         ) : Hardest === null ? (panelsFailed ? (
-          <LoadFailed text="The hardest questions could not be loaded. Check your connection, then try again." onRetry={loadPanels} />
+          <LoadFailed text="The hardest questions could not be loaded. Check your internet, then try again." onRetry={loadPanels} />
         ) : (
-          <p class="soft" role="status">Loading the hardest questions...</p>
+          <p class="soft" role="status">Loading the hardest questions…</p>
         )) : hardest.map((h) => (
           <Hardest
             key={h.quizId} quizId={h.quizId} name={names.get(h.quizId) ?? ''} questions={h.questions}

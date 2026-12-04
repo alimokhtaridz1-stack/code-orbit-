@@ -5,7 +5,7 @@ import { STARTER_COURSES } from '../../src/quiz/courses';
 import { builtInQuestions } from '../../src/quiz/content';
 import { builtIn, closeQuiz, deleteQuizAll, deleteTryAll, finishQuizNow, fixedQuestion, readTries, seedQuiz } from './helpers';
 
-const SAVING = 'Saving...';
+const SAVING = 'Saving…';
 const SAVED = 'Saved';
 const NOT_SAVED = 'Not saved. Keep this page open.';
 const REFUSED = 'Not saved.';
@@ -14,7 +14,7 @@ const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
-const SCORE_PENDING = 'Getting your score...';
+const SCORE_PENDING = 'Getting your score…';
 const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const FINISH = '**/finishTry';
 
@@ -101,7 +101,7 @@ test.describe('results', () => {
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();
     await expect(page.locator('.concept-name')).toHaveText(['Other questions']);
-    await expect(page.locator('.concept-count')).toHaveText(['1 of 3']);
+    await expect(page.locator('.concept-count')).toHaveText(['1 of 3 · 33%']);
     await expect(saveState(page)).toHaveText(SAVED);
 
     const questions = page.locator('[data-question]');
@@ -109,17 +109,17 @@ test.describe('results', () => {
     const first = questions.nth(0);
     await expect(first.getByRole('heading', { name: 'Question 1' })).toBeVisible();
     await expect(first.getByText('What is 2 + 2? (f1)')).toBeVisible();
-    await expect(first.locator('.verdict')).toHaveText('Correct');
+    await expect(first.locator('.verdict')).toHaveText('Right');
     // A right answer shows one box: it is the correct answer.
     await expect(first.locator('.your-answer')).toHaveCount(0);
     await expect(first.locator('.correct-answer')).toContainText('4');
     await expect(first.locator('.explanation')).toContainText('Add them.');
     const second = questions.nth(1);
-    await expect(second.locator('.verdict')).toHaveText('Incorrect');
+    await expect(second.locator('.verdict')).toHaveText('Not right');
     await expect(second.locator('.your-answer')).toContainText('5');
     await expect(second.locator('.correct-answer')).toContainText('4');
     const third = questions.nth(2);
-    await expect(third.locator('.verdict')).toHaveText('Incorrect');
+    await expect(third.locator('.verdict')).toHaveText('Not right');
     await expect(third.locator('.your-answer')).toContainText('No answer');
     await expect(third.locator('.explanation')).toContainText('Add them.');
     await expect(page.getByRole('heading', { name: 'Other questions', level: 3 })).toBeVisible();
@@ -137,10 +137,10 @@ test.describe('results', () => {
     await page.getByRole('radio', { name: '4' }).check();
     await finishQuiz(page);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
-    await expect(page.locator('.concept-count')).toHaveText(['1 of 3']);
+    await expect(page.locator('.concept-count')).toHaveText(['1 of 3 · 33%']);
     await expectNoSectionTitles(page);
     await expect(page.getByText(ANSWERS_OFF, { exact: true })).toBeVisible();
-    await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(page.locator('.correct-answer')).toHaveCount(0);
     await expect(page.locator('.result-list .your-answer-line')).toHaveText(['Your answer: 4', 'Your answer: No answer', 'Your answer: No answer']);
     await expect(page.locator('.explanation')).toHaveCount(0);
@@ -173,7 +173,7 @@ test.describe('concepts', () => {
     await expect(page.getByText('You scored 2 of 6.')).toBeVisible();
     const block = page.getByRole('region', { name: 'Your concepts' });
     await expect(block.locator('.concept-name')).toHaveText(['Loops', 'Nested loops', 'Cloning', 'Other questions']);
-    await expect(block.locator('.concept-count')).toHaveText(['0 of 2', '0 of 1', '0 of 1', '2 of 2']);
+    await expect(block.locator('.concept-count')).toHaveText(['0 of 2 · 0%', '0 of 1 · 0%', '0 of 1 · 0%', '2 of 2 · 100%']);
     await expect(block.locator('.concept-row')).toHaveText([/Needs practice/, /Needs practice/, /Needs practice/, /^(?!.*Needs practice)/]);
     await expect(block.getByText(/^Practise:/)).toHaveText('Practise: Loops, Nested loops, Cloning.');
     await expect(page.getByText('Great work! Every concept went well in this try.')).toHaveCount(0);
@@ -194,7 +194,7 @@ test.describe('concepts', () => {
     const block = page.getByRole('region', { name: 'Your concepts' });
     await expect(block.getByText('Great work! Every concept went well in this try.')).toBeVisible();
     await expect(block.getByText(/^Practise:/)).toHaveCount(0);
-    await expect(block.locator('.concept-count')).toHaveText(['2 of 2']);
+    await expect(block.locator('.concept-count')).toHaveText(['2 of 2 · 100%']);
     await expect(block.getByText('Needs practice')).toHaveCount(0);
   });
 });
@@ -385,7 +385,7 @@ test.describe('saving the result', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
-    await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(saveState(page)).toHaveText(SAVED);
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);

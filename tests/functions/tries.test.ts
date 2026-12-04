@@ -1008,7 +1008,7 @@ describe('attacks on the quiz server', () => {
     const quizId = await seedQuiz();
     const r = await start(quizId);
     const answers = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`q${i}`, { type: 'text', value: 'x'.repeat(1900) }]));
-    expect(await refused('finishTry', { ...ref(quizId, r.tryId), answers, endedBy: 'student' }, 'INVALID_ARGUMENT')).toMatch(/too big/);
+    expect(await refused('finishTry', { ...ref(quizId, r.tryId), answers, endedBy: 'student' }, 'INVALID_ARGUMENT')).toBe('Something went wrong. Try again.');
     expect((await raw(`quizzes/${quizId}/attempts/${r.tryId}`))!.status).toBe('started');
   });
 

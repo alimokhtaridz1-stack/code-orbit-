@@ -22,7 +22,7 @@ test('the waiting screen has the code form: a wrong code says how many tries are
   await expect(form(page)).toBeVisible();
   await page.getByRole('button', { name: 'Ask for access' }).click();
   await expect(page.getByText(REQUEST_SENT)).toBeVisible();
-  await expect(form(page).getByText('Enter it to start now.')).toBeVisible();
+  await expect(form(page).getByText('Enter your teacher code to start now.')).toBeVisible();
 
   const box = form(page).getByLabel('Teacher code');
   await expect(box).toHaveAttribute('type', 'password');

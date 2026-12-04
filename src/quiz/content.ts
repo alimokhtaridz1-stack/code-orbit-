@@ -41,7 +41,7 @@ export function buildContent(course: Course, chosen: QuestionDef[]): QuizContent
   const known = new Set(course.sections.map((s) => s.id));
   for (const q of chosen) {
     if (!known.has(q.sectionId)) {
-      throw new Error(`The question "${q.title}" is in section "${q.sectionId}", which is not in this course. Choose another question.`);
+      throw new Error(`The question "${q.title}" is in a section that is not in this course. Choose another question.`);
     }
   }
   const sections = course.sections

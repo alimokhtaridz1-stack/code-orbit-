@@ -365,7 +365,7 @@ describe('buildContent and contentSummary', () => {
     expect(content.sections[0]!.title).toBe(course221.sections[0]!.title);
   });
   it('throws a clear error for a question whose section is not in the course', () => {
-    expect(() => buildContent(course221, [fixedQ({}, { sectionId: 'zzz' })])).toThrow(/zzz/);
+    expect(() => buildContent(course221, [fixedQ({}, { sectionId: 'zzz' })])).toThrow('is in a section that is not in this course. Choose another question.');
   });
   it('stores trimmed text and lowercase words', () => {
     const q = fixedQ(

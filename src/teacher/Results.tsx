@@ -15,7 +15,7 @@ import {
 } from '../data/teacher';
 import { STAR_RULE } from '../quiz/stars';
 // Student IDs (round 3): joining the teacher-only IDs to tries for display and CSV.
-import { groupStudentIds } from '../data/studentIds';
+import { alsoUnder, groupStudentIds, sharedStudentIds } from '../data/studentIds';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './access';
@@ -28,7 +28,7 @@ import { takeResultsHandoff } from './resultsHandoff';
 
 export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
 export const DELETE_REMINDER = 'Delete the results at the end of the course.';
-const REPORT_FAILED = 'The class report could not be made. Check your connection, then try again.';
+const REPORT_FAILED = 'The class report could not be made. Check your internet, then try again.';
 
 type ListState = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; quizzes: QuizSummary[] };
 /**
@@ -290,6 +290,10 @@ export function Results({ person }: TeacherPageProps) {
   const hardest = useMemo(() => (data ? hardestQuestions(data.records, content) : null), [data, content]);
   const studentScores = useMemo(
     () => (summary ? studentConceptScores(summary.groups, content) : new Map()), [summary, content]);
+  // Student IDs used under two nicknames on this link, so the table can mark them.
+  const sharedIds = useMemo(
+    () => (summary && data ? sharedStudentIds(summary.groups, data.studentIds) : new Map<string, string[]>()),
+    [summary, data]);
 
   /** Makes a change, then loads the results again. Only what Firebase confirmed is shown. */
   const apply = (change: Change) => {
@@ -299,7 +303,7 @@ export function Results({ person }: TeacherPageProps) {
     setBusy(true);
     setNote(null);
     setResume(null);
-    setProgress(change.kind === 'merge' ? 'Merging...' : 'Deleting...');
+    setProgress(change.kind === 'merge' ? 'Merging…' : 'Deleting…');
     noteRef.current?.focus();
     const progressText = (done: number, total: number) =>
       setProgress(`${change.kind === 'merge' ? 'Merging' : 'Deleting'}... ${done} of ${total} tries done.`);
@@ -342,11 +346,11 @@ export function Results({ person }: TeacherPageProps) {
   const noTries = !!data && complete && data.records.length === 0;
   const toolbar = (
     <div class="stack tight">
-      <div class="row between">
+      <div class="row between results-toolbar">
         <span role="status" class="small soft">
           {loadingMore ? `Loaded ${loadedCount ?? 0} tries…` : data ? `Loaded ${whenWithSeconds(data.loadedAt)}` : ''}
         </span>
-        <div class="row">
+        <div class="row toolbar-actions">
           <button type="button" class="btn alt small-btn" disabled={!downloadable} title={noTries ? 'No tries yet' : undefined}
             aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => data && download(
             csvFileName(data.quiz.name, 'tries', new Date()),
@@ -359,7 +363,7 @@ export function Results({ person }: TeacherPageProps) {
             csvFileName(data.quiz.name, 'nicknames', new Date()),
             nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title })), data.studentIds),
           )}>Download nicknames CSV</button>
-          <button type="button" class="btn alt small-btn" disabled={!downloadable || noTries} title={noTries ? 'No tries yet' : undefined}
+          <button type="button" class="btn small-btn" disabled={!downloadable || noTries} title={noTries ? 'No tries yet' : undefined}
             aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => void (async () => {
               if (!data || !snapshot || !heat || !hardest) return;
               try {
@@ -402,7 +406,7 @@ export function Results({ person }: TeacherPageProps) {
     return (
       <section class="panel stack" aria-labelledby="results-quiz">
         <h2 id="results-quiz">Student results</h2>
-        <p class="soft" role="status">Loading your quizzes...</p>
+        <p class="soft" role="status">Loading your quizzes…</p>
       </section>
     );
   }
@@ -501,7 +505,7 @@ export function Results({ person }: TeacherPageProps) {
         )}
         {state.kind === 'loading' && (
           <p class="soft" role="status">
-            {(loadedCount ?? 0) > 0 ? `Loading the results... ${loadedCount} tries loaded so far.` : 'Loading the results...'}
+            {(loadedCount ?? 0) > 0 ? `Loading the results... ${loadedCount} tries loaded so far.` : 'Loading the results…'}
           </p>
         )}
         {data?.refreshError && (
@@ -548,20 +552,24 @@ export function Results({ person }: TeacherPageProps) {
           <section class="panel stack" aria-labelledby="results-snapshot">
             <h2 id="results-snapshot">Class snapshot</h2>
             <dl class="snapshot-grid">
-              <div><dt>Nicknames</dt><dd>{snapshot.nicknames}</dd></div>
-              <div><dt>Finished tries</dt><dd>{snapshot.finishedTries}</dd></div>
+              <div>
+                <dt>Nicknames</dt><dd>{snapshot.nicknames}</dd>
+                <dd class="stat-sub">{snapshot.withFinished} with a finished try</dd>
+              </div>
+              <div>
+                <dt>Finished tries</dt><dd>{snapshot.finishedTries}</dd>
+                <dd class="stat-sub">{snapshot.perTry} {snapshot.perTry === 1 ? 'question' : 'questions'} in each try</dd>
+              </div>
               <div>
                 <dt>Average best score</dt>
                 <dd>{snapshot.averageBestPercent === null ? '-' : `${snapshot.averageBestPercent}%`}</dd>
-                <dd class="stat-sub">best try of each student</dd>
+                <dd class="stat-sub">best try of each nickname</dd>
               </div>
-              <div><dt>In progress</dt><dd>{snapshot.inProgress}</dd></div>
+              <div>
+                <dt>In progress</dt><dd>{snapshot.inProgress}</dd>
+                <dd class="stat-sub">{snapshot.unfinishedTries} unfinished {snapshot.unfinishedTries === 1 ? 'try' : 'tries'} in all</dd>
+              </div>
             </dl>
-            <p class="small soft">
-              {snapshot.withFinished} of {snapshot.nicknames} nicknames have a finished try ·{' '}
-              {snapshot.unfinishedTries} unfinished {snapshot.unfinishedTries === 1 ? 'try' : 'tries'} ·{' '}
-              Each try has {snapshot.perTry} {snapshot.perTry === 1 ? 'question' : 'questions'}.
-            </p>
             <div class="stack tight">
               <h3>Teach next</h3>
               {classConcepts.length === 0 ? (
@@ -603,11 +611,11 @@ export function Results({ person }: TeacherPageProps) {
 
           <section class="panel stack" aria-labelledby="results-tabs">
             <h2 id="results-tabs" class="visually-hidden">Class details</h2>
-            <div class="tabs" role="tablist" aria-label="Class details">
+            <div class="seg-tabs" role="tablist" aria-label="Class details">
               {TABS.map((t, i) => (
                 <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id}
                   aria-controls={`panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1}
-                  class={`tab${tab === t.id ? ' selected' : ''}`}
+                  class={`seg-tab${tab === t.id ? ' selected' : ''}`}
                   ref={(el) => { if (el) tabBtns.current.set(t.id, el); else tabBtns.current.delete(t.id); }}
                   onClick={() => setTab(t.id)} onKeyDown={(e) => onTabKey(e, i)}>
                   {t.label}
@@ -745,12 +753,16 @@ export function Results({ person }: TeacherPageProps) {
                           const nextC = ranked[1];
                           // Student IDs (round 3): shown next to the nickname, teacher only.
                           const sids = groupStudentIds(g.records, data.studentIds);
+                          const sharedWith = alsoUnder(sharedIds, g.records, data.studentIds, g.nickname);
                           return (
                             <tr key={g.key} role="row">
                               <td role="cell" data-label="Nickname" dir="auto">
                                 {g.nickname}
                                 {sids.length > 0 && (
-                                  <span class="small soft"> · {sids.length === 1 ? 'ID' : 'IDs'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</span>
+                                  <span class="id-chip"> · {sids.length === 1 ? 'ID' : 'IDs'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</span>
+                                )}
+                                {sharedWith.length > 0 && (
+                                  <span class="id-chip"><span class="chip warn">Same ID as {sharedWith.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)}</span></span>
                                 )}
                               </td>
                               <td role="cell" data-label="Tries" class="num">{g.tries}</td>
@@ -791,11 +803,11 @@ export function Results({ person }: TeacherPageProps) {
 
                 {group && visibleGroups.some((g) => g.key === group.key) && (Details === null ? (detailsFailed ? (
                   <div class="stack tight">
-                    <p role="alert" class="message error"><Icon name="alert" /><span>The tries could not be loaded. Check your connection, then try again.</span></p>
+                    <p role="alert" class="message error"><Icon name="alert" /><span>The tries could not be loaded. Check your internet, then try again.</span></p>
                     <div class="row"><button type="button" class="btn" onClick={() => { setDetailsFailed(false); setDetailsTry((t) => t + 1); }}>Try again</button></div>
                   </div>
                 ) : (
-                  <p class="soft" role="status">Loading the tries...</p>
+                  <p class="soft" role="status">Loading the tries…</p>
                 )) : (
                   <Details
                     group={group} groups={summary.groups} sections={sections} questions={content} studentIds={data.studentIds}
@@ -817,7 +829,7 @@ export function Results({ person }: TeacherPageProps) {
                 ) : (
                   <>
                     {hardest.finishedTries < 5 && (
-                      <p class="soft">Only {hardest.finishedTries} finished {hardest.finishedTries === 1 ? 'try' : 'tries'} so far. Percents can change a lot.</p>
+                      <p class="soft">Only {hardest.finishedTries} finished {hardest.finishedTries === 1 ? 'try' : 'tries'} so far, so the percentages can still change a lot.</p>
                     )}
                     {hardest.ranked.length > 0 ? (
                       <ol class="hardest-list">

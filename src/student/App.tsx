@@ -551,7 +551,7 @@ function LoadingQuiz() {
   return (
     <Layout area="plain" title="Quiz">
       <section class="panel stack" aria-busy="true">
-        <p role="status" class="loading-line"><span class="spinner" aria-hidden="true" />Loading the quiz...</p>
+        <p role="status" class="loading-line"><span class="spinner" aria-hidden="true" />Loading the quiz…</p>
         <div class="skeleton" aria-hidden="true">
           <span class="skeleton-line skeleton-title" />
           <span class="skeleton-line skeleton-short" />
@@ -559,7 +559,7 @@ function LoadingQuiz() {
           <span class="skeleton-line skeleton-input" />
           <span class="skeleton-line skeleton-button" />
         </div>
-        {slow && <p class="soft" role="status">Still loading...</p>}
+        {slow && <p class="soft" role="status">Still loading…</p>}
       </section>
     </Layout>
   );

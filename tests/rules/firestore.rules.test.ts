@@ -417,10 +417,11 @@ describe('student IDs (attemptIdentities)', () => {
     await seedIdentity(BOB_QUIZ, TRY, '9C-02');
     const mine = await assertSucceeds(getDocs(identities(db('alice'), ALICE_QUIZ)));
     expect(mine.docs.map((s) => s.id).sort()).toEqual([TRY, TRY2].sort());
-    // Emulator-only behaviour: studentId has an indexes:[] exemption (firestore.indexes.json),
-    // so in production this query fails with FAILED_PRECONDITION. The emulator ignores index
-    // exemptions, so it succeeds here and pins the rules' list permission for the quiz's
-    // teacher. The app never queries by studentId; it fetches identities by try ID.
+    // The app queries identities by studentId (the same-ID history), served by the
+    // attemptIdentities studentId + createdAt composite index in firestore.indexes.json; the
+    // single-field exemption stays because every studentId query also orders by createdAt.
+    // The emulator ignores indexes, so this succeeds here either way and pins the rules' list
+    // permission for the quiz's teacher; the index itself is pinned by a unit spec test.
     const found = await assertSucceeds(getDocs(query(identities(db('alice'), ALICE_QUIZ), where('studentId', '==', '7B-15'))));
     expect(found.docs.map((s) => s.id)).toEqual([TRY2]);
     for (const who of ['student', 'bob', 'owner', 'rita', 'rex', 'pat', 'una'] as const) {

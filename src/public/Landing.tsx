@@ -16,7 +16,7 @@ export function Landing() {
           Code Orbit is free practice for the Logiscool Visual Programming Exam (courses 221 and 212).
           A teacher makes a quiz link, students open it and practise, and the teacher sees what to teach next.
         </p>
-        <p class="landing-signin"><a class="btn alt" href="teacher.html">Teacher sign-in</a></p>
+        <p class="landing-signin"><a class="landing-signin-link" href="teacher.html">Teacher sign-in</a></p>
       </div>
 
       <section aria-labelledby="landing-paths">
@@ -26,19 +26,19 @@ export function Landing() {
             <h3 id="landing-teachers">For teachers</h3>
             <p>Create practice quiz links for your class, share one link, and see scores and weak concepts straight away.</p>
             <p class="landing-cta">
-              <a class="btn landing-google" href="teacher.html"><GoogleLogo /><span>Sign in with Google</span></a>
+              <a class="google-btn" href="teacher.html"><GoogleLogo /><span>Sign in with Google</span></a>
             </p>
-            <p class="small soft">New teacher accounts are approved by the site owner. Students never sign in here.</p>
+            <p class="small soft card-note">New teacher accounts are approved by the site owner. Students never sign in here.</p>
           </section>
-          <section class="panel stack landing-card" aria-labelledby="landing-students">
-            <h3 id="landing-students">I&apos;m a student: open your quiz link</h3>
+          <section class="panel stack landing-card landing-card-student" aria-labelledby="landing-students">
+            <h3 id="landing-students"><span class="card-icon"><Icon name="start" /></span>I&apos;m a student: open your quiz link</h3>
             <p>Open the quiz link your teacher gave you.</p>
             <ol class="landing-steps">
               <li>Ask your teacher for the quiz link if you do not have it.</li>
               <li>Open the link on this device.</li>
               <li>Type a nickname (not your real name) and start.</li>
             </ol>
-            <p class="small soft">No account and no password. Your teacher sees your nickname, scores and stars.</p>
+            <p class="small soft card-note">No account and no password. Your teacher sees your nickname, scores and stars.</p>
           </section>
         </div>
       </section>
@@ -57,7 +57,7 @@ export function Landing() {
             <span class="step-badge" aria-hidden="true">2</span>
             <div class="stack tight">
               <h3>Students open the link and practise</h3>
-              <p>Each student types a nickname and answers practice questions against the clock, earning stars for good tries.</p>
+              <p>Each student types a nickname and answers practice questions before the time runs out, earning stars for good tries.</p>
             </div>
           </li>
           <li>
@@ -92,7 +92,7 @@ export function Landing() {
           </details>
           <details>
             <summary>What name do students use?</summary>
-            <p>A nickname, never a real name. Teachers see nicknames, scores and stars, and students use the same nickname each time so their progress builds up. A student may also add an optional class name / student ID that only their teacher can see; other students never see it.</p>
+            <p>A nickname, never a real name. Teachers see nicknames, scores and stars. Students use the same nickname each time, so their progress builds up. A student may also add a class name / student ID. Only their teacher can see it. Other students never see it.</p>
           </details>
           <details>
             <summary>Is Code Orbit made by Logiscool?</summary>
@@ -110,11 +110,10 @@ export function Landing() {
       </section>
 
       <section class="panel stack landing-privacy" aria-labelledby="landing-privacy">
-        <h2 id="landing-privacy">Private by design</h2>
+        <h2 id="landing-privacy"><span class="card-icon"><Icon name="lock" /></span>Private by design</h2>
         <p>
-          Code Orbit collects the minimum: a nickname, scores and stars, and an optional class name / student ID
-          that only the student's teacher can see. No real names, no student accounts,
-          and no advertising. {AUTO_DELETE}
+          Code Orbit collects as little as possible: a nickname, scores and stars, and an optional class name / student ID
+          that only the student's teacher can see. There are no real names, no student accounts and no advertising. {AUTO_DELETE}
         </p>
         <p><a href="privacy.html">Read the privacy page</a></p>
       </section>

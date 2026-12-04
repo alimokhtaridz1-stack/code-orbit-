@@ -58,8 +58,8 @@ export function ReviewPage() {
       <p class="trainer-note">
         <Icon name="alert" />
         <span>
-          This page is <strong>only for the trainer</strong>. It is <strong>not part of the published site</strong>.
-          Please check all {TEMPLATES.length} question types. New values makes another version, like a student's next try.
+          This page is <strong>only for the teacher</strong>. It is <strong>not part of the published site</strong>.
+          Please check all {TEMPLATES.length} question types. Press New values to make a new version of the question, like a student's next try.
         </span>
       </p>
       <div class="review-columns">
@@ -88,7 +88,7 @@ export function ReviewPage() {
 
           <section class="stack" id="samples" aria-labelledby="heading-samples">
             <h2 id="heading-samples">Fixed question examples</h2>
-            <p class="soft">Teachers will be able to write questions like these. This is made-up data.</p>
+            <p class="soft">Teachers can write questions like these. This is made-up data.</p>
             {SAMPLES.map((def, i) => def.kind === 'fixed' && (
               <article key={def.id} class="panel stack sample-card" id={def.id} aria-labelledby={`title-${def.id}`}>
                 <h3 id={`title-${def.id}`}>{def.title}</h3>

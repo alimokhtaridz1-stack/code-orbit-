@@ -3,7 +3,7 @@
 // fallback when the Google pop-up is blocked, and the show/hide password button.
 import { expect, test, type Page } from '@playwright/test';
 
-const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again, or sign in with email below.';
+const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
 const RECAPTCHA = 'This site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.';
 
@@ -64,7 +64,7 @@ test.describe('teacher sign-in page', () => {
     expect(Math.round(box.width)).toBe(390 - 32);
   });
 
-  test('a blocked Google pop-up falls back to the full-page sign-in (no hint, no stuck "Signing in...")', async ({ page }) => {
+  test('a blocked Google pop-up falls back to the full-page sign-in (no hint, no stuck "Signing in…")', async ({ page }) => {
     await page.addInitScript(() => {
       // Firebase first loads Google's iframe helper (gapi) from apis.google.com, then opens the window. A small
       // stand-in for gapi keeps the test offline, and window.open returns nothing, as a pop-up blocker does.
@@ -83,7 +83,7 @@ test.describe('teacher sign-in page', () => {
     await expect(page.getByText(POPUPS)).toHaveCount(0);
     await google(page).click();
     // The pop-up failed, so the page leaves for Google's full-page sign-in (the Auth emulator's handler
-    // page here) instead of sitting on "Signing in...". Completing that sign-in is covered in public-pages.
+    // page here) instead of sitting on "Signing in…". Completing that sign-in is covered in public-pages.
     await page.waitForURL(/\/emulator\/auth\/handler/, { timeout: 30_000 });
   });
 
@@ -117,7 +117,7 @@ test.describe('teacher sign-in page', () => {
     await expect(page.getByText(POPUPS)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByText('Google sign-in did not finish. Try again.', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Signing in...')).toHaveCount(0);
+    await expect(page.getByText('Signing in…')).toHaveCount(0);
     await expect(google(page)).toBeEnabled();
   });
 
@@ -146,7 +146,7 @@ test.describe('teacher sign-in page', () => {
     // Still here after the short wait: the button works again and says plainly what happened.
     await expect(page.getByRole('alert')).toHaveText('Google sign-in did not finish. Try again.', { timeout: 30_000 });
     await expect(google(page)).toBeEnabled();
-    await expect(page.getByText('Signing in...')).toHaveCount(0);
+    await expect(page.getByText('Signing in…')).toHaveCount(0);
     await expect(page.getByText(POPUPS)).toHaveCount(0);
   });
 

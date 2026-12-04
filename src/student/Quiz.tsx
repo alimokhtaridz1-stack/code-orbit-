@@ -39,7 +39,7 @@ export type PracticeProps = {
 };
 /** Practice checks encourage: a right answer is cheered, a wrong one points at the reason below. */
 export const CHECK_WORDS = { good: 'Right! Nice work.', bad: 'Not right — see why below.' };
-export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. You may see it on your results.';
+export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. It may be on your results page.';
 export type QuizProps = {
   quiz: PublicQuiz;
   nickname: Nickname;
@@ -425,7 +425,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
               <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
               <span class="progress-tick" aria-hidden="true" style={{ insetInlineStart: `${((index + 0.5) / questions.length) * 100}%` }} />
             </span>
-            <span class="progress-caption">Answered {answeredCount} · Question {index + 1} of {questions.length}</span>
+            <span class="progress-caption">Answered {answeredCount} of {questions.length}</span>
             {practice && (
               <span class="celebrate-at streak-at">
                 <span class="streak-count"><Icon name="star" />In a row: {streak}</span>
@@ -443,17 +443,20 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
           <h2 key={index} id="question-heading" class="question-heading" tabIndex={-1} ref={heading}>Question {index + 1} of {questions.length}</h2>
           <button
             type="button" class={`btn alt small-btn mark-toggle${isMarked(marked, q.questionId) ? ' marked' : ''}`}
-            aria-pressed={isMarked(marked, q.questionId)} onClick={toggleMark}
+            aria-pressed={isMarked(marked, q.questionId)} aria-label={isMarked(marked, q.questionId) ? 'Marked for review' : 'Mark for review'} onClick={toggleMark}
           >
-            <Icon name="flag" />{isMarked(marked, q.questionId) ? 'Marked for review' : 'Mark for review'}
+            <Icon name="flag" />
+            <span class="label-long">{isMarked(marked, q.questionId) ? 'Marked for review' : 'Mark for review'}</span>
+            <span class="label-short">{isMarked(marked, q.questionId) ? 'Marked' : 'Mark'}</span>
           </button>
           {styles.length > 0 && (
             <button
               type="button" class="btn alt small-btn" ref={showGuide}
-              aria-expanded={guideOpen} aria-controls={guideRegionId}
+              aria-expanded={guideOpen} aria-controls={guideRegionId} aria-label={guideOpen ? 'Hide block guide' : 'Show block guide'}
               onClick={() => (guideOpen ? closeGuide() : setGuideOpen(true))}
             >
-              {guideOpen ? 'Hide block guide' : 'Show block guide'}
+              <span class="label-long">{guideOpen ? 'Hide block guide' : 'Show block guide'}</span>
+              <span class="label-short">{guideOpen ? 'Hide guide' : 'Block guide'}</span>
             </button>
           )}
         </div>
@@ -475,7 +478,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
               <Question key={`${q.questionId} checked`} question={q} answer={answers[q.questionId]} onAnswer={() => undefined} review={{ correct: shownCheck.right }} gridNote={gridNote} />
               <div class="stack question-result" ref={result} tabIndex={-1}>
                 <Verdict correct={shownCheck.right} words={CHECK_WORDS} />
-                <p class="soft" role="status">{detailsFailed ? CHECK_DETAILS_MISSING : 'Loading the correct answer...'}</p>
+                <p class="soft" role="status">{detailsFailed ? CHECK_DETAILS_MISSING : 'Loading the correct answer…'}</p>
                 {detailsFailed && (
                   <div class="row">
                     <button
@@ -506,25 +509,25 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
                 type="button" class="btn" disabled={checking || !isAnswered(answers[q.questionId])} aria-busy={checking || undefined}
                 onClick={() => void check()}
               >
-                {checking && <span class="spinner" aria-hidden="true" />}{checking ? 'Checking...' : 'Check'}
+                {checking && <span class="spinner" aria-hidden="true" />}{checking ? 'Checking…' : 'Check'}
               </button>
               {isAnswered(answers[q.questionId]) ? (
-                <span class="lock-warning"><Icon name="alert" />You cannot change this answer after Check.</span>
+                <span class="lock-warning"><Icon name="alert" />You cannot change this answer after you press Check.</span>
               ) : (
                 <span class="check-hint">Choose an answer, then Check</span>
               )}
-              {multiple && <span class="multiple-hint">Check you picked all that fit.</span>}
+              {multiple && <span class="multiple-hint">Make sure you picked all that fit.</span>}
             </div>
           )}
           {checkError && <p class="message error" role="alert">{checkError}</p>}
           <div class="row between quiz-actions">
             <div class="row">
               <button type="button" class="btn alt" disabled={index === 0} onClick={() => go(index - 1)}>Previous</button>
-              <button type="button" class="btn alt" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
+              <button type="button" class="btn" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next</button>
             </div>
             <span class="answer-saved" aria-live="polite">{savedCount > 0 && <span key={savedCount}>Answer saved</span>}</span>
           </div>
-          <p class="keyboard-hint">Keyboard: 1-4 choose · arrows move between questions. In a text answer, press Tab first.</p>
+          <p class="keyboard-hint">Keyboard: press 1–4 to choose an answer. Use the arrow keys to move between questions. In a text answer, press Tab first.</p>
         </div>
       </section>
       </WithRanking>

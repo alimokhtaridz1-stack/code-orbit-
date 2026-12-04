@@ -15,14 +15,14 @@ import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
 export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
-export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again, or sign in with email below.';
+export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
 export const CHECK_EMAIL = 'Open the link in that email to verify your address. Then come back to this page and press the button below.';
 export const RESENT = 'We sent the email again. Check your spam folder too.';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 export const OWNER_APPROVES = 'New accounts are approved by the site owner.';
-export const CODE_INVITE = 'Enter it to start now.';
+export const CODE_INVITE = 'Enter your teacher code to start now.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
 const outside = { target: '_blank', rel: 'noopener noreferrer' } as const;
@@ -104,7 +104,7 @@ const EmailFormFailed = ({ onRetry }: { onRetry: () => void }) => (
 /** While the email form loads: its shape, so the card does not jump when it arrives. */
 const EmailFormLoading = () => (
   <div class="stack" aria-busy="true">
-    <p role="status" class="small soft">Loading the email sign-in form...</p>
+    <p role="status" class="small soft">Loading the email sign-in form…</p>
     <div class="boot-bar" aria-hidden="true" />
     <div class="boot-bar" aria-hidden="true" />
     <div class="boot-bar boot-bar-short" aria-hidden="true" />
@@ -168,9 +168,9 @@ export function SignIn({ redirectError = '' }: { redirectError?: string }) {
           <div class="stack tight">
             <button type="button" class="google-btn" disabled={google.busy || redirecting} onClick={googleSignIn}>
               <GoogleLogo />
-              <span>{google.busy || redirecting ? 'Signing in...' : 'Sign in with Google'}</span>
+              <span>{google.busy || redirecting ? 'Signing in…' : 'Sign in with Google'}</span>
             </button>
-            {redirecting && <p role="status" class="small soft">Taking you to Google to sign in...</p>}
+            {redirecting && <p role="status" class="small soft">Taking you to Google to sign in…</p>}
             <p class="small soft">{NAME_SHOWN}</p>
           </div>
           {google.error && !popupHint && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
@@ -338,7 +338,7 @@ function EmailSignIn() {
           )}
           {mode === 'signUp' && <p class="small soft">We'll email you a link to verify your address.</p>}
           <button type="submit" class="btn wide">
-            {step.busy ? 'Please wait...' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
+            {step.busy ? 'Please wait…' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
           </button>
         </fieldset>
       </form>
@@ -347,7 +347,7 @@ function EmailSignIn() {
       {mode === 'signIn' && (
         <div class="stack tight">
           <p class="small soft">{OWNER_APPROVES}</p>
-          {switcher('signUp', 'Create an account', 'btn alt wide')}
+          <div class="row">{switcher('signUp', 'Create an account')}</div>
         </div>
       )}
       {mode === 'signUp' && <div class="row">{switcher('signIn', 'I already have an account')}</div>}
@@ -554,7 +554,7 @@ function CodeForm({ onApproved }: { onApproved: () => Promise<void> }) {
           invalid={!!note?.error} inputRef={(el) => { codeField.current = el; }}
           describedBy={note?.error ? 'code-hint code-error' : 'code-hint'} />
         <div class="row">
-          <button type="submit" class="btn" disabled={busy}>{busy ? 'Checking...' : 'Use code'}</button>
+          <button type="submit" class="btn" disabled={busy}>{busy ? 'Checking…' : 'Use code'}</button>
         </div>
       </form>
       {note && (note.error

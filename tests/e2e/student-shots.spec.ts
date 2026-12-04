@@ -30,7 +30,7 @@ test('report screenshots: skeleton, question, results with progress', async ({ p
     await route.continue().catch(() => undefined);
   });
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
-  await expect(page.getByText('Loading the quiz...')).toBeVisible();
+  await expect(page.getByText('Loading the quiz…')).toBeVisible();
   await page.screenshot({ path: `${DIR}/loading-skeleton-${testInfo.project.name}.png` });
   release();
   await page.unroute('**/google.firestore.v1.Firestore/**');

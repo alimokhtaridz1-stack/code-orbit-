@@ -66,7 +66,10 @@ function callable<I, O>(parse: (data: unknown) => I, run: (input: I, now: number
     try {
       input = parse(req.data);
     } catch (e) {
-      if (e instanceof PayloadError) throw fail('invalid-argument', e.message);
+      if (e instanceof PayloadError) {
+        logger.warn('bad request', { detail: e.detail });
+        throw fail('invalid-argument', e.message);
+      }
       throw e;
     }
     try {

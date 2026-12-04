@@ -67,7 +67,7 @@ export function popupTimeoutMs(override: unknown): number {
 
 /**
  * The pop-up sign-in, with a limit on how long it may stay silent. Firebase's pop-up promise can wait for ever
- * when its helper window never answers (the page then sits on "Signing in..."); past the limit this rejects with
+ * when its helper window never answers (the page then sits on "Signing in…"); past the limit this rejects with
  * POPUP_TIMEOUT_CODE, which shouldUseRedirect turns into the full-page sign-in. A pop-up that answers first,
  * with a person or an error, wins as usual.
  */
