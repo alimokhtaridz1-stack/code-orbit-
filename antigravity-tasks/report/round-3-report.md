@@ -323,6 +323,9 @@ update); no existing rule was loosened.
   cascading phone timeouts that all passed in a fresh session) and
   one load flake that passed on rerun. No test was weakened,
   skipped, or deleted.
+- Small simulation check: `small-sim.spec.ts` 2 passed (desktop +
+  phone); typecheck and unit (923) green before the commit. See
+  "Scalability simulation" for the numbers.
 
 - Setup merge (`8896399`): typecheck pass; 817 unit tests pass; build +
   check:build pass with budget table.
@@ -395,7 +398,37 @@ update); no existing rule was loosened.
 
 ## Scalability simulation
 
-<!-- SCALABILITY -->
+The round 3 brief asked for a large simulation (50 teachers, 500
+links, 5,000 students, 20,000 tries). On 2026-12-04 the owner
+changed the focus: Code Orbit has few trainers, so the simulation
+was shrunk to a small correctness check and no scale-optimisation
+work was done. Agent 2's merged pagination and bounded loading
+stay as they are; the earlier 2,100-try scale check (see Tests)
+remains the large-scale evidence.
+
+The small check (`tests/e2e/small-sim.spec.ts`, both browser
+projects): 5 trainers, 20 quiz links, 276 tries seeded in the
+emulator. The main class (28 nicknames, 96 finished tries, student
+IDs on most tries) was recomputed independently in the spec from
+the seed data, and every teacher-visible number matched: snapshot
+28 nicknames / 96 finished / average best score 75% / 2 in
+progress; weakest concept Coordinates 75% (144 of 192 right).
+Also verified: searching a student ID finds its nickname; a
+nickname with two IDs shows both, newest first; cross-quiz history
+names the other link and carries no student ID; the nicknames CSV
+has the Student ID column with the right IDs and is byte-identical
+after sorting and searching; the printable class report contains
+nicknames and no student IDs; the student start page shows the ID
+field with its exact label and password note, and no seeded ID is
+visible to students. Measured on the test machine (emulator, so
+absolute times are not production times): Home loaded in about
+4.3–4.8 s with 30–31 Firestore requests; Results for the main
+class in about 5.3–5.6 s with 21 Firestore requests. No
+correctness problem was found, so nothing was fixed; the only
+failure during development was a race in the spec's own print-window
+handling, fixed in the spec. Limits, stated plainly: one seeded
+school shape, emulator timings, and no load beyond 276 tries —
+this checks correctness at small scale, not capacity.
 
 ## Screenshots
 
