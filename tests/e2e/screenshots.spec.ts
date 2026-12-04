@@ -161,6 +161,8 @@ test('teacher: student results with try details, desktop and 360 px', async ({ b
     });
   });
   await page.reload();
+  // The nicknames table is on the Students tab of Class details.
+  await page.getByRole('tab', { name: 'Students' }).click();
   await expect(page.getByRole('region', { name: 'Nicknames' })).toBeVisible();
   await page.getByRole('button', { name: 'Show tries: Rocket Sam' }).click();
   const home = () => page.locator('.table-scroll').evaluateAll((els) => els.forEach((e) => { e.scrollLeft = 0; }));
@@ -169,6 +171,8 @@ test('teacher: student results with try details, desktop and 360 px', async ({ b
   // The same signed-in page at phone width.
   await page.setViewportSize(PHONE);
   await page.reload();
+  // The nicknames table is on the Students tab of Class details.
+  await page.getByRole('tab', { name: 'Students' }).click();
   await expect(page.getByRole('region', { name: 'Nicknames' })).toBeVisible();
   await page.getByRole('button', { name: 'Show tries: Rocket Sam' }).click();
   await home();

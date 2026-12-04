@@ -288,6 +288,8 @@ test('teacher: student results with concept data', async ({ browser }, info) => 
       }
     });
     await page.reload();
+    // The nicknames table is on the Students tab of Class details.
+    await page.getByRole('tab', { name: 'Students' }).click();
     await expect(page.getByRole('region', { name: 'Nicknames' })).toBeVisible();
     await page.getByRole('button', { name: 'Show tries: Rocket Sam' }).click();
     await shot(page, `teacher-results-${w.name}`);
