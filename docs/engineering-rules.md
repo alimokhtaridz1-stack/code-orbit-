@@ -139,7 +139,7 @@ Budgets (current size plus headroom):
 
 | Page | First-load budget raw | First-load budget gz | Total budget raw | Total budget gz |
 |---|---|---|---|---|
-| `index.html` | 780,000 B | 240,000 B | 850,000 B | 260,000 B |
+| `index.html` | 200,000 B | 65,000 B | 780,000 B | 240,000 B |
 | `teacher.html` | 980,000 B | 290,000 B | 1,060,000 B | 320,000 B |
 | `privacy.html` | 80,000 B | 30,000 B | 90,000 B | 35,000 B |
 

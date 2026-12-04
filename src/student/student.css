@@ -464,6 +464,59 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+.encouragement {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.stars-rule {
+  max-width: 560px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+/* Progress on this device: last tries and concept trends. Words carry the meaning; bars only back them up. */
+.progress-change {
+  color: var(--heading);
+  font-weight: 600;
+}
+.progress-tries,
+.progress-concepts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.progress-tries li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.progress-when {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.progress-score {
+  color: var(--heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.progress-concepts li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.progress-concept-line {
+  color: var(--heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .streak-count {
   display: inline-flex;
   gap: 6px;
@@ -757,6 +810,9 @@
   content: '';
   width: 9px;
   height: 9px;
+  /* Physical borders on purpose: this chevron points down (45deg) or up (225deg), never sideways,
+     so the same corner is right in both directions. A logical border-inline-end would move the
+     corner in RTL and point the chevron the wrong way. */
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
@@ -773,14 +829,17 @@
 .ranked-narrow .results-score {
   order: 1;
 }
-.ranked-narrow .ranking-fold {
+.ranked-narrow .results-progress {
   order: 2;
 }
-.ranked-narrow .results-questions {
+.ranked-narrow .ranking-fold {
   order: 3;
 }
-.ranked-narrow .results-bottom {
+.ranked-narrow .results-questions {
   order: 4;
+}
+.ranked-narrow .results-bottom {
+  order: 5;
 }
 .ranking-fold[open] summary {
   margin-bottom: 10px;
@@ -889,6 +948,53 @@
 .loading-line .spinner {
   color: var(--blue);
 }
+/* The loading skeleton: the Start page's shape in quiet blocks, so nothing jumps when the quiz arrives. */
+.skeleton {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+.skeleton-line,
+.skeleton-box {
+  display: block;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.skeleton-title {
+  width: min(320px, 80%);
+  height: 28px;
+}
+.skeleton-short {
+  width: min(220px, 60%);
+  height: 16px;
+}
+.skeleton-box {
+  height: 84px;
+}
+.skeleton-input {
+  width: min(360px, 100%);
+  height: 48px;
+}
+.skeleton-button {
+  width: 160px;
+  height: 48px;
+  border-radius: 99px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line,
+  .skeleton-box {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
 .opens-in {
   color: var(--heading);
   font-size: 1.1rem;
@@ -919,7 +1025,8 @@
   display: grid;
 }
 .menu-hint {
-  padding: 0 14px 8px 52px;
+  padding-block: 0 8px;
+  padding-inline: 52px 14px;
   color: var(--soft);
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -936,7 +1043,8 @@
 }
 @media (max-width: 900px) {
   .menu-hint {
-    padding: 0 10px 6px 44px;
+    padding-block: 0 6px;
+    padding-inline: 44px 10px;
   }
 }
 

@@ -5,7 +5,7 @@ import { withAnswerKey } from '../quiz/studentView';
 import { conceptGroups, conceptScores, filterWrong, isWeak, weakConcepts, type GroupId } from '../quiz/concepts';
 import { scorePercent, bestStreakFor } from '../quiz/score';
 import { bestStreak } from '../quiz/streak';
-import { ordinal, type Standing } from '../quiz/stars';
+import { DAILY_STAR_LIMIT, ordinal, type Standing } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
@@ -14,6 +14,7 @@ import { Question } from '../ui/Question';
 import { choiceName } from '../ui/shownAnswer';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
+import { conceptTrends, entryPercent, recentEntries, type ProgressEntry } from './progress';
 import { FIRST_STAR, StarCount, WithRanking, type RankingView } from './Ranking';
 import { clock, type FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
@@ -30,6 +31,22 @@ export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
 export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
 export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
+/**
+ * How stars are earned, in plain words (thresholds from starsForTry in src/quiz/stars.ts). Agent 2 owns
+ * the star-rule wording this round; if its text lands in stars.ts, the lead reconciles these at merge.
+ */
+export const STAR_RULE_EXAM = `How stars work: 70% or more earns 1 star, 90% or more earns 2 stars, and every question right earns 3 stars. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+export const STAR_RULE_PRACTICE = `How stars work: in a practice quiz, checking every question with at least half right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+
+/** Warm words for a score, by percent. Every try gets encouragement, never a telling-off. */
+export function encouragementFor(percent: number): string {
+  if (percent >= 100) return 'Perfect — every question right. Brilliant work!';
+  if (percent >= 90) return 'Excellent work — nearly everything right!';
+  if (percent >= 70) return 'Good work — you are getting there!';
+  if (percent >= 50) return 'Nice effort — keep going, you are learning!';
+  if (percent > 0) return 'Good try — every try helps you learn. A little practise and you will climb!';
+  return 'Good try — starting is the hardest part. Practise a little and go again!';
+}
 /** The stars and the streak celebration start once the score has shown for a moment. */
 export const REWARD_DELAY_MS = 600;
 
@@ -56,6 +73,10 @@ export type ResultsProps = {
   weakFirst?: boolean;
   /** Sends the same result again. Only given after the save was rejected for a connection problem or the limit. */
   onSaveAgain?: () => void;
+  /** This nickname's progress history on this device (see progress.ts). Empty or missing hides the view. */
+  progress?: ProgressEntry[];
+  /** Clears this nickname's progress history on this device. */
+  onClearProgress?: () => void;
   /** The soft try limit is used up on this device, so there is no Retry. */
   limitReached: boolean;
   /** The link's ranking, when the quiz has it on. */
@@ -67,9 +88,10 @@ export type ResultsProps = {
  * Everything about the score comes from the quiz server's reply; the correct answers and explanations only
  * when the reply has them (the quiz shows answers).
  */
-export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onPractiseWeak, weakFirst, onSaveAgain, limitReached, ranking }: ResultsProps) {
+export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onPractiseWeak, weakFirst, onSaveAgain, progress, onClearProgress, limitReached, ranking }: ResultsProps) {
   const id = useId();
   const [confirming, setConfirming] = useState<null | 'retry' | 'weak'>(null);
+  const [progressCleared, setProgressCleared] = useState(false);
   const [wrongOnly, setWrongOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -170,6 +192,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               </div>
               <span class="score-percent">{percent}%</span>
             </div>
+            <p class="encouragement">{encouragementFor(percent)}</p>
             <p class="time-used">Time used: {clock(reply.secondsUsed)} of {clock(quiz.timeLimitMinutes * 60)}.</p>
           </>
         ) : (
@@ -205,7 +228,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               {best !== null && best >= 2 && <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>}
               <Celebration burst={burst} align="start" delayMs={REWARD_DELAY_MS} />
             </span>
-            {reply.stars && <StarsEarned earned={reply.stars.earned} limitReached={reply.stars.limitReached} standing={reply.stars.standing} ranking={quiz.ranking} />}
+            {reply.stars && <StarsEarned earned={reply.stars.earned} limitReached={reply.stars.limitReached} standing={reply.stars.standing} ranking={quiz.ranking} practice={quiz.practiceMode} />}
           </div>
         )}
         <div class="row">
@@ -242,6 +265,16 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         {error && <p class="message error" role="alert">{error}</p>}
         {slow && <p class="message" role="status">{SLOW_START}</p>}
       </section>
+
+      {((progress && progress.length > 0) || progressCleared) && (
+        <ProgressOnDevice
+          id={id} nickname={nickname} progress={progress ?? []} cleared={progressCleared}
+          onClear={() => {
+            onClearProgress?.();
+            setProgressCleared(true);
+          }}
+        />
+      )}
 
       {!reply && (saveState === 'saving' || saveState === 'failed') && (
         <section class="panel stack results-questions" aria-labelledby={`${id}-questions`}>
@@ -380,7 +413,7 @@ function yourAnswerText(q: StudentQuestion, answer: Answer | undefined): string 
  * The blue stars of this try: "You earned ★★ 2 stars!" with a short pop once the score has shown (static with
  * reduced motion), or the encouraging line, the daily limit line, and the total with the place.
  */
-function StarsEarned({ earned, limitReached, standing, ranking }: { earned: number; limitReached: boolean; standing: Standing; ranking: boolean }) {
+function StarsEarned({ earned, limitReached, standing, ranking, practice }: { earned: number; limitReached: boolean; standing: Standing; ranking: boolean; practice: boolean }) {
   return (
     <div class="stars-earned">
       {earned > 0 ? (
@@ -389,6 +422,7 @@ function StarsEarned({ earned, limitReached, standing, ranking }: { earned: numb
         </p>
       ) : !limitReached && <p class="stars-none">{NO_STAR}</p>}
       {limitReached && <p class="stars-limit">{STAR_LIMIT}</p>}
+      <p class="stars-rule">{practice ? STAR_RULE_PRACTICE : STAR_RULE_EXAM}</p>
       {standing.stars > 0 ? (
         <p class="stars-total">
           Your stars on this link: <StarCount n={standing.stars} />
@@ -396,5 +430,113 @@ function StarsEarned({ earned, limitReached, standing, ranking }: { earned: numb
         </p>
       ) : ranking && <p class="stars-total soft">{FIRST_STAR}</p>}
     </div>
+  );
+}
+
+const progressDate = (at: number): string =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(at);
+
+/**
+ * "Your progress on this device": this nickname's last tries on this device and how each concept is
+ * going. The list lives only in this browser (see progress.ts); clearing it asks first and never
+ * touches the teacher's saved results.
+ */
+function ProgressOnDevice({ id, nickname, progress, cleared, onClear }: {
+  id: string; nickname: string; progress: ProgressEntry[]; cleared: boolean; onClear: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const clearButton = useRef<HTMLButtonElement>(null);
+  const yesButton = useRef<HTMLButtonElement>(null);
+  const clearedNote = useRef<HTMLParagraphElement>(null);
+  const wasConfirming = useRef(false);
+  // The buttons swap in place, so the keyboard would fall back to the page body: focus the first
+  // confirm button when the question appears, the Clear button again when it is kept, and the
+  // cleared note once the list is gone.
+  useEffect(() => {
+    if (confirming) {
+      wasConfirming.current = true;
+      yesButton.current?.focus();
+    } else if (wasConfirming.current && !cleared) {
+      wasConfirming.current = false;
+      clearButton.current?.focus();
+    }
+  }, [confirming, cleared]);
+  useEffect(() => {
+    if (cleared) clearedNote.current?.focus();
+  }, [cleared]);
+  const recent = recentEntries(progress, 5);
+  const trends = conceptTrends(progress);
+  const ordered = [...progress].sort((a, b) => a.at - b.at);
+  const latest = ordered[ordered.length - 1];
+  const before = ordered[ordered.length - 2];
+  const changeLine = latest && before
+    ? entryPercent(latest) > entryPercent(before)
+      ? `Your score went up: ${entryPercent(before)}% last time, ${entryPercent(latest)}% now. Keep going!`
+      : entryPercent(latest) < entryPercent(before)
+        ? `Your score went down this time: ${entryPercent(before)}% last time, ${entryPercent(latest)}% now. Every try helps you learn — practise the concepts above and go again!`
+        : `Same score as last time: ${entryPercent(latest)}%. Steady work — practise the concepts above to climb!`
+    : null;
+  return (
+    <section class="panel stack results-progress" aria-labelledby={`${id}-progress`}>
+      <h2 id={`${id}-progress`}>Your progress on this device</h2>
+      <p class="soft">
+        This list is saved only on this device, for the nickname <span dir="auto">{nickname}</span>. It is not
+        sent anywhere, and your teacher does not see this list.
+      </p>
+      {cleared ? (
+        <p role="status" tabIndex={-1} ref={clearedNote}>Progress cleared. Your next finished try will start a new list.</p>
+      ) : (
+        <>
+          {changeLine && <p class="progress-change">{changeLine}</p>}
+          <div class="stack tight">
+            <h3>Your last tries</h3>
+            <ul class="progress-tries">
+              {recent.map((e) => (
+                <li key={e.tryId}>
+                  <span class="progress-when">{progressDate(e.at)}</span>
+                  <span class="progress-score">{e.score} of {e.total} · {entryPercent(e)}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {trends.length > 0 && (
+            <div class="stack tight">
+              <h3>How your concepts are going</h3>
+              <ul class="progress-concepts">
+                {trends.map((t) => (
+                  <li key={t.id}>
+                    <span class="progress-concept-line">
+                      {t.title}: {t.latest}% ({t.change === null ? 'first time here' : t.change > 0 ? `up from ${t.previous}%` : t.change < 0 ? `down from ${t.previous}%` : 'same as last time'})
+                    </span>
+                    <span class="concept-bar" aria-hidden="true"><span style={`--fill: ${t.latest}%`} /></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {confirming ? (
+            <div class="stack tight">
+              <p>Clear this progress list? Your teacher's results stay saved.</p>
+              <div class="row">
+                <button
+                  type="button" class="btn alt small-btn" ref={yesButton}
+                  onClick={() => {
+                    setConfirming(false);
+                    onClear();
+                  }}
+                >
+                  Yes, clear it
+                </button>
+                <button type="button" class="btn alt small-btn" onClick={() => setConfirming(false)}>Keep my progress</button>
+              </div>
+            </div>
+          ) : (
+            <div class="row">
+              <button type="button" class="btn alt small-btn" ref={clearButton} onClick={() => setConfirming(true)}>Clear my progress on this device</button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }

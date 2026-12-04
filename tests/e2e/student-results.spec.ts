@@ -325,6 +325,13 @@ test.describe('retry', () => {
 
     await releaseFinish(page);
     await expect.poll(async () => (await readTries(id)).map((t) => t.status).sort()).toEqual(['finished', 'started']);
+    // The late save still records the first try in this device's progress for the nickname, even
+    // though the new try replaced it on the device while the finish was waiting (1 right of 3).
+    await expect.poll(async () => page.evaluate((key) => {
+      const raw = localStorage.getItem(key);
+      const progress = raw ? (JSON.parse(raw) as { progress?: Record<string, { score: number; total: number }[]> }).progress : undefined;
+      return progress?.['wait wes']?.map((e) => [e.score, e.total]) ?? [];
+    }, `code-orbit:quiz:${id}`)).toEqual([[1, 3]]);
     // The late save does not remove the new try from this device.
     await page.reload();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();

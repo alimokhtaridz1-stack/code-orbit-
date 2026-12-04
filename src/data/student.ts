@@ -1,6 +1,11 @@
 // What the student page loads and sends. It must never load Firebase Auth (checked in tests/rules/data.test.ts).
 // The quiz copy with answers stays on the server: tries are built, checked and marked by the quiz server
 // (Cloud Functions, functions/src/index.ts), so the browser never receives an answer key before the results.
+//
+// Load-path note (round 3): the student page loads this module with a dynamic import (see App.tsx), so the
+// Firebase SDKs stay out of the page's first load. The page starts that import during its first render, and
+// `warmQuizServer` wakes the quiz server while the student reads the Start page, so pressing Start does not
+// pay for a cold start.
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { emulatorHosts, functionsRegion } from '../config';
@@ -39,6 +44,32 @@ function quizServer(): Functions {
   }
   server = fns;
   return fns;
+}
+
+let warmed = false;
+/**
+ * Gets the quiz server ready while the student is still on the Start page: sets up its client, then sends
+ * one plain GET to the start function's address. A GET starts no try and reads nothing (the server only
+ * accepts POST calls), but it wakes a sleeping server instance, so the real Start call does not wait for a
+ * cold start. Runs once per page; failures are ignored, because the real call reports its own errors.
+ */
+export function warmQuizServer(): void {
+  if (warmed) return;
+  warmed = true;
+  void (async () => {
+    try {
+      quizServer();
+      const projectId = firebaseApp().options.projectId;
+      if (!projectId) return;
+      const region = functionsRegion();
+      const url = EMULATORS
+        ? `http://${emulatorHosts().functions}/${projectId}/${region}/startTry`
+        : `https://${region}-${projectId}.cloudfunctions.net/startTry`;
+      await fetch(url, { method: 'GET', mode: 'no-cors', credentials: 'omit' });
+    } catch {
+      // Warming up is best-effort only.
+    }
+  })();
 }
 
 /** Calls one quiz server function. Its refusals become AppErrors with the server's plain sentence. */

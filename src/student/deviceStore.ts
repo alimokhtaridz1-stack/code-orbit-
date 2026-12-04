@@ -1,5 +1,6 @@
 import type { Answer } from '../data/schema';
 import type { StudentQuestion } from '../quiz/studentView';
+import { addProgress, boundProgressHistories, type ProgressEntry } from './progress';
 
 export type FinishReason = 'student' | 'timer';
 
@@ -47,6 +48,13 @@ export type DeviceRecord = {
   current: SavedTry | null;
   /** The last finished try and its nickname key, so the same nickname's next start gets different questions and values. */
   previous: { tryId: string; nicknameKey: string } | null;
+  // ---- progress history (Agent 4, round 3): additive section, separate from identity fields ----
+  /**
+   * Finished tries on this device, by nickname key, for the results page's "Your progress on this
+   * device" view (see progress.ts). Made only from results the quiz server sent here; never sent
+   * anywhere. Absent until a try finishes with storage available.
+   */
+  progress?: Record<string, ProgressEntry[]>;
 };
 export type Resumable =
   | { state: 'none' }
@@ -164,7 +172,7 @@ function toSavedTry(x: unknown): SavedTry | null {
 }
 
 /** Returns a validated record, or null when anything is off. A record of an older version is not used. A bad `previous` alone only resets previous. */
-function parse(raw: string): DeviceRecord | null {
+function parse(raw: string, now: number = Date.now()): DeviceRecord | null {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return null; }
   if (!isObj(data) || data.v !== 2 || !isStr(data.nickname) || !isObj(data.triesStarted)) return null;
@@ -182,7 +190,20 @@ function parse(raw: string): DeviceRecord | null {
   const p = data.previous;
   const previous = isObj(p) && Object.keys(p).length === 2 && isTryId(p.tryId) && isStr(p.nicknameKey)
     ? { tryId: p.tryId, nicknameKey: p.nicknameKey } : null;
-  return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous };
+  const progress = parseProgressRecord(data.progress, now);
+  return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous, ...(progress ? { progress } : {}) };
+}
+
+// ---- progress history (Agent 4, round 3) ----
+/**
+ * The stored progress histories by nickname key, checked and bounded with progress.ts: damaged
+ * entries and entries older than 30 days are dropped, and at most the 20 most recently updated
+ * nickname histories stay. Progress is a nicety, never a reason to lose a try: a bad history loses
+ * only itself, and an empty result means no progress field at all.
+ */
+function parseProgressRecord(x: unknown, now: number): Record<string, ProgressEntry[]> | undefined {
+  const out = boundProgressHistories(x, now);
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** The checked question IDs in the order of checking (a try saved without an order: in key order). */
@@ -313,6 +334,40 @@ export class DeviceStore {
     const rec = this.read();
     if (!rec.current) return;
     rec.current = null;
+    this.write(rec);
+  }
+
+  // ---- progress history (Agent 4, round 3) ----
+  /** This nickname's progress history on this device, oldest first. Empty when there is none. */
+  progressFor(nicknameKey: string): ProgressEntry[] {
+    return this.read().progress?.[nicknameKey] ?? [];
+  }
+
+  /**
+   * Adds one finished try to this nickname's progress history (see progress.ts for the rules). The
+   * stored histories are bounded again on the way out, so saving the 21st nickname's progress
+   * drops the least recently updated history instead of growing the record without limit.
+   */
+  saveProgress(nicknameKey: string, entry: ProgressEntry): void {
+    const rec = this.read();
+    const progress: Record<string, ProgressEntry[]> = Object.create(null);
+    for (const [k, v] of Object.entries(rec.progress ?? {})) progress[k] = v;
+    progress[nicknameKey] = addProgress(progress[nicknameKey] ?? [], entry);
+    const now = Number.isFinite(entry.at) && entry.at > 0 ? entry.at : Date.now();
+    const bounded = boundProgressHistories(progress, now, nicknameKey);
+    if (Object.keys(bounded).length > 0) rec.progress = bounded;
+    else delete rec.progress;
+    this.write(rec);
+  }
+
+  /** Clears this nickname's progress history on this device. Tries and counts stay. */
+  clearProgress(nicknameKey: string): void {
+    const rec = this.read();
+    if (!rec.progress || !Object.hasOwn(rec.progress, nicknameKey)) return;
+    const progress: Record<string, ProgressEntry[]> = Object.create(null);
+    for (const [k, v] of Object.entries(rec.progress)) if (k !== nicknameKey) progress[k] = v;
+    if (Object.keys(progress).length > 0) rec.progress = progress;
+    else delete rec.progress;
     this.write(rec);
   }
 

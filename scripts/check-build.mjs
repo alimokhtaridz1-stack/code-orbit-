@@ -32,7 +32,10 @@ const NO_AUTH = ['index.html', 'privacy.html'];
  * Raising a budget is deliberate: same commit as the feature that needs it, reason stated.
  */
 export const BUDGETS = {
-  'index.html': { firstLoad: { raw: 780_000, gzip: 240_000 }, total: { raw: 850_000, gzip: 260_000 } },
+  // Index first-load tightened 2026-12-04 (round 3 student-experience merge): the quiz data
+  // chunk now loads lazily, so first load measures ~157,000 raw / ~51,000 gz. Total tightened
+  // to match. Re-measure after the public-pages merge.
+  'index.html': { firstLoad: { raw: 200_000, gzip: 65_000 }, total: { raw: 780_000, gzip: 240_000 } },
   'teacher.html': { firstLoad: { raw: 980_000, gzip: 290_000 }, total: { raw: 1_060_000, gzip: 320_000 } },
   'privacy.html': { firstLoad: { raw: 80_000, gzip: 30_000 }, total: { raw: 90_000, gzip: 35_000 } },
 };

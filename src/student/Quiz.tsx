@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Answer } from '../data/schema';
 import { studentMessage } from '../data/errors';
 import type { CheckReply, Nickname, PublicQuiz, StudentQuestion } from '../data/student';
@@ -119,10 +119,12 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const [reachedLast, setReachedLast] = useState(reachedBefore);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [marked, setMarked] = useState<string[]>(() => [...(markedBefore ?? [])]);
-  const [left, setLeft] = useState(() => timer.remaining());
+  // The timer's warning words for screen readers. The ticking clock lives in TimerChip, so this page
+  // re-renders only when the warning changes (at 5, 2 and 1 minutes), not every second.
+  const [announce, setAnnounce] = useState(() => timerWarning(timer.remaining()).text);
   const [confirming, setConfirming] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [guideAnnounce, setGuideAnnounce] = useState(0);
+  // The block guide: the student's own open/close choice for the shown question, when they made one.
+  const [guideChoice, setGuideChoice] = useState<{ qid: string; open: boolean } | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [navOpen, setNavOpen] = useState(false);
   const [navFocus, setNavFocus] = useState(0);
@@ -131,6 +133,10 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const guideRegionId = useId();
   const navButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const seenGuides = useRef(new Set<string>());
+  // The guide's starting state for the shown question, worked out as the question first renders so the
+  // guide is part of the same paint (no second render after the question appears). `auto`: it opened
+  // by itself because this code style is new in this try.
+  const guideLatch = useRef<{ qid: string; open: boolean; auto: boolean } | null>(null);
   const latest = useRef(answers);
   const heading = useRef<HTMLHeadingElement>(null);
   const showGuide = useRef<HTMLButtonElement>(null);
@@ -158,13 +164,19 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   useEffect(() => () => { mounted.current = false; }, []);
 
   const q = questions[index]!;
-  const styles = guideStyles(q);
-  const firstDrawingId = questions.find((x) => x.target || x.choices.some((c) => c.drawing))?.questionId;
+  const styles = useMemo(() => guideStyles(q), [q]);
+  const firstDrawingId = useMemo(
+    () => questions.find((x) => x.target || x.choices.some((c) => c.drawing))?.questionId,
+    [questions],
+  );
   const gridNote = q.questionId === firstDrawingId ? 'full' as const : 'collapsed' as const;
   const multiple = answerTypeOf(q) === 'multiple';
-  const answeredCount = questions.filter((x) => isAnswered(answers[x.questionId])).length;
-  const checkOf = new Map(checked.map((c) => [c.questionId, c]));
-  const streak = currentStreak(checked.map((c) => c.right));
+  const answeredCount = useMemo(
+    () => questions.filter((x) => isAnswered(answers[x.questionId])).length,
+    [questions, answers],
+  );
+  const checkOf = useMemo(() => new Map(checked.map((c) => [c.questionId, c])), [checked]);
+  const streak = useMemo(() => currentStreak(checked.map((c) => c.right)), [checked]);
 
   // The leaving warning is added before the page is painted, so it is there as soon as the try shows.
   const warnOnLeave = useRef(true);
@@ -178,38 +190,33 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
 
-  // The timer and the regular device save. The controller only removes listeners.
+  // Finishing, once only: the timer freezes, the leaving warning goes, and the page hands over.
+  const finish = (reason: FinishReason) => {
+    if (!timer.finishOnce(reason)) return;
+    warnOnLeave.current = false;
+    callbacks.current.onFinish(latest.current, reason);
+  };
+  finishRef.current = finish;
+
+  // The regular device save, so the store sees the clock move on. It never changes what is shown, so
+  // it lives apart from the ticking clock and causes no re-renders. A paused or sleeping tab runs no
+  // timers, so it also checks as soon as the tab is back.
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     let lastSave = Date.now();
-    const finish = (reason: FinishReason) => {
-      if (!timer.finishOnce(reason)) return;
-      warnOnLeave.current = false;
-      controller.abort();
-      callbacks.current.onFinish(latest.current, reason);
-    };
-    const tick = () => {
+    const check = () => {
       if (signal.aborted) return;
-      const remaining = timer.remaining();
-      setLeft(remaining);
-      if (remaining <= 0) {
-        finish('timer');
-        return;
-      }
       if (Date.now() - lastSave >= HEARTBEAT_MS || Date.now() < lastSave) {
         lastSave = Date.now();
         callbacks.current.onSave?.(latest.current);
       }
     };
-    const interval = setInterval(tick, 1000);
+    const interval = setInterval(check, 1000);
     signal.addEventListener('abort', () => clearInterval(interval));
-    // A paused or sleeping tab runs no timers, so check as soon as it is back.
-    document.addEventListener('visibilitychange', tick, { signal });
-    window.addEventListener('focus', tick, { signal });
-    window.addEventListener('pageshow', tick, { signal });
-    finishRef.current = finish;
-    tick();
+    document.addEventListener('visibilitychange', check, { signal });
+    window.addEventListener('focus', check, { signal });
+    window.addEventListener('pageshow', check, { signal });
     return () => controller.abort();
   }, [timer]);
 
@@ -249,13 +256,15 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     }
   });
 
-  // A guide opens the first time a question with its code style is shown.
-  useEffect(() => {
-    const unseen = styles.filter((st) => !seenGuides.current.has(st));
-    unseen.forEach((st) => seenGuides.current.add(st));
-    setGuideOpen(unseen.length > 0);
-    if (unseen.length > 0) setGuideAnnounce((n) => n + 1);
-  }, [q.questionId]);
+  // A guide opens the first time a question with its code style is shown. The latch is set as the
+  // question first renders, so the guide paints with the question instead of in a second render.
+  if (guideLatch.current?.qid !== q.questionId) {
+    const auto = styles.some((st) => !seenGuides.current.has(st));
+    styles.forEach((st) => seenGuides.current.add(st));
+    guideLatch.current = { qid: q.questionId, open: auto, auto };
+  }
+  const guideOpen = guideChoice?.qid === q.questionId ? guideChoice.open : guideLatch.current.open;
+  const setGuideOpen = (open: boolean) => setGuideChoice({ qid: q.questionId, open });
 
   // Keyboard and screen reader users start at the question, and stay with it after Previous, Next or a number.
   useEffect(() => {
@@ -288,14 +297,16 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     setMarked(next);
     onMarkedChange?.(next);
   };
-  const answer = (questionId: string, a: Answer) => {
-    if (checkOf.has(questionId)) return; // a checked question is locked
+  const answer = useCallback((questionId: string, a: Answer) => {
+    if (checkedRef.current.some((c) => c.questionId === questionId)) return; // a checked question is locked
     const next = { ...latest.current, [questionId]: a };
     latest.current = next;
     setAnswers(next);
     // "Answer saved" only when the device really kept it (storage can be refused, for example in private mode).
     if (callbacks.current.onSave?.(next) === true) setSavedCount((n) => n + 1);
-  };
+  }, []);
+  // A steady handler for the shown question, so the question view is not rebuilt by unrelated changes.
+  const answerCurrent = useCallback((a: Answer) => answer(q.questionId, a), [answer, q.questionId]);
 
   /** Practice: the quiz server marks this answer once; the question is locked and shows the result. */
   const check = async () => {
@@ -329,30 +340,29 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const shownReply = replies[q.questionId];
 
   // Keyboard answering: 1 to 4 choose, arrows move. Answers go through answer(), so a checked question
-  // stays locked. The controller removes the listener when the question, the checks or the page change.
+  // stays locked. The listener is registered once and reads the shown question from a ref updated on
+  // every render, so a fast second arrow press can never meet a stale listener from the question
+  // before (effects run after paint; refs are already current).
+  const keyState = useRef({ index, questions });
+  keyState.current = { index, questions };
+  const goRef = useRef(go);
+  goRef.current = go;
   useEffect(() => {
     const controller = new AbortController();
     const onKey = (e: KeyboardEvent) => {
-      const action = keyAction(keyInputOf(e), q, latest.current[q.questionId], index, questions.length);
+      const { index: at, questions: all } = keyState.current;
+      const shown = all[at]!;
+      const action = keyAction(keyInputOf(e), shown, latest.current[shown.questionId], at, all.length);
       if (!action) return;
       e.preventDefault();
-      if (action.kind === 'answer') answer(q.questionId, action.answer);
-      else go(action.to);
+      if (action.kind === 'answer') answer(shown.questionId, action.answer);
+      else goRef.current(action.to);
     };
     window.addEventListener('keydown', onKey, { signal: controller.signal });
     return () => controller.abort();
-  }, [index, questions, checked]);
+  }, [answer]);
 
-  const warning = timerWarning(left);
-  const announce = warning.text;
-  const timerLabel = warning.tier === 'one' ? 'Less than 1 minute left' : warning.tier === 'two' ? 'Less than 2 minutes left' : '';
-  const timerChip = (
-    <span class={`chip timer ${warning.tier === 'one' ? 'low' : warning.tier === 'two' ? 'warn' : ''}`} role="timer">
-      <span>Time left</span>
-      <span class="timer-value">{clock(left)}</span>
-      {timerLabel && <span class="timer-left-label">{timerLabel}</span>}
-    </span>
-  );
+  const timerChip = <TimerChip timer={timer} onTimeUp={() => finishRef.current('timer')} onWarning={setAnnounce} />;
 
   const navKey = (e: KeyboardEvent, i: number) => {
     const last = questions.length - 1;
@@ -370,7 +380,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   return (
     <Layout area="plain" title={quiz.name} homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
-      <p class="visually-hidden" aria-live="polite">{guideAnnounce > 0 && <span key={guideAnnounce}>Block guide opened.</span>}</p>
+      <GuideAnnounce signal={guideLatch.current.auto ? q.questionId : null} />
       <WithRanking narrow="hide" {...(ranking ? { view: ranking } : {})}>
       <div class="question-nav-wrap">
         {narrow && (
@@ -413,7 +423,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
           <div class="progress-row">
             <span class="progress-wrap">
               <progress max={questions.length} value={answeredCount} aria-label="Questions answered" />
-              <span class="progress-tick" aria-hidden="true" style={{ left: `${((index + 0.5) / questions.length) * 100}%` }} />
+              <span class="progress-tick" aria-hidden="true" style={{ insetInlineStart: `${((index + 0.5) / questions.length) * 100}%` }} />
             </span>
             <span class="progress-caption">Answered {answeredCount} · Question {index + 1} of {questions.length}</span>
             {practice && (
@@ -484,7 +494,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
             key={q.questionId}
             question={q}
             answer={answers[q.questionId]}
-            onAnswer={(a) => answer(q.questionId, a)}
+            onAnswer={answerCurrent}
             gridNote={gridNote}
           />
         )}
@@ -543,6 +553,70 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
         </Dialog>
       )}
     </Layout>
+  );
+}
+
+/**
+ * Says "Block guide opened." to screen readers when a guide opens by itself for a new question
+ * (`signal` is that question's ID). Its own tiny state keeps the announcement from re-rendering
+ * the question view.
+ */
+function GuideAnnounce({ signal }: { signal: string | null }) {
+  const [count, setCount] = useState(0);
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (signal !== null && signal !== last.current) {
+      last.current = signal;
+      setCount((n) => n + 1);
+    }
+  }, [signal]);
+  return <p class="visually-hidden" aria-live="polite">{count > 0 && <span key={count}>Block guide opened.</span>}</p>;
+}
+
+/**
+ * The ticking clock. It owns the once-a-second update, so the question view beside it is not rebuilt
+ * every second. It reports the warning words when they change, and calls onTimeUp once at zero. A
+ * paused or sleeping tab runs no timers, so it also checks as soon as the tab is back.
+ */
+function TimerChip({ timer, onTimeUp, onWarning }: { timer: QuizTimer; onTimeUp: () => void; onWarning: (text: string) => void }) {
+  const [left, setLeft] = useState(() => timer.remaining());
+  const callbacks = useRef({ onTimeUp, onWarning });
+  callbacks.current = { onTimeUp, onWarning };
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let fired = false;
+    let warned = timerWarning(timer.remaining()).text;
+    const tick = () => {
+      if (signal.aborted) return;
+      const remaining = timer.remaining();
+      setLeft(remaining);
+      const text = timerWarning(remaining).text;
+      if (text !== warned) {
+        warned = text;
+        callbacks.current.onWarning(text);
+      }
+      if (remaining <= 0 && !fired) {
+        fired = true;
+        callbacks.current.onTimeUp();
+      }
+    };
+    const interval = setInterval(tick, 1000);
+    signal.addEventListener('abort', () => clearInterval(interval));
+    document.addEventListener('visibilitychange', tick, { signal });
+    window.addEventListener('focus', tick, { signal });
+    window.addEventListener('pageshow', tick, { signal });
+    tick();
+    return () => controller.abort();
+  }, [timer]);
+  const warning = timerWarning(left);
+  const timerLabel = warning.tier === 'one' ? 'Less than 1 minute left' : warning.tier === 'two' ? 'Less than 2 minutes left' : '';
+  return (
+    <span class={`chip timer ${warning.tier === 'one' ? 'low' : warning.tier === 'two' ? 'warn' : ''}`} role="timer">
+      <span>Time left</span>
+      <span class="timer-value">{clock(left)}</span>
+      {timerLabel && <span class="timer-left-label">{timerLabel}</span>}
+    </span>
   );
 }
 
