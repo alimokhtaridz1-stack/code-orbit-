@@ -8,12 +8,14 @@
 // - names the teacher code's secret (TEACHER_INVITE_CODE) or contains a value from functions/.secret.local (the
 //   emulator's made-up teacher code); the real code is only in Secret Manager and only the server reads it;
 // - loads Firebase Auth (the sign-in code) or reCAPTCHA in any file of the student page or the privacy page;
-// - has inline scripts, styles or event handlers in a page (the Content-Security-Policy in firebase.json blocks them).
+// - has inline scripts, styles or event handlers in a page (the Content-Security-Policy in firebase.json blocks them);
+// - loads more JavaScript or CSS than its performance budget (BUDGETS below; reasoning in docs/engineering-rules.md).
 // Pages read the build values from Vite's import.meta.env, which a build writes into the code as
 // `NAME:"value"`. That is how the settings are found.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const PAGES = ['index.html', 'teacher.html', 'privacy.html'];
 const FIREBASE = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'];
@@ -22,6 +24,18 @@ const PRIVACY = ['VITE_PRIVACY_CONTACT', 'VITE_DATA_LOCATION', 'VITE_RETENTION_P
 const NEEDS = { 'index.html': [...FIREBASE, 'VITE_FUNCTIONS_REGION'], 'teacher.html': [...FIREBASE, 'VITE_FUNCTIONS_REGION'], 'privacy.html': PRIVACY };
 /** Pages that must not load the sign-in code. */
 const NO_AUTH = ['index.html', 'privacy.html'];
+
+/**
+ * Performance budgets per page, in bytes of JavaScript + CSS (docs/engineering-rules.md has the measured sizes and
+ * the headroom reasoning). `firstLoad`: files the page's HTML references directly. `total`: first load plus every
+ * script those files import later, so code-splitting cannot hide weight. Both raw and gzipped sizes are checked.
+ * Raising a budget is deliberate: same commit as the feature that needs it, reason stated.
+ */
+export const BUDGETS = {
+  'index.html': { firstLoad: { raw: 780_000, gzip: 240_000 }, total: { raw: 850_000, gzip: 260_000 } },
+  'teacher.html': { firstLoad: { raw: 980_000, gzip: 290_000 }, total: { raw: 1_060_000, gzip: 320_000 } },
+  'privacy.html': { firstLoad: { raw: 80_000, gzip: 30_000 }, total: { raw: 90_000, gzip: 35_000 } },
+};
 
 /** Checked in every file. One problem per rule and file. */
 const EVERY_FILE = [
@@ -64,14 +78,20 @@ function inside(root, from, address) {
   return target;
 }
 
-/** Every file a page loads: its scripts, styles and preloads, and every script those import, now or later. */
-async function loadedBy(root, page) {
+/** The files a page's HTML references directly (scripts, styles, preloads): its first load. */
+async function htmlRefs(root, page) {
   const html = await readFile(path.join(root, page), 'utf8');
-  const queue = [];
+  const refs = [];
   for (const m of html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']+)["']/gi)) {
     const t = inside(root, page, m[1]);
-    if (t) queue.push(t);
+    if (t) refs.push(t);
   }
+  return refs;
+}
+
+/** Every file a page loads: its scripts, styles and preloads, and every script those import, now or later. */
+async function loadedBy(root, page) {
+  const queue = [...(await htmlRefs(root, page))];
   const seen = new Set();
   while (queue.length > 0) {
     const file = queue.shift();
@@ -85,6 +105,58 @@ async function loadedBy(root, page) {
     }
   }
   return [...seen];
+}
+
+/** Raw and gzipped byte totals of the JavaScript and CSS among `files`. Missing files count as nothing. */
+async function codeSizes(root, files) {
+  let raw = 0;
+  let gzip = 0;
+  for (const file of files) {
+    if (!file.endsWith('.js') && !file.endsWith('.css')) continue;
+    let buf;
+    try {
+      buf = await readFile(path.join(root, file));
+    } catch {
+      continue;
+    }
+    raw += buf.length;
+    gzip += gzipSync(buf).length;
+  }
+  return { raw, gzip };
+}
+
+/**
+ * The JavaScript + CSS sizes of a page of the build in `dir`: `firstLoad` (referenced by the HTML) and `total`
+ * (everything the page loads, lazy imports included), each raw and gzipped, in bytes.
+ * @param {string} dir
+ * @param {string} page
+ * @returns {Promise<{ firstLoad: { raw: number, gzip: number }, total: { raw: number, gzip: number } }>}
+ */
+export async function pageSizes(dir, page) {
+  const root = path.resolve(dir);
+  const firstLoad = await codeSizes(root, await htmlRefs(root, page));
+  const total = await codeSizes(root, await loadedBy(root, page));
+  return { firstLoad, total };
+}
+
+/** One message per budget a page exceeds; an empty list means within budget. */
+async function budgetProblems(root, page, budget) {
+  if (!budget) return [];
+  const sizes = await pageSizes(root, page);
+  const problems = [];
+  for (const scope of ['firstLoad', 'total']) {
+    const label = scope === 'firstLoad' ? 'first-load' : 'total';
+    for (const measure of ['raw', 'gzip']) {
+      const actual = sizes[scope][measure];
+      const limit = budget[scope][measure];
+      if (actual > limit) {
+        problems.push(
+          `${page}: ${label} JavaScript and CSS is ${actual} bytes ${measure === 'gzip' ? 'gzipped' : 'raw'}, over its budget of ${limit} bytes. Code-split the page, or raise the budget deliberately in scripts/check-build.mjs (see docs/engineering-rules.md).`,
+        );
+      }
+    }
+  }
+  return problems;
 }
 
 /** The build values found in this code with a non-empty value: name -> value (the first one found). */
@@ -129,11 +201,12 @@ export async function secretValues(file) {
 /**
  * Checks the built site in `dir`. Returns one message per problem, each starting with the file it is about.
  * An empty list means no problems. `secrets`: values that must appear in no file (the emulator's test code).
+ * `budgets`: per-page performance budgets (defaults to BUDGETS; pass `{}` to skip the budget check).
  * @param {string} dir
- * @param {{ secrets?: string[] }} [options]
+ * @param {{ secrets?: string[], budgets?: Record<string, { firstLoad: { raw: number, gzip: number }, total: { raw: number, gzip: number } }> }} [options]
  * @returns {Promise<string[]>}
  */
-export async function checkBuild(dir, { secrets = [] } = {}) {
+export async function checkBuild(dir, { secrets = [], budgets = BUDGETS } = {}) {
   const root = path.resolve(dir);
   const problems = [];
   const files = await allFiles(root);
@@ -164,6 +237,7 @@ export async function checkBuild(dir, { secrets = [] } = {}) {
         }
       }
     }
+    problems.push(...(await budgetProblems(root, page, budgets[page])));
   }
 
   for (const file of files) {
@@ -180,6 +254,12 @@ export async function checkBuild(dir, { secrets = [] } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', process.argv[2] ?? 'dist');
   const secrets = await secretValues(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'functions', '.secret.local'));
+  for (const page of PAGES) {
+    if (!(await exists(path.join(dir, page)))) continue;
+    const { firstLoad, total } = await pageSizes(dir, page);
+    const b = BUDGETS[page];
+    console.log(`${page}: first load ${firstLoad.raw} raw / ${firstLoad.gzip} gz (budget ${b.firstLoad.raw} / ${b.firstLoad.gzip}); total ${total.raw} raw / ${total.gzip} gz (budget ${b.total.raw} / ${b.total.gzip})`);
+  }
   const problems = await checkBuild(dir, { secrets });
   if (problems.length > 0) {
     console.error(`Build check failed (${path.relative(process.cwd(), dir) || dir}):\n- ${problems.join('\n- ')}`);
