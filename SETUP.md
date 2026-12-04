@@ -284,8 +284,9 @@ a push to `build/quiz-app` also publishes everything, without a key.)
    `attemptIdentities`, `codeTries` and `startLimits`, all **Serving**.
    Creating them can take some minutes. (`codeTries` holds wrong teacher code
    tries; it is deleted 24 hours after the last one. `startLimits` counts the
-   tries started from each network in 10 minutes, under a scrambled id; it is
-   deleted about 20 minutes later.)
+   tries started from each network in 10 minutes, under a scrambled id; it
+   expires about 20 minutes later and Firestore deletes it, usually within a
+   day. Its one `_key` document holds the random scrambling key and stays.)
 6. Open [Google Cloud > Cloud Scheduler](https://console.cloud.google.com/cloudscheduler).
    It should list one job for `cleanupOldTries`, every day at `03:00`,
    time zone `Asia/Dubai`. After its first night, **Last run** should say

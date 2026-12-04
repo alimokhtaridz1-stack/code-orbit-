@@ -27,7 +27,7 @@ import {
 import { deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
 import { CodeRefusal, redeemCode } from './teacherCode';
-import { checkStartLimit, StartLimited } from './startGate';
+import { checkStartLimit, StartLimited, type CountStart } from './startGate';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
@@ -399,8 +399,9 @@ export const startTry = callable(parseStartInput, async (input, now, req): Promi
   const open = availability({ opensAt: quiz.opensAt, closesAt: quiz.closesAt }, now);
   if (open === 'notYet') throw fail('failed-precondition', MESSAGES.notYet);
   if (open === 'closed') throw fail('not-found', MESSAGES.notAvailable);
+  let countStart: CountStart;
   try {
-    await checkStartLimit(db, { quizId: input.quizId, nicknameKey: nick.key, network: networkOfRequest(req) }, now);
+    countStart = await checkStartLimit(db, { quizId: input.quizId, nicknameKey: nick.key, network: networkOfRequest(req) }, now);
   } catch (e) {
     if (e instanceof StartLimited) {
       // Only the kind of limit: never the nickname or the address.
@@ -446,6 +447,8 @@ export const startTry = callable(parseStartInput, async (input, now, req): Promi
     batch.create(identityRef(input.quizId, tryId), { studentId: input.studentId, createdAt: Timestamp.fromMillis(now), expireAt });
   }
   await batch.commit();
+  // Counted for the network only now that the try is saved. A failed count must not fail the start.
+  await countStart().catch((e: unknown) => logger.warn('start limit count failed', { error: e instanceof Error ? e.message : String(e) }));
   const reply: StartReply = {
     tryId, startedAt: now, endsAt: now + quiz.timeLimitMinutes * 60_000, questionCount: made.counts.questionCount,
     sectionCounts: made.counts.sectionCounts, questions: studentQuestions(made.built),

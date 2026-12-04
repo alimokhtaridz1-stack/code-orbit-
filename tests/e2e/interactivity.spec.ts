@@ -27,7 +27,11 @@ test.describe('keyboard answering', () => {
     await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
-    await expect(page.getByText('Keyboard: press 1–4 to choose an answer. Use the arrow keys to move between questions.')).toBeVisible();
+    // The hint is shown where there is a keyboard, and hidden on touch screens (no hover), by design.
+    const hint = page.getByText('Keyboard: press 1–4 to choose an answer. Use the arrow keys to move between questions.');
+    const touch = await page.evaluate(() => matchMedia('(hover: none)').matches);
+    if (touch) await expect(hint).toBeHidden();
+    else await expect(hint).toBeVisible();
   });
 
   test('keys type in a text answer instead of answering or moving', async ({ page }) => {

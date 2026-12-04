@@ -7,12 +7,12 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDocs, setDoc, Timestamp, type DocumentData, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp, type DocumentData, type Firestore } from 'firebase/firestore';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
 import { makeQuizId } from '../../src/quiz/quizId';
-import { checkStartLimit, StartLimited } from '../../functions/src/startGate';
-import { NETWORK_START_LIMIT, NICKNAME_START_LIMIT, shardIds, START_LIMITS, START_SHARDS, START_WINDOW_MS, windowEnd, windowOf } from '../../functions/src/startLimit';
+import { checkStartLimit, StartLimited, startKey } from '../../functions/src/startGate';
+import { NETWORK_START_LIMIT, NICKNAME_START_LIMIT, shardIds, START_KEY_ID, START_LIMITS, START_SHARDS, START_WINDOW_MS, windowEnd, windowOf } from '../../functions/src/startLimit';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -26,7 +26,8 @@ async function admin<T>(fn: (d: Firestore) => Promise<T>): Promise<T> {
   await env.withSecurityRulesDisabled(async (c) => { out = await fn(c.firestore() as unknown as Firestore); });
   return out;
 }
-const limitDocs = () => admin(async (d) => (await getDocs(collection(d, START_LIMITS))).docs.map((s): Record<string, unknown> & { id: string } => ({ id: s.id, ...s.data() })));
+/** The network counters (not the key document). */
+const limitDocs = () => admin(async (d) => (await getDocs(collection(d, START_LIMITS))).docs.filter((s) => s.id !== START_KEY_ID).map((s): Record<string, unknown> & { id: string } => ({ id: s.id, ...s.data() })));
 
 const COURSE = STARTER_COURSES[0]!;
 const QUESTION: QuestionDef = {
@@ -67,7 +68,7 @@ const seedTries = (quizId: string, key: string, times: number[]) => admin(async 
 /** One network's shards in a window, as if `counts` starts had been counted there. */
 const seedShards = (network: string, now: number, counts: number[]) => admin(async (d) => {
   const w = windowOf(now);
-  const ids = shardIds(network, w);
+  const ids = shardIds(network, w, TEST_KEY);
   for (let i = 0; i < counts.length; i++) {
     await setDoc(doc(d, START_LIMITS, ids[i]!), { count: counts[i], expireAt: Timestamp.fromMillis(windowEnd(w) + START_WINDOW_MS) });
   }
@@ -92,7 +93,12 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => { await env?.cleanup(); });
-beforeEach(async () => { await env.clearFirestore(); });
+/** A made-up start limit key, saved before each test so the tests can work out the shard ids. */
+const TEST_KEY = 'f'.repeat(64);
+beforeEach(async () => {
+  await env.clearFirestore();
+  await admin((d) => setDoc(doc(d, START_LIMITS, START_KEY_ID), { key: TEST_KEY }));
+});
 
 describe('checkStartLimit (the server code, run directly with a chosen time)', () => {
   // The same firebase-admin the server uses (functions/node_modules), with its own app for these tests.
@@ -107,55 +113,60 @@ describe('checkStartLimit (the server code, run directly with a chosen time)', (
 
   const T0 = Date.parse('2027-03-01T10:03:00Z');
   const LOCAL = '127.0.0.1';
-  const refusal = (p: Promise<void>) => p.then(() => undefined, (e: unknown) => e);
+  const refusal = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e);
+  /** A start as startTry does it: the check, then (once the try is saved) the count. */
+  const start = async (s: Parameters<typeof checkStartLimit>[1], now: number): Promise<void> => {
+    const count = await checkStartLimit(adminDb, s, now);
+    await count();
+  };
 
   it('a nickname may start 10 tries on a link in 10 minutes; the 11th is refused, another nickname is not', async () => {
     const quizId = await seedQuiz();
     await seedTries(quizId, 'star 7', Array.from({ length: NICKNAME_START_LIMIT - 1 }, (_, i) => T0 - 9 * MIN + i * MIN));
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'star 7', network: LOCAL }, T0)).resolves.toBeUndefined();
+    await expect(start({ quizId, nicknameKey: 'star 7', network: LOCAL }, T0)).resolves.toBeUndefined();
     await seedTries(quizId, 'star 7', [T0]);
-    const err = await refusal(checkStartLimit(adminDb, { quizId, nicknameKey: 'star 7', network: LOCAL }, T0 + 1));
+    const err = await refusal(start({ quizId, nicknameKey: 'star 7', network: LOCAL }, T0 + 1));
     expect(err).toBeInstanceOf(StartLimited);
     expect((err as StartLimited).reason).toBe('nickname');
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'ana', network: LOCAL }, T0 + 1)).resolves.toBeUndefined();
+    await expect(start({ quizId, nicknameKey: 'ana', network: LOCAL }, T0 + 1)).resolves.toBeUndefined();
     // The same nickname on another link is not limited by this one.
     const other = await seedQuiz();
-    await expect(checkStartLimit(adminDb, { quizId: other, nicknameKey: 'star 7', network: LOCAL }, T0 + 1)).resolves.toBeUndefined();
+    await expect(start({ quizId: other, nicknameKey: 'star 7', network: LOCAL }, T0 + 1)).resolves.toBeUndefined();
   });
 
   it('tries started more than 10 minutes ago do not count', async () => {
     const quizId = await seedQuiz();
     // 10 tries, the first one just over 10 minutes before T0.
     await seedTries(quizId, 'star 7', [T0 - START_WINDOW_MS - 1, ...Array.from({ length: 9 }, (_, i) => T0 - 8 * MIN + i * MIN)]);
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'star 7', network: LOCAL }, T0)).resolves.toBeUndefined();
+    await expect(start({ quizId, nicknameKey: 'star 7', network: LOCAL }, T0)).resolves.toBeUndefined();
     // Exactly 10 minutes ago still counts.
     await seedTries(quizId, 'star 7', [T0 - START_WINDOW_MS]);
-    expect(await refusal(checkStartLimit(adminDb, { quizId, nicknameKey: 'star 7', network: LOCAL }, T0))).toBeInstanceOf(StartLimited);
+    expect(await refusal(start({ quizId, nicknameKey: 'star 7', network: LOCAL }, T0))).toBeInstanceOf(StartLimited);
     // Later, the old ones have left the window.
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'star 7', network: LOCAL }, T0 + 2 * MIN)).resolves.toBeUndefined();
+    await expect(start({ quizId, nicknameKey: 'star 7', network: LOCAL }, T0 + 2 * MIN)).resolves.toBeUndefined();
   });
 
-  it('a public network may start 200 tries in a window; the 201st is refused; the next window starts again', async () => {
+  it('a public network may start 600 tries in a window; the 601st is refused; the next window starts again', async () => {
     const quizId = await seedQuiz();
     const NET = '203.0.113.42';
-    await seedShards(NET, T0, [50, 50, 50, 49]);
-    // The 200th start: allowed, and counted in one shard.
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'kid 1', network: NET }, T0)).resolves.toBeUndefined();
+    await seedShards(NET, T0, [150, 150, 150, 149]);
+    // The 600th start: allowed, and counted in one shard.
+    await expect(start({ quizId, nicknameKey: 'kid 1', network: NET }, T0)).resolves.toBeUndefined();
     const docs = await limitDocs();
     expect(docs).toHaveLength(START_SHARDS);
     expect(docs.reduce((s, d) => s + (d.count as number), 0)).toBe(NETWORK_START_LIMIT);
-    // The 201st, with any nickname, on any link.
-    const err = await refusal(checkStartLimit(adminDb, { quizId: await seedQuiz(), nicknameKey: 'kid 2', network: NET }, T0 + MIN));
+    // The 601st, with any nickname, on any link.
+    const err = await refusal(start({ quizId: await seedQuiz(), nicknameKey: 'kid 2', network: NET }, T0 + MIN));
     expect(err).toBeInstanceOf(StartLimited);
     expect((err as StartLimited).reason).toBe('network');
     // A refusal is not counted.
     expect((await limitDocs()).reduce((s, d) => s + (d.count as number), 0)).toBe(NETWORK_START_LIMIT);
     // Another network is not limited.
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'kid 2', network: '203.0.113.43' }, T0 + MIN)).resolves.toBeUndefined();
+    await expect(start({ quizId, nicknameKey: 'kid 2', network: '203.0.113.43' }, T0 + MIN)).resolves.toBeUndefined();
     // The next window: counted again from 0, in new documents.
     const next = windowEnd(windowOf(T0));
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'kid 3', network: NET }, next)).resolves.toBeUndefined();
-    const newIds = shardIds(NET, windowOf(next));
+    await expect(start({ quizId, nicknameKey: 'kid 3', network: NET }, next)).resolves.toBeUndefined();
+    const newIds = shardIds(NET, windowOf(next), TEST_KEY);
     const fresh = (await limitDocs()).filter((d) => newIds.includes(d.id));
     expect(fresh.map((d) => d.count)).toEqual([1]);
   });
@@ -165,29 +176,47 @@ describe('checkStartLimit (the server code, run directly with a chosen time)', (
     const NET = '198.51.100.7';
     const w = windowOf(T0);
     await admin(async (d) => {
-      for (const id of shardIds(NET, w)) await setDoc(doc(d, START_LIMITS, id), { count: 100, expireAt: Timestamp.fromMillis(T0 - 1) });
+      for (const id of shardIds(NET, w, TEST_KEY)) await setDoc(doc(d, START_LIMITS, id), { count: 100, expireAt: Timestamp.fromMillis(T0 - 1) });
     });
-    await expect(checkStartLimit(adminDb, { quizId, nicknameKey: 'kid', network: NET }, T0)).resolves.toBeUndefined();
+    await expect(start({ quizId, nicknameKey: 'kid', network: NET }, T0)).resolves.toBeUndefined();
   });
 
   it('a counted start writes only a count and an expiry, under an id without the address', async () => {
     const quizId = await seedQuiz();
     const NET = '203.0.113.42';
-    await checkStartLimit(adminDb, { quizId, nicknameKey: 'kid', network: NET }, T0);
+    await start({ quizId, nicknameKey: 'kid', network: NET }, T0);
     const docs = await limitDocs();
     expect(docs).toHaveLength(1);
     expect(Object.keys(docs[0]!).sort()).toEqual(['count', 'expireAt', 'id']);
     expect(docs[0]!.count).toBe(1);
-    expect(shardIds(NET, windowOf(T0))).toContain(docs[0]!.id);
+    expect(shardIds(NET, windowOf(T0), TEST_KEY)).toContain(docs[0]!.id);
     expect(docs[0]!.id).not.toContain('203');
     // Deleted (Firestore TTL) one window after this window ends.
     expect((docs[0]!.expireAt as Timestamp).toMillis()).toBe(windowEnd(windowOf(T0)) + START_WINDOW_MS);
   });
 
+  it('a refused start is not counted, and a start whose try is not saved is not counted either', async () => {
+    const quizId = await seedQuiz();
+    const NET = '203.0.113.42';
+    // Checked but never counted (as when building or saving the try fails).
+    await checkStartLimit(adminDb, { quizId, nicknameKey: 'kid', network: NET }, T0);
+    expect(await limitDocs()).toEqual([]);
+  });
+
+  it('makes the random key once, the same for calls at the same moment, and keeps it', async () => {
+    await admin((d) => deleteDoc(doc(d, START_LIMITS, START_KEY_ID)));
+    const [a, b] = await Promise.all([startKey(adminDb), startKey(adminDb)]);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(b).toBe(a);
+    expect(await startKey(adminDb)).toBe(a);
+    const saved = await admin(async (d) => (await getDoc(doc(d, START_LIMITS, START_KEY_ID))).data());
+    expect(saved).toEqual({ key: a });
+  });
+
   it('private and loopback networks are never counted', async () => {
     const quizId = await seedQuiz();
     for (const network of ['127.0.0.1', '10.0.0.8', '192.168.1.20', '0:0:0:0::/64', 'fd00:1:2:3::/64', 'unknown']) {
-      for (let i = 0; i < 3; i++) await checkStartLimit(adminDb, { quizId, nicknameKey: `kid ${i}`, network }, T0);
+      for (let i = 0; i < 3; i++) await start({ quizId, nicknameKey: `kid ${i}`, network }, T0);
     }
     expect(await limitDocs()).toEqual([]);
   });
@@ -219,7 +248,7 @@ describe('startTry over HTTP', () => {
     const now = Date.now();
     // Not right at the end of a window, so the seeded shards and the call fall in the same one.
     if (windowEnd(windowOf(now)) - now < 5_000) await new Promise((r) => setTimeout(r, 6_000));
-    await seedShards('203.0.113.88', Date.now(), [50, 50, 50, 50]);
+    await seedShards('203.0.113.88', Date.now(), [150, 150, 150, 150]);
     expect(await startOver(quizId, 'Cara', '203.0.113.88')).toEqual({ ok: false, status: 'RESOURCE_EXHAUSTED', message: LIMIT_MESSAGE });
     expect(await startOver(quizId, 'Cara', '203.0.113.89')).toEqual({ ok: true });
   });

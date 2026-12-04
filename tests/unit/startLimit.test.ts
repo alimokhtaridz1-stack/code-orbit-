@@ -10,12 +10,13 @@ import { clientAddress, networkOf } from '../../functions/src/codeLock';
 
 const MIN = 60_000;
 const T0 = Date.parse('2027-03-01T10:00:00Z');
+const KEY = 'a'.repeat(64);
 
 describe('the limits', () => {
-  it('are 10 starts per nickname per link and 200 per network in a 10-minute window, kept in startLimits', () => {
+  it('are 10 starts per nickname per link and 600 per network in a 10-minute window, kept in startLimits', () => {
     expect(START_WINDOW_MS).toBe(10 * MIN);
     expect(NICKNAME_START_LIMIT).toBe(10);
-    expect(NETWORK_START_LIMIT).toBe(200);
+    expect(NETWORK_START_LIMIT).toBe(600);
     expect(START_SHARDS).toBe(4);
     expect(START_LIMITS).toBe('startLimits');
   });
@@ -41,25 +42,32 @@ describe('shardIds: where a network is counted in a window', () => {
   const w = windowOf(T0);
 
   it('gives START_SHARDS different ids, the same ones every time inside a window', () => {
-    const ids = shardIds(NET, w);
+    const ids = shardIds(NET, w, KEY);
     expect(ids).toHaveLength(START_SHARDS);
     expect(new Set(ids).size).toBe(START_SHARDS);
-    expect(shardIds(NET, windowOf(T0 + 9 * MIN))).toEqual(ids);
+    expect(shardIds(NET, windowOf(T0 + 9 * MIN), KEY)).toEqual(ids);
     // Valid Firestore document ids: no slashes, not too long.
     for (const id of ids) expect(id).toMatch(/^[0-9a-f]{64}-\d$/);
   });
 
   it('differ across windows and networks', () => {
-    const ids = shardIds(NET, w);
-    const next = shardIds(NET, w + 1);
-    const other = shardIds('203.0.113.43', w);
+    const ids = shardIds(NET, w, KEY);
+    const next = shardIds(NET, w + 1, KEY);
+    const other = shardIds('203.0.113.43', w, KEY);
     for (const id of next) expect(ids).not.toContain(id);
     for (const id of other) expect(ids).not.toContain(id);
   });
 
+  it('depend on the random server key, and refuse a missing or short key', () => {
+    const ids = shardIds(NET, w, KEY);
+    for (const id of shardIds(NET, w, 'b'.repeat(64))) expect(ids).not.toContain(id);
+    expect(() => shardIds(NET, w, '')).toThrow();
+    expect(() => shardIds(NET, w, 'short')).toThrow();
+  });
+
   it('never contain the address', () => {
     for (const net of [NET, '2001:db8:1:2::/64', '8.8.8.8']) {
-      for (const id of shardIds(net, w)) {
+      for (const id of shardIds(net, w, KEY)) {
         expect(id).not.toContain(net);
         expect(id).not.toContain(net.replace(/\./g, '-'));
         expect(id).not.toContain(net.split(/[.:]/).join(''));
