@@ -14,11 +14,10 @@ Round 2 was finished first: targeted tests pass (typecheck; 65 unit;
 (3 trainers, 7 links, 37 student tries; every teacher-visible number
 matched an independent recomputation; no genuine app bug found — two
 simulation-script issues, each covered by a passing follow-up probe), and
-`muse-2-report.md` is complete. The round 2 push to GitHub was attempted;
-its approval card timed out while the owner slept, so at the start of
-round 3 the remote `muse/dashboard-round-2` still pointed at the round 1
-head. Pushes are retried at each milestone; the push state below is kept
-current.
+`muse-2-report.md` is complete. The round 2 push to GitHub timed out on
+its approval card five times while the owner slept; the sixth attempt
+was approved and landed — remote `muse/dashboard-round-2` is at
+`31c172c`, verified against the local tree (`190cca2`).
 
 ## Features
 
@@ -40,7 +39,7 @@ pass, build and check:build pass.
 
 <!-- FEATURES -->
 
-### Public pages before sign-in (Agent 1) — built, review in progress
+### Public pages before sign-in (Agent 1) — merged
 
 Branch `muse/round-3-agent1` (8 commits): a public landing page at `/`
 (headline, what Code Orbit is, how it works in 3 steps — teacher
@@ -74,19 +73,26 @@ RTL-safe, no real data); the 60 s popup timeout (the account picker
 needs time; a deliberate close also redirects, as the brief
 mandates); no font preload (swap display already avoids blocking).
 
-Agent 5 reviewed the branch: the sign-in fix, landing, and light
-teacher boot verified (sizes reproduced; public-pages 20, signin-page
-14, email-signin all passing). Fixes in progress: no spurious
-"did not finish" error on a slow first visit (the watchdog opens the
-form silently); the email form can no longer wedge forever if its
-code chunk fails to load (friendly error + Try again); the
-double-failure hint path is pinned by a test with aligned error
-codes; the background warm-up no longer caches a failed load; and
-the redirecting state gains a timed escape. At merge, budgets will
-be tightened to the measured sizes (index first load about
-72,000/24,000; teacher about 220,000/68,000), and when student
-identity merges, the landing's privacy panel and FAQ will mention
-the optional student ID.
+Agent 5 reviewed the branch (fix-first, six findings); the fixes
+landed in five commits and the re-review confirmed all six: the
+watchdog opens the form silently on a slow first visit; the email
+form shows a friendly error with Try again if its code chunk fails
+to load (and the retry really re-imports); the double-failure hint
+is pinned end to end with aligned error codes; the background
+warm-up no longer caches a failed load; and a stopped move to
+Google now escapes after about 10 s — testing showed Firebase's
+redirect promise never settles once navigation starts, so the fix
+races it and brings the button back with a plain message (a
+redirect refused before it starts still shows the polite pop-up
+hint). Merged as `07a23c9`. Budgets were tightened to the measured
+sizes in `db6faae`: index first load 64,573 raw / 20,984 gz
+(budget 72,000/24,000), teacher first load 199,344 / 62,159
+(budget 220,000/68,000), totals 750,000/235,000 and
+1,000,000/305,000. The merge run found one stale test expectation
+(email sign-in still pinned the old name-bearing link label; the
+app was right) — fixed at stronger assertions in `8204348`. When
+student identity merges, the landing's privacy panel and FAQ will
+mention the optional student ID.
 
 ### Teacher dashboard (Agent 2) — merged
 
@@ -245,8 +251,11 @@ removes exactly its own tries' identities without scanning the quiz
 limit refuses larger batches — this also fixed the same latent flaw
 in quiz deletion); direction-changing and zero-width characters are
 refused in IDs so a spreadsheet cannot be tricked; list keys added;
-one rules-test assertion is marked emulator-only. Re-review is in
-progress.
+one rules-test assertion is marked emulator-only. The re-review
+confirmed all five fixes (including the batch-size deviation) and
+judged the branch merge-ready; it merges next, last, with the
+shared Results/details/data files combined by hand (print report
+and cross-quiz history stay free of student IDs).
 
 ## Tests
 
@@ -264,6 +273,22 @@ progress.
   throttling (1.6 Mbit/s, 150 ms latency, 360×800, median of 3):
   landing headline 1,601 ms → 892 ms; teacher sign-in button
   2,057 ms → 1,088 ms.
+- Agent 1 review fixes: unit 830 passed / 52 files; build +
+  check:build pass; targeted browser tests (public-pages,
+  signin-page, email-signin) 52 passed, including new pins for the
+  double failure, the stopped move to Google (recovered in about
+  11 s), and the email chunk failing then loading on Try again.
+  Re-review: merge-ready (reviewer re-ran typecheck, 830 unit,
+  build + check:build, and the same 52 browser tests). After the
+  merge: typecheck pass, unit 895 passed / 56 files, build +
+  check:build pass with the tightened budgets. Merge browser run:
+  first pass 53 passed with 2 failures — one stale expectation in
+  email-signin (old name-bearing link label; fixed in `8204348`) —
+  rerun of public-pages + signin-page + email-signin +
+  teacher-overview + interactivity + student-results: 107 passed,
+  1 skipped; student-perf (PERF=1): 2 passed, medians to start
+  screen 349 ms, to first question 262 ms, next question 87 ms
+  (slowest 208 ms) on the test machine.
 - Agent 3 review fixes: unit 844 passed; data suite 44 passed;
   rules 64 passed; functions 73/74 with one emulator lock-timeout
   flake (rerun 1/1); build + check:build pass; targeted browser
@@ -395,6 +420,14 @@ is public and screenshots are evidence, not product):
    sign-in? Choice: 60 seconds (the account picker needs time), and
    a deliberately closed pop-up also falls back, as the brief
    mandates the fallback for blocked/closed pop-ups.
+9. **Stopped move to Google (Agent 1 fix).** Question: if the
+   full-page sign-in navigation never happens, how long before the
+   button comes back? Choice: about 10 seconds, then a plain
+   "could not finish" message with the button enabled again. The
+   pre-navigation steps take milliseconds, so 10 s only fires when
+   navigation is truly stopped; the worst case on a very slow
+   device is a brief message before the page leaves, and sign-in
+   still completes on return.
 3. **Quiz-server warm-up log noise (Agent 4).** Question: the warm-up
    GET that cut the cold start from 7.4 s to ~0.8 s makes the
    functions framework log one structured error per student page
@@ -419,8 +452,11 @@ is public and screenshots are evidence, not product):
 
 ## Push state
 
-- `muse/dashboard-round-2`: local head `190cca2`; push attempted five
-  times (latest 2026-12-04), approval timed out each time (owner
-  asleep). Retry at the next merge milestone.
-- `muse/round-3`: local only so far (student experience and teacher
-  dashboard merged).
+- `muse/dashboard-round-2`: pushed. Remote head `31c172c`
+  (verified; tree equals local `190cca2`). Five earlier attempts
+  timed out on approval while the owner slept.
+- `muse/round-3`: pushed per feature as snapshot commits on top of
+  round 2 — setup `dbae4cc`, student experience `7bde211`, teacher
+  dashboard `73cda8e`, public pages `7d1a0ef` (remote tree verified
+  equal to local `8204348`). Student identity and the scalability
+  simulation push as they land.
