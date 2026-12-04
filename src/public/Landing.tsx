@@ -92,7 +92,7 @@ export function Landing() {
           </details>
           <details>
             <summary>What name do students use?</summary>
-            <p>A nickname, never a real name. Teachers see nicknames, scores and stars, and students use the same nickname each time so their progress builds up.</p>
+            <p>A nickname, never a real name. Teachers see nicknames, scores and stars, and students use the same nickname each time so their progress builds up. A student may also add an optional class name / student ID that only their teacher can see; other students never see it.</p>
           </details>
           <details>
             <summary>Is Code Orbit made by Logiscool?</summary>
@@ -112,7 +112,8 @@ export function Landing() {
       <section class="panel stack landing-privacy" aria-labelledby="landing-privacy">
         <h2 id="landing-privacy">Private by design</h2>
         <p>
-          Code Orbit collects the minimum: a nickname, scores and stars. No real names, no student accounts,
+          Code Orbit collects the minimum: a nickname, scores and stars, and an optional class name / student ID
+          that only the student's teacher can see. No real names, no student accounts,
           and no advertising. {AUTO_DELETE}
         </p>
         <p><a href="privacy.html">Read the privacy page</a></p>

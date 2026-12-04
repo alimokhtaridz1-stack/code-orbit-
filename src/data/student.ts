@@ -11,6 +11,8 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions }
 import { emulatorHosts, functionsRegion } from '../config';
 import { cleanNickname } from '../quiz/nickname';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
+import { cleanStudentId } from '../quiz/studentId';
+import { DeviceStore } from '../student/deviceStore';
 import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../quiz/studentView';
 import type { BoardRow } from '../quiz/stars';
 import { AppError, toAppError, unavailable } from './errors';
@@ -20,7 +22,13 @@ import type { Answer } from './schema';
 
 export type { PublicQuiz } from './quizDoc';
 export type { CheckReply, FinishReply, ResumeReply, StartReply, StudentQuestion } from '../quiz/studentView';
-export type Nickname = { nickname: string; key: string };
+/**
+ * A student's nickname for a start. `studentId` is the optional class name / student ID (only the
+ * quiz's teacher ever sees it): a string when the student gave one, `null` when the start page said
+ * none was given, and missing when the start does not come from the start page (a retry after a
+ * reload), in which case the ID remembered on this device for this nickname is used.
+ */
+export type Nickname = { nickname: string; key: string; studentId?: string | null };
 /** The link's ranking: the top nicknames and star counts, and how many nicknames have stars. */
 export type Board = { top: BoardRow[]; players: number };
 /** A try on the quiz server: its ID and the nickname key that started it. */
@@ -106,15 +114,40 @@ export async function loadQuiz(id: string): Promise<PublicQuiz> {
 }
 
 /**
+ * The class name / student ID to send with a start, checked exactly as the quiz server checks it
+ * (src/quiz/studentId.ts is shared). `null` from the start page means none was given, so nothing is
+ * sent. A missing ID (a retry after a reload, where the nickname was rebuilt from the device) uses
+ * the ID remembered on this device for this nickname, so the teacher still recognises the student.
+ */
+function startStudentId(quizId: string, key: string, given: string | null | undefined): string | undefined {
+  if (given === null) return undefined;
+  if (given !== undefined) {
+    const sid = cleanStudentId(given);
+    if (!sid.ok) throw new AppError('invalid', sid.message);
+    return sid.studentId;
+  }
+  try {
+    if (typeof window === 'undefined') return undefined;
+    return new DeviceStore(quizId, window.localStorage).studentIdFor(key);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Starts a try on the quiz server, which draws and builds the questions and saves the try. `previousTryId` is
  * this nickname's last try on this quiz (from this device or page), so the new one gets unseen questions and
- * new values first. The reply's questions have no answers.
+ * new values first. The reply's questions have no answers. The optional class name / student ID goes with
+ * the start only when one was given; the quiz server keeps it where only the quiz's teacher can read it.
  */
 export async function startTry(quizId: string, nickname: Nickname, previousTryId?: string): Promise<StartReply> {
   const clean = cleanNickname(nickname.nickname);
   if (!clean.ok) throw new AppError('invalid', clean.message);
   if (clean.nickname !== nickname.nickname || clean.key !== nickname.key) throw new AppError('invalid', 'The nickname is not valid.');
-  const reply = await call<StartReply>('startTry', { quizId, nickname: clean.nickname, ...(previousTryId ? { previousTryId } : {}) });
+  const studentId = startStudentId(quizId, clean.key, nickname.studentId);
+  const reply = await call<StartReply>('startTry', {
+    quizId, nickname: clean.nickname, ...(previousTryId ? { previousTryId } : {}), ...(studentId ? { studentId } : {}),
+  });
   if (!reply || !Array.isArray(reply.questions) || reply.questions.length === 0) throw new AppError('unknown');
   return reply;
 }

@@ -395,6 +395,22 @@ service cloud.firestore {
           allow delete: if name == 'built' && isTryTeacher();
         }
       }
+
+      // ---------- Student IDs ----------
+
+      function attemptPath(tryId) {
+        return /databases/$(database)/documents/quizzes/$(quizId)/attempts/$(tryId);
+      }
+
+      // The optional class name / student ID of one try, written only by the quiz server when the try
+      // starts (it is never put on the try itself). Only the quiz's teacher reads it: students, other
+      // teachers and the owner cannot. No client creates or changes it. The teacher deletes it only
+      // together with its try, or after the try is already gone, so teacher delete flows remove the ID
+      // with the try; the daily cleanup and the TTL backstop remove any left behind.
+      match /attemptIdentities/{tryId} {
+        allow get, list: if isTryTeacher();
+        allow delete: if isTryTeacher() && !existsAfter(attemptPath(tryId));
+      }
     }
 
     // Names and status for the owner's list. Created, changed and deleted with the quiz.

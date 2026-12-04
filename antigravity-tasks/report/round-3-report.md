@@ -201,7 +201,7 @@ clearable on the results page) and tightened the index budgets to
 The student star-rule text will be derived from Agent 2's threshold
 constants when Agent 2 merges.
 
-### Student identity (Agent 3) — built, review in progress
+### Student identity (Agent 3) — merged
 
 Branch `muse/round-3-agent3` (5 commits): an optional "Class name /
 student ID" field on the start page (label exact, helper "Optional.
@@ -253,9 +253,24 @@ in quiz deletion); direction-changing and zero-width characters are
 refused in IDs so a spreadsheet cannot be tricked; list keys added;
 one rules-test assertion is marked emulator-only. The re-review
 confirmed all five fixes (including the batch-size deviation) and
-judged the branch merge-ready; it merges next, last, with the
-shared Results/details/data files combined by hand (print report
-and cross-quiz history stay free of student IDs).
+judged the branch merge-ready.
+
+Merged into `muse/round-3` as `2ff8a2a`, last. The shared files
+were combined by hand: Results keeps its lazy details loading (with
+its Try again state) and passes the student IDs through; the
+Students-tab search now also matches student IDs, so a teacher can
+search "7B-14" (`filterGroups` gained an optional IDs map, pinned
+by a new unit test; the search box is labelled "Search nicknames or
+student IDs"); the printable class report and the cross-quiz
+same-nickname history stay free of student IDs (verified: neither
+reads the identities); device storage keeps both the remembered
+student ID and Agent 4's progress history; the privacy page's
+device paragraph now covers both; and the landing page's privacy
+panel and "What name do students use?" answer mention the optional
+teacher-only student ID. The security-rules diff against round 2 is
+additions only: the new `attemptIdentities` collection (teacher
+read, teacher delete only with its try gone, no client create or
+update); no existing rule was loosened.
 
 ## Tests
 
@@ -293,6 +308,21 @@ and cross-quiz history stay free of student IDs).
   rules 64 passed; functions 73/74 with one emulator lock-timeout
   flake (rerun 1/1); build + check:build pass; targeted browser
   tests (student-id, teacher-results) 43 passed.
+- Agent 3 merge (`2ff8a2a`): typecheck pass; unit 923 passed / 58
+  files; rules 64 passed; data 44 passed; functions 74 passed;
+  build + check:build + check:images pass (index first load 64,793
+  raw / 21,053 gz; teacher 199,601 / 62,245; privacy 58,555 /
+  19,792 — all inside budget). Targeted browser tests:
+  student-id + teacher-results 43 passed, 3 skipped;
+  teacher-dashboard + teacher-overview + teacher-report 21 passed,
+  1 skipped; public-pages + signin-page + email-signin 52 passed;
+  release 10 passed; review page (test:ui) 64 passed; student
+  finish/timer flows green. The only failures were the known
+  20-students test-machine limit (both projects, fails identically
+  at baseline; its flood also killed the functions emulator once,
+  cascading phone timeouts that all passed in a fresh session) and
+  one load flake that passed on rerun. No test was weakened,
+  skipped, or deleted.
 
 - Setup merge (`8896399`): typecheck pass; 817 unit tests pass; build +
   check:build pass with budget table.
@@ -449,6 +479,23 @@ is public and screenshots are evidence, not product):
    byte-identical-under-sort/search guarantee still holds for the new
    format). Recorded here because it changes a round 2 invariant by
    instruction.
+10. **The pre-existing red test at the Agent 3 merge (lead
+    decision).** Agent 5's re-review flagged one red test, present
+    before Agent 3's fixes, as needing a lead decision. At the
+    merge it was identified as the stale release whole-flow
+    expectation that predated Agent 3 on its base: both branches
+    had already fixed it independently (Agent 3 `1906c95`, lead
+    `f9fd1db`, assertions unchanged in strength), the fixes
+    auto-merged, and the release spec passes 10/10 on the merged
+    tree. Every other suite is green at the merge (see Tests); the
+    only remaining red is the 20-students test, a documented
+    test-machine limit that fails identically at baseline. Decision:
+    no test weakened, skipped, or deleted; nothing further needed.
+11. **Students-tab search matches student IDs (lead, at merge).**
+    Question: should the Results search find a student ID as well
+    as a nickname? Choice: yes — a teacher who knows "7B-14" will
+    naturally type it. The printable report and cross-quiz history
+    stay ID-free, as planned.
 
 ## Push state
 

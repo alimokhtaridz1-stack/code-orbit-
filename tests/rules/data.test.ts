@@ -19,7 +19,7 @@ import {
 import { SIGN_UP_FAILED, WRONG_LOGIN } from '../../src/data/emailAuth';
 import {
   createQuiz, deleteNickname, deleteQuestion, deleteQuiz, deleteTry, getPublicQuiz, getQuiz, listBank, loadBank, listCourses, listQuizzes,
-  loadDashboard, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
+  loadDashboard, loadStudentIds, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
 } from '../../src/data/teacher';
 import {
   addStarterCourses, approveTeacher, closeQuiz, listAllQuizzes, listRequests, listTeachers, rejectRequest, removeTeacher, saveCourse,
@@ -824,6 +824,181 @@ describe('tries', () => {
     board = await loadDashboard(alice.uid);
     expect(board[0]).toMatchObject({ id: BROKEN, open: true, tries: [], questionTitles: [], complete: false });
     expect(board.slice(1).map((q) => q.tries.length)).toEqual([0, 3, 1997]);
+  });
+});
+
+describe('student IDs', () => {
+  const ID = 'alice-ids-abcdefghjkmnpqrs';
+  /** A student ID as the quiz server saves it, with the rules off. */
+  const seedIdentity = (quizId: string, tryId: string, studentId: string) =>
+    admin((d) => setDoc(doc(d, 'quizzes', quizId, 'attemptIdentities', tryId), {
+      studentId, createdAt: Timestamp.now(), expireAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+    }));
+  const identityOf = (quizId: string, tryId: string) => rawDoc(`quizzes/${quizId}/attemptIdentities/${tryId}`);
+  const countIdentities = (quizId: string) =>
+    admin(async (d) => (await getCountFromServer(collection(d, 'quizzes', quizId, 'attemptIdentities'))).data().count);
+
+  it('the quiz teacher loads the student IDs by try; nobody else can', async () => {
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 3, () => ({}), 0, true);
+    await seedIdentity(ID, ids[0]!, '7B-14');
+    await seedIdentity(ID, ids[2]!, 'الصف السابع');
+    await seedIdentity(ID, ids[1]!, ' 7B-15 '); // not valid stored text: left out, never shown half-checked
+    await asAlice();
+    const loaded = await loadStudentIds(ID, ids);
+    expect([...loaded.entries()].sort()).toEqual([[ids[0], '7B-14'], [ids[2], 'الصف السابع']].sort());
+    // Only the tries asked for are read: asking for one try gives only its ID, and asking for
+    // no tries reads nothing at all.
+    expect([...(await loadStudentIds(ID, [ids[0]!])).entries()]).toEqual([[ids[0], '7B-14']]);
+    expect((await loadStudentIds(ID, [])).size).toBe(0);
+    await asBob();
+    await expectKind(loadStudentIds(ID, ids), 'denied');
+    await asOwner();
+    await expectKind(loadStudentIds(ID, ids), 'denied');
+    await asStudent();
+    await expectKind(loadStudentIds(ID, ids), 'denied');
+  });
+
+  it('loads student IDs in groups of 30 try IDs, skipping missing and malformed ones', async () => {
+    await seedQuiz(ID, alice.uid);
+    // 65 tries span three groups of 30 (30 + 30 + 5). Try 31 has no ID saved, try 62 has one
+    // that is not valid stored text, and an ID exists for a try that is never asked for.
+    const ids = await seedTries(ID, 65);
+    await admin(async (d) => {
+      const b = writeBatch(d);
+      for (const [i, t] of ids.entries()) {
+        if (i === 31) continue;
+        b.set(doc(d, 'quizzes', ID, 'attemptIdentities', t), {
+          studentId: i === 62 ? ` S-${t.slice(-3)} ` : `S-${t.slice(-3)}`,
+          createdAt: Timestamp.now(), expireAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+        });
+      }
+      b.set(doc(d, 'quizzes', ID, 'attemptIdentities', hex(4242)), {
+        studentId: 'S-never-asked', createdAt: Timestamp.now(), expireAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+      });
+      await b.commit();
+    });
+    await asAlice();
+    const loaded = await loadStudentIds(ID, ids);
+    expect(loaded.size).toBe(63);
+    // The last try of the first group, the first of the second, and the very last try all load.
+    expect(loaded.get(ids[29]!)).toBe(`S-${ids[29]!.slice(-3)}`);
+    expect(loaded.get(ids[30]!)).toBe(`S-${ids[30]!.slice(-3)}`);
+    expect(loaded.get(ids[64]!)).toBe(`S-${ids[64]!.slice(-3)}`);
+    expect(loaded.has(ids[31]!)).toBe(false); // no ID saved for this try
+    expect(loaded.has(ids[62]!)).toBe(false); // saved ID is not valid stored text
+    expect(loaded.has(hex(4242))).toBe(false); // never asked for, so never read
+    // A try ID asked for twice is read once and gives the same answer.
+    expect((await loadStudentIds(ID, [...ids, ids[0]!])).size).toBe(63);
+  });
+
+  it('deleting a try deletes its student ID with it', async () => {
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 2, () => ({}), 0, true);
+    await seedIdentity(ID, ids[0]!, '7B-14');
+    await seedIdentity(ID, ids[1]!, '7B-15');
+    await asAlice();
+    await deleteTry(ID, ids[0]!);
+    expect(await identityOf(ID, ids[0]!)).toBeUndefined();
+    expect((await identityOf(ID, ids[1]!))?.studentId).toBe('7B-15');
+    expect(await countTries(ID)).toBe(1);
+  });
+
+  it('deleting a nickname deletes its student IDs and keeps the others', async () => {
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 6, (i) => (i < 3 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}), 0, true);
+    for (const [i, t] of ids.entries()) await seedIdentity(ID, t, `7B-${i}`);
+    await asAlice();
+    // deleteNickname reads only this nickname's tries (a count and pages of 200) and deletes
+    // their IDs by try ID; it reads no identity documents at all, so other students' IDs are
+    // never scanned. The emulator exposes no read counter, so this is pinned by behaviour:
+    // exactly Moon's three IDs go, the other three stay.
+    await deleteNickname(ID, 'moon', () => {});
+    expect(await countTries(ID)).toBe(3);
+    expect(await countIdentities(ID)).toBe(3);
+    for (const t of ids.slice(0, 3)) expect(await identityOf(ID, t)).toBeUndefined();
+    for (const t of ids.slice(3)) expect(await identityOf(ID, t)).toBeDefined();
+  });
+
+  it('deleting a nickname with hundreds of tries deletes every student ID', async () => {
+    await seedQuiz(ID, alice.uid);
+    // 451 Moon tries: three try-delete groups of 200, then the IDs go in batches of 10 (the
+    // rules check each ID's try is gone, and one batch request allows only 20 such checks, so
+    // a single large identity batch is refused). Every ID must still be deleted.
+    const ids = await seedTries(ID, 452, (i) => (i < 451 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}));
+    await admin(async (d) => {
+      for (let at = 0; at < ids.length; at += 250) {
+        const b = writeBatch(d);
+        for (const t of ids.slice(at, at + 250)) {
+          b.set(doc(d, 'quizzes', ID, 'attemptIdentities', t), {
+            studentId: `S-${t.slice(-3)}`, createdAt: Timestamp.now(), expireAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+          });
+        }
+        await b.commit();
+      }
+    });
+    await asAlice();
+    const progress: number[] = [];
+    await deleteNickname(ID, 'moon', (done) => { progress.push(done); });
+    expect(progress.at(-1)).toBe(451);
+    expect(await countTries(ID)).toBe(1);
+    expect(await countIdentities(ID)).toBe(1);
+    expect((await identityOf(ID, ids[451]!))?.studentId).toBe(`S-${ids[451]!.slice(-3)}`);
+  });
+
+  it('deleting a nickname leaves an ID from an earlier stop for the quiz-deletion sweep', async () => {
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 2, (i) => (i === 0 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}), 0, true);
+    await seedIdentity(ID, ids[0]!, '7B-14');
+    await seedIdentity(ID, ids[1]!, '7B-15');
+    // A try deleted earlier whose ID stayed (the delete stopped between the two). Deleting a
+    // nickname no longer scans for these; the full sweep runs when the quiz is deleted, and
+    // the 30-day cleanup removes any that remain.
+    const gone = hex(999);
+    await seedIdentity(ID, gone, '7B-99');
+    await asAlice();
+    await deleteNickname(ID, 'moon', () => {});
+    expect(await identityOf(ID, ids[0]!)).toBeUndefined();
+    expect((await identityOf(ID, gone))?.studentId).toBe('7B-99');
+    expect((await identityOf(ID, ids[1]!))?.studentId).toBe('7B-15');
+    await deleteQuiz(ID, alice.uid, () => {});
+    expect(await countIdentities(ID)).toBe(0);
+  });
+
+  it('deleting the quiz deletes every student ID', async () => {
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 4, () => ({}), 0, true);
+    for (const [i, t] of ids.entries()) await seedIdentity(ID, t, `7B-${i}`);
+    await seedIdentity(ID, hex(777), '7B-77'); // left behind, its try already gone
+    await asAlice();
+    await deleteQuiz(ID, alice.uid, () => {});
+    expect(await countTries(ID)).toBe(0);
+    expect(await countIdentities(ID)).toBe(0);
+    expect(await rawDoc(`quizzes/${ID}`)).toBeUndefined();
+  });
+
+  it('deleting the quiz deletes student IDs beyond one small batch', async () => {
+    await seedQuiz(ID, alice.uid);
+    // 25 IDs: the quiz-deletion sweep finds them all orphaned in one page, and must delete
+    // them in batches of 10 for the same rules limit as nickname deletion.
+    const ids = await seedTries(ID, 25);
+    for (const [i, t] of ids.entries()) await seedIdentity(ID, t, `7B-${i}`);
+    await asAlice();
+    await deleteQuiz(ID, alice.uid, () => {});
+    expect(await countTries(ID)).toBe(0);
+    expect(await countIdentities(ID)).toBe(0);
+  });
+
+  it('merging nicknames keeps each student ID with its try', async () => {
+    await seedQuiz(ID, alice.uid);
+    const ids = await seedTries(ID, 3, (i) => (i === 0 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}), 0, true);
+    await seedIdentity(ID, ids[1]!, '7B-14');
+    await asAlice();
+    await mergeNickname(ID, 'star7', { nickname: 'Moon', key: 'moon' }, () => {});
+    const loaded = await loadStudentIds(ID, ids);
+    expect(loaded.get(ids[1]!)).toBe('7B-14');
+    const { records } = await loadTries(ID);
+    expect(records.find((r) => r.id === ids[1])?.nicknameKey).toBe('moon');
   });
 });
 

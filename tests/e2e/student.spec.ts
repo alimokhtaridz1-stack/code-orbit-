@@ -7,7 +7,7 @@ const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each t
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still loading. Check your internet, or try again in a few minutes.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, but not your answers.';
+const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, and your class name / student ID if you add one, but not your answers.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';
@@ -431,12 +431,12 @@ test.describe('this device remembers the try', () => {
     await context.close();
   });
 
-  test('Not you? clears this quiz from the device after asking', async ({ page }) => {
+  test('Not you? Change clears this quiz from the device after asking', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Shared PC');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();
-    await page.getByRole('button', { name: 'Not you?' }).click();
+    await page.getByRole('button', { name: 'Not you? Change' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Clear this device' }).click();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     await expect(page.getByLabel('Nickname')).toHaveValue('');

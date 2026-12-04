@@ -31,6 +31,28 @@ describe('payload validation', () => {
     ]) refused(() => parseStartInput(bad));
   });
 
+  it('startTry: the optional class name / student ID is trimmed, and an invalid one is refused', () => {
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: ' 7B-14 ' }))
+      .toEqual({ quizId: QUIZ, nickname: 'Star 7', studentId: '7B-14' });
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'Year 7 B' }).studentId).toBe('Year 7 B');
+    // Empty and spaces-only mean not provided: no studentId is kept.
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '' })).toEqual({ quizId: QUIZ, nickname: 'Star 7' });
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '   ' })).toEqual({ quizId: QUIZ, nickname: 'Star 7' });
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'x'.repeat(40) }).studentId).toHaveLength(40);
+    // Refused, never silently dropped, with a friendly message the start page can show.
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'x'.repeat(41) }))).toMatch(/too long/);
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '7B\n14' }))).toMatch(/cannot be used/);
+    // The server shares the start page's check, so hidden direction-changing characters are refused too.
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '7B\u202e14' }))).toMatch(/cannot be used/);
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '7B\u200b14' }))).toMatch(/cannot be used/);
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 7 }))).toMatch(/cannot be used/);
+    refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: null }));
+    // The ID belongs to startTry only: other calls refuse it as unexpected.
+    refused(() => parseResumeInput({ ...base, studentId: '7B-14' }));
+    refused(() => parseFinishInput({ ...base, answers: {}, endedBy: 'student', studentId: '7B-14' }));
+    refused(() => parseCheckInput({ ...base, questionId: 'q1', answer: { type: 'text', value: 'x' }, studentId: '7B-14' }));
+  });
+
   it('resumeTry: try ID, nickname key and optional saved answers', () => {
     expect(parseResumeInput(base)).toEqual({ ...base, answers: {} });
     const answers = { q1: { type: 'single', choiceId: 'c2' } };

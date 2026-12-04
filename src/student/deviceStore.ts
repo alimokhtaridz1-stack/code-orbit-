@@ -1,4 +1,6 @@
 import type { Answer } from '../data/schema';
+import { cleanNickname } from '../quiz/nickname';
+import { cleanStudentId, isStoredStudentId } from '../quiz/studentId';
 import type { StudentQuestion } from '../quiz/studentView';
 import { addProgress, boundProgressHistories, type ProgressEntry } from './progress';
 
@@ -44,6 +46,12 @@ export type StoredCheck = { right: boolean };
 export type DeviceRecord = {
   v: 2;
   nickname: string;
+  /**
+   * The optional class name / student ID remembered with the nickname, so the student does not type it
+   * each time. Only the quiz's teacher ever sees it (the quiz server keeps it in `attemptIdentities`).
+   * Absent when none was given, or after the student cleared it.
+   */
+  studentId?: string;
   triesStarted: Record<string, number>; // by nickname key
   current: SavedTry | null;
   /** The last finished try and its nickname key, so the same nickname's next start gets different questions and values. */
@@ -191,7 +199,9 @@ function parse(raw: string, now: number = Date.now()): DeviceRecord | null {
   const previous = isObj(p) && Object.keys(p).length === 2 && isTryId(p.tryId) && isStr(p.nicknameKey)
     ? { tryId: p.tryId, nicknameKey: p.nicknameKey } : null;
   const progress = parseProgressRecord(data.progress, now);
-  return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous, ...(progress ? { progress } : {}) };
+  // A remembered student ID that is not valid stored text is dropped on its own; the try and counts stay.
+  const studentId = isStoredStudentId(data.studentId) ? data.studentId : undefined;
+  return { v: 2, nickname: data.nickname, ...(studentId ? { studentId } : {}), triesStarted: tries, current, previous, ...(progress ? { progress } : {}) };
 }
 
 // ---- progress history (Agent 4, round 3) ----
@@ -264,6 +274,38 @@ export class DeviceStore {
     const rec = this.read();
     rec.nickname = n;
     this.write(rec);
+  }
+
+  // ---- student ID (round 3): the optional class name / student ID remembered with the nickname ----
+
+  /**
+   * Remembers the nickname with its optional class name / student ID, as one pair, so a new student's
+   * start never keeps the last student's ID. An empty or missing ID clears the remembered one; an
+   * invalid ID is never stored (the start page checks it first and shows the message).
+   */
+  saveIdentity(nickname: string, studentId?: string): void {
+    const rec = this.read();
+    rec.nickname = nickname;
+    const sid = cleanStudentId(studentId);
+    if (sid.ok && sid.studentId) rec.studentId = sid.studentId;
+    else delete rec.studentId;
+    this.write(rec);
+  }
+
+  /** Removes only the remembered student ID. The nickname, counts and any running try stay. */
+  clearStudentId(): void {
+    const rec = this.read();
+    if (!rec.studentId) return;
+    delete rec.studentId;
+    this.write(rec);
+  }
+
+  /** The remembered student ID, but only when it was remembered for this nickname key. */
+  studentIdFor(nicknameKey: string): string | undefined {
+    const rec = this.read();
+    if (!rec.studentId) return undefined;
+    const c = cleanNickname(rec.nickname);
+    return c.ok && c.key === nicknameKey ? rec.studentId : undefined;
   }
 
   startTry(t: SavedTry): void {

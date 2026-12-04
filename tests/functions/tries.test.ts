@@ -270,6 +270,100 @@ describe('startTry', () => {
   });
 });
 
+describe('student IDs (optional class name / student ID)', () => {
+  const ID = 'LEAK-CHECK-7B14';
+  const identity = (quizId: string, tryId: string) => raw(`quizzes/${quizId}/attemptIdentities/${tryId}`);
+  const startWithId = (quizId: string, studentId: unknown, nickname = 'Star 7') =>
+    ok<StartReply>('startTry', { quizId, nickname, studentId });
+  const expectNoId = (v: unknown) => {
+    expect(JSON.stringify(v)).not.toContain(ID);
+    expect(fieldNames(v).has('studentId')).toBe(false);
+  };
+
+  it('stores the ID beside the try with the try’s times, never on the try, and the reply does not contain it', async () => {
+    const quizId = await seedQuiz();
+    const r = await startWithId(quizId, ` ${ID} `);
+    expectNoId(r);
+    const saved = await raw(`quizzes/${quizId}/attempts/${r.tryId}`);
+    expect(saved).not.toHaveProperty('studentId');
+    expect(JSON.stringify(saved)).not.toContain(ID);
+    const b = await built(quizId, r.tryId);
+    expect(b.doc).not.toHaveProperty('studentId');
+    expect(JSON.stringify(b.doc)).not.toContain(ID);
+    const idDoc = await identity(quizId, r.tryId);
+    expect(idDoc).toBeDefined();
+    expect(Object.keys(idDoc!).sort()).toEqual(['createdAt', 'expireAt', 'studentId']);
+    expect(idDoc!.studentId).toBe(ID); // trimmed
+    expect((idDoc!.createdAt as Timestamp).toMillis()).toBe(r.startedAt);
+    expect((idDoc!.expireAt as Timestamp).toMillis()).toBe((saved!.expireAt as Timestamp).toMillis());
+    expect((idDoc!.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(r.startedAt));
+  });
+
+  it('no ID, an empty ID and spaces only store nothing, and the try works as before', async () => {
+    const quizId = await seedQuiz();
+    const plain = await start(quizId);
+    const empty = await startWithId(quizId, '');
+    const spaces = await startWithId(quizId, '   ');
+    for (const r of [plain, empty, spaces]) {
+      expect(await identity(quizId, r.tryId)).toBeUndefined();
+      expect(r.questions).toHaveLength(4);
+    }
+    expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attemptIdentities'))).size)).toBe(0);
+  });
+
+  it('an invalid ID is refused with a friendly message and writes nothing', async () => {
+    const quizId = await seedQuiz();
+    expect(await refused('startTry', { quizId, nickname: 'Star', studentId: 'x'.repeat(41) }, 'INVALID_ARGUMENT')).toMatch(/too long/);
+    expect(await refused('startTry', { quizId, nickname: 'Star', studentId: '7B\n14' }, 'INVALID_ARGUMENT')).toMatch(/cannot be used/);
+    expect(await refused('startTry', { quizId, nickname: 'Star', studentId: 42 }, 'INVALID_ARGUMENT')).toMatch(/cannot be used/);
+    await refused('startTry', { quizId, nickname: 'Star', studentId: null }, 'INVALID_ARGUMENT');
+    expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attempts'))).size)).toBe(0);
+    expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attemptIdentities'))).size)).toBe(0);
+    // The ID belongs to startTry only.
+    const r = await startWithId(quizId, ID);
+    await refused('finishTry', { ...ref(quizId, r.tryId), answers: {}, endedBy: 'student', studentId: ID }, 'INVALID_ARGUMENT');
+    await refused('resumeTry', { ...ref(quizId, r.tryId), studentId: ID }, 'INVALID_ARGUMENT');
+  });
+
+  it('the ID never reaches any student reply, the ranking board or the ranking totals', async () => {
+    const quizId = await seedQuiz({ practiceMode: true });
+    const r = await startWithId(quizId, ID);
+    expectNoId(r);
+    const { questions } = await built(quizId, r.tryId);
+    for (const q of questions) {
+      const check = await ok<CheckReply>('checkAnswer', { ...ref(quizId, r.tryId), questionId: q.questionId, answer: rightAnswer(q) });
+      expectNoId(check);
+    }
+    const running = await ok<ResumeReply>('resumeTry', ref(quizId, r.tryId));
+    expect(running.status).toBe('running');
+    expectNoId(running);
+    const fin = await ok<FinishReply>('finishTry', { ...ref(quizId, r.tryId), answers: allRight(questions), endedBy: 'student' });
+    expectNoId(fin);
+    const done = await ok<ResumeReply>('resumeTry', ref(quizId, r.tryId));
+    expect(done.status).toBe('finished');
+    expectNoId(done);
+    // The public board and the server's totals hold nicknames and stars only.
+    const b = await waitFor(() => board(quizId), (x) => topOf(x) === 'Star 7:1');
+    expect(JSON.stringify(b)).not.toContain(ID);
+    expect(JSON.stringify(await totals(quizId))).not.toContain(ID);
+    // Another student's start on the same link sees a standing, never the ID.
+    const other = await start(quizId, 'Other Kid');
+    expectNoId(other);
+    // A finish keeps the ID where it was: beside the try, for the teacher.
+    expect((await identity(quizId, r.tryId))!.studentId).toBe(ID);
+  });
+
+  it('each try keeps its own ID, and a later try without one does not change the first', async () => {
+    const quizId = await seedQuiz();
+    const first = await startWithId(quizId, '7B-14');
+    const second = await startWithId(quizId, '7B-99');
+    const third = await start(quizId);
+    expect((await identity(quizId, first.tryId))!.studentId).toBe('7B-14');
+    expect((await identity(quizId, second.tryId))!.studentId).toBe('7B-99');
+    expect(await identity(quizId, third.tryId)).toBeUndefined();
+  });
+});
+
 describe('resumeTry', () => {
   it('returns the same questions and end time while the try runs', async () => {
     const quizId = await seedQuiz({ questions: builtInQuestions(COURSE.id).slice(0, 5) });
@@ -804,6 +898,41 @@ describe('daily cleanup: tries older than 30 days are really deleted', () => {
     expect(await tryLeft(quizId, gone.tryId)).toEqual({ attempt: false, built: false });
     expect(await tryLeft(quizId, noDate.tryId)).toEqual({ attempt: true, built: true });
     expect(await raw(`quizzes/${quizId}/private/content`)).toBeDefined();
+  });
+
+  it('deletes the student ID with its try, sweeps an ID left behind, and keeps an ID that is not due', async () => {
+    const quizId = await seedQuiz({ ranking: false });
+    const startId = (nickname: string) => ok<StartReply>('startTry', { quizId, nickname, studentId: '7B-14' });
+    const identityLeft = async (tryId: string) => (await raw(`quizzes/${quizId}/attemptIdentities/${tryId}`)) !== undefined;
+    const ageIdentity = (tryId: string, days: number) => admin(async (d) => {
+      const started = Date.now() - days * DAY;
+      await updateDoc(doc(d, 'quizzes', quizId, 'attemptIdentities', tryId), { expireAt: Timestamp.fromMillis(expireAtMillis(started)) });
+    });
+
+    const old = await startId('Old Kid');
+    const orphan = await startId('Orphan Kid');
+    const fresh = await startId('Fresh Kid');
+    expect(await identityLeft(old.tryId)).toBe(true);
+
+    // The old try and its ID are both past expireAt: one run deletes the try, its built questions and its ID.
+    await age(quizId, old.tryId, RETENTION_DAYS + 1);
+    await ageIdentity(old.tryId, RETENTION_DAYS + 1);
+    // The orphan's try and built questions are already gone (as if TTL removed them); only its ID is left, past expireAt.
+    await ageIdentity(orphan.tryId, RETENTION_DAYS + 1);
+    await admin(async (d) => {
+      await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', orphan.tryId, 'private', 'built'));
+      await deleteDoc(doc(d, 'quizzes', quizId, 'attempts', orphan.tryId));
+    });
+
+    expect(await deleteExpiredTries(adminDb, Date.now())).toEqual({ tries: 1, orphans: 1 });
+    expect(await tryLeft(quizId, old.tryId)).toEqual({ attempt: false, built: false });
+    expect(await identityLeft(old.tryId)).toBe(false);
+    expect(await identityLeft(orphan.tryId)).toBe(false);
+    // The fresh try and its ID stay, and a second run finds nothing more.
+    expect(await tryLeft(quizId, fresh.tryId)).toEqual({ attempt: true, built: true });
+    expect(await identityLeft(fresh.tryId)).toBe(true);
+    expect(await deleteExpiredTries(adminDb, Date.now())).toEqual({ tries: 0, orphans: 0 });
+    expect(await identityLeft(fresh.tryId)).toBe(true);
   });
 });
 

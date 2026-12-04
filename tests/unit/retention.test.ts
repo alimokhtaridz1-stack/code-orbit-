@@ -63,10 +63,11 @@ describe('expireAt in firestore.indexes.json: TTL backstop plus the index the da
   type Override = { collectionGroup: string; fieldPath: string; ttl?: boolean; indexes: unknown[] };
   const spec = JSON.parse(readFileSync('firestore.indexes.json', 'utf8')) as { indexes: unknown[]; fieldOverrides: Override[] };
 
-  it('keeps the TTL policies on tries and built questions, with only a collection-group ascending index', () => {
+  it('keeps the TTL policies on tries, built questions and student IDs, with only a collection-group ascending index', () => {
     const ttl = spec.fieldOverrides.filter((f) => f.ttl === true);
-    expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort()).toEqual(['attempts.expireAt', 'codeTries.expireAt', 'private.expireAt']);
-    // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on both groups.
+    expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort())
+      .toEqual(['attemptIdentities.expireAt', 'attempts.expireAt', 'codeTries.expireAt', 'private.expireAt']);
+    // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on all three groups.
     for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
   });
 

@@ -3,13 +3,19 @@ import { studentMessage, toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
+import { cleanStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_TOO_LONG } from '../quiz/studentId';
 import { START_PRIVACY } from '../privacy/copy';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout, type MenuItem } from '../ui/Layout';
+import { DeviceStore } from './deviceStore';
 import { clock } from './Quiz';
 
 export const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
+/** The optional class name / student ID: only the quiz's teacher ever sees it. */
+export const STUDENT_ID_LABEL = 'Class name / student ID';
+export const STUDENT_ID_HINT = 'Optional. Only your teacher can see this.';
+export const STUDENT_ID_PASSWORD_NOTE = 'Do not enter your Logiscool password.';
 /** Under the nickname when the quiz has its ranking on. */
 export const RANKING_HINT = 'Your nickname may appear in the ranking.';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
@@ -34,10 +40,10 @@ export type StartProps = {
   /** The last nickname used on this device for this quiz ('' if none). */
   savedNickname: string;
   storageOk: boolean;
-  /** Something for this quiz is saved on this device, so Not you? can clear it. */
+  /** Something for this quiz is saved on this device, so Not you? Change can clear it. */
   hasSaved: boolean;
   running: RunningTry | null;
-  /** Put the keyboard in the nickname box when the page opens (after Not you?). */
+  /** Put the keyboard in the nickname box when the page opens (after Not you? Change). */
   focusNickname?: boolean;
   /** Tries started on this device for a nickname key. */
   triesUsed: (key: string) => number;
@@ -66,11 +72,27 @@ export function startError(e: unknown): string {
   return studentMessage(err);
 }
 
+/** localStorage, or null when the browser blocks it. */
+function deviceStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** Quiz details, nickname, privacy notice, and Continue for a try saved on this device. */
 export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focusNickname, triesUsed, onStart, onContinue, onForget }: StartProps) {
   const id = useId();
+  // The device memory for the optional student ID (the nickname arrives as a prop; the ID is read and
+  // kept here, so the page that owns the try flow does not change). One store for this quiz.
+  const storeRef = useRef<DeviceStore | null>(null);
+  if (storeRef.current === null) storeRef.current = new DeviceStore(quiz.id, deviceStorage());
+  const store = storeRef.current;
   const [nickname, setNickname] = useState(savedNickname);
+  const [studentId, setStudentId] = useState(() => store.load().studentId ?? '');
   const [error, setError] = useState('');
+  const [idError, setIdError] = useState('');
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [dialog, setDialog] = useState<'again' | 'forget' | null>(null);
@@ -79,6 +101,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
   const mounted = useRef(true);
   const expiredSent = useRef(false);
   const nicknameBox = useRef<HTMLInputElement>(null);
+  const studentIdBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (focusNickname) nicknameBox.current?.focus();
     return () => { mounted.current = false; };
@@ -108,6 +131,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
   const start = async (raw: string) => {
     if (starting.current) return;
     setError('');
+    setIdError('');
     const refuse = (message: string) => {
       setError(message);
       nicknameBox.current?.focus();
@@ -116,6 +140,21 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
     if (!checked.ok) {
       refuse(checked.message);
       return;
+    }
+    // The optional class name / student ID, checked exactly as the quiz server checks it. With the
+    // form shown, the box is what counts (empty means not provided). Starting again over a running
+    // try shows no box, so only the ID remembered for that try's nickname goes with it.
+    let sid: string | undefined;
+    if (running) {
+      sid = store.studentIdFor(checked.key);
+    } else {
+      const checkedId = cleanStudentId(studentId);
+      if (!checkedId.ok) {
+        setIdError(checkedId.message);
+        studentIdBox.current?.focus();
+        return;
+      }
+      sid = checkedId.studentId;
     }
     const now = Date.now();
     const open = availability({ opensAt: quiz.opensAt?.getTime() ?? null, closesAt: quiz.closesAt?.getTime() ?? null }, now);
@@ -130,12 +169,25 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
     starting.current = true;
     setBusy(true);
     setNickname(checked.nickname);
+    if (sid) setStudentId(sid);
+    // Remember the nickname and ID the student just confirmed, as one pair (an empty box clears the
+    // remembered ID). Starting again keeps the memory as it was when that try started.
+    if (!running) store.saveIdentity(checked.nickname, sid);
     // The same save keeps waiting: nothing is sent again.
     const slowTimer = setTimeout(() => { if (mounted.current) setSlow(true); }, SLOW_AFTER_MS);
     try {
-      await onStart({ nickname: checked.nickname, key: checked.key });
+      await onStart({ nickname: checked.nickname, key: checked.key, studentId: sid ?? null });
     } catch (e) {
-      if (mounted.current) setError(startError(e));
+      if (mounted.current) {
+        const message = startError(e);
+        // A student ID the quiz server refused is shown at its box, like the check above.
+        if (message === STUDENT_ID_TOO_LONG || message === STUDENT_ID_BAD_CHARS) {
+          setIdError(message);
+          studentIdBox.current?.focus();
+        } else {
+          setError(message);
+        }
+      }
     } finally {
       clearTimeout(slowTimer);
       starting.current = false;
@@ -224,6 +276,25 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
               <p id={`${id}-hint`} class="nickname-hint"><Icon name="alert" /><span>{NICKNAME_MESSAGE}</span></p>
               {quiz.ranking && <p id={`${id}-ranking`} class="small ranking-hint"><span class="star-sign" aria-hidden="true">★</span>{RANKING_HINT}</p>}
             </div>
+            <div class="stack tight">
+              <label for={`${id}-student-id`}>{STUDENT_ID_LABEL}</label>
+              <input
+                id={`${id}-student-id`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
+                ref={studentIdBox} value={studentId} readOnly={busy}
+                aria-describedby={[`${id}-student-id-hint`, `${id}-student-id-note`, ...(idError ? [`${id}-student-id-error`] : [])].join(' ')}
+                aria-invalid={idError !== '' ? true : undefined}
+                onInput={(e) => {
+                  const v = e.currentTarget.value;
+                  setStudentId(v);
+                  setIdError('');
+                  // Emptying the box removes the remembered ID from this device at once.
+                  if (v.trim() === '') store.clearStudentId();
+                }}
+              />
+              <p id={`${id}-student-id-hint`} class="small">{STUDENT_ID_HINT}</p>
+              <p id={`${id}-student-id-note`} class="nickname-hint"><Icon name="alert" /><span>{STUDENT_ID_PASSWORD_NOTE}</span></p>
+              {idError && <p id={`${id}-student-id-error`} class="message error" role="alert">{idError}</p>}
+            </div>
             {quiz.tryLimit > 0 && clean.ok && (
               <p class="tries-left">Tries left on this device: {Math.max(0, quiz.tryLimit - triesUsed(clean.key))}</p>
             )}
@@ -240,7 +311,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
         {!storageOk && <p class="message row"><Icon name="alert" /><span>{NO_STORAGE}</span></p>}
         {storageOk && hasSaved && !busy && (
           <div class="row">
-            <button type="button" class="btn alt small-btn" onClick={() => setDialog('forget')}>Not you?</button>
+            <button type="button" class="btn alt small-btn" onClick={() => setDialog('forget')}>Not you? Change</button>
           </div>
         )}
       </section>
@@ -257,7 +328,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
       )}
       {dialog === 'forget' && (
         <Dialog
-          title="Not you?"
+          title="Not you? Change"
           confirmLabel="Clear this device"
           onCancel={() => setDialog(null)}
           onConfirm={() => {
@@ -265,7 +336,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             onForget();
           }}
         >
-          <p>This removes your nickname and any unfinished try for this quiz from this device. You cannot continue that try after this.</p>
+          <p>This removes your nickname, your class name / student ID and any unfinished try for this quiz from this device, so the next student can type their own. You cannot continue that try after this.</p>
         </Dialog>
       )}
     </Layout>

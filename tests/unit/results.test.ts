@@ -339,12 +339,26 @@ describe('sortGroups and filterGroups', () => {
     expect(keys(filterGroups(groups, ''))).toEqual(keys(groups));
   });
 
+  it('with student IDs given, filter also matches part of a student ID, capitals aside', () => {
+    const studentIds = new Map(groups.map((g) => [g.records[0]!.id, `7B-${g.key}`]));
+    expect(keys(filterGroups(groups, '7b-amy', studentIds))).toEqual(['amy', 'amy2']);
+    expect(keys(filterGroups(groups, '7B-ZED', studentIds))).toEqual(['zed']);
+    // Without the IDs, the same text matches no nickname.
+    expect(filterGroups(groups, '7b-amy')).toEqual([]);
+    // Nickname matching is unchanged when IDs are given.
+    expect(keys(filterGroups(groups, 'bob', studentIds))).toEqual(['bob']);
+  });
+
   it('sorting and filtering never change the groups or records the CSV downloads use', () => {
     const summary = sum(records);
     const sections = SECTIONS.map((id) => ({ id, name: id.toUpperCase() }));
     const titles = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'];
-    const beforeNames = nicknamesCsv(summary, sections);
-    const beforeTries = triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records));
+    // Student IDs ride along by try ID; sorting and searching must not move them either.
+    const studentIds = new Map(summary.groups.map((g) => [g.records[0]!.id, `ID-${g.key}`]));
+    const beforeNames = nicknamesCsv(summary, sections, studentIds);
+    const beforeTries = triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records), undefined, undefined, studentIds);
+    expect(beforeNames).toContain('"Student ID"');
+    expect(beforeTries).toContain('"ID-amy"');
     const orderBefore = keys(summary.groups);
     const recordsBefore = summary.groups.map((g) => g.records.map((r) => r.id));
 
@@ -356,8 +370,8 @@ describe('sortGroups and filterGroups', () => {
 
     expect(keys(summary.groups)).toEqual(orderBefore);
     expect(summary.groups.map((g) => g.records.map((r) => r.id))).toEqual(recordsBefore);
-    expect(nicknamesCsv(summary, sections)).toBe(beforeNames);
-    expect(triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records))).toBe(beforeTries);
+    expect(nicknamesCsv(summary, sections, studentIds)).toBe(beforeNames);
+    expect(triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records), undefined, undefined, studentIds)).toBe(beforeTries);
     // The sorted list is a new list, not the summary's own.
     expect(sortGroups(summary.groups, 'bestAsc')).not.toBe(summary.groups);
   });

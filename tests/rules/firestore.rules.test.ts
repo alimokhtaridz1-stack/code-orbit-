@@ -386,6 +386,126 @@ describe('students', () => {
   });
 });
 
+describe('student IDs (attemptIdentities)', () => {
+  const identityRef = (d: Firestore, quizId: string, tryId = TRY) => doc(d, 'quizzes', quizId, 'attemptIdentities', tryId);
+  const identities = (d: Firestore, quizId: string) => collection(d, 'quizzes', quizId, 'attemptIdentities');
+  /** A student ID as the quiz server saves it, with the rules off. */
+  const seedIdentity = (quizId: string, tryId = TRY, studentId = '7B-14') => seed(async (d) => {
+    await setDoc(identityRef(d, quizId, tryId), { studentId, createdAt: ago(3 * 3_600_000), expireAt: later(29 * DAY) });
+  });
+
+  it("only the quiz's teacher reads a student ID: not students, other teachers, the owner or strangers", async () => {
+    await seedIdentity(ALICE_QUIZ);
+    await seedIdentity(ALICE_CLOSED);
+    await seedIdentity(BOB_QUIZ, TRY, '9C-02');
+    await assertSucceeds(getDoc(identityRef(db('alice'), ALICE_QUIZ)));
+    await assertSucceeds(getDoc(identityRef(db('alice'), ALICE_CLOSED)));
+    await assertSucceeds(getDoc(identityRef(db('bob'), BOB_QUIZ)));
+    for (const who of ['student', 'bob', 'owner', 'rita', 'rex', 'pat', 'una'] as const) {
+      await assertFails(getDoc(identityRef(db(who), ALICE_QUIZ)));
+      await assertFails(getDoc(identityRef(db(who), ALICE_CLOSED)));
+    }
+    await assertFails(getDoc(identityRef(db('alice'), BOB_QUIZ)));
+    // A missing ID reads as missing for its teacher, and gives nothing away to anyone else.
+    const missing = await assertSucceeds(getDoc(identityRef(db('alice'), ALICE_QUIZ, TRY2)));
+    expect(missing.exists()).toBe(false);
+  });
+
+  it("only the quiz's teacher lists student IDs, and never across quizzes", async () => {
+    await seedIdentity(ALICE_QUIZ);
+    await seedIdentity(ALICE_QUIZ, TRY2, '7B-15');
+    await seedIdentity(BOB_QUIZ, TRY, '9C-02');
+    const mine = await assertSucceeds(getDocs(identities(db('alice'), ALICE_QUIZ)));
+    expect(mine.docs.map((s) => s.id).sort()).toEqual([TRY, TRY2].sort());
+    // Emulator-only behaviour: studentId has an indexes:[] exemption (firestore.indexes.json),
+    // so in production this query fails with FAILED_PRECONDITION. The emulator ignores index
+    // exemptions, so it succeeds here and pins the rules' list permission for the quiz's
+    // teacher. The app never queries by studentId; it fetches identities by try ID.
+    const found = await assertSucceeds(getDocs(query(identities(db('alice'), ALICE_QUIZ), where('studentId', '==', '7B-15'))));
+    expect(found.docs.map((s) => s.id)).toEqual([TRY2]);
+    for (const who of ['student', 'bob', 'owner', 'rita', 'rex', 'pat', 'una'] as const) {
+      await assertFails(getDocs(identities(db(who), ALICE_QUIZ)));
+    }
+    // A collection-group list would reach other teachers' quizzes, so it is refused for everyone.
+    for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
+      await assertFails(getDocs(collectionGroup(db(who), 'attemptIdentities')));
+      await assertFails(getDocs(query(collectionGroup(db(who), 'attemptIdentities'), where('studentId', '==', '7B-14'))));
+    }
+  });
+
+  it('no client creates or changes a student ID, not even its teacher or the owner', async () => {
+    await seedIdentity(ALICE_QUIZ);
+    const valid = { studentId: '7B-14', createdAt: serverTimestamp(), expireAt: later(29 * DAY) };
+    for (const who of ['student', 'alice', 'bob', 'owner', 'pat'] as const) {
+      const d = db(who);
+      await assertFails(setDoc(identityRef(d, ALICE_QUIZ, TRY2), valid));
+      await assertFails(setDoc(identityRef(d, ALICE_QUIZ), valid));
+      await assertFails(updateDoc(identityRef(d, ALICE_QUIZ), { studentId: 'Changed' }));
+      await assertFails(updateDoc(identityRef(d, ALICE_QUIZ), { expireAt: later(10 * 365 * DAY) }));
+      const b = writeBatch(d);
+      b.set(identityRef(d, ALICE_QUIZ, TRY2), valid);
+      b.delete(tryRef(d, ALICE_QUIZ, TRY2));
+      await assertFails(b.commit());
+    }
+  });
+
+  it('the teacher deletes a student ID only together with its try, or after the try is gone', async () => {
+    await seedIdentity(ALICE_QUIZ);
+    const a = db('alice');
+    // The ID alone, while its try stays: refused.
+    await assertFails(deleteDoc(identityRef(a, ALICE_QUIZ)));
+    const keepTry = writeBatch(a);
+    keepTry.delete(builtRef(a, ALICE_QUIZ));
+    keepTry.delete(identityRef(a, ALICE_QUIZ));
+    await assertFails(keepTry.commit());
+    // Nobody else deletes it, even together with the try.
+    for (const who of ['student', 'bob', 'owner'] as const) {
+      const d = db(who);
+      const b = writeBatch(d);
+      b.delete(identityRef(d, ALICE_QUIZ));
+      b.delete(tryRef(d, ALICE_QUIZ));
+      await assertFails(b.commit());
+    }
+    // With its try and built questions, as deleteTry does: allowed.
+    const gone = writeBatch(a);
+    gone.delete(builtRef(a, ALICE_QUIZ));
+    gone.delete(identityRef(a, ALICE_QUIZ));
+    gone.delete(tryRef(a, ALICE_QUIZ));
+    await assertSucceeds(gone.commit());
+    // Left behind after its try was already removed (for example by the TTL backstop): the teacher can clear it.
+    await seedIdentity(ALICE_QUIZ, TRY2);
+    await seed(async (d) => { await deleteDoc(tryRef(d, ALICE_QUIZ, TRY2)); });
+    await assertFails(deleteDoc(identityRef(db('bob'), ALICE_QUIZ, TRY2)));
+    await assertSucceeds(deleteDoc(identityRef(a, ALICE_QUIZ, TRY2)));
+  });
+
+  it('a student ID cannot be put on the try itself', async () => {
+    await seedIdentity(ALICE_QUIZ);
+    const a = db('alice');
+    await assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { studentId: '7B-14' }));
+    await assertFails(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'New Name', nicknameKey: 'new name', studentId: '7B-14' }));
+    await assertFails(updateDoc(builtRef(a, ALICE_QUIZ), { studentId: '7B-14' }));
+    // The rename itself still works, and the ID stays where it was.
+    await assertSucceeds(updateDoc(tryRef(a, ALICE_QUIZ), { nickname: 'New Name', nicknameKey: 'new name' }));
+    expect((await getDoc(identityRef(a, ALICE_QUIZ))).data()).toMatchObject({ studentId: '7B-14' });
+  });
+
+  it('after the quiz is deleted, no client can read a student ID left behind', async () => {
+    await seedIdentity(ALICE_QUIZ);
+    const a = db('alice');
+    const b = writeBatch(a);
+    b.delete(copyRef(a, ALICE_QUIZ));
+    b.delete(doc(a, 'quizzes', ALICE_QUIZ));
+    b.delete(doc(a, 'quizSummaries', ALICE_QUIZ));
+    await assertSucceeds(b.commit());
+    for (const who of ['student', 'alice', 'bob', 'owner'] as const) {
+      await assertFails(getDoc(identityRef(db(who), ALICE_QUIZ)));
+      await assertFails(getDocs(identities(db(who), ALICE_QUIZ)));
+      await assertFails(deleteDoc(identityRef(db(who), ALICE_QUIZ)));
+    }
+  });
+});
+
 describe('quiz links', () => {
   const NEW = 'alice-new-quiz-mnpqrstuvwxyz234';
 

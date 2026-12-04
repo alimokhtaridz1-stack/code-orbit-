@@ -482,3 +482,89 @@ describe('deviceStore progress history', () => {
     expect(fresh(mem).load().current?.tryId).toBe(T1);
   });
 });
+
+describe('deviceStore student ID', () => {
+  it('remembers the nickname and student ID together, trimmed', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', ' 7B-14 ');
+    const rec = fresh(mem).load();
+    expect(rec.nickname).toBe('Ann');
+    expect(rec.studentId).toBe('7B-14');
+  });
+
+  it('an empty or missing ID clears the remembered one, and a new nickname never keeps the old ID', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    a.saveIdentity('Ann', '');
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    a.saveIdentity('Ann', '7B-14');
+    a.saveIdentity('Bo'); // Bo gave no ID: Ann's must not stay
+    const rec = fresh(mem).load();
+    expect(rec.nickname).toBe('Bo');
+    expect(rec.studentId).toBeUndefined();
+  });
+
+  it('never stores an invalid ID', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', 'x'.repeat(41));
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    a.saveIdentity('Ann', '7B\n14');
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    a.saveIdentity('Ann', '7B-14');
+    expect(fresh(mem).load().studentId).toBe('7B-14');
+  });
+
+  it('clearStudentId removes only the ID: nickname, counts and the running try stay', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    a.startTry(mkTry());
+    a.clearStudentId();
+    const rec = fresh(mem).load();
+    expect(rec.studentId).toBeUndefined();
+    expect(rec.nickname).toBe('Ann');
+    expect(rec.triesStarted).toEqual({ ann: 1 });
+    expect(rec.current?.tryId).toBe(T1);
+  });
+
+  it('studentIdFor gives the ID only for the nickname it was remembered with', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    expect(a.studentIdFor('ann')).toBe('7B-14');
+    expect(a.studentIdFor('bo')).toBeUndefined();
+    a.clearStudentId();
+    expect(a.studentIdFor('ann')).toBeUndefined();
+  });
+
+  it('keeps the ID through the try flow, and forget removes it with everything else', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    a.saveNickname('Ann'); // the try flow saves the nickname again
+    a.startTry(mkTry());
+    a.finishTry();
+    expect(fresh(mem).load().studentId).toBe('7B-14');
+    a.forget();
+    expect(mem.getItem(KEY)).toBeNull();
+    expect(fresh(mem).load().studentId).toBeUndefined();
+  });
+
+  it('loads a record saved before student IDs, and drops a damaged ID but keeps the try', () => {
+    const mem = new MemStorage();
+    mem.setItem(KEY, raw()); // no studentId field at all
+    expect(fresh(mem).load().current?.tryId).toBe(T1);
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    for (const bad of [' 7B-14 ', '', 'x'.repeat(41), '7B\n14', 7, null, ['7B-14']]) {
+      mem.setItem(KEY, raw({ studentId: bad }));
+      const rec = fresh(mem).load();
+      expect(rec.current?.tryId, JSON.stringify(bad)).toBe(T1);
+      expect(rec.studentId, JSON.stringify(bad)).toBeUndefined();
+    }
+    mem.setItem(KEY, raw({ studentId: '7B-14' }));
+    expect(fresh(mem).load().studentId).toBe('7B-14');
+  });
+});

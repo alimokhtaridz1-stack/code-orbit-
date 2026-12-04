@@ -99,6 +99,8 @@ const quizRef = (quizId: string) => db.collection('quizzes').doc(quizId);
 const contentRef = (quizId: string) => quizRef(quizId).collection('private').doc('content');
 const attemptRef = (quizId: string, tryId: string) => quizRef(quizId).collection('attempts').doc(tryId);
 const builtRef = (quizId: string, tryId: string) => attemptRef(quizId, tryId).collection('private').doc('built');
+/** The try's optional class name / student ID. Only the quiz's teacher reads it (firestore.rules); it is joined to the try by tryId. */
+const identityRef = (quizId: string, tryId: string) => quizRef(quizId).collection('attemptIdentities').doc(tryId);
 /** Every nickname key's star total on the link (server only), and the public top 10 (`public/board`). */
 const rankingRef = (quizId: string) => quizRef(quizId).collection('private').doc('ranking');
 const boardRef = (quizId: string) => quizRef(quizId).collection('public').doc('board');
@@ -413,6 +415,12 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
     questionIndexes: made.built.questionIndexes,
   });
   batch.create(builtRef(input.quizId, tryId), { ...builtToDoc(made.built), expireAt });
+  // The optional class name / student ID, in the same batch so it can never be saved without its
+  // try. It is never put on the try itself and never sent back to the student. It has the try's
+  // expireAt, so the daily cleanup and the TTL backstop delete it with the try.
+  if (input.studentId !== undefined) {
+    batch.create(identityRef(input.quizId, tryId), { studentId: input.studentId, createdAt: Timestamp.fromMillis(now), expireAt });
+  }
   await batch.commit();
   const reply: StartReply = {
     tryId, startedAt: now, endsAt: now + quiz.timeLimitMinutes * 60_000, questionCount: made.counts.questionCount,

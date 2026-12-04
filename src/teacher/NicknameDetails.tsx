@@ -1,7 +1,10 @@
+import { Fragment } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { finishedLate, resultFor, scoreOf, tryStatus, withCount } from '../data/results';
 import { HISTORY_PER_QUIZ, loadNicknameHistory, type NicknameHistoryEntry } from '../data/teacher';
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
+// Student IDs (round 3): the teacher-only IDs of this nickname's tries.
+import { groupStudentIds, type StudentIds } from '../data/studentIds';
 import { CONCEPTS, conceptOf, OTHER } from '../quiz/concepts';
 import { STAR_RULE } from '../quiz/stars';
 import type { TemplateId } from '../quiz/types';
@@ -33,6 +36,8 @@ const conceptTitle = (templateId: TemplateId | undefined): string => {
 
 type Props = {
   group: NicknameGroup;
+  /** Student IDs by try ID (round 3). Only the quiz's teacher sees these. */
+  studentIds?: StudentIds;
   /** Every nickname of the quiz, to merge into. */
   groups: NicknameGroup[];
   sections: { id: string; title: string }[];
@@ -57,7 +62,7 @@ type Props = {
  * total and section scores, start time, time used, who finished it and stars. Each try can be deleted, and so can
  * the whole nickname; it can also be merged into another nickname. The parent asks first and makes the change.
  */
-export function NicknameDetails({ group, groups, sections, questions, limitMinutes, now, busy, teacherUid, quizId, onOpenQuiz, onDeleteTry, onDeleteAll, onMerge, onClose }: Props) {
+export function NicknameDetails({ group, studentIds, groups, sections, questions, limitMinutes, now, busy, teacherUid, quizId, onOpenQuiz, onDeleteTry, onDeleteAll, onMerge, onClose }: Props) {
   const [into, setInto] = useState('');
   type History = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; entries: NicknameHistoryEntry[]; scanned: number; totalOthers: number };
   const [history, setHistory] = useState<History>({ kind: 'loading' });
@@ -75,6 +80,9 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
   const headRef = useRef<HTMLHeadingElement>(null);
   const u = useId();
   const others = groups.filter((g) => g.key !== group.key);
+  // Student IDs (round 3): distinct IDs of this nickname's tries, most recent first.
+  const sids = groupStudentIds(group.records, studentIds);
+  const hasIds = sids.length > 0;
   const target = others.find((g) => g.key === into);
   const finished = group.records.filter((r) => r.status === 'finished');
   const percentOf = (r: AttemptRecord): number | null =>
@@ -97,7 +105,10 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
   return (
     <section class="panel stack" aria-labelledby={`${u}-title`}>
       <div class="row between">
-        <h2 id={`${u}-title`} tabIndex={-1} ref={headRef}>Tries of <bdi dir="auto">{group.nickname}</bdi></h2>
+        <h2 id={`${u}-title`} tabIndex={-1} ref={headRef}>
+          Tries of <bdi dir="auto">{group.nickname}</bdi>
+          {hasIds && <> · {sids.length === 1 ? 'ID' : 'IDs'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</>}
+        </h2>
         <button type="button" class="btn alt small-btn" onClick={onClose}>Close</button>
       </div>
       <div class="stack tight">
@@ -105,6 +116,7 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
           Stars: {group.stars} total stars. {STAR_RULE}
           {percents.length > 0 && <> Best: {Math.max(...percents)}% · Latest: {percents[percents.length - 1]}%.</>}
         </p>
+        {hasIds && <p class="small soft">The class name / student ID is shown only to you. Other students never see it.</p>}
         {sectionChips.length > 0 && (
           <div class="row" aria-label="Section scores in finished tries">
             {sectionChips.map((s) => (
@@ -118,6 +130,7 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
           <thead>
             <tr>
               <th scope="col">Try</th>
+              {hasIds && <th scope="col">Student ID</th>}
               <th scope="col">Status</th>
               <th scope="col">Score</th>
               {sections.map((s) => <th key={s.id} scope="col" dir="auto" class="wrap">{s.title}</th>)}
@@ -134,6 +147,7 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
               return (
                 <tr key={r.id}>
                   <td class="num">{i + 1}</td>
+                  {hasIds && <td dir="auto">{studentIds?.get(r.id) ?? '-'}</td>}
                   <td>
                     {STATUS[tryStatus(r, limitMinutes, now)]}
                     {finishedLate(r, limitMinutes) && <div class="small late-note">{LATE_NOTE}</div>}

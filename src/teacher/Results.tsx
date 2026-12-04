@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { csvFileName, nicknamesCsv, triesCsv } from '../data/csv';
 import type { AppError } from '../data/errors';
@@ -9,10 +10,12 @@ import { filterGroups, scoreOf, sortGroups, summarizeResults, withCount, type Gr
 import type { GroupId } from '../quiz/concepts';
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
 import {
-  deleteNickname, deleteTry, getQuiz, listQuizzes, loadTries, mergeNickname, TRY_GROUP, TRY_STOP,
+  deleteNickname, deleteTry, getQuiz, listQuizzes, loadStudentIds, loadTries, mergeNickname, TRY_GROUP, TRY_STOP,
   type Quiz, type QuizSummary,
 } from '../data/teacher';
 import { STAR_RULE } from '../quiz/stars';
+// Student IDs (round 3): joining the teacher-only IDs to tries for display and CSV.
+import { groupStudentIds } from '../data/studentIds';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './access';
@@ -34,6 +37,8 @@ type ListState = { kind: 'loading' } | { kind: 'error'; error: AppError } | { ki
  */
 type Data = {
   quizId: string; quiz: Quiz; records: AttemptRecord[]; after?: unknown; more: boolean; stopAt: number;
+  /** Student IDs by try ID (round 3), loaded with the tries so the CSV never silently lacks them. */
+  studentIds: Map<string, string>;
   error: AppError | null; loadedAt: Date;
   /** Set when loading again failed and these complete results are the last good ones. */
   refreshError?: AppError | null;
@@ -152,6 +157,11 @@ export function Results({ person }: TeacherPageProps) {
         d.more = page.next !== undefined;
         setLoadedCount(d.records.length);
       }
+      // Student IDs (round 3) load for exactly the tries loaded above, so identity reads never
+      // exceed the tries shown. A failure here is a load failure, so the page never shows or
+      // downloads results that quietly lack the IDs.
+      d.studentIds = await loadStudentIds(d.quizId, d.records.map((r) => r.id));
+      if (n !== run.current || chosenRef.current !== d.quizId) return;
     } catch (e) {
       if (n !== run.current || chosenRef.current !== d.quizId) return;
       const err = checkError(e);
@@ -178,7 +188,7 @@ export function Results({ person }: TeacherPageProps) {
     try {
       const quiz = await getQuiz(quizId);
       if (n !== run.current || chosenRef.current !== quizId) return;
-      await fill(n, { quizId, quiz, records: [], more: true, stopAt: TRY_STOP, error: null, loadedAt: new Date() }, keep);
+      await fill(n, { quizId, quiz, records: [], studentIds: new Map(), more: true, stopAt: TRY_STOP, error: null, loadedAt: new Date() }, keep);
     } catch (e) {
       if (n === run.current && chosenRef.current === quizId) {
         const err = checkError(e);
@@ -342,12 +352,12 @@ export function Results({ person }: TeacherPageProps) {
             csvFileName(data.quiz.name, 'tries', new Date()),
             // Downloads always read the summary in its own order, never the sorted or filtered list shown.
             triesCsv(data.quiz.name, sections.map((s) => ({ id: s.id, name: s.title })), content.map((q) => q.title), summary!.groups.flatMap((g) => g.records), undefined,
-              { limitMinutes: data.quiz.timeLimitMinutes, now: data.loadedAt }),
+              { limitMinutes: data.quiz.timeLimitMinutes, now: data.loadedAt }, data.studentIds),
           )}>Download tries CSV</button>
           <button type="button" class="btn alt small-btn" disabled={!downloadable} title={noTries ? 'No tries yet' : undefined}
             aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => data && download(
             csvFileName(data.quiz.name, 'nicknames', new Date()),
-            nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title }))),
+            nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title })), data.studentIds),
           )}>Download nicknames CSV</button>
           <button type="button" class="btn alt small-btn" disabled={!downloadable || noTries} title={noTries ? 'No tries yet' : undefined}
             aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => void (async () => {
@@ -407,7 +417,7 @@ export function Results({ person }: TeacherPageProps) {
   }
   const current = list.quizzes.find((q) => q.id === chosen);
   const group = summary?.groups.find((g) => g.key === open);
-  const visibleGroups = summary ? filterGroups(sortGroups(summary.groups, sort), search) : [];
+  const visibleGroups = summary ? filterGroups(sortGroups(summary.groups, sort), search, data?.studentIds) : [];
   const closeDetails = () => {
     const key = open;
     setOpen(null);
@@ -694,8 +704,8 @@ export function Results({ person }: TeacherPageProps) {
                     </select>
                   </div>
                   <div class="stack tight">
-                    <label for="results-search">Search nicknames</label>
-                    <input id="results-search" type="text" dir="auto" value={search} placeholder="Type part of a nickname"
+                    <label for="results-search">Search nicknames or student IDs</label>
+                    <input id="results-search" type="text" dir="auto" value={search} placeholder="Type part of a nickname or student ID"
                       onInput={(e) => setSearch(e.currentTarget.value)} />
                   </div>
                 </div>
@@ -733,9 +743,16 @@ export function Results({ person }: TeacherPageProps) {
                           const ranked = weakestStudentConcepts(studentScores.get(g.key) ?? []);
                           const weakestC = ranked[0];
                           const nextC = ranked[1];
+                          // Student IDs (round 3): shown next to the nickname, teacher only.
+                          const sids = groupStudentIds(g.records, data.studentIds);
                           return (
                             <tr key={g.key} role="row">
-                              <td role="cell" data-label="Nickname" dir="auto">{g.nickname}</td>
+                              <td role="cell" data-label="Nickname" dir="auto">
+                                {g.nickname}
+                                {sids.length > 0 && (
+                                  <span class="small soft"> · {sids.length === 1 ? 'ID' : 'IDs'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</span>
+                                )}
+                              </td>
                               <td role="cell" data-label="Tries" class="num">{g.tries}</td>
                               <td role="cell" data-label="Finished" class="num">{g.finished}</td>
                               <td role="cell" data-label="Unfinished" class="num">{g.unfinished}</td>
@@ -781,7 +798,7 @@ export function Results({ person }: TeacherPageProps) {
                   <p class="soft" role="status">Loading the tries...</p>
                 )) : (
                   <Details
-                    group={group} groups={summary.groups} sections={sections} questions={content}
+                    group={group} groups={summary.groups} sections={sections} questions={content} studentIds={data.studentIds}
                     limitMinutes={data.quiz.timeLimitMinutes} now={data.loadedAt} busy={busy}
                     teacherUid={person.uid} quizId={data.quizId} onOpenQuiz={choose}
                     onDeleteTry={(record, number) => setConfirm({ kind: 'deleteTry', group, record, number })}

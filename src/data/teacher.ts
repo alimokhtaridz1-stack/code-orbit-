@@ -10,6 +10,7 @@ import type { Course } from '../quiz/courses';
 import { cleanNickname } from '../quiz/nickname';
 import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
 import { defaultQuestionsPerTry, TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
+import { isStoredStudentId } from '../quiz/studentId';
 import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, validateQuestion } from '../quiz/validate';
 import { authorName, unsupportedQuestion, type UnsupportedQuestion } from './bank';
 import type { DashboardQuiz } from './dashboard';
@@ -316,6 +317,57 @@ const deleteTryIn = (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => {
   b.delete(s.ref);
 };
 
+// ---- Student IDs (round 3): `attemptIdentities/{tryId}`, written only by the quiz server ----
+
+/** The optional class name / student ID of each try. Only the quiz's teacher can read these (firestore.rules). */
+const identities = (quizId: string) => collection(db(), 'quizzes', quizId, 'attemptIdentities');
+
+/**
+ * Identity deletes per batch. The rules check each deleted ID's try is gone, and Firestore allows
+ * only 20 such document checks in one batch request, so identity deletes go in small batches
+ * even though a batch could hold 500 writes.
+ */
+const IDENTITY_DELETE_GROUP = 10;
+
+/**
+ * Deletes the student IDs of the given tries by try ID, in batches of 10. The tries must already
+ * be gone: the rules allow the delete only then. A try that never had an ID deletes nothing. This
+ * reads nothing, so deleting a nickname never scans other students' IDs.
+ */
+async function deleteIdentities(quizId: string, tryIds: readonly string[]): Promise<void> {
+  for (let at = 0; at < tryIds.length; at += IDENTITY_DELETE_GROUP) {
+    const b = writeBatch(db());
+    for (const id of tryIds.slice(at, at + IDENTITY_DELETE_GROUP)) b.delete(doc(db(), 'quizzes', quizId, 'attemptIdentities', id));
+    await guard(b.commit());
+  }
+}
+
+/**
+ * Deletes every student ID whose try is gone. This full sweep runs only when a quiz is deleted:
+ * deleting one nickname removes exactly its own tries' IDs by try ID (deleteNickname), so the
+ * sweep here is the backstop for IDs left behind by an interrupted delete. Reads one page of IDs
+ * at a time and checks each try, so it never deletes the ID of a try that still exists (the rules
+ * refuse that too). Safe to call again after a stop.
+ */
+async function deleteOrphanIdentities(quizId: string): Promise<void> {
+  let after: string | undefined;
+  for (;;) {
+    const parts: QueryConstraint[] = [orderBy(documentId())];
+    if (after !== undefined) parts.push(startAfter(after));
+    parts.push(limit(CHANGE_GROUP));
+    const snap = await guard(getDocsFromServer(query(identities(quizId), ...parts)));
+    if (snap.empty) return;
+    const orphans: string[] = [];
+    for (const s of snap.docs) {
+      const t = await guard(getDocFromServer(doc(db(), 'quizzes', quizId, 'attempts', s.id)));
+      if (!t.exists()) orphans.push(s.id);
+    }
+    await deleteIdentities(quizId, orphans);
+    after = snap.docs.at(-1)!.id;
+    if (snap.size < CHANGE_GROUP) return;
+  }
+}
+
 /**
  * Deletes a quiz with all its tries (each with its built questions). Closes it first, deletes tries in groups of
  * 200, then deletes the quiz, its question copy and its summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
@@ -344,7 +396,12 @@ export async function deleteQuiz(id: string, uid: string, onProgress: Progress, 
     }
     throw err;
   }
-  await changeAll(query(attempts(id)), onProgress, deleteTryIn);
+  // Tries first, then the student IDs left without tries, until a pass finds no tries left.
+  for (;;) {
+    const deleted = await changeAll(query(attempts(id)), onProgress, deleteTryIn);
+    await deleteOrphanIdentities(id);
+    if (deleted === 0) break;
+  }
   const b = writeBatch(db());
   b.delete(contentDoc(id));
   b.delete(doc(db(), 'quizzes', id));
@@ -354,11 +411,13 @@ export async function deleteQuiz(id: string, uid: string, onProgress: Progress, 
 
 /**
  * Applies `change` to every try `q` finds, in groups of 200, loading the remaining tries again for each group,
- * until a final load finds nothing.
+ * until a final load finds nothing. `onGroup` runs after each group's batch commits, with that
+ * group's try IDs, so a caller can follow up on exactly the tries that were changed.
  */
 async function changeAll(
   q: Query, onProgress: Progress,
   change: (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => void,
+  onGroup: (tryIds: string[]) => void = () => undefined,
 ): Promise<number> {
   const total = (await guard(getCountFromServer(q))).data().count;
   let done = 0;
@@ -368,6 +427,7 @@ async function changeAll(
     const b = writeBatch(db());
     for (const s of snap.docs) change(b, s);
     await guard(b.commit());
+    onGroup(snap.docs.map((s) => s.id));
     done += snap.size;
     await onProgress(done, Math.max(total, done));
   }
@@ -433,11 +493,35 @@ export async function loadNicknameHistory(
   return { entries, scanned: scanned.length, totalOthers: others.length };
 }
 
-/** Deletes one try with its built questions. */
+/** Most try IDs one identity query asks for: Firestore allows at most 30 values in an `in` query. */
+const IDENTITY_QUERY_GROUP = 30;
+
+/**
+ * The student IDs of the given tries, by try ID. Only the quiz's teacher can read them. The IDs are
+ * fetched by try ID in groups of 30, so a Results load reads at most one identity document per try
+ * it shows, never the whole collection. A try with no ID, and a saved ID that is not valid stored
+ * text, are simply absent (the quiz server only writes valid ones). A failed fetch fails the load:
+ * results are never shown or downloaded quietly missing their IDs.
+ */
+export async function loadStudentIds(quizId: string, tryIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const wanted = [...new Set(tryIds)];
+  for (let at = 0; at < wanted.length; at += IDENTITY_QUERY_GROUP) {
+    const snap = await guard(getDocsFromServer(query(identities(quizId), where(documentId(), 'in', wanted.slice(at, at + IDENTITY_QUERY_GROUP)))));
+    for (const s of snap.docs) {
+      const v: unknown = s.data().studentId;
+      if (isStoredStudentId(v)) out.set(s.id, v);
+    }
+  }
+  return out;
+}
+
+/** Deletes one try with its built questions and its student ID, in one batch. */
 export function deleteTry(quizId: string, id: string): Promise<void> {
   const b = writeBatch(db());
   b.delete(builtDoc(quizId, id));
   b.delete(doc(db(), 'quizzes', quizId, 'attempts', id));
+  b.delete(doc(db(), 'quizzes', quizId, 'attemptIdentities', id));
   return guard(b.commit());
 }
 
@@ -450,9 +534,27 @@ export async function mergeNickname(quizId: string, fromKey: string, to: { nickn
     (b, s) => b.update(s.ref, { nickname: clean.nickname, nicknameKey: clean.key }));
 }
 
-/** Deletes every try of one nickname key in this quiz, each with its built questions. */
+/**
+ * Deletes every try of one nickname key in this quiz, each with its built questions, and then
+ * exactly those tries' student IDs. The ID deletes are follow-up batches: a changeAll batch holds
+ * 200 tries and their built questions (400 writes), so adding 200 ID deletes would pass the
+ * 500-write batch limit, and the rules' per-batch document checks keep the ID batches small
+ * anyway (see IDENTITY_DELETE_GROUP). If deleting the tries stops partway, the IDs of the tries
+ * already gone are still deleted before the error is reported, and calling this again finishes
+ * the rest. An ID whose try was deleted by an earlier, separate stop is not swept here; the
+ * quiz-deletion sweep and the 30-day cleanup remove it.
+ */
 export async function deleteNickname(quizId: string, key: string, onProgress: Progress): Promise<void> {
-  await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, deleteTryIn);
+  const deletedIds: string[] = [];
+  let stopped: unknown;
+  try {
+    await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, deleteTryIn,
+      (tryIds) => { deletedIds.push(...tryIds); });
+  } catch (e) {
+    stopped = e;
+  }
+  await deleteIdentities(quizId, deletedIds);
+  if (stopped) throw stopped;
 }
 
 /** Latest finished tries read per open link for Home's recent activity. */

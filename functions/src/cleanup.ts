@@ -3,10 +3,12 @@
 import { Timestamp, type DocumentReference, type Firestore, type Query, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { isExpired } from '../../src/quiz/retention';
 
-/** Tries per page: each try is two deletes (the try and its built questions), well inside one batch. */
+/** Tries per page: each try is three deletes (the try, its built questions and its student ID), committed in batches below. */
 export const CLEANUP_PAGE = 200;
 /** At most this many pages per run (40,000 tries); anything left is deleted the next day. */
 export const CLEANUP_MAX_PAGES = 200;
+/** Deletes per batch. A Firestore batch holds at most 500 writes, so a page of tries is committed in groups. */
+const BATCH_DELETES = 450;
 
 export type Cleaned = { tries: number; orphans: number };
 
@@ -15,6 +17,18 @@ const isTry = (ref: DocumentReference): boolean => {
   const quiz = ref.parent.parent;
   return !!quiz && quiz.parent.id === 'quizzes' && quiz.parent.parent === null;
 };
+
+/** quizzes/{quiz}/attemptIdentities/{try}: a try's student ID, under the same check as isTry. */
+const isIdentity = (ref: DocumentReference): boolean => ref.parent.id === 'attemptIdentities' && isTry(ref);
+
+/** Deletes every reference, in batches of at most BATCH_DELETES. */
+async function deleteRefs(db: Firestore, refs: DocumentReference[]): Promise<void> {
+  for (let at = 0; at < refs.length; at += BATCH_DELETES) {
+    const batch = db.batch();
+    for (const ref of refs.slice(at, at + BATCH_DELETES)) batch.delete(ref);
+    await batch.commit();
+  }
+}
 
 /** Runs `query` page by page (ordered by expireAt) and hands each page's expired documents to `remove`. */
 async function inPages(
@@ -38,10 +52,12 @@ async function inPages(
 }
 
 /**
- * Deletes every try whose expireAt is at or before `now`, with its built questions (`private/built`), in pages.
- * Deleting the try runs the ranking trigger, so the nickname's totals and the board are worked out again. Then
- * it deletes built questions past expireAt whose try was already removed (for example by the TTL backstop).
- * Tries without expireAt (made before automatic deletion) are never touched.
+ * Deletes every try whose expireAt is at or before `now`, with its built questions (`private/built`) and its
+ * student ID (`attemptIdentities/{tryId}`), in pages. Deleting the try runs the ranking trigger, so the
+ * nickname's totals and the board are worked out again. Then it deletes built questions and student IDs past
+ * expireAt whose try was already removed (for example by the TTL backstop). Tries without expireAt (made
+ * before automatic deletion) are never touched; they have no student ID. `orphans` counts both kinds of
+ * leftovers (built questions and student IDs).
  */
 export async function deleteExpiredTries(db: Firestore, now: number, pageSize = CLEANUP_PAGE): Promise<Cleaned> {
   if (!Number.isFinite(now)) throw new Error('now must be a time.');
@@ -52,17 +68,16 @@ export async function deleteExpiredTries(db: Firestore, now: number, pageSize = 
     async (docs) => {
       const mine = docs.filter((d) => isTry(d.ref));
       if (mine.length === 0) return 0;
-      const batch = db.batch();
-      for (const d of mine) {
-        batch.delete(d.ref.collection('private').doc('built'));
-        batch.delete(d.ref);
-      }
-      await batch.commit();
+      await deleteRefs(db, mine.flatMap((d) => [
+        d.ref.collection('private').doc('built'),
+        d.ref.parent.parent!.collection('attemptIdentities').doc(d.id),
+        d.ref,
+      ]));
       return mine.length;
     },
   );
 
-  const orphans = await inPages(
+  const builtOrphans = await inPages(
     db.collectionGroup('private').where('expireAt', '<=', cutoff).orderBy('expireAt'), now, pageSize,
     async (docs) => {
       const built = docs.filter((d) => {
@@ -70,12 +85,20 @@ export async function deleteExpiredTries(db: Firestore, now: number, pageSize = 
         return d.id === 'built' && !!owner && isTry(owner);
       });
       if (built.length === 0) return 0;
-      const batch = db.batch();
-      for (const d of built) batch.delete(d.ref);
-      await batch.commit();
+      await deleteRefs(db, built.map((d) => d.ref));
       return built.length;
     },
   );
 
-  return { tries, orphans };
+  const identityOrphans = await inPages(
+    db.collectionGroup('attemptIdentities').where('expireAt', '<=', cutoff).orderBy('expireAt'), now, pageSize,
+    async (docs) => {
+      const mine = docs.filter((d) => isIdentity(d.ref));
+      if (mine.length === 0) return 0;
+      await deleteRefs(db, mine.map((d) => d.ref));
+      return mine.length;
+    },
+  );
+
+  return { tries, orphans: builtOrphans + identityOrphans };
 }

@@ -2,6 +2,7 @@
 // Pure: no Firebase imports, so the unit tests can load it.
 import type { Answer } from '../../src/data/schema';
 import { QUIZ_ID_PATTERN } from '../../src/quiz/quizId';
+import { cleanStudentId } from '../../src/quiz/studentId';
 import { isSafeId, LIMITS } from '../../src/quiz/validate';
 
 export const MAX_PAYLOAD_BYTES = 64 * 1024;
@@ -20,7 +21,7 @@ export class PayloadError extends Error {
   }
 }
 
-export type StartInput = { quizId: string; nickname: string; previousTryId?: string };
+export type StartInput = { quizId: string; nickname: string; previousTryId?: string; studentId?: string };
 export type TryRef = { quizId: string; tryId: string; nicknameKey: string };
 export type ResumeInput = TryRef & { answers: Record<string, Answer> };
 export type CheckInput = TryRef & { questionId: string; answer: Answer };
@@ -113,10 +114,15 @@ function tryRef(d: Obj): TryRef {
 }
 
 export function parseStartInput(data: unknown): StartInput {
-  const d = object(data, ['quizId', 'nickname'], ['previousTryId']);
+  const d = object(data, ['quizId', 'nickname'], ['previousTryId', 'studentId']);
   if (typeof d.nickname !== 'string' || chars(d.nickname) > MAX_NICKNAME_INPUT) throw bad('the nickname is not valid');
   const out: StartInput = { quizId: quizId(d.quizId), nickname: d.nickname };
   if (d.previousTryId !== undefined) out.previousTryId = tryId(d.previousTryId);
+  // The optional class name / student ID (teacher only). An invalid one is refused with the
+  // friendly message the start page shows, never silently dropped. Empty means not provided.
+  const sid = cleanStudentId(d.studentId);
+  if (!sid.ok) throw new PayloadError(sid.message);
+  if (sid.studentId !== undefined) out.studentId = sid.studentId;
   return out;
 }
 

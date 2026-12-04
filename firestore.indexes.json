@@ -49,6 +49,8 @@
     { "collectionGroup": "attempts", "fieldPath": "sectionScores", "indexes": [] },
     { "collectionGroup": "attempts", "fieldPath": "expireAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
     { "collectionGroup": "private", "fieldPath": "expireAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
+    { "collectionGroup": "attemptIdentities", "fieldPath": "expireAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
+    { "collectionGroup": "attemptIdentities", "fieldPath": "studentId", "indexes": [] },
     { "collectionGroup": "codeTries", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
   ]
 }

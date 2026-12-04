@@ -100,10 +100,17 @@ export function sortGroups(groups: readonly NicknameGroup[], mode: GroupSort): N
 }
 
 /** The groups whose nickname contains the search text (capitals do not matter). A new list; nothing is changed. */
-export function filterGroups(groups: readonly NicknameGroup[], query: string): NicknameGroup[] {
+/**
+ * Nicknames matching the search text (case-insensitive substring). When the teacher's student IDs
+ * are given (by try ID), a nickname also matches when any of its tries' student IDs contains the
+ * text, so a teacher can search "7B-14" as well as a nickname. IDs never change which nicknames
+ * exist or how they group; they only widen what the search finds.
+ */
+export function filterGroups(groups: readonly NicknameGroup[], query: string, studentIds?: ReadonlyMap<string, string>): NicknameGroup[] {
   const q = query.trim().toLowerCase();
   if (q === '') return [...groups];
-  return groups.filter((g) => g.nickname.toLowerCase().includes(q));
+  return groups.filter((g) => g.nickname.toLowerCase().includes(q)
+    || (studentIds !== undefined && g.records.some((r) => studentIds.get(r.id)?.toLowerCase().includes(q))));
 }
 
 /** Whole stars 0-3 on a finished try; anything else counts 0. */

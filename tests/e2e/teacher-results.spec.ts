@@ -225,14 +225,15 @@ test('downloads both CSV files with a byte-order mark and safe cells', async ({ 
   };
   const tries = await get('Download tries CSV');
   expect(tries.file).toMatch(/^csv-quiz-tries-\d{4}-\d{2}-\d{2}\.csv$/);
-  expect(tries.text.startsWith('﻿"Nickname","Try","Status"')).toBe(true);
+  // Round 3: both teacher CSVs carry a Student ID column after Nickname (empty here: no ID was given).
+  expect(tries.text.startsWith('﻿"Nickname","Student ID","Try","Status"')).toBe(true);
   expect(tries.text).toContain('"Fixed r1","Fixed r2","Fixed r3","Fixed r4"');
-  expect(tries.text).toContain('"\'-Minus Kid","1","finished"');
+  expect(tries.text).toContain('"\'-Minus Kid","","1","finished"');
   expect(tries.text).toContain('"1","","","0"\r\n');
   const names = await get('Download nicknames CSV');
   expect(names.file).toMatch(/^csv-quiz-nicknames-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(names.text).toContain('"Needs practice","Stars","Last active"');
-  expect(names.text).toContain('"\'-Minus Kid","1","1","0","0","1","1",');
+  expect(names.text).toContain('"\'-Minus Kid","","1","1","0","0","1","1",');
 });
 
 test('stops at 2,000 tries, says results are incomplete, and shows totals only when everything is loaded', async ({ page }, info) => {
