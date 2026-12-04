@@ -112,7 +112,7 @@
         "headers": [
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; font-src 'self'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.gstatic.com/recaptcha/; connect-src 'self' https://firestore.googleapis.com https://me-central1-code-orbit-8545e.cloudfunctions.net https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google.com/recaptcha/; frame-src https://code-orbit-8545e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+            "value": "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; font-src 'self'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.gstatic.com/recaptcha/; connect-src 'self' https://firestore.googleapis.com https://me-central1-code-orbit-8545e.cloudfunctions.net https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google.com/recaptcha/; frame-src https://code-practice-uae-2027.web.app https://code-orbit-8545e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
           },
           {
             "key": "Cross-Origin-Opener-Policy",
