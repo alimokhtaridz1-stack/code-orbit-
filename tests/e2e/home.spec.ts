@@ -61,8 +61,20 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   // A fixed question's values do not change, so the changing-values note stays away.
   await expect(hardest.getByText('Values change for each student.')).toHaveCount(0);
 
-  // The quick list and a recent try both open Results with this quiz chosen.
-  await expect(page.getByRole('region', { name: 'Your quiz links' }).getByRole('button', { name: 'Copy link: Week 3 quiz' })).toBeVisible();
+  // The link cards show per-link numbers; See results and a recent try both open Results with this quiz chosen.
+  const cards = page.getByRole('region', { name: 'Your open quiz links' });
+  const week3 = cards.locator('.quiz-card').filter({ hasText: 'Week 3 quiz' });
+  await expect(week3).toContainText('5 students · 5 finished tries');
+  await expect(week3).toContainText('Average best score 75%');
+  await expect(week3).toContainText('Weakest concept: Other questions (65%)');
+  await expect(week3).toContainText('Last try finished');
+  await expect(week3.getByRole('button', { name: 'Copy link: Week 3 quiz' })).toBeVisible();
+  const other = cards.locator('.quiz-card').filter({ hasText: 'Other open quiz' });
+  await expect(other).toContainText('No tries yet.');
+  await expect(cards.getByText('1 closed link. See it in Create link.')).toBeVisible();
+  await week3.getByRole('button', { name: 'Show link: Week 3 quiz' }).click();
+  await expect(week3.getByText('Open — students can start this quiz.')).toBeVisible();
+  await week3.getByRole('button', { name: 'Hide' }).click();
   await recent.getByRole('link', { name: 'Results: Week 3 quiz' }).first().click();
   await expect(page.getByRole('link', { name: 'Student results' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByLabel('Quiz', { exact: true })).toHaveValue(quiz);
@@ -74,6 +86,17 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(stat(page, 'Finished tries')).toHaveText('6');
   await expect(recent.getByRole('row').nth(1)).toContainText('Late1');
+});
+
+test('a failed first load offers Try again, which recovers', async ({ page }, info) => {
+  const t = await signInTeacher(page, info);
+  await seedQuiz({ teacherId: t.uid, name: 'Retry quiz' });
+  await page.route('**/google.firestore.v1.Firestore/**', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 30_000 });
+  await page.unroute('**/google.firestore.v1.Firestore/**');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('region', { name: 'Your open quiz links' }).getByText('Retry quiz')).toBeVisible({ timeout: 30_000 });
 });
 
 test('says the numbers are incomplete when a quiz cannot be read', async ({ page }, info) => {

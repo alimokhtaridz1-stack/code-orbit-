@@ -4,6 +4,7 @@ import {
   serverTimestamp, setDoc, startAfter, Timestamp, updateDoc, where, writeBatch, type DocumentData, type DocumentSnapshot,
   type FieldValue, type Query, type QueryConstraint,
 } from 'firebase/firestore';
+import { conceptOf } from '../quiz/concepts';
 import { buildContent, contentSummary, encodeContent, type QuestionDef } from '../quiz/content';
 import type { Course } from '../quiz/courses';
 import { cleanNickname } from '../quiz/nickname';
@@ -398,7 +399,10 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
   let loaded = 0;
   for (const s of summaries) {
     const open = s.status === 'open';
-    const item: DashboardQuiz = { id: s.id, name: s.name, open, questionTitles: [], tries: [], complete: true };
+    const item: DashboardQuiz = {
+      id: s.id, name: s.name, open, questionTitles: [], questionConcepts: [], tries: [], complete: true,
+      closesAt: s.closesAt?.getTime() ?? null,
+    };
     out.push(item);
     if (!open) continue;
     if (loaded >= TRY_STOP) { item.complete = false; continue; }
@@ -411,6 +415,8 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
       throw e;
     }
     item.questionTitles = quiz.content.sections.flatMap((sec) => sec.questions.map((q) => q.title));
+    item.questionConcepts = quiz.content.sections.flatMap((sec) =>
+      sec.questions.map((q) => conceptOf(q.kind === 'generated' ? q.templateId : undefined)));
     let after: unknown;
     for (;;) {
       if (loaded >= TRY_STOP) { item.complete = false; break; }

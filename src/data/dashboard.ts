@@ -1,3 +1,5 @@
+import type { GroupId } from '../quiz/concepts';
+import { classConceptStats, classSnapshot } from './classStats';
 import { resultFor, summarizeResults } from './results';
 import type { AttemptRecord } from './schema';
 
@@ -6,9 +8,52 @@ export type DashboardQuiz = {
   name: string;
   open: boolean;
   questionTitles: string[];
+  /** Each question's concept, alongside its title, in the same order. */
+  questionConcepts: GroupId[];
   tries: AttemptRecord[];
   complete: boolean;
+  /** When the link closes, in milliseconds since 1970, or null when no close time is set. */
+  closesAt: number | null;
 };
+
+/** The numbers on one open link's Home card. */
+export type LinkCard = {
+  id: string;
+  name: string;
+  students: number;
+  finishedTries: number;
+  tries: number;
+  averageBestPercent: number | null;
+  weakest: { title: string; percent: number; lowEvidence: boolean } | null;
+  /** When the latest try finished, in milliseconds since 1970; null when none finished. */
+  lastFinishedAt: number | null;
+  complete: boolean;
+  closesAt: number | null;
+};
+
+/** One card per open link, in the order given. Pure; computed from tries Home already loads. */
+export function dashboardCards(quizzes: DashboardQuiz[]): LinkCard[] {
+  return quizzes.filter((q) => q.open).map((q) => {
+    const summary = summarizeResults(q.tries, [], 0, new Date(0));
+    const content = q.questionTitles.map((title, i) => ({ title, section: '', concept: q.questionConcepts[i] }));
+    const weakest = classConceptStats(q.tries, summary.groups, content)[0];
+    const finished = q.tries.filter((t) => t.status === 'finished');
+    return {
+      id: q.id,
+      name: q.name,
+      students: summary.nicknames,
+      finishedTries: summary.finishedTries,
+      tries: q.tries.length,
+      averageBestPercent: classSnapshot(summary, 0).averageBestPercent,
+      weakest: weakest ? { title: weakest.title, percent: weakest.percent, lowEvidence: weakest.lowEvidence } : null,
+      lastFinishedAt: finished.length
+        ? Math.max(...finished.map((t) => t.finishedAt?.getTime() ?? t.startedAt.getTime()))
+        : null,
+      complete: q.complete,
+      closesAt: q.closesAt,
+    };
+  });
+}
 
 export type DashboardStats = {
   openQuizzes: number;

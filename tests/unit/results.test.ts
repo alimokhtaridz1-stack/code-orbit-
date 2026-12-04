@@ -263,6 +263,10 @@ describe('sortGroups and filterGroups', () => {
     expect(keys(sortGroups(groups, 'bestAsc'))).toEqual(['amy', 'amy2', 'bob', 'zed', 'nofin']);
   });
 
+  it('bestDesc puts the highest best first, ties by recent activity, no finished try last', () => {
+    expect(keys(sortGroups(groups, 'bestDesc'))).toEqual(['zed', 'bob', 'amy', 'amy2', 'nofin']);
+  });
+
   it('nickname sorts A-Z without capitals mattering', () => {
     expect(keys(sortGroups(groups, 'nickname'))).toEqual(['amy', 'amy2', 'bob', 'nofin', 'zed']);
   });
@@ -286,6 +290,7 @@ describe('sortGroups and filterGroups', () => {
     const shown = filterGroups(sortGroups(summary.groups, 'bestAsc'), 'a');
     expect(shown.length).toBeGreaterThan(0);
     sortGroups(summary.groups, 'nickname');
+    sortGroups(summary.groups, 'bestDesc');
     filterGroups(summary.groups, 'zed');
 
     expect(keys(summary.groups)).toEqual(orderBefore);

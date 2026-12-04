@@ -29,7 +29,9 @@ test('a mark survives a reload, and the finish check jumps back to marked and un
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByRole('button', { name: 'Marked for review', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  // The finish check lists the marked question and the unanswered ones, and jumps to them.
+  // Finish quiz shows on the last question. The finish check lists the marked question and the unanswered ones, and jumps to them.
+  await expect(page.getByRole('button', { name: 'Finish quiz' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Finish quiz' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Not answered yet:');
@@ -40,13 +42,13 @@ test('a mark survives a reload, and the finish check jumps back to marked and un
   await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeFocused();
 
-  // Unmarking takes it out of the check.
+  // Unmarking takes it out of the check. Finish stays shown once the last question was reached.
   await page.getByRole('button', { name: 'Marked for review', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark for review', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Finish quiz' }).click();
   await expect(dialog).toContainText('Not answered yet:');
   await expect(dialog).not.toContainText('Marked for review:');
-  await dialog.getByRole('button', { name: 'Finish quiz' }).click();
+  await dialog.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
 });
 
@@ -61,6 +63,6 @@ test('the finish check says every question is answered when none is missing or m
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('You have answered every question.');
   await expect(dialog).toContainText('You cannot change your answers after this.');
-  await dialog.getByRole('button', { name: 'Keep answering' }).click();
+  await dialog.getByRole('button', { name: 'No' }).click();
   await expect(dialog).toHaveCount(0);
 });

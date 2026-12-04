@@ -852,3 +852,297 @@ details.pick-section > .stack {
     width: 100%;
   }
 }
+
+/* Class snapshot: four big numbers, 2 x 2 on phones. */
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 0;
+}
+.snapshot-grid div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--deep);
+}
+.snapshot-grid dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.snapshot-grid dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.snapshot-grid dd.stat-sub {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+@media (max-width: 700px) {
+  .snapshot-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Teach next: the three weakest concepts as big tappable rows. */
+.teach-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.teach-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.teach-row.band-again {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.teach-row.band-practice {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.teach-rank {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 700;
+}
+.teach-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.teach-name {
+  color: var(--heading);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.teach-sub {
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.teach-score {
+  display: grid;
+  gap: 2px;
+  text-align: end;
+}
+.teach-percent {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.teach-band {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.band-good .teach-band { color: var(--good); }
+.band-practice .teach-band { color: var(--warn-text); }
+.band-again .teach-band { color: var(--bad); }
+
+/* Results tabs: Concepts | Students | Hardest questions. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 2px solid var(--line-strong);
+}
+.tab {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid transparent;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.selected {
+  border-color: var(--line-strong);
+  background: var(--deep);
+  color: var(--heading);
+}
+
+/* Concept heatmap: number + icon in every cell, colour only reinforces. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.legend .icon {
+  vertical-align: -3px;
+}
+.scroll-hint {
+  display: none;
+}
+@media (max-width: 720px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+.heat-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+.heatmap th,
+.heatmap td {
+  /* The screen-reader text in each cell is positioned against its cell, so the wide table
+     cannot push the page sideways on phones. */
+  position: relative;
+  min-width: 92px;
+}
+.heatmap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 44px;
+  background: var(--panel);
+}
+.heatmap .class-row th,
+.heatmap .class-row td {
+  position: sticky;
+  top: 44px;
+  z-index: 2;
+  border-bottom: 2px solid var(--line-strong);
+  font-weight: 700;
+}
+.heatmap .class-row th {
+  z-index: 4;
+  background: var(--panel);
+}
+.heatmap td.band-good { background: var(--good-bg); }
+.heatmap td.band-practice { background: var(--warn-bg); }
+.heatmap td.band-again { background: var(--bad-bg); }
+.heatmap .class-row td.band-good { background: var(--good-bg); }
+.heatmap .highlight-col {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.heat-cell {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.heat-td.band-good .heat-cell { color: var(--good); }
+.heat-td.band-practice .heat-cell { color: var(--warn-text); }
+.heat-td.band-again .heat-cell { color: var(--bad); }
+.heat-name {
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--sky);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Sortable table headers on the Students tab. */
+.th-sort {
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+th[aria-sort] .th-sort {
+  color: var(--heading);
+  text-decoration: underline;
+}
+
+/* Hardest questions tab. */
+.hardest-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hardest-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.hardest-row.plain {
+  background: none;
+  border: 1px solid var(--line);
+}
+.hardest-rank {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 700;
+}
+.hardest-main {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.hardest-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hardest-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Home link cards: one per open link, side by side when there is room. */
+.link-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+.link-cards .show-link {
+  margin-top: 4px;
+}

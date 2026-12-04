@@ -16,9 +16,13 @@ const LATE = 'Finished late: page was closed or time was changed';
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Teacher menu' });
 const chooser = (page: Page) => page.getByLabel('Quiz', { exact: true });
-const stat = (page: Page, label: string) => page.locator('.stats div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
-const nicknames = (page: Page) => page.getByRole('region', { name: 'Nicknames' });
-const questionsTable = (page: Page) => page.getByRole('region', { name: 'Questions' });
+const stat = (page: Page, label: string) => page.locator('.snapshot-grid div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd').first();
+const nicknames = (page: Page) => page.getByRole('tabpanel', { name: 'Students' });
+const hardestPanel = (page: Page) => page.getByRole('tabpanel', { name: 'Hardest questions' });
+const openTab = async (page: Page, name: string): Promise<void> => {
+  await expect(page.getByRole('tab', { name })).toBeVisible();
+  await page.getByRole('tab', { name }).click();
+};
 /** The row of one nickname in the Nicknames table, as its cells' text. */
 const nickRow = (page: Page, name: string) => nicknames(page).getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
 const details = (page: Page, name: string) => page.getByRole('region', { name: `Tries of ${name}` });
@@ -95,12 +99,13 @@ test('shows the summary, nickname table, questions and every try detail; loads w
 
   await expect(stat(page, 'Nicknames')).toHaveText('3');
   await expect(stat(page, 'Finished tries')).toHaveText('4');
-  await expect(stat(page, 'Unfinished tries')).toHaveText('1');
   await expect(stat(page, 'In progress')).toHaveText('1');
-  // Bests 2, 1 and 2 of 2.
-  await expect(stat(page, 'Average best score')).toHaveText('1.7 / 2 (83%)');
+  // Best shares 2/2, 1/2 and 2/2: mean 83%.
+  await expect(stat(page, 'Average best score')).toHaveText('83%');
+  await expect(page.getByText('3 of 3 nicknames have a finished try · 1 unfinished try · Each try has 2 questions.')).toBeVisible();
   await expect(page.getByText('Results are incomplete', { exact: false })).toHaveCount(0);
 
+  await openTab(page, 'Students');
   const head = await nicknames(page).getByRole('columnheader').allInnerTexts();
   expect(head.map((h) => h.trim())).toEqual(['Nickname', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Stars', 'Last active', 'Details']);
   // Newest activity first; the latest spelling is shown.
@@ -108,13 +113,13 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await expect(nicknames(page).getByRole('row').nth(2)).toContainText('علي');
   await expect(nicknames(page).getByRole('row').nth(3)).toContainText('Ben Kid');
   const local = (ms: number) => page.evaluate((m) => new Date(m).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }), ms);
-  expect((await cells(nickRow(page, 'Ann Kid'))).slice(0, 10)).toEqual(['Ann Kid', '3', '2', '0', '1', '2 / 2', '2 / 2', `${S1} 1/2 · 50%\nNext weakest: ${S2} 1/2 · 50%`, '3', await local(now - 2 * MIN)]);
-  expect((await cells(nickRow(page, 'Ben Kid'))).slice(0, 10)).toEqual(['Ben Kid', '2', '1', '1', '0', '1 / 2', '1 / 2', `${S1} 1/2 · 50%`, '1', await local(now - 39 * MIN)]);
-  expect((await cells(nickRow(page, 'علي'))).slice(0, 10)).toEqual(['علي', '1', '1', '0', '0', '2 / 2', '2 / 2', 'None', '2', await local(now - 9 * MIN)]);
+  expect((await cells(nickRow(page, 'Ann Kid'))).slice(0, 10)).toEqual(['Ann Kid', '3', '2', '0', '1', '2 / 2 · 100%', '2 / 2 · 100%', 'Other questions · 50%', '3', await local(now - 2 * MIN)]);
+  expect((await cells(nickRow(page, 'Ben Kid'))).slice(0, 10)).toEqual(['Ben Kid', '2', '1', '1', '0', '1 / 2 · 50%', '1 / 2 · 50%', 'Other questions · 50%', '1', await local(now - 39 * MIN)]);
+  expect((await cells(nickRow(page, 'علي'))).slice(0, 10)).toEqual(['علي', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%', 'None', '2', await local(now - 9 * MIN)]);
   await expect(nickRow(page, 'علي').getByRole('cell', { name: 'علي', exact: true })).toHaveAttribute('dir', 'auto');
 
   // Sorting and searching change only what is shown.
-  await page.getByLabel('Sort by').selectOption({ label: 'Best score (low to high)' });
+  await page.getByLabel('Sort by').selectOption({ label: 'Lowest best score' });
   await expect(nicknames(page).getByRole('row').nth(1)).toContainText('Ben Kid');
   await expect(nicknames(page).getByRole('row').nth(2)).toContainText('Ann Kid');
   await expect(nicknames(page).getByRole('row').nth(3)).toContainText('علي');
@@ -125,13 +130,18 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await page.getByLabel('Sort by').selectOption({ label: 'Last active' });
   await expect(nicknames(page).getByRole('row').nth(1)).toContainText('Ann Kid');
 
-  // Percent correct counts only the finished tries that drew each question.
-  const qs = questionsTable(page).getByRole('row');
-  await expect(qs).toHaveCount(5);
-  expect(await cells(qs.nth(1))).toEqual(['1', 'Fixed r1', S1, '2', '0%']);
-  expect(await cells(qs.nth(2))).toEqual(['2', 'Fixed r2', S1, '2', '100%']);
-  expect(await cells(qs.nth(3))).toEqual(['3', 'Fixed r3', S2, '2', '50%']);
-  expect(await cells(qs.nth(4))).toEqual(['4', 'Fixed r4', S2, '2', '100%']);
+  // Hardest questions: with 4 finished tries nothing can be ranked yet; counts cover only tries that drew each question.
+  await openTab(page, 'Hardest questions');
+  const hard = hardestPanel(page);
+  await expect(hard.getByText('Only 4 finished tries so far. Percents can change a lot.')).toBeVisible();
+  await expect(hard.getByText('No question has been in 5 finished tries yet, so none can be ranked.')).toBeVisible();
+  await expect(hard.getByRole('heading', { name: 'Not enough tries yet' })).toBeVisible();
+  await expect(hard.getByText('Question 1: Fixed r1')).toBeVisible();
+  await expect(hard.getByText('0 of 2 correct')).toBeVisible();
+  await expect(hard.getByText('Question 3: Fixed r3')).toBeVisible();
+  await expect(hard.getByText('1 of 2 correct')).toBeVisible();
+  await expect(hard.getByText('2 of 2 correct')).toHaveCount(2);
+  await openTab(page, 'Students');
 
   // Every try of a nickname, in start-time order.
   await nickRow(page, 'Ann Kid').getByRole('button', { name: 'Show tries: Ann Kid' }).click();
@@ -168,6 +178,7 @@ test.describe('in another time zone', () => {
     const start = Date.UTC(2026, 10, 30, 8, 0);
     await seedTry(quiz, { nickname: 'Zed Kid', start, finish: start + 3 * MIN, indexes: [0, 1], results: [1, 0], sectionCounts: { s1: 2 }, sectionScores: { s1: 1 } });
     await openResults(page);
+    await openTab(page, 'Students');
     // 08:03 UTC is 12:03 in Dubai.
     await expect(nickRow(page, 'Zed Kid').getByRole('cell').nth(9)).toHaveText('30 Nov 2026, 12:03');
     await nickRow(page, 'Zed Kid').getByRole('button', { name: 'Show tries: Zed Kid' }).click();
@@ -177,17 +188,26 @@ test.describe('in another time zone', () => {
 
 test('the tables scroll inside their own area and the page does not', async ({ page }, info) => {
   const t = await signInTeacher(page, info);
-  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Narrow quiz', questions: QUESTIONS, questionsPerTry: 2 });
-  await seedTry(quiz, { nickname: 'Wide Kid', start: Date.now() - 9 * MIN, finish: Date.now() - 8 * MIN, indexes: [0, 1], results: [1, 1], sectionCounts: { s1: 2 }, sectionScores: { s1: 2 } });
+  const quiz = await seedQuiz({ teacherId: t.uid, name: 'Narrow quiz', questions: [builtIn('1A')[0]!, fixedQuestion('w1')], questionsPerTry: 2 });
+  await seedTry(quiz, { nickname: 'Wide Kid', start: Date.now() - 9 * MIN, finish: Date.now() - 8 * MIN, indexes: [0, 1], results: [1, 1], sectionCounts: { s1: 1, s3: 1 }, sectionScores: { s1: 1, s3: 1 } });
   await openResults(page);
-  await expect(nickRow(page, 'Wide Kid')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Class snapshot' })).toBeVisible();
   const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
   if (info.project.name === 'phone') {
-    // Card rows: everything fits without sideways scrolling.
+    // The heatmap scrolls sideways inside its own labelled area; the page does not.
+    const heat = page.getByRole('region', { name: 'Concept scores table, scroll sideways' });
+    await expect(heat).toBeVisible();
+    expect(await heat.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(page.getByText('Scroll sideways to see all concepts.')).toBeVisible();
+    // Card rows on the Students tab: everything fits without sideways scrolling.
+    await openTab(page, 'Students');
     const box = nicknames(page).locator('.table-scroll');
     expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(nickRow(page, 'Wide Kid').getByRole('button', { name: 'Show tries: Wide Kid' })).toBeVisible();
+  } else {
+    await openTab(page, 'Students');
+    await expect(nickRow(page, 'Wide Kid')).toBeVisible();
   }
 });
 
@@ -196,6 +216,7 @@ test('downloads both CSV files with a byte-order mark and safe cells', async ({ 
   const quiz = await seedQuiz({ teacherId: t.uid, name: 'CSV quiz', questions: QUESTIONS, questionsPerTry: 2 });
   await seedTry(quiz, { nickname: '-Minus Kid', start: Date.now() - 9 * MIN, finish: Date.now() - 8 * MIN, indexes: [0, 3], results: [1, 0], sectionCounts: { s1: 1, s2: 1 }, sectionScores: { s1: 1, s2: 0 }, stars: 1 });
   await openResults(page);
+  await openTab(page, 'Students');
   await expect(nickRow(page, '-Minus Kid')).toBeVisible();
 
   const get = async (name: string) => {
@@ -237,9 +258,9 @@ test('stops at 2,000 tries, says results are incomplete, and shows totals only w
   await openResults(page);
   await expect(page.getByText('Results are incomplete.', { exact: false })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('2000 tries are loaded.', { exact: false })).toBeVisible();
-  await expect(page.locator('.stats')).toHaveCount(0);
+  await expect(page.locator('.snapshot-grid')).toHaveCount(0);
+  await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(nicknames(page)).toHaveCount(0);
-  await expect(questionsTable(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Download tries CSV' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Download nicknames CSV' })).toBeDisabled();
 
@@ -259,6 +280,7 @@ test('merges one nickname into another after showing both with their counts; the
   await seedTry(quiz, { nickname: 'Sam Kid', start: now - 20 * MIN, finish: now - 19 * MIN, ...one });
   await seedTry(quiz, { nickname: 'Sam Kid', start: now - 10 * MIN, finish: now - 9 * MIN, ...one });
   await openResults(page);
+  await openTab(page, 'Students');
   await nickRow(page, 'Sammy').getByRole('button', { name: 'Show tries: Sammy' }).click();
   const box = details(page, 'Sammy');
   await box.getByLabel('Merge into').selectOption({ label: 'Sam Kid (2 tries)' });
@@ -292,6 +314,7 @@ test('deletes one try, then a nickname after an interrupted delete, then the who
   await seedTry(quiz, { nickname: 'Eve Kid', start: now - 12 * MIN, finish: now - 11 * MIN, ...one });
   await openResults(page);
   await chooser(page).selectOption({ label: 'Delete quiz' });
+  await openTab(page, 'Students');
 
   await nickRow(page, 'Dee Kid').getByRole('button', { name: 'Show tries: Dee Kid' }).click();
   await details(page, 'Dee Kid').getByRole('button', { name: 'Delete try 1' }).click();
@@ -338,6 +361,7 @@ test('a merge that fails its check before any change shows a plain error, with n
   // A saved key that does not match its nickname: the merge check refuses it before changing anything.
   await seedTry(quiz, { nickname: 'Sam Kid', key: 'old-key', start: now - 20 * MIN, finish: now - 19 * MIN, ...one });
   await openResults(page);
+  await openTab(page, 'Students');
   await nickRow(page, 'Sammy').getByRole('button', { name: 'Show tries: Sammy' }).click();
   await details(page, 'Sammy').getByLabel('Merge into').selectOption({ label: 'Sam Kid (1 try)' });
   await details(page, 'Sammy').getByRole('button', { name: 'Merge' }).click();
@@ -356,6 +380,7 @@ test('renaming on this page loads the quiz again, so the CSV files get the new n
   await seedTry(quiz, { nickname: 'Ann Kid', start: now - 30 * MIN, finish: now - 29 * MIN, ...one });
   await seedTry(quiz, { nickname: 'Bo Kid', start: now - 20 * MIN, finish: now - 19 * MIN, ...one });
   await openResults(page);
+  await openTab(page, 'Students');
   await expect(nickRow(page, 'Ann Kid')).toBeVisible();
 
   await page.getByRole('button', { name: 'Rename: Old name' }).click();
@@ -389,6 +414,7 @@ test('a CSV downloaded right after a rename, while the results load again, has t
   const now = Date.now();
   await seedTry(quiz, { nickname: 'Ann Kid', start: now - 30 * MIN, finish: now - 29 * MIN, indexes: [0, 1], results: [1, 0], sectionCounts: { s1: 2 }, sectionScores: { s1: 1 } });
   await openResults(page);
+  await openTab(page, 'Students');
   await expect(nickRow(page, 'Ann Kid')).toBeVisible();
   const csv = page.getByRole('button', { name: 'Download tries CSV' });
   await expect(csv).toBeEnabled();
@@ -471,9 +497,10 @@ test.describe('with the quiz server', () => {
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(stat(page, 'Nicknames')).toHaveText('2');
     await expect(stat(page, 'Finished tries')).toHaveText('2');
-    await expect(stat(page, 'Average best score')).toHaveText('1 / 2 (50%)');
-    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student', '1', '1', '0', '0', '2 / 2', '2 / 2']);
-    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student', '1', '1', '0', '0', '0 / 2', '0 / 2']);
+    await expect(stat(page, 'Average best score')).toHaveText('50%');
+    await openTab(page, 'Students');
+    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
+    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
     await nickRow(page, 'Ann Student').getByRole('button', { name: 'Show tries: Ann Student' }).click();
     const row = details(page, 'Ann Student').getByRole('row').nth(1);
     expect((await cells(row)).slice(0, 3)).toEqual(['1', 'Finished', '2 / 2']);
@@ -483,7 +510,7 @@ test.describe('with the quiz server', () => {
   });
 });
 
-test('the concept card shows the class score per concept, weakest first', async ({ page }, info) => {
+test('Teach next and the heatmap show the class score per concept, weakest first', async ({ page }, info) => {
   const t = await signInTeacher(page, info, 'concepts', 'Cora Concepts');
   const now = Date.now();
   // Content order: the teacher-written question (Other questions), Coordinates, then two Loops.
@@ -497,19 +524,43 @@ test('the concept card shows the class score per concept, weakest first', async 
 
   await openResults(page);
   await chooser(page).selectOption({ label: 'Concept quiz' });
-  const card = page.getByRole('region', { name: 'Concepts' });
-  await expect(card.getByRole('heading', { name: 'Concepts' })).toBeVisible();
-  await expect(card.getByText('Weakest first. From finished tries.')).toBeVisible();
-  // Loops 1/4 (25%), Other questions 1/2 (50%), Coordinates 2/2 (100%).
-  const rows = card.locator('.concept-row');
-  await expect(rows).toHaveCount(3);
-  expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-concept')))).toEqual(['loops', 'other', 'coordinates']);
-  await expect(rows.nth(0)).toContainText('Loops');
-  await expect(rows.nth(0)).toContainText('1 of 4 · 25%');
-  await expect(rows.nth(0)).toContainText('Needs practice');
-  await expect(rows.nth(1)).toContainText('Other questions');
-  await expect(rows.nth(1)).toContainText('1 of 2 · 50%');
-  await expect(rows.nth(2)).toContainText('Coordinates');
-  await expect(rows.nth(2)).toContainText('2 of 2 · 100%');
-  await expect(rows.nth(2)).not.toContainText('Needs practice');
+  await expect(stat(page, 'Average best score')).toHaveText('50%');
+  // Teach next: Loops 1/4 (25%), Other questions 1/2 (50%), Coordinates 2/2 (100%).
+  const teach = page.locator('.teach-row');
+  await expect(teach).toHaveCount(3);
+  await expect(teach.nth(0)).toContainText('Loops');
+  await expect(teach.nth(0)).toContainText('25%');
+  await expect(teach.nth(0)).toContainText('2 of 2 students below 70% · 1 of 4 answers right');
+  await expect(teach.nth(0)).toContainText('teach again');
+  await expect(teach.nth(1)).toContainText('Other questions');
+  await expect(teach.nth(1)).toContainText('1 of 2 students below 70% · 1 of 2 answers right');
+  // Other questions rests on 2 answers: the low-evidence marker shows, it is not hidden.
+  await expect(teach.nth(1)).toContainText('fewer than 3 questions');
+  await expect(teach.nth(2)).toContainText('Coordinates');
+  await expect(teach.nth(2)).toContainText('0 of 2 students below 70% · 2 of 2 answers right');
+  await expect(teach.nth(2)).toContainText('doing well');
+
+  // The heatmap: class row pooled, cells carry number + band, Cid has dash cells.
+  const heat = page.getByRole('region', { name: 'Concept scores table, scroll sideways' });
+  await expect(heat.getByRole('columnheader', { name: 'Loops' })).toBeVisible();
+  const classRow = heat.getByRole('row').nth(1);
+  await expect(classRow).toContainText('Class');
+  await expect(classRow).toContainText('25%');
+  await expect(classRow).toContainText('50%');
+  const anaRow = heat.getByRole('row').filter({ has: page.getByRole('button', { name: 'Show tries of Ana' }) });
+  await expect(anaRow).toContainText('0%');
+  await expect(anaRow.getByText('Ana, Loops: 0 percent, 0 of 2 right, teach again, fewer than 3 questions.')).toBeAttached();
+  const cidRow = heat.getByRole('row').filter({ has: page.getByRole('button', { name: 'Show tries of Cid' }) });
+  await expect(cidRow.getByText('Cid, Loops: no finished try with this concept yet.')).toBeAttached();
+
+  // Teach next jumps to the Concepts tab with the Loops column marked.
+  await teach.nth(0).click();
+  await expect(page.getByRole('tab', { name: 'Concepts' })).toHaveAttribute('aria-selected', 'true');
+  await expect(heat.locator('th.highlight-col')).toHaveText(/Loops/);
+
+  // A heatmap nickname opens that student's tries, landing focus on their Show tries button.
+  await anaRow.getByRole('button', { name: 'Show tries of Ana' }).click();
+  await expect(page.getByRole('tab', { name: 'Students' })).toHaveAttribute('aria-selected', 'true');
+  await expect(details(page, 'Ana')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show tries: Ana' })).toBeFocused();
 });

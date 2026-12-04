@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dashboardStats, type DashboardQuiz, type DashboardStats } from '../data/dashboard';
+import { dashboardCards, dashboardStats, type DashboardQuiz, type DashboardStats } from '../data/dashboard';
 import type { AppError } from '../data/errors';
 import { resultFor, tryStatus } from '../data/results';
 import type { Answer } from '../data/schema';
@@ -98,7 +98,12 @@ export function Home({ person }: TeacherPageProps) {
         <section class="panel stack">
           {state.kind === 'loading'
             ? <p class="soft">Loading your quizzes...</p>
-            : <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>}
+            : (
+              <>
+                <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
+                <div class="row"><button type="button" class="btn" disabled={refreshing} onClick={() => void load()}>Try again</button></div>
+              </>
+            )}
         </section>
       </div>
     );
@@ -140,7 +145,8 @@ export function Home({ person }: TeacherPageProps) {
     ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`, 'Mean of each nickname\u2019s best'],
   ];
   const hardest = stats.hardest.filter((h) => h.questions.length > 0);
-  const quickLinks = [...quizzes].sort((a, b) => Number(b.open) - Number(a.open));
+  const linkCards = dashboardCards(quizzes);
+  const closedCount = quizzes.filter((q) => !q.open).length;
 
   const copy = async (q: DashboardQuiz) => {
     const ok = await copyLink(quizLink(q.id, window.location.href), () => undefined);
@@ -158,35 +164,61 @@ export function Home({ person }: TeacherPageProps) {
       )}
       {!final && <p role="alert" class="message"><Icon name="alert" /> {INCOMPLETE}</p>}
 
-      <section class="panel stack" aria-labelledby="home-links">
-        <h2 id="home-links">Your quiz links</h2>
-        <ul class="item-list">
-          {quickLinks.map((q) => (
-            <li key={q.id} class="quick-link">
-              <span class="grow" dir="auto">{q.name}</span>
-              <span class={`chip ${q.open ? '' : 'closed'}`}>{q.open ? 'Open' : 'Closed'}</span>
-              <button type="button" class="btn alt small-btn" aria-label={`Copy link: ${q.name}`} onClick={() => void copy(q)}>Copy link</button>
-              <button
-                type="button" class="btn alt small-btn" aria-label={`Show link: ${q.name}`} aria-expanded={shownLink === q.id}
-                ref={(el) => { if (el) showBtns.current.set(q.id, el); else showBtns.current.delete(q.id); }}
-                onClick={() => setShownLink((now) => (now === q.id ? null : q.id))}
-              >
-                Show link
-              </button>
-              <a class="btn alt small-btn" href="#results" aria-label={`Results: ${q.name}`} onClick={() => handOffResults(q.id)}>Results</a>
-              {copied?.id === q.id && <span role="status" class="small soft">{copied.ok ? COPIED : 'Could not copy the link. Copy it from Create link.'}</span>}
-              {shownLink === q.id && (
-                <ShowLink
-                  name={q.name} id={q.id} open={q.open}
-                  onClose={() => {
-                    setShownLink(null);
-                    requestAnimationFrame(() => showBtns.current.get(q.id)?.focus());
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+      <section class="panel stack" aria-labelledby="home-open-links">
+        <h2 id="home-open-links">Your open quiz links</h2>
+        {linkCards.length === 0 ? (
+          <p class="soft">No open quiz links.</p>
+        ) : (
+          <ul class="card-list link-cards">
+            {linkCards.map((c) => (
+              <li key={c.id} class="stack tight quiz-card">
+                <div class="row between">
+                  <h3 dir="auto">{c.name}</h3>
+                  <span class="chip">Open</span>
+                </div>
+                {!c.complete && <p class="small soft">Not final — some tries could not be loaded.</p>}
+                <p class="small soft">
+                  {c.students} {c.students === 1 ? 'student' : 'students'} · {c.finishedTries} finished {c.finishedTries === 1 ? 'try' : 'tries'}
+                </p>
+                {c.averageBestPercent !== null && <p class="small soft">Average best score {c.averageBestPercent}%</p>}
+                {c.weakest && <p class="small soft">Weakest concept: {c.weakest.title} ({c.weakest.percent}%{c.weakest.lowEvidence ? ', fewer than 3 questions' : ''})</p>}
+                <p class="small soft">
+                  {c.tries === 0 ? 'No tries yet.'
+                    : c.finishedTries === 0 ? 'No finished tries yet.'
+                      : `Last try finished ${when(new Date(c.lastFinishedAt!))}`}
+                  {c.closesAt !== null && <> · Closes {when(new Date(c.closesAt))}</>}
+                </p>
+                <div class="row">
+                  <a class="btn small-btn" href="#results" aria-label={`See results: ${c.name}`} onClick={() => handOffResults(c.id)}>See results</a>
+                  <button type="button" class="btn alt small-btn" aria-label={`Copy link: ${c.name}`}
+                    onClick={() => void copy(quizzes.find((q) => q.id === c.id)!)}>Copy link</button>
+                  <button
+                    type="button" class="btn alt small-btn" aria-label={`Show link: ${c.name}`} aria-expanded={shownLink === c.id}
+                    ref={(el) => { if (el) showBtns.current.set(c.id, el); else showBtns.current.delete(c.id); }}
+                    onClick={() => setShownLink((now) => (now === c.id ? null : c.id))}
+                  >
+                    Show link
+                  </button>
+                </div>
+                {copied?.id === c.id && <span role="status" class="small soft">{copied.ok ? COPIED : 'Could not copy the link. Copy it from Create link.'}</span>}
+                {shownLink === c.id && (
+                  <ShowLink
+                    name={c.name} id={c.id} open
+                    onClose={() => {
+                      setShownLink(null);
+                      requestAnimationFrame(() => showBtns.current.get(c.id)?.focus());
+                    }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {closedCount > 0 && (
+          <p class="small soft">
+            {closedCount === 1 ? '1 closed link. See it in Create link.' : `${closedCount} closed links. See them in Create link.`}
+          </p>
+        )}
       </section>
 
       <section class="panel stack" aria-labelledby="home-numbers">

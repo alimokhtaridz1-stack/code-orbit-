@@ -20,7 +20,8 @@ function started(nick: string, startedAt: number): AttemptRecord {
   return { id: `s${n}`, nickname: nick, nicknameKey: nick.toLowerCase(), status: 'started', startedAt: new Date(startedAt), questionCount: 3, sectionCounts: {} };
 }
 const quiz = (over: Partial<DashboardQuiz> = {}): DashboardQuiz => ({
-  id: 'q', name: 'Q', open: true, questionTitles: ['A', 'B', 'C'], tries: [], complete: true, ...over,
+  id: 'q', name: 'Q', open: true, questionTitles: ['A', 'B', 'C'], questionConcepts: ['other', 'other', 'other'],
+  tries: [], complete: true, closesAt: null, ...over,
 });
 
 describe('dashboardStats', () => {

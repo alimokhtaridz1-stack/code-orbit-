@@ -68,7 +68,7 @@ function needsPractice(finished: AttemptRecord[], sectionIds: string[]): string 
 }
 
 /** How the nickname list is ordered on the results page. `lastActive` is the summary's own order. */
-export type GroupSort = 'lastActive' | 'bestAsc' | 'nickname';
+export type GroupSort = 'lastActive' | 'bestAsc' | 'bestDesc' | 'nickname';
 
 const byKey = (a: NicknameGroup, b: NicknameGroup): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
@@ -79,12 +79,13 @@ const byKey = (a: NicknameGroup, b: NicknameGroup): number => (a.key < b.key ? -
  */
 export function sortGroups(groups: readonly NicknameGroup[], mode: GroupSort): NicknameGroup[] {
   const out = [...groups];
-  if (mode === 'bestAsc') {
+  if (mode === 'bestAsc' || mode === 'bestDesc') {
+    const dir = mode === 'bestAsc' ? 1 : -1;
     out.sort((a, b) => {
       if (a.best === null && b.best === null) return b.lastActive.getTime() - a.lastActive.getTime() || byKey(a, b);
       if (a.best === null) return 1;
       if (b.best === null) return -1;
-      return a.best - b.best || b.lastActive.getTime() - a.lastActive.getTime() || byKey(a, b);
+      return dir * (a.best - b.best) || b.lastActive.getTime() - a.lastActive.getTime() || byKey(a, b);
     });
   } else if (mode === 'nickname') {
     out.sort((a, b) => {
@@ -156,11 +157,11 @@ const CONCEPT_ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, O
  * finished try drew are left out. `contentQuestions` is the quiz's questions in content order.
  */
 export function conceptStats(
-  records: AttemptRecord[], contentQuestions: readonly { templateId?: TemplateId }[],
+  records: AttemptRecord[], contentQuestions: readonly { templateId?: TemplateId; concept?: GroupId }[],
 ): ConceptScore[] {
   const pooled = new Map<GroupId, { right: number; total: number }>();
   contentQuestions.forEach((q, i) => {
-    const id = conceptOf(q.templateId);
+    const id = q.concept ?? conceptOf(q.templateId);
     for (const r of records) {
       if (r.status !== 'finished') continue;
       const v = resultFor(r, i);

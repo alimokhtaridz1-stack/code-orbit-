@@ -66,7 +66,8 @@ export function Question({ question: q, answer, onAnswer, review, gridNote = 'fu
   if (review && hasKey(q)) {
     if (q.key.type === 'single') {
       const picked = answer?.type === 'single' ? [answer.choiceId] : [];
-      reviewMarks = { correct: [q.key.choiceId], wrongPicks: picked.filter((id) => id !== q.key.choiceId) };
+      const right = q.key.choiceId;
+      reviewMarks = { correct: [right], wrongPicks: picked.filter((id) => id !== right) };
     } else if (q.key.type === 'multiple') {
       const correctIds = new Set(q.key.choiceIds);
       const picked = answer?.type === 'multiple' ? answer.choiceIds : [];
