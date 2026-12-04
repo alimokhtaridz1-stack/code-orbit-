@@ -248,7 +248,7 @@ test.describe('the teacher sign-in page', () => {
     await googleButton(page).click();
     // The button's own text changes while it waits, so follow it by its class, not its name.
     const google = page.locator('.google-btn');
-    await expect(google).toHaveText(/Signing in\.\.\./);
+    await expect(google).toHaveText(/Signing in…/);
 
     // The timeout sends the page to Google's full-page sign-in; the route sends it straight back.
     await expect.poll(() => handlerHits, { timeout: 30_000 }).toBeGreaterThan(0);

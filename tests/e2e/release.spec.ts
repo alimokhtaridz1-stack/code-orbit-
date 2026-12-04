@@ -56,13 +56,13 @@ test.describe('the privacy page', () => {
     await expect(page.getByText('The site owner has not added this yet.').first()).toBeVisible();
     await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
-    await expect(page.getByText('The quiz server also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
+    await expect(page.getByText('Code Orbit also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
     await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
-    await expect(page.getByText('This device stores your nickname and how many tries you started.', { exact: false })).toBeVisible();
+    await expect(page.getByText('This device remembers your nickname and how many tries you started.', { exact: false })).toBeVisible();
     await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
     await expect(page.getByText('Not you?', { exact: false }).first()).toBeVisible();
     // The host: Firebase Hosting, run by Google (no other host is named), said once.
-    await expect(page.getByText('Google runs the website (Firebase Hosting), Firebase and teacher sign-in', { exact: false })).toBeVisible();
+    await expect(page.getByText('Google provides the website hosting, Firebase and teacher sign-in', { exact: false })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('GitHub');
     await expect(notice(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -214,7 +214,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   await teacher.goto('teacher.html#results');
   await teacher.reload();
   await teacher.getByLabel('Quiz', { exact: true }).selectOption({ label: 'Release quiz' });
-  const stat = (label: string) => teacher.locator('.snapshot-grid div').filter({ has: teacher.getByText(label, { exact: true }) }).locator('dd');
+  const stat = (label: string) => teacher.locator('.snapshot-grid div').filter({ has: teacher.getByText(label, { exact: true }) }).locator('dd').first();
   await expect(stat('Finished tries')).toHaveText('3');
   await teacher.getByRole('tab', { name: 'Students' }).click();
   const row = teacher.getByRole('region', { name: 'Nicknames' }).getByRole('row').filter({ has: teacher.getByRole('cell', { name: 'Rocket Kid', exact: true }) });

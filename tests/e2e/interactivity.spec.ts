@@ -27,7 +27,7 @@ test.describe('keyboard answering', () => {
     await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
-    await expect(page.getByText('Keyboard: 1-4 choose · arrows move between questions.')).toBeVisible();
+    await expect(page.getByText('Keyboard: press 1–4 to choose an answer. Use the arrow keys to move between questions.')).toBeVisible();
   });
 
   test('keys type in a text answer instead of answering or moving', async ({ page }) => {
@@ -78,7 +78,7 @@ test.describe('results: filling score and Wrong only', () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-question]')).toHaveCount(2);
-    await expect(page.locator('[data-question] .verdict')).toHaveText(['Incorrect', 'Incorrect']);
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Not right', 'Not right']);
     await toggle.click();
     await expect(page.locator('[data-question]')).toHaveCount(3);
   });

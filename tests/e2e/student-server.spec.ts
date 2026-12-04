@@ -90,7 +90,7 @@ test.describe('a bank of questions', () => {
   test('a 28-question quiz with 20 per try shows 20, and Start says so', async ({ page }) => {
     const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
     await open(page, id);
-    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions from a bank of 28');
+    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 28');
     await page.getByLabel('Nickname').fill('Bank Bo');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
@@ -158,7 +158,7 @@ test.describe('a bank of questions', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.locator('.save-state')).toHaveText(SAVED);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
-    await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);

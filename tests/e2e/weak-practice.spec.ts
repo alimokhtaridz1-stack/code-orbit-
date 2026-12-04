@@ -55,7 +55,7 @@ test('Practise my weak concepts starts a new try with the weak questions first',
   await expect(page.getByText('Practise: Loops.')).toBeVisible();
   const practise = page.getByRole('button', { name: 'Practise my weak concepts' }).first();
   await expect(practise).toBeVisible();
-  await expect(page.getByText('Starts a new try with your weak-concept questions first.')).toBeVisible();
+  await expect(page.getByText('Starts a new try with questions from your weak concepts first.')).toBeVisible();
   await practise.click();
 
   // The new try opens on the Loops order question, not on Coordinates.

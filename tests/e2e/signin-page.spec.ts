@@ -142,7 +142,7 @@ test.describe('teacher sign-in page', () => {
     await expect(google(page)).toBeVisible();
     await google(page).click();
     // The button's own text changes while it waits, so follow it by its class, not its name.
-    await expect(page.locator('.google-btn')).toHaveText(/Signing in\.\.\./);
+    await expect(page.locator('.google-btn')).toHaveText(/Signing in…/);
     // Still here after the short wait: the button works again and says plainly what happened.
     await expect(page.getByRole('alert')).toHaveText('Google sign-in did not finish. Try again.', { timeout: 30_000 });
     await expect(google(page)).toBeEnabled();
