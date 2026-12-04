@@ -37,11 +37,12 @@ test('shows counts, recent tries and hardest questions with a preview; Refresh l
     await seedFinishedTry(quiz, { nickname: `Kid${i}`, total: 3, questionResults: [1, 0, i < 2 ? 0 : 1, 1], finishedAt: new Date(Date.now() - (5 - i) * 60_000) });
   }
   await page.reload();
-  await expect(stat(page, 'Open quizzes')).toHaveText('2');
+  const overviewStat = (label: string) => page.locator('.overview-grid div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd').first();
+  await expect(overviewStat('Active links')).toHaveText('2');
   await expect(stat(page, 'Closed quizzes')).toHaveText('1');
   await expect(stat(page, 'Finished tries')).toHaveText('5');
   await expect(stat(page, 'Tries (last 7 days)')).toHaveText('5');
-  await expect(stat(page, 'Average best score')).toHaveText('75%'); // 3 of 4 for every nickname
+  await expect(overviewStat('Average best score')).toHaveText('75%'); // 3 of 4 for every nickname
   await expect(page.getByText('Some results could not be loaded.', { exact: false })).toHaveCount(0);
 
   const recent = page.getByRole('region', { name: 'Recent tries' });

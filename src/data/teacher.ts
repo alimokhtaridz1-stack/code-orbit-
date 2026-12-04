@@ -16,6 +16,7 @@ import type { DashboardQuiz } from './dashboard';
 import { AppError, guard, toAppError } from './errors';
 import { firestore, randomHexId } from './firebase';
 import { parseAttempt, parsePublicQuiz, parseQuiz, parseSummary, type PublicQuiz, type Quiz, type QuizSummary } from './quizDoc';
+import { historyWindow, loadAllPages, nicknameHistorySummary, type NicknameHistorySummary } from './results';
 import type { AttemptRecord, QuestionDoc, QuizContentDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
 
 export type { PublicQuiz, Quiz, QuizSummary } from './quizDoc';
@@ -52,9 +53,17 @@ export class IdTakenError extends AppError {
   }
 }
 
-/** Courses, in ID order. Pages offer only active ones for new quizzes and questions. */
+/** The most courses listCourses reads. Courses are owner-made (a handful), so this is a safety bound. */
+export const COURSE_LIMIT = 500;
+
+/**
+ * Courses, in ID order. Pages offer only active ones for new quizzes and questions. At most
+ * COURSE_LIMIT courses are read: if there were ever more, only the first COURSE_LIMIT in ID order
+ * would be offered, and the rest would be missing from the pickers. Courses are made by the site
+ * owner and number a handful, so the cap is a bound on reads, not an expected limit.
+ */
 export async function listCourses(): Promise<Course[]> {
-  const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()))));
+  const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()), limit(COURSE_LIMIT))));
   const out: Course[] = [];
   for (const s of snap.docs) {
     const d = s.data();
@@ -77,12 +86,21 @@ export async function listBank(): Promise<SavedQuestion[]> {
  * The bank as listBank gives it, plus the questions of a type or type version this site does not have (saved by
  * a newer version of the site), which the link picker shows with a warning. Other broken questions are left out.
  */
+/** Saved questions read per bank page. The bank is shared by every teacher, so it is read in pages. */
+export const BANK_PAGE = 200;
+
 export async function loadBank(): Promise<{ questions: SavedQuestion[]; unsupported: UnsupportedQuestion[] }> {
-  const q = query(collection(db(), 'questions'), orderBy('updatedAt', 'desc'));
-  const snap = await guard(getDocsFromServer(q));
+  const docs = await loadAllPages(async (cursor) => {
+    const parts: QueryConstraint[] = [orderBy('updatedAt', 'desc')];
+    if (cursor !== undefined) parts.push(startAfter(cursor as DocumentSnapshot));
+    parts.push(limit(BANK_PAGE));
+    const snap = await guard(getDocsFromServer(query(collection(db(), 'questions'), ...parts)));
+    const last = snap.docs.at(-1);
+    return { items: snap.docs, next: snap.size >= BANK_PAGE && last ? last : undefined };
+  });
   const questions: SavedQuestion[] = [];
   const unsupported: UnsupportedQuestion[] = [];
-  for (const s of snap.docs) {
+  for (const s of docs) {
     const d = s.data();
     let question: unknown;
     try { question = JSON.parse(d.contentJson); } catch { continue; }
@@ -226,10 +244,20 @@ export async function createQuiz(
   }
 }
 
+/** Quiz summaries read per page when listing a teacher's links. */
+export const QUIZ_PAGE = 100;
+
+/** The teacher's quiz summaries, newest first, read in bounded pages (teacherId + createdAt index). */
 export async function listQuizzes(uid: string): Promise<QuizSummary[]> {
-  const q = query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid), orderBy('createdAt', 'desc'));
-  const snap = await guard(getDocsFromServer(q));
-  return snap.docs.map((s) => parseSummary(s.id, s.data()));
+  const docs = await loadAllPages(async (cursor) => {
+    const parts: QueryConstraint[] = [where('teacherId', '==', uid), orderBy('createdAt', 'desc')];
+    if (cursor !== undefined) parts.push(startAfter(cursor as DocumentSnapshot));
+    parts.push(limit(QUIZ_PAGE));
+    const snap = await guard(getDocsFromServer(query(collection(db(), 'quizSummaries'), ...parts)));
+    const last = snap.docs.at(-1);
+    return { items: snap.docs, next: snap.size >= QUIZ_PAGE && last ? last : undefined };
+  });
+  return docs.map((s) => parseSummary(s.id, s.data()));
 }
 
 /** The public part of one of the teacher's quizzes (its settings), without the question copy. */
@@ -308,9 +336,9 @@ export async function deleteQuiz(id: string, uid: string, onProgress: Progress, 
     if (there) throw err;
     // The quiz and its summary are always deleted together, so no summary of this teacher means it is gone.
     // (Another teacher's closed quiz also has neither; the page only offers the teacher's own quizzes.)
-    // (The rules refuse a query that also filters on the document ID, so this reads the teacher's summaries.)
-    const mine = await guard(getDocsFromServer(query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid))));
-    if (!mine.docs.some((d) => d.id === id)) {
+    // (The rules refuse a query that also filters on the document ID, so this reads the teacher's summaries, in pages.)
+    const mine = await listQuizzes(uid);
+    if (!mine.some((d) => d.id === id)) {
       await onProgress(0, 0);
       return;
     }
@@ -365,6 +393,46 @@ export async function loadTries(quizId: string, after?: unknown, size: number = 
   return { records, next: { startedAt: last.get('startedAt') as Timestamp, id: last.id } };
 }
 
+/** Tries read per link for the cross-quiz nickname history, and the most other links checked. */
+export const HISTORY_PER_QUIZ = 20;
+export const HISTORY_QUIZ_SCAN = 50;
+
+/** One other link where the same nickname has tries. The same nickname may not be the same student. */
+export type NicknameHistoryEntry = NicknameHistorySummary & {
+  quizId: string; quizName: string; status: QuizStatus;
+  /** True when only the HISTORY_PER_QUIZ most recent tries were read. */
+  truncated: boolean;
+};
+
+/**
+ * The same nickname's tries on the teacher's other links, newest links first. Bounded: at most
+ * HISTORY_QUIZ_SCAN other links are checked (one indexed query each, nicknameKey + startedAt), and at
+ * most HISTORY_PER_QUIZ + 1 tries are read per link — the extra try only proves there are more, so a
+ * link with exactly HISTORY_PER_QUIZ tries is complete, not truncated. `scanned` and `totalOthers`
+ * say how much was checked, so the page can be honest when a teacher has more links than the scan covers.
+ */
+export async function loadNicknameHistory(
+  uid: string, nicknameKey: string, excludeQuizId: string,
+): Promise<{ entries: NicknameHistoryEntry[]; scanned: number; totalOthers: number }> {
+  const summaries = await listQuizzes(uid);
+  const others = summaries.filter((s) => s.id !== excludeQuizId);
+  const scanned = others.slice(0, HISTORY_QUIZ_SCAN);
+  const entries: NicknameHistoryEntry[] = [];
+  for (const s of scanned) {
+    const q = query(attempts(s.id), where('nicknameKey', '==', nicknameKey), orderBy('startedAt', 'desc'), limit(HISTORY_PER_QUIZ + 1));
+    const snap = await guard(getDocsFromServer(q));
+    if (snap.empty) continue;
+    const { window, truncated } = historyWindow(snap.docs.map((d) => parseAttempt(d.id, d.data())), HISTORY_PER_QUIZ);
+    entries.push({
+      quizId: s.id, quizName: s.name, status: s.status,
+      truncated,
+      ...nicknameHistorySummary(window),
+    });
+  }
+  entries.sort((a, b) => b.lastActive - a.lastActive || (a.quizId < b.quizId ? -1 : 1));
+  return { entries, scanned: scanned.length, totalOthers: others.length };
+}
+
 /** Deletes one try with its built questions. */
 export function deleteTry(quizId: string, id: string): Promise<void> {
   const b = writeBatch(db());
@@ -387,11 +455,28 @@ export async function deleteNickname(quizId: string, key: string, onProgress: Pr
   await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, deleteTryIn);
 }
 
+/** Latest finished tries read per open link for Home's recent activity. */
+export const RECENT_PER_QUIZ = 10;
+
+/**
+ * A link's latest finished tries, newest first: one bounded query on the status + finishedAt index.
+ * At most `max` (10 by default) tries are read, however many the link has.
+ */
+export async function loadRecentFinished(quizId: string, max: number = RECENT_PER_QUIZ): Promise<AttemptRecord[]> {
+  if (!Number.isInteger(max) || max < 1 || max > 100) throw invalid('Recent tries: 1-100.');
+  const q = query(attempts(quizId), where('status', '==', 'finished'), orderBy('finishedAt', 'desc'), limit(max));
+  const snap = await guard(getDocsFromServer(q));
+  return snap.docs.map((s) => parseAttempt(s.id, s.data()));
+}
+
 /**
  * The teacher's quizzes for the Home page, newest first. Open quizzes include their question titles (in saved
- * order) and tries, loaded in groups of 500. Exactly 2,000 tries in total are read at most; then nothing more
- * is read and the rest are marked incomplete. An open quiz whose saved data is not valid is marked incomplete
- * and skipped. Closed quizzes have no tries here.
+ * order) and tries loaded in groups of 500, at most TRY_STOP (2,000) tries across all links; a link the cap
+ * stops is marked incomplete. Recent activity stays exact either way: a link whose tries loaded completely
+ * needs no extra query (its latest finished tries are among them), while a capped link gets one bounded
+ * latest-finished query of at most RECENT_PER_QUIZ tries. Total try reads are therefore at most TRY_STOP
+ * plus RECENT_PER_QUIZ per capped open link. An open quiz whose saved data is not valid is marked
+ * incomplete and skipped. Closed quizzes have no tries here.
  */
 export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]> {
   const summaries = await listQuizzes(teacherUid);
@@ -401,11 +486,10 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
     const open = s.status === 'open';
     const item: DashboardQuiz = {
       id: s.id, name: s.name, open, questionTitles: [], questionConcepts: [], tries: [], complete: true,
-      closesAt: s.closesAt?.getTime() ?? null,
+      closesAt: s.closesAt?.getTime() ?? null, createdAt: s.createdAt.getTime(),
     };
     out.push(item);
     if (!open) continue;
-    if (loaded >= TRY_STOP) { item.complete = false; continue; }
     let quiz: Quiz;
     try {
       quiz = await getQuiz(s.id);
@@ -417,6 +501,11 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
     item.questionTitles = quiz.content.sections.flatMap((sec) => sec.questions.map((q) => q.title));
     item.questionConcepts = quiz.content.sections.flatMap((sec) =>
       sec.questions.map((q) => conceptOf(q.kind === 'generated' ? q.templateId : undefined)));
+    if (loaded >= TRY_STOP) {
+      item.complete = false;
+      item.recentFinished = await loadRecentFinished(s.id);
+      continue;
+    }
     let after: unknown;
     for (;;) {
       if (loaded >= TRY_STOP) { item.complete = false; break; }
@@ -426,6 +515,9 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
       if (page.next === undefined) break;
       after = page.next;
     }
+    // Only a capped link needs the bounded latest-finished query; a complete link's recent
+    // activity is already exact from its loaded tries.
+    if (!item.complete) item.recentFinished = await loadRecentFinished(s.id);
   }
   return out;
 }

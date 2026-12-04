@@ -12,19 +12,39 @@ const DAY_MS = 86_400_000;
 /** One finished try, as the stars rules see it. `checked`: practice checks made (practice mode only). */
 export type StarTry = { practice: boolean; score: number; questionCount: number; checked: number };
 
+/** The score percents that earn 1 and 2 stars on an exam-style try; every question right earns 3. */
+export const STAR_PERCENTS = { one: 70, two: 90 } as const;
+
+/** The share of questions that must be right for a practice star: `right` of every `of` questions. */
+export const PRACTICE_STAR = { right: 1, of: 2 } as const;
+
+/** The practice share in words, from PRACTICE_STAR, so the sentence follows the marking. */
+const practiceShareWords = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2
+  ? 'half'
+  : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
+
+/**
+ * The star rule in one sentence, built from the thresholds above so the words can never drift from the
+ * marking. Shown wherever stars appear: teacher Results and student details, Home, and the ranking.
+ */
+export const STAR_RULE =
+  `Stars: 1 star for ${STAR_PERCENTS.one}% or more, 2 stars for ${STAR_PERCENTS.two}% or more, ` +
+  `3 stars when every question is right. In practice mode, 1 star when every question was checked and ` +
+  `at least ${practiceShareWords} are right. At most ${DAILY_STAR_LIMIT} stars a day on one link.`;
+
 /**
  * The stars a try earns before the daily limit.
  * - Exam-style: 70% or more gives 1, 90% or more gives 2, every question right gives 3.
- * - Practice: 1 when every question was checked and at least half are right.
+ * - Practice: 1 when every question was checked and at least the PRACTICE_STAR share are right.
  * Exact fractions: 14 of 20 is 70%, 13 of 19 is not.
  */
 export function starsForTry(t: StarTry): 0 | 1 | 2 | 3 {
   const { score, questionCount: n } = t;
   if (!Number.isInteger(n) || n < 1 || !Number.isInteger(score) || score < 0 || score > n) return 0;
-  if (t.practice) return t.checked >= n && score * 2 >= n ? 1 : 0;
+  if (t.practice) return t.checked >= n && score * PRACTICE_STAR.of >= n * PRACTICE_STAR.right ? 1 : 0;
   if (score === n) return 3;
-  if (score * 10 >= n * 9) return 2;
-  if (score * 10 >= n * 7) return 1;
+  if (score * 100 >= n * STAR_PERCENTS.two) return 2;
+  if (score * 100 >= n * STAR_PERCENTS.one) return 1;
   return 0;
 }
 

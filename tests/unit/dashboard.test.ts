@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dashboardStats, type DashboardQuiz } from '../../src/data/dashboard';
+import { dashboardStats, filterLinks, startOfLocalDay, type DashboardQuiz } from '../../src/data/dashboard';
 import type { AttemptRecord } from '../../src/data/schema';
 
 const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
@@ -21,7 +21,7 @@ function started(nick: string, startedAt: number): AttemptRecord {
 }
 const quiz = (over: Partial<DashboardQuiz> = {}): DashboardQuiz => ({
   id: 'q', name: 'Q', open: true, questionTitles: ['A', 'B', 'C'], questionConcepts: ['other', 'other', 'other'],
-  tries: [], complete: true, closesAt: null, ...over,
+  tries: [], complete: true, closesAt: null, createdAt: NOW - DAY, ...over,
 });
 
 describe('dashboardStats', () => {
@@ -130,6 +130,98 @@ describe('dashboardStats', () => {
     expect(dashboardStats([quiz(), quiz({ complete: false })], NOW).complete).toBe(false);
     expect(dashboardStats([quiz(), quiz()], NOW).complete).toBe(true);
     expect(dashboardStats([], NOW).complete).toBe(true);
+  });
+});
+
+describe('tries today and nicknames needing help', () => {
+  it('tries today counts tries started since local midnight, boundary inclusive', () => {
+    const start = startOfLocalDay(NOW);
+    expect(new Date(start).getHours()).toBe(0);
+    const tries = [started('a', start), started('b', start - 1), fin('c', { startedAt: new Date(start + 1000) })];
+    expect(dashboardStats([quiz({ tries })], NOW).triesToday).toBe(2);
+  });
+
+  it('needing help: best score under 50% counts, exactly 50% does not', () => {
+    const tries = [
+      fin('low', { totalScore: 1, questionCount: 3 }), // 33%
+      fin('edge', { totalScore: 1, questionCount: 2 }), // 50%
+      fin('fine', { totalScore: 2, questionCount: 3 }), // 67%
+      fin('low', { totalScore: 3, questionCount: 3 }), // best is now 100%: no longer needs help
+    ];
+    const help = dashboardStats([quiz({ tries })], NOW).needingHelp;
+    expect(help).toEqual([]);
+    const help2 = dashboardStats([quiz({ tries: tries.slice(0, 3) })], NOW).needingHelp;
+    expect(help2.map((h) => h.nickname)).toEqual(['low']);
+    expect(help2[0]!.reason).toContain('Best score 33%');
+  });
+
+  it('needing help: a concept under 50% needs 3 questions before it counts', () => {
+    const loops = quiz({ questionConcepts: ['loops', 'loops', 'loops'] });
+    // Two loops questions, both wrong: best score 1/3 also qualifies, so use a longer try to isolate the concept rule.
+    const twoOnly = fin('two', { questionCount: 10, totalScore: 8, questionIndexes: [0, 1], questionResults: [0, 0] });
+    const three = fin('three', { questionCount: 10, totalScore: 8, questionIndexes: [0, 1, 2], questionResults: [1, 0, 0] });
+    const help = dashboardStats([{ ...loops, tries: [twoOnly, three] }], NOW).needingHelp;
+    expect(help.map((h) => h.nickname)).toEqual(['three']);
+    expect(help[0]!.reason).toContain('Loops 33% (1 of 3 right)');
+  });
+
+  it('needing help is decided on the shown percent: 49.5% shows as 50% and does not count', () => {
+    // Best scores: 50 of 101 is 49.5%, which the page shows as 50%, so it must not be listed
+    // under "under 50%". 99 of 200 is exactly 49.5% and also shows as 50%. 49 of 100 shows 49%.
+    const tries = [
+      fin('half101', { totalScore: 50, questionCount: 101 }),
+      fin('half200', { totalScore: 99, questionCount: 200 }),
+      fin('below', { totalScore: 49, questionCount: 100 }),
+    ];
+    const help = dashboardStats([quiz({ tries })], NOW).needingHelp;
+    expect(help.map((h) => h.nickname)).toEqual(['below']);
+    expect(help[0]!.reason).toBe('Best score 49%');
+  });
+
+  it('needing help: a concept at 49.5% shows as 50% and does not count; 49% does', () => {
+    const loops = quiz({ questionTitles: ['A', 'B', 'C', 'D'], questionConcepts: ['loops', 'loops', 'loops', 'loops'] });
+    // Every try scores 8 of 10 overall, so only the concept rule can list these nicknames.
+    const spread = (nick: string, rights: number[]): AttemptRecord[] =>
+      rights.map((r) => fin(nick, {
+        questionCount: 10, totalScore: 8, questionIndexes: [0, 1, 2, 3],
+        questionResults: [0, 1, 2, 3].map((i) => (i < r ? 1 : 0)) as (0 | 1)[],
+      }));
+    // half: 99 right of 200 seen (49.5%, shows 50%). below: 98 of 200 (49%).
+    const half = spread('half', [...Array.from({ length: 49 }, () => 2), 1]);
+    const below = spread('below', Array.from({ length: 49 }, () => 2));
+    below.push(fin('below', { questionCount: 10, totalScore: 8, questionIndexes: [0, 1, 2, 3], questionResults: [0, 0, 0, 0] }));
+    const help = dashboardStats([{ ...loops, tries: [...half, ...below] }], NOW).needingHelp;
+    expect(help.map((h) => h.nickname)).toEqual(['below']);
+    expect(help[0]!.reason).toBe('Loops 49% (98 of 200 right)');
+  });
+
+  it('recent activity prefers the bounded latest-finished query over the loaded tries', () => {
+    const loaded = fin('old', { finishedAt: new Date(NOW - 10 * DAY), totalScore: 0 });
+    const latest = fin('new', { finishedAt: new Date(NOW - 1000), totalScore: 3 });
+    const s = dashboardStats([quiz({ tries: [loaded], recentFinished: [latest] })], NOW);
+    expect(s.recent.map((r) => r.nickname)).toEqual(['new']);
+    // Hardest questions still read the loaded tries, not the recent list.
+    expect(s.hardest).toEqual([]);
+  });
+
+  it('recent tries carry their stars', () => {
+    const s = dashboardStats([quiz({ tries: [fin('a', { stars: 2 }), fin('b', { stars: 9 })] })], NOW);
+    expect(s.recent.map((r) => r.stars).sort()).toEqual([0, 2]);
+  });
+});
+
+describe('filterLinks', () => {
+  const links = [
+    quiz({ id: 'a', name: 'Loops week 1' }),
+    quiz({ id: 'b', name: 'Lists week 2', open: false }),
+    quiz({ id: 'c', name: 'Loops week 3', open: false }),
+  ];
+  it('filters by status and by name, case-insensitively, without changing the input', () => {
+    expect(filterLinks(links, '', 'open').map((q) => q.id)).toEqual(['a']);
+    expect(filterLinks(links, 'loops', 'all').map((q) => q.id)).toEqual(['a', 'c']);
+    expect(filterLinks(links, 'WEEK 2', 'closed').map((q) => q.id)).toEqual(['b']);
+    expect(filterLinks(links, 'nothing', 'all')).toEqual([]);
+    expect(links.map((q) => q.id)).toEqual(['a', 'b', 'c']);
   });
 });
 

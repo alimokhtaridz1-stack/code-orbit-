@@ -124,7 +124,8 @@ test.describe('the new link form', () => {
 
     await form.getByLabel('Quiz name').fill('Week 1');
     await chooseCourse(page, '221 - Blox Advanced fast');
-    await expect(form.getByLabel('Link label')).toHaveValue('tara-221-week-1');
+    // Round 3: new labels are neutral — course and quiz name only, never the teacher's name.
+    await expect(form.getByLabel('Link label')).toHaveValue('221-week-1');
 
     await chooseCourse(page, own.name);
     await expect(selected(page)).toHaveCount(0);
@@ -160,7 +161,12 @@ test.describe('the new link form', () => {
     await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
     await form.getByLabel('Search questions').fill('');
     await expect(form.getByText('Suggested — edit if needed')).toBeVisible();
-    await expect(form.getByText(/The first word is part of the link students open/)).toBeVisible();
+    await expect(form.getByText(/your name is not in the link/)).toBeVisible();
+    // Typing a label of your own changes the note: it no longer claims the label was suggested.
+    await form.getByLabel('Link label').fill('my-own-label');
+    await expect(form.getByText(/This is your own label/)).toBeVisible();
+    await expect(form.getByText('Suggested — edit if needed')).toHaveCount(0);
+    await form.getByLabel('Link label').fill('221-week-1');
     await expect(row.getByRole('region', { name: 'Answer' })).toContainText('4');
 
     // A built-in question can be previewed too.
@@ -225,7 +231,9 @@ test.describe('the new link form', () => {
     await page.unroute(WRITE);
     const link = await linkBox(page).inputValue();
     expect(link).toMatch(LINK);
-    expect(link).toContain('?quiz=tara-221-once-only-');
+    // Round 3: the label is neutral (course and name only), so the teacher's name is not in the link.
+    expect(link).toContain('?quiz=221-once-only-');
+    expect(link).not.toContain('tara');
 
     const saved = await savedQuizzes(t.uid);
     expect(saved.quizzes).toHaveLength(1);
@@ -438,7 +446,8 @@ test.describe('quiz actions', () => {
     const form = newLink(page);
     await expect(form.getByLabel('Quiz name')).toHaveValue('Original (copy)');
     await expect(form.getByLabel('Quiz name')).toBeFocused();
-    await expect(form.getByLabel('Link label')).toHaveValue('tara-221-original');
+    // A copy is a new link: its label is suggested afresh (course and name only), not the old label.
+    await expect(form.getByLabel('Link label')).toHaveValue('221-original-copy');
     await expect(form.getByLabel('Course', { exact: true })).toHaveValue('221');
     await expect(form.getByText('2 questions selected', { exact: true })).toBeVisible();
     await expect(form.getByRole('checkbox', { name: 'Practice mode' })).toBeChecked();

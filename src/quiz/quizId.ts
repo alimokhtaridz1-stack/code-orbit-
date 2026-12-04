@@ -17,9 +17,13 @@ export function isValidLabel(label: string): boolean {
   return label.length >= LABEL_MIN && label.length <= LABEL_MAX && LABEL_PATTERN.test(label);
 }
 
-/** Builds a label from the teacher's first name, the course and the quiz name. */
-export function suggestLabel(parts: { teacherFirstName: string; courseId: string; quizName: string }): string {
-  const label = [parts.teacherFirstName, parts.courseId, parts.quizName]
+/**
+ * Builds a neutral label from the course and the quiz name only. The teacher's name is never part of a new
+ * link: students see the link, and the 16-character code after the label is what keeps links apart. Existing
+ * links keep their IDs; only new labels change.
+ */
+export function suggestLabel(parts: { courseId: string; quizName: string }): string {
+  const label = [parts.courseId, parts.quizName]
     .join(' ')
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')

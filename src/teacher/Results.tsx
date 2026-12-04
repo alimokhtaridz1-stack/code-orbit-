@@ -5,25 +5,27 @@ import {
   classConceptStats, classSnapshot, conceptBand, hardestQuestions, heatmapData, studentConceptScores,
   weakestStudentConcepts, type Band, type ContentQuestion, type HeatCell,
 } from '../data/classStats';
-import { filterGroups, sortGroups, summarizeResults, type GroupSort } from '../data/results';
+import { filterGroups, scoreOf, sortGroups, summarizeResults, withCount, type GroupSort } from '../data/results';
 import type { GroupId } from '../quiz/concepts';
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
 import {
   deleteNickname, deleteTry, getQuiz, listQuizzes, loadTries, mergeNickname, TRY_GROUP, TRY_STOP,
   type Quiz, type QuizSummary,
 } from '../data/teacher';
+import { STAR_RULE } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './access';
 import { stoppedChange } from './changeNotes';
 import { handOffDuplicate } from './CreateQuiz';
 import { LiveMessages, type Note } from './LiveMessages';
-import { NicknameDetails, scoreOf, withCount } from './NicknameDetails';
+import type { NicknameDetails as NicknameDetailsType } from './NicknameDetails';
 import { DELETED, QuizActions, type QuizChange } from './QuizActions';
 import { takeResultsHandoff } from './resultsHandoff';
 
 export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
 export const DELETE_REMINDER = 'Delete the results at the end of the course.';
+const REPORT_FAILED = 'The class report could not be made. Check your connection, then try again.';
 
 type ListState = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; quizzes: QuizSummary[] };
 /**
@@ -43,8 +45,8 @@ type Change =
   | { kind: 'deleteTry'; group: NicknameGroup; record: AttemptRecord; number: number };
 
 /** Saves text as a file on this device. Nothing is uploaded. */
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+function download(name: string, text: string, type = 'text/csv;charset=utf-8'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -105,6 +107,19 @@ export function Results({ person }: TeacherPageProps) {
   const [sort, setSort] = useState<GroupSort>('lastActive');
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'concepts' | 'students' | 'hardest'>('concepts');
+  // Student details and the class report load on first use, keeping the teacher page's first load small.
+  const [Details, setDetails] = useState<typeof NicknameDetailsType | null>(null);
+  const [detailsFailed, setDetailsFailed] = useState(false);
+  const [detailsTry, setDetailsTry] = useState(0);
+  useEffect(() => {
+    if (open === null || Details !== null) return;
+    let live = true;
+    import('./NicknameDetails').then(
+      (m) => { if (live) setDetails(() => m.NicknameDetails); },
+      () => { if (live) setDetailsFailed(true); },
+    );
+    return () => { live = false; };
+  }, [open, Details, detailsTry]);
   const [highlight, setHighlight] = useState<GroupId | null>(null);
   const tabBtns = useRef(new Map<string, HTMLButtonElement>());
   const [loadedCount, setLoadedCount] = useState<number | null>(null);
@@ -334,6 +349,36 @@ export function Results({ person }: TeacherPageProps) {
             csvFileName(data.quiz.name, 'nicknames', new Date()),
             nicknamesCsv(summary!, sections.map((s) => ({ id: s.id, name: s.title }))),
           )}>Download nicknames CSV</button>
+          <button type="button" class="btn alt small-btn" disabled={!downloadable || noTries} title={noTries ? 'No tries yet' : undefined}
+            aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => void (async () => {
+              if (!data || !snapshot || !heat || !hardest) return;
+              try {
+                const report = await import('./printReport');
+                const html = report.buildClassReportHtml({
+                  quizName: data.quiz.name, courseName: data.quiz.courseName, generatedAt: new Date(),
+                  snapshot, teachNext: classConcepts, heat, hardest,
+                });
+                if (!report.openPrintReport(html)) {
+                  download(report.classReportFileName(data.quiz.name, new Date()), html, 'text/html;charset=utf-8');
+                  say('The print window was blocked, so the class report was downloaded instead. Open the file to print it.');
+                }
+              } catch {
+                say(REPORT_FAILED, true);
+              }
+            })()}>Print class report</button>
+          <button type="button" class="btn alt small-btn" disabled={!downloadable || noTries} title={noTries ? 'No tries yet' : undefined}
+            aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => void (async () => {
+              if (!data || !snapshot || !heat || !hardest) return;
+              try {
+                const report = await import('./printReport');
+                download(report.classReportFileName(data.quiz.name, new Date()), report.buildClassReportHtml({
+                  quizName: data.quiz.name, courseName: data.quiz.courseName, generatedAt: new Date(),
+                  snapshot, teachNext: classConcepts, heat, hardest,
+                }), 'text/html;charset=utf-8');
+              } catch {
+                say(REPORT_FAILED, true);
+              }
+            })()}>Download class report</button>
           <button type="button" class="btn alt small-btn" disabled={loadingMore || busy} onClick={refresh}>
             <Icon name="refresh" /> Refresh
           </button>
@@ -368,8 +413,19 @@ export function Results({ person }: TeacherPageProps) {
     setOpen(null);
     if (key) requestAnimationFrame(() => showTriesBtns.current.get(key)?.focus());
   };
+  /** True while the open details came from the heatmap, so focus lands on the Show tries button. */
+  const detailsFromHeatmap = useRef(false);
+  // The details chunk loads after the click, and its heading takes focus when it mounts. When the
+  // details came from the heatmap, land back on the Show tries button once the chunk is in, so the
+  // landing does not depend on how fast the chunk arrived.
+  useEffect(() => {
+    if (Details !== null && open !== null && detailsFromHeatmap.current) {
+      showTriesBtns.current.get(open)?.focus();
+    }
+  }, [Details, open]);
   /** Opens one nickname's tries in the Students tab (from the table or the heatmap). */
   const openDetails = (key: string, focus = false) => {
+    detailsFromHeatmap.current = focus;
     setTab('students');
     setOpen(key);
     // From the heatmap the clicked button unmounts with its tab; land on the student's
@@ -625,7 +681,7 @@ export function Results({ person }: TeacherPageProps) {
               <div role="tabpanel" id="panel-students" aria-labelledby="tab-students" class="stack">
                 <p class="small soft">
                   Finished: completed. In progress: started, time not up yet. Unfinished: started, time ran out.
-                  Stars are total stars (0-3 per finished try).
+                  Stars are each nickname's total over finished tries. {STAR_RULE}
                 </p>
                 <div class="form-grid">
                   <div class="stack tight">
@@ -716,16 +772,24 @@ export function Results({ person }: TeacherPageProps) {
                   </div>
                 )}
 
-                {group && visibleGroups.some((g) => g.key === group.key) && (
-                  <NicknameDetails
+                {group && visibleGroups.some((g) => g.key === group.key) && (Details === null ? (detailsFailed ? (
+                  <div class="stack tight">
+                    <p role="alert" class="message error"><Icon name="alert" /><span>The tries could not be loaded. Check your connection, then try again.</span></p>
+                    <div class="row"><button type="button" class="btn" onClick={() => { setDetailsFailed(false); setDetailsTry((t) => t + 1); }}>Try again</button></div>
+                  </div>
+                ) : (
+                  <p class="soft" role="status">Loading the tries...</p>
+                )) : (
+                  <Details
                     group={group} groups={summary.groups} sections={sections} questions={content}
                     limitMinutes={data.quiz.timeLimitMinutes} now={data.loadedAt} busy={busy}
+                    teacherUid={person.uid} quizId={data.quizId} onOpenQuiz={choose}
                     onDeleteTry={(record, number) => setConfirm({ kind: 'deleteTry', group, record, number })}
                     onDeleteAll={() => setConfirm({ kind: 'deleteNickname', group })}
                     onMerge={(into) => setConfirm({ kind: 'merge', from: group, into })}
                     onClose={closeDetails}
                   />
-                )}
+                ))}
               </div>
             )}
 

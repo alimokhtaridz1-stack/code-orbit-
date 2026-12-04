@@ -502,6 +502,7 @@ test.describe('with the quiz server', () => {
     expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
     expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
     await nickRow(page, 'Ann Student').getByRole('button', { name: 'Show tries: Ann Student' }).click();
+    await expect(details(page, 'Ann Student')).toBeVisible();
     const row = details(page, 'Ann Student').getByRole('row').nth(1);
     expect((await cells(row)).slice(0, 3)).toEqual(['1', 'Finished', '2 / 2']);
     // One section column (both questions are in section 1): Finished by, then Stars.

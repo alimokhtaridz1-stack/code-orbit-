@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dashboardCards, dashboardStats, type DashboardQuiz, type DashboardStats } from '../data/dashboard';
+import {
+  dashboardCards, dashboardStats, filterLinks, HELP_DEFINITION,
+  type DashboardQuiz, type DashboardStats, type LinkStatusFilter,
+} from '../data/dashboard';
 import type { AppError } from '../data/errors';
-import { resultFor, tryStatus } from '../data/results';
-import type { Answer } from '../data/schema';
+import { tryStatus } from '../data/results';
 import { getQuiz, loadDashboard } from '../data/teacher';
-import { createAttempt } from '../quiz/attempt';
-import { cryptoRng } from '../quiz/random';
-import { AnswerView } from '../ui/AnswerView';
-import { sharedViewBox } from '../ui/drawings';
-import { Explanation } from '../ui/Explanation';
+import type { HardestQuiz as HardestQuizType, QuizDetail as QuizDetailType, QuizFacts } from './HomePanels';
+import { STAR_RULE } from '../quiz/stars';
 import { Icon } from '../ui/icons';
-import { Question } from '../ui/Question';
-import { correctAnswer } from '../ui/shownAnswer';
 import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './access';
 import { quizLink } from './linkForm';
 import { COPIED, copyLink, ShowLink } from './QuizActions';
@@ -19,10 +16,16 @@ import { handOffResults } from './resultsHandoff';
 
 export const INCOMPLETE = 'Some results could not be loaded. Try Refresh.';
 
+/** A lazy part of the page failed to load: say so, with a way to try again. */
+const LoadFailed = ({ text, onRetry }: { text: string; onRetry: () => void }) => (
+  <div class="stack tight">
+    <p role="alert" class="message error"><Icon name="alert" /><span>{text}</span></p>
+    <div class="row"><button type="button" class="btn" onClick={onRetry}>Try again</button></div>
+  </div>
+);
+
 type Loaded = { stats: DashboardStats; quizzes: DashboardQuiz[]; loadedAt: Date };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Loaded; refreshError?: AppError };
-/** Facts about one open quiz that the dashboard list does not carry, loaded after the page shows. */
-type QuizFacts = { limitMinutes: number; sections: string[]; generated: boolean[] };
 
 /** The first teacher page: numbers about the teacher's own quizzes. Loads when opened and with Refresh. */
 export function Home({ person }: TeacherPageProps) {
@@ -31,6 +34,21 @@ export function Home({ person }: TeacherPageProps) {
   const [facts, setFacts] = useState<Map<string, QuizFacts>>(new Map());
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null);
   const [shownLink, setShownLink] = useState<string | null>(null);
+  const [linkSearch, setLinkSearch] = useState('');
+  const [linkStatus, setLinkStatus] = useState<LinkStatusFilter>('open');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [Detail, setDetail] = useState<typeof QuizDetailType | null>(null);
+  const [Hardest, setHardest] = useState<typeof HardestQuizType | null>(null);
+  const [panelsFailed, setPanelsFailed] = useState(false);
+  const loadPanels = () => {
+    setPanelsFailed(false);
+    import('./HomePanels').then((m) => {
+      setDetail(() => m.QuizDetail);
+      setHardest(() => m.HardestQuiz);
+    }, () => setPanelsFailed(true));
+  };
+  useEffect(loadPanels, []);
+  const detailBtns = useRef(new Map<string, HTMLButtonElement>());
   const showBtns = useRef(new Map<string, HTMLButtonElement>());
   const run = useRef(0);
   const checkError = useErrorCheck();
@@ -76,8 +94,9 @@ export function Home({ person }: TeacherPageProps) {
 
   const head = (
     <div class="row between">
-      <div class="row">
+      <div class="row" aria-label="Quick actions">
         <a class="btn" href="#create">Create link</a>
+        <a class="btn alt" href="#results">See results</a>
         <a class="btn alt" href="#add">Add question</a>
       </div>
       <div class="row">
@@ -135,18 +154,30 @@ export function Home({ person }: TeacherPageProps) {
     }
   }
   const unfinished = inProgress === null ? stats.unfinished : stats.unfinished - inProgress;
+  const overview: [string, string, string][] = [
+    ['Active links', String(stats.openQuizzes), 'Students can start these'],
+    ['Tries today', String(stats.triesToday), 'Started today on open links, in your local day'],
+    ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`, 'Mean of each nickname\u2019s best'],
+    ['Nicknames needing help', String(stats.needingHelp.length), HELP_DEFINITION],
+  ];
   const cards: [string, string, string][] = [
-    ['Open quizzes', String(stats.openQuizzes), 'Students can start these'],
     ['Closed quizzes', String(stats.closedQuizzes), 'Students cannot start these'],
     ['Tries (last 7 days)', String(stats.triesLast7Days), 'Started in the last 7 days'],
     ['Finished tries', String(stats.finished), 'Completed tries'],
     ['In progress', inProgress === null ? '…' : String(inProgress), 'Started, time not up yet'],
     ['Unfinished tries', String(unfinished), inProgress === null ? 'Started but not finished' : 'Started, time ran out'],
-    ['Average best score', stats.averageBestPercent === null ? '-' : `${stats.averageBestPercent}%`, 'Mean of each nickname\u2019s best'],
   ];
   const hardest = stats.hardest.filter((h) => h.questions.length > 0);
   const linkCards = dashboardCards(quizzes);
+  const cardById = new Map(linkCards.map((c) => [c.id, c]));
   const closedCount = quizzes.filter((q) => !q.open).length;
+  const shownLinks = filterLinks(quizzes, linkSearch, linkStatus);
+  const detail = detailId ? quizzes.find((q) => q.id === detailId) : undefined;
+  const closeDetail = () => {
+    const id = detailId;
+    setDetailId(null);
+    if (id) requestAnimationFrame(() => detailBtns.current.get(id)?.focus());
+  };
 
   const copy = async (q: DashboardQuiz) => {
     const ok = await copyLink(quizLink(q.id, window.location.href), () => undefined);
@@ -164,57 +195,149 @@ export function Home({ person }: TeacherPageProps) {
       )}
       {!final && <p role="alert" class="message"><Icon name="alert" /> {INCOMPLETE}</p>}
 
+      <section class="panel stack" aria-labelledby="home-overview">
+        <h2 id="home-overview">At a glance</h2>
+        <dl class="snapshot-grid overview-grid">
+          {overview.map(([label, value, sub]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}{!final && <span class="small soft not-final"> Not final</span>}</dd>
+              <dd class="stat-sub">{sub}</dd>
+            </div>
+          ))}
+        </dl>
+        {stats.needingHelp.length > 0 ? (
+          <div class="stack tight">
+            <h3>Nicknames needing help</h3>
+            <ul class="item-list help-list">
+              {stats.needingHelp.slice(0, 10).map((h) => (
+                <li key={`${h.quizId}-${h.nickname}`}>
+                  <span class="grow">
+                    <span dir="auto">{h.nickname}</span>{' '}
+                    <span class="small soft">in <span dir="auto">{h.quizName}</span> · {h.reason}</span>
+                  </span>
+                  <a class="btn alt small-btn" href="#results" aria-label={`See results: ${h.quizName}`} onClick={() => handOffResults(h.quizId)}>See results</a>
+                </li>
+              ))}
+            </ul>
+            {stats.needingHelp.length > 10 && (
+              <p class="small soft">And {stats.needingHelp.length - 10} more. Open a link's results to see every nickname.</p>
+            )}
+          </div>
+        ) : (
+          <p class="soft">{final ? 'No nickname needs help right now.' : 'No nickname needs help in the tries loaded so far.'} {HELP_DEFINITION}</p>
+        )}
+      </section>
+
+      {detail && (Detail === null ? (panelsFailed ? (
+        <section class="panel stack"><LoadFailed text="The link details could not be loaded. Check your connection, then try again." onRetry={loadPanels} /></section>
+      ) : (
+        <section class="panel stack"><p class="soft" role="status">Loading the link details...</p></section>
+      )) : (
+        <Detail
+          key={detail.id} quiz={detail} card={cardById.get(detail.id)}
+          copied={copied?.id === detail.id ? copied.ok : null}
+          onCopy={() => void copy(detail)} onClose={closeDetail}
+        />
+      ))}
+
       <section class="panel stack" aria-labelledby="home-open-links">
         <h2 id="home-open-links">Your open quiz links</h2>
-        {linkCards.length === 0 ? (
-          <p class="soft">No open quiz links.</p>
+        <div class="form-grid">
+          <div class="stack tight">
+            <label for="home-link-search">Search links</label>
+            <input id="home-link-search" type="text" dir="auto" value={linkSearch} placeholder="Type part of a link name"
+              onInput={(e) => setLinkSearch(e.currentTarget.value)} />
+          </div>
+          <div class="stack tight">
+            <label for="home-link-status">Show</label>
+            <select id="home-link-status" value={linkStatus} onChange={(e) => setLinkStatus(e.currentTarget.value as LinkStatusFilter)}>
+              <option value="open">Open links</option>
+              <option value="all">All links</option>
+              <option value="closed">Closed links</option>
+            </select>
+          </div>
+        </div>
+        <p class="small soft" role="status">Showing {shownLinks.length} of {quizzes.length} links.</p>
+        {shownLinks.length === 0 ? (
+          linkSearch.trim() !== '' ? (
+            <div class="stack tight">
+              <p class="soft">No link matches \u201c{linkSearch.trim()}\u201d.</p>
+              <div class="row"><button type="button" class="btn alt" onClick={() => setLinkSearch('')}>Clear search</button></div>
+            </div>
+          ) : linkStatus === 'open' ? (
+            <div class="stack tight">
+              <p class="soft">No open quiz links. Students cannot start a closed link.</p>
+              <div class="row">
+                <a class="btn" href="#create">Create link</a>
+                {closedCount > 0 && <button type="button" class="btn alt" onClick={() => setLinkStatus('closed')}>See closed links</button>}
+              </div>
+            </div>
+          ) : (
+            <div class="stack tight">
+              <p class="soft">No closed quiz links.</p>
+              <div class="row"><button type="button" class="btn alt" onClick={() => setLinkStatus('open')}>See open links</button></div>
+            </div>
+          )
         ) : (
           <ul class="card-list link-cards">
-            {linkCards.map((c) => (
-              <li key={c.id} class="stack tight quiz-card">
-                <div class="row between">
-                  <h3 dir="auto">{c.name}</h3>
-                  <span class="chip">Open</span>
-                </div>
-                {!c.complete && <p class="small soft">Not final — some tries could not be loaded.</p>}
-                <p class="small soft">
-                  {c.students} {c.students === 1 ? 'student' : 'students'} · {c.finishedTries} finished {c.finishedTries === 1 ? 'try' : 'tries'}
-                </p>
-                {c.averageBestPercent !== null && <p class="small soft">Average best score {c.averageBestPercent}%</p>}
-                {c.weakest && <p class="small soft">Weakest concept: {c.weakest.title} ({c.weakest.percent}%{c.weakest.lowEvidence ? ', fewer than 3 questions' : ''})</p>}
-                <p class="small soft">
-                  {c.tries === 0 ? 'No tries yet.'
-                    : c.finishedTries === 0 ? 'No finished tries yet.'
-                      : `Last try finished ${when(new Date(c.lastFinishedAt!))}`}
-                  {c.closesAt !== null && <> · Closes {when(new Date(c.closesAt))}</>}
-                </p>
-                <div class="row">
-                  <a class="btn small-btn" href="#results" aria-label={`See results: ${c.name}`} onClick={() => handOffResults(c.id)}>See results</a>
-                  <button type="button" class="btn alt small-btn" aria-label={`Copy link: ${c.name}`}
-                    onClick={() => void copy(quizzes.find((q) => q.id === c.id)!)}>Copy link</button>
-                  <button
-                    type="button" class="btn alt small-btn" aria-label={`Show link: ${c.name}`} aria-expanded={shownLink === c.id}
-                    ref={(el) => { if (el) showBtns.current.set(c.id, el); else showBtns.current.delete(c.id); }}
-                    onClick={() => setShownLink((now) => (now === c.id ? null : c.id))}
-                  >
-                    Show link
-                  </button>
-                </div>
-                {copied?.id === c.id && <span role="status" class="small soft">{copied.ok ? COPIED : 'Could not copy the link. Copy it from Create link.'}</span>}
-                {shownLink === c.id && (
-                  <ShowLink
-                    name={c.name} id={c.id} open
-                    onClose={() => {
-                      setShownLink(null);
-                      requestAnimationFrame(() => showBtns.current.get(c.id)?.focus());
-                    }}
-                  />
-                )}
-              </li>
-            ))}
+            {shownLinks.map((q) => {
+              const c = cardById.get(q.id);
+              return (
+                <li key={q.id} class="stack tight quiz-card">
+                  <div class="row between">
+                    <h3 dir="auto">{q.name}</h3>
+                    <span class={`chip ${q.open ? '' : 'closed'}`}>{q.open ? 'Open' : 'Closed'}</span>
+                  </div>
+                  {c ? (
+                    <>
+                      {!c.complete && <p class="small soft">Not final — some tries could not be loaded.</p>}
+                      <p class="small soft">
+                        {c.students} {c.students === 1 ? 'student' : 'students'} · {c.finishedTries} finished {c.finishedTries === 1 ? 'try' : 'tries'}
+                      </p>
+                      {c.averageBestPercent !== null && <p class="small soft">Average best score {c.averageBestPercent}%</p>}
+                      {c.weakest && <p class="small soft">Weakest concept: {c.weakest.title} ({c.weakest.percent}%{c.weakest.lowEvidence ? ', fewer than 3 questions' : ''})</p>}
+                      <p class="small soft">
+                        {c.tries === 0 ? 'No tries yet.'
+                          : c.finishedTries === 0 ? 'No finished tries yet.'
+                            : `Last try finished ${when(new Date(c.lastFinishedAt!))}`}
+                        {c.closesAt !== null && <> · Closes {when(new Date(c.closesAt))}</>}
+                      </p>
+                    </>
+                  ) : (
+                    <p class="small soft">Created {when(new Date(q.createdAt))}. Open its results to see its tries.</p>
+                  )}
+                  <div class="row">
+                    <a class="btn small-btn" href="#results" aria-label={`See results: ${q.name}`} onClick={() => handOffResults(q.id)}>See results</a>
+                    <button type="button" class="btn alt small-btn" aria-label={`Quiz details: ${q.name}`}
+                      ref={(el) => { if (el) detailBtns.current.set(q.id, el); else detailBtns.current.delete(q.id); }}
+                      onClick={() => setDetailId(q.id)}>Quiz details</button>
+                    <button type="button" class="btn alt small-btn" aria-label={`Copy link: ${q.name}`}
+                      onClick={() => void copy(q)}>Copy link</button>
+                    <button
+                      type="button" class="btn alt small-btn" aria-label={`Show link: ${q.name}`} aria-expanded={shownLink === q.id}
+                      ref={(el) => { if (el) showBtns.current.set(q.id, el); else showBtns.current.delete(q.id); }}
+                      onClick={() => setShownLink((now) => (now === q.id ? null : q.id))}
+                    >
+                      Show link
+                    </button>
+                  </div>
+                  {copied?.id === q.id && <span role="status" class="small soft">{copied.ok ? COPIED : 'Could not copy the link. Copy it from Create link.'}</span>}
+                  {shownLink === q.id && (
+                    <ShowLink
+                      name={q.name} id={q.id} open={q.open}
+                      onClose={() => {
+                        setShownLink(null);
+                        requestAnimationFrame(() => showBtns.current.get(q.id)?.focus());
+                      }}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
-        {closedCount > 0 && (
+        {linkStatus === 'open' && closedCount > 0 && (
           <p class="small soft">
             {closedCount === 1 ? '1 closed link. See it in Create link.' : `${closedCount} closed links. See them in Create link.`}
           </p>
@@ -239,13 +362,17 @@ export function Home({ person }: TeacherPageProps) {
 
       <section class="panel stack" aria-labelledby="home-recent">
         <h2 id="home-recent">Recent tries</h2>
+        <p class="small soft">{STAR_RULE}</p>
         {stats.recent.length === 0 ? (
-          <p class="soft">No finished tries in open quizzes yet.</p>
+          <div class="stack tight">
+            <p class="soft">No finished tries in open quizzes yet. Share a link with your students to get started.</p>
+            <div class="row"><a class="btn alt" href="#create">Create link</a></div>
+          </div>
         ) : (
           <div class="table-scroll" role="region" aria-label="Recent tries table" tabIndex={0}>
             <table class="data-table card-rows" role="table">
               <thead role="rowgroup">
-                <tr role="row"><th scope="col" role="columnheader">Quiz</th><th scope="col" role="columnheader">Nickname</th><th scope="col" role="columnheader">Score</th><th scope="col" role="columnheader">Finished</th><th scope="col" role="columnheader">Results</th></tr>
+                <tr role="row"><th scope="col" role="columnheader">Quiz</th><th scope="col" role="columnheader">Nickname</th><th scope="col" role="columnheader">Score</th><th scope="col" role="columnheader">Stars</th><th scope="col" role="columnheader">Finished</th><th scope="col" role="columnheader">Results</th></tr>
               </thead>
               <tbody role="rowgroup">
                 {stats.recent.map((r, i) => (
@@ -253,6 +380,7 @@ export function Home({ person }: TeacherPageProps) {
                     <td role="cell" data-label="Quiz" dir="auto">{r.quizName}</td>
                     <td role="cell" data-label="Nickname" dir="auto">{r.nickname}</td>
                     <td role="cell" data-label="Score" class="num">{r.total} / {r.questionCount}</td>
+                    <td role="cell" data-label="Stars" class="num">{r.stars}</td>
                     <td role="cell" data-label="Finished">{when(new Date(r.finishedAt))}</td>
                     <td role="cell" data-label="Results">
                       <a class="btn alt small-btn" href="#results" aria-label={`Results: ${r.quizName}`}
@@ -271,8 +399,12 @@ export function Home({ person }: TeacherPageProps) {
         <p class="small soft">The 3 questions with the lowest percent correct, in open quizzes with 5 or more finished tries.</p>
         {hardest.length === 0 ? (
           <p class="soft">None yet.</p>
-        ) : hardest.map((h) => (
-          <HardestQuiz
+        ) : Hardest === null ? (panelsFailed ? (
+          <LoadFailed text="The hardest questions could not be loaded. Check your connection, then try again." onRetry={loadPanels} />
+        ) : (
+          <p class="soft" role="status">Loading the hardest questions...</p>
+        )) : hardest.map((h) => (
+          <Hardest
             key={h.quizId} quizId={h.quizId} name={names.get(h.quizId) ?? ''} questions={h.questions}
             quiz={quizzes.find((q) => q.id === h.quizId)} facts={facts.get(h.quizId)}
           />
@@ -282,93 +414,3 @@ export function Home({ person }: TeacherPageProps) {
   );
 }
 
-function HardestQuiz({ quizId, name, questions, quiz, facts }: {
-  quizId: string; name: string; questions: DashboardStats['hardest'][number]['questions'];
-  quiz: DashboardQuiz | undefined; facts: QuizFacts | undefined;
-}) {
-  const [open, setOpen] = useState<number | null>(null);
-  const fraction = (index: number): string => {
-    let seen = 0;
-    let right = 0;
-    for (const t of quiz?.tries ?? []) {
-      if (t.status !== 'finished') continue;
-      const r = resultFor(t, index);
-      if (r === null) continue;
-      seen += 1;
-      right += r;
-    }
-    return `${right}/${seen} correct`;
-  };
-  return (
-    <div class="stack tight hardest">
-      <h3 dir="auto">{name}</h3>
-      <ol class="item-list">
-        {questions.map((q) => {
-          const label = `Question ${q.index + 1}: ${q.title}`;
-          const section = facts?.sections[q.index];
-          return (
-            <li key={q.index}>
-              <span class="grow"><span>Question {q.index + 1}: </span><span dir="auto">{q.title}</span></span>
-              <span class="small soft">{section ? <><span dir="auto">{section}</span> · </> : null}{fraction(q.index)}</span>
-              <span class="chip">{q.percent}% correct</span>
-              <button
-                type="button" class="btn alt small-btn" aria-expanded={open === q.index} aria-label={`Preview ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
-                onClick={() => setOpen(open === q.index ? null : q.index)}
-              >
-                {open === q.index ? 'Hide preview' : 'Preview'}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {open !== null && <QuestionPreview key={open} quizId={quizId} index={open} generated={facts?.generated[open]} />}
-    </div>
-  );
-}
-
-/** One question of a saved quiz, as students see it, with its answer. */
-function QuestionPreview({ quizId, index, generated }: { quizId: string; index: number; generated: boolean | undefined }) {
-  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; attempt: ReturnType<typeof createAttempt>; generated: boolean }>({ kind: 'loading' });
-  const [answer, setAnswer] = useState<Answer>();
-  const checkError = useErrorCheck();
-  useEffect(() => {
-    let live = true;
-    getQuiz(quizId).then((quiz) => {
-      let i = index;
-      for (const section of quiz.content.sections) {
-        if (i < section.questions.length) {
-          const def = section.questions[i]!;
-          const one = { ...quiz.content, sections: [{ ...section, questions: [def] }] };
-          if (live) setState({ kind: 'ready', attempt: createAttempt(one, cryptoRng, undefined, { shuffle: false }), generated: def.kind === 'generated' });
-          return;
-        }
-        i -= section.questions.length;
-      }
-      if (live) setState({ kind: 'error', message: 'This question is no longer in the quiz.' });
-    }).catch((e: unknown) => {
-      const err = checkError(e);
-      if (live) setState({ kind: 'error', message: err.message });
-    });
-    return () => {
-      live = false;
-    };
-  }, [quizId, index]);
-
-  if (state.kind === 'loading') return <p class="soft" role="status">Loading the question...</p>;
-  if (state.kind === 'error') return <p role="alert" class="message error"><Icon name="alert" /><span>{state.message}</span></p>;
-  const question = state.attempt.questions[0]!;
-  const viewBox = sharedViewBox(question.choices.flatMap((c) => (c.drawing ? [c.drawing] : [])));
-  return (
-    <div class="preview stack">
-      {(generated ?? state.generated) && <p class="small soft">Values change for each student.</p>}
-      <Question question={question} answer={answer} onAnswer={setAnswer} />
-      <section class="answer-key" aria-label="Answer">
-        <div>
-          <div class="answer-title">Correct answer</div>
-          <AnswerView answer={correctAnswer(question)} viewBox={viewBox} />
-        </div>
-        <Explanation lines={question.explanation} />
-      </section>
-    </div>
-  );
-}

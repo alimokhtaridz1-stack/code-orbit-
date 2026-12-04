@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boardOf, capStars, DAILY_STAR_LIMIT, ordinal, rankingKeys, rankOrder, withMine, sharedPlaces, standingOf, starsForTry, starsText, starsToday, totalFor,
+  boardOf, capStars, DAILY_STAR_LIMIT, ordinal, PRACTICE_STAR, rankingKeys, rankOrder, STAR_PERCENTS, STAR_RULE, withMine, sharedPlaces, standingOf, starsForTry, starsText, starsToday, totalFor,
   utcDay, type RankEntry, type TryStars,
 } from '../../src/quiz/stars';
 
@@ -40,6 +40,32 @@ describe('stars for one try', () => {
     expect(practice(2, 3, 3)).toBe(1);
     expect(practice(1, 3, 3)).toBe(0);
     expect(practice(1, 2, 2)).toBe(1); // exactly half
+  });
+});
+
+describe('the star rule words', () => {
+  it('states the same thresholds the marking uses', () => {
+    expect(STAR_RULE).toContain(`${STAR_PERCENTS.one}%`);
+    expect(STAR_RULE).toContain(`${STAR_PERCENTS.two}%`);
+    expect(STAR_RULE).toContain('every question is right');
+    expect(STAR_RULE).toContain('practice mode');
+    expect(STAR_RULE).toContain(`${DAILY_STAR_LIMIT} stars a day`);
+    // The words and the marking agree at the edges.
+    const exam = (score: number, questionCount = 10) => starsForTry({ practice: false, score, questionCount, checked: 0 });
+    expect(exam(STAR_PERCENTS.one / 10)).toBe(1);
+    expect(exam(STAR_PERCENTS.two / 10)).toBe(2);
+  });
+
+  it('the practice share in the words is the share the marking uses', () => {
+    // The sentence says "half" for a 1-in-2 share and would say the fraction otherwise.
+    const words = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2 ? 'half' : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
+    expect(STAR_RULE).toContain(`at least ${words} are right`);
+    // At the exact share the star is given; one question fewer and it is not.
+    const practice = (score: number, questionCount: number) =>
+      starsForTry({ practice: true, score, questionCount, checked: questionCount });
+    expect(practice(PRACTICE_STAR.right, PRACTICE_STAR.of)).toBe(1);
+    expect(practice(PRACTICE_STAR.right * 3, PRACTICE_STAR.of * 3)).toBe(1);
+    expect(practice(PRACTICE_STAR.right * 3 - 1, PRACTICE_STAR.of * 3)).toBe(0);
   });
 });
 

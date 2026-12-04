@@ -1,17 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { finishedLate, resultFor, tryStatus } from '../data/results';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { finishedLate, resultFor, scoreOf, tryStatus, withCount } from '../data/results';
+import { HISTORY_PER_QUIZ, loadNicknameHistory, type NicknameHistoryEntry } from '../data/teacher';
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
 import { CONCEPTS, conceptOf, OTHER } from '../quiz/concepts';
+import { STAR_RULE } from '../quiz/stars';
 import type { TemplateId } from '../quiz/types';
 import { Icon } from '../ui/icons';
-import { when } from './access';
+import { useErrorCheck, when } from './access';
 
 export const LATE_NOTE = 'Finished late: page was closed or time was changed';
 const STATUS = { finished: 'Finished', inProgress: 'In progress', unfinished: 'Unfinished' } as const;
 
-export const tryCount = (n: number): string => `${n} ${n === 1 ? 'try' : 'tries'}`;
-/** A nickname with its number of tries, such as "Sam (2 tries)". */
-export const withCount = (g: Pick<NicknameGroup, 'nickname' | 'tries'>): string => `${g.nickname} (${tryCount(g.tries)})`;
 
 /** Seconds as "12 min 5 s". */
 export function timeUsed(seconds: number | undefined): string {
@@ -19,10 +18,6 @@ export function timeUsed(seconds: number | undefined): string {
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)} min ${s % 60} s`;
 }
-
-/** A finished try's score out of its own question count, or a dash. */
-export const scoreOf = (r: AttemptRecord | undefined): string =>
-  r && r.status === 'finished' ? `${r.totalScore ?? 0} / ${r.questionCount}` : '-';
 
 function sectionScore(r: AttemptRecord, id: string): string {
   const count = Object.hasOwn(r.sectionCounts, id) ? r.sectionCounts[id]! : 0;
@@ -47,6 +42,10 @@ type Props = {
   /** The time the results were loaded: in progress and unfinished follow it. */
   now: Date;
   busy: boolean;
+  /** The signed-in teacher and this link, for the same-nickname history on other links. */
+  teacherUid: string;
+  quizId: string;
+  onOpenQuiz: (quizId: string) => void;
   onDeleteTry: (r: AttemptRecord, number: number) => void;
   onDeleteAll: () => void;
   onMerge: (into: NicknameGroup) => void;
@@ -58,8 +57,21 @@ type Props = {
  * total and section scores, start time, time used, who finished it and stars. Each try can be deleted, and so can
  * the whole nickname; it can also be merged into another nickname. The parent asks first and makes the change.
  */
-export function NicknameDetails({ group, groups, sections, questions, limitMinutes, now, busy, onDeleteTry, onDeleteAll, onMerge, onClose }: Props) {
+export function NicknameDetails({ group, groups, sections, questions, limitMinutes, now, busy, teacherUid, quizId, onOpenQuiz, onDeleteTry, onDeleteAll, onMerge, onClose }: Props) {
   const [into, setInto] = useState('');
+  type History = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; entries: NicknameHistoryEntry[]; scanned: number; totalOthers: number };
+  const [history, setHistory] = useState<History>({ kind: 'loading' });
+  const checkError = useErrorCheck();
+  const historyRun = useRef(0);
+  const loadHistory = () => {
+    const n = ++historyRun.current;
+    setHistory({ kind: 'loading' });
+    loadNicknameHistory(teacherUid, group.key, quizId).then(
+      (h) => { if (n === historyRun.current) setHistory({ kind: 'ready', ...h }); },
+      (e: unknown) => { if (n === historyRun.current) setHistory({ kind: 'error', message: checkError(e).message }); },
+    );
+  };
+  useEffect(loadHistory, [teacherUid, quizId, group.key]);
   const headRef = useRef<HTMLHeadingElement>(null);
   const u = useId();
   const others = groups.filter((g) => g.key !== group.key);
@@ -90,7 +102,7 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
       </div>
       <div class="stack tight">
         <p class="small soft">
-          Stars: {group.stars} total stars (0-3 per finished try).
+          Stars: {group.stars} total stars. {STAR_RULE}
           {percents.length > 0 && <> Best: {Math.max(...percents)}% · Latest: {percents[percents.length - 1]}%.</>}
         </p>
         {sectionChips.length > 0 && (
@@ -173,6 +185,56 @@ export function NicknameDetails({ group, groups, sections, questions, limitMinut
           })}
         </div>
       )}
+
+      <div class="stack tight">
+        <h3>Same nickname on your other links</h3>
+        <p class="small soft">
+          Nicknames are not checked, so this may not be the same student. It can help when a student used
+          the same nickname on another link.
+        </p>
+        {history.kind === 'loading' && <p class="soft" role="status">Looking on your other links...</p>}
+        {history.kind === 'error' && (
+          <div class="stack tight">
+            <p role="alert" class="message error"><Icon name="alert" /><span>{history.message}</span></p>
+            <div class="row"><button type="button" class="btn alt" onClick={loadHistory}>Try again</button></div>
+          </div>
+        )}
+        {history.kind === 'ready' && (
+          history.entries.length === 0 ? (
+            <p class="soft">
+              No tries with this nickname on your other links.
+              {history.scanned < history.totalOthers && <> Your {history.scanned} newest other links were checked.</>}
+            </p>
+          ) : (
+            <>
+              <ul class="item-list">
+                {history.entries.map((h) => (
+                  <li key={h.quizId}>
+                    <span class="grow">
+                      <span dir="auto">{h.quizName}</span>
+                      {h.status === 'closed' && <span class="chip closed">Closed</span>}
+                      <span class="small soft">
+                        {h.truncated
+                          ? <> · In the {HISTORY_PER_QUIZ} most recent tries: {h.finished} finished</>
+                          : <> · {h.finished} finished {h.finished === 1 ? 'try' : 'tries'} of {h.tries}</>}
+                        {h.bestPercent !== null && <> · Best {h.bestPercent}%</>}
+                        {h.latestPercent !== null && <> · Latest {h.latestPercent}%</>}
+                        {' '}· Last active {when(new Date(h.lastActive))}
+                      </span>
+                    </span>
+                    <button type="button" class="btn alt small-btn" aria-label={`Open results: ${h.quizName}`} onClick={() => onOpenQuiz(h.quizId)}>
+                      Open results
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {history.scanned < history.totalOthers && (
+                <p class="small soft">Your {history.scanned} newest other links were checked, of {history.totalOthers}.</p>
+              )}
+            </>
+          )
+        )}
+      </div>
 
       <div class="stack tight">
         <h3>Merge nicknames</h3>

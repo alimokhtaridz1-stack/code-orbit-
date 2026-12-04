@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useState } from 'preact/hooks';
 import type { Board } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
-import { ordinal, sharedPlaces, starsText, withMine, type Standing } from '../quiz/stars';
+import { ordinal, sharedPlaces, STAR_RULE, starsText, withMine, type Standing } from '../quiz/stars';
 
 export const RANKING_EMPTY = 'No stars yet. Finish a try to earn the first one!';
 export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet.';
@@ -96,7 +96,8 @@ function RankingList({ view }: { view: RankingView }) {
             return (
               <li key={`${i}-${r.nickname}`} class={`ranking-row${you ? ' you' : ''}${place <= 3 ? ` top${place}` : ''}`} aria-current={you ? 'true' : undefined}>
                 <span class="ranking-place">{place <= 3 && <Medal />}{ordinal(place)}</span>
-                <bdi class="ranking-name">{r.nickname}</bdi>
+                {/* The full nickname always shows (it wraps; it is never cut off), with the same text as a tooltip. */}
+                <bdi class="ranking-name" dir="auto" title={r.nickname}>{r.nickname}</bdi>
                 {you && <span class="ranking-you">You</span>}
                 <StarCount n={r.stars} />
               </li>
@@ -104,6 +105,7 @@ function RankingList({ view }: { view: RankingView }) {
           })}
         </ol>
       )}
+      <p class="soft small ranking-stars-rule">{STAR_RULE}</p>
       {standing && mine < 0 && (
         standing.place === null || standing.stars <= 0 ? (
           <p class="ranking-me soft small">{FIRST_STAR}</p>

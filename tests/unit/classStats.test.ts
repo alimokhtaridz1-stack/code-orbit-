@@ -258,7 +258,7 @@ describe('dashboardCards', () => {
   const quiz = (over: Partial<DashboardQuiz> = {}): DashboardQuiz => ({
     id: 'q1', name: 'Quiz one', open: true, questionTitles: CONTENT.map((c) => c.title),
     questionConcepts: ['loops', 'loops', 'nested-loops', 'nested-loops', 'coordinates', 'coordinates', 'lists', 'lists', 'other'],
-    tries: [], complete: true, closesAt: null, ...over,
+    tries: [], complete: true, closesAt: null, createdAt: 0, ...over,
   });
 
   it('gives per-link numbers for open quizzes only', () => {

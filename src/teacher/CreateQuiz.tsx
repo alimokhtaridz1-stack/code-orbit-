@@ -142,8 +142,8 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     || form.opens !== '' || form.closes !== '' || form.tryLimit !== 0 || !form.shuffle || !form.showAnswers
     || form.practiceMode || !form.ranking || form.kept.size > 0 || pickedDirty);
   useReportDirty('create', formDirty);
-  const firstName = (person.name || '').trim().split(/\s+/)[0] ?? '';
-  const label = form.label ?? suggestLabel({ teacherFirstName: firstName, courseId: form.courseId, quizName: form.name });
+  // New labels come from the course and quiz name only; the teacher's name is never in a link.
+  const label = form.label ?? suggestLabel({ courseId: form.courseId, quizName: form.name });
   const perTryText = form.perTry ?? String(defaultQuestionsPerTry(count));
   const perTryNumber = wholeNumber(perTryText);
   const perTryOk = perTryNumber !== undefined && perTryNumber >= 1 && perTryNumber <= count;
@@ -259,7 +259,8 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     setOpen(null);
     setCheckedNewer(new Set());
     setForm({
-      name: cut(`${quiz.name} (copy)`, LIMITS.titleLength), courseId: c.id, label: quiz.label,
+      // A copy is a new link, so its label is suggested afresh (course and name only), never the old label.
+      name: cut(`${quiz.name} (copy)`, LIMITS.titleLength), courseId: c.id, label: null,
       picked: new Set(questions.map((q) => q.id)), kept: new Map(questions.map((q) => [q.id, q])),
       perTry: String(quiz.questionsPerTry), time: String(quiz.timeLimitMinutes), opens: '', closes: '',
       tryLimit: quiz.tryLimit, shuffle: quiz.shuffle, showAnswers: quiz.showAnswers, practiceMode: quiz.practiceMode, ranking: quiz.ranking,
@@ -390,8 +391,11 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-note ${u}-label-hint`)}
               onInput={(e) => set({ label: e.currentTarget.value })} />
             <p id={`${u}-label-note`} class="small soft">
-              {form.label === null && <><span class="chip">Suggested — edit if needed</span>{' '}</>}
-              The first word is part of the link students open.
+              {form.label === null ? (
+                <><span class="chip">Suggested — edit if needed</span>{' '}Part of the link students open. Made from the course and quiz name; your name is not in the link.</>
+              ) : (
+                <>Part of the link students open. This is your own label; the suggested one came from the course and quiz name.</>
+              )}
             </p>
             <p id={`${u}-label-hint`} class="small soft">{LABEL_HINT}</p>
             {err('label')}
@@ -555,6 +559,7 @@ function QuizList({ person, version, onDuplicate, onCount }: {
   const [state, setState] = useState<ListState>({ kind: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
+  const [linkSearch, setLinkSearch] = useState('');
   const [facts, setFacts] = useState<Map<string, PublicQuiz>>(new Map());
   const run = useRef(0);
   const noteRef = useRef<HTMLDivElement>(null);
@@ -620,8 +625,21 @@ function QuizList({ person, version, onDuplicate, onCount }: {
         ? <p class="soft">Loading your quiz links...</p>
         : <p class="soft">You have no quiz links yet. Create one above.</p>)}
       {state.kind === 'ready' && state.quizzes.length > 0 && (
+        <div class="stack tight">
+          <label for="quiz-links-search">Search links</label>
+          <input id="quiz-links-search" type="text" dir="auto" value={linkSearch} placeholder="Type part of a link name"
+            onInput={(e) => setLinkSearch(e.currentTarget.value)} />
+        </div>
+      )}
+      {state.kind === 'ready' && state.quizzes.length > 0 && state.quizzes.every((q) => !q.name.toLowerCase().includes(linkSearch.trim().toLowerCase())) && (
+        <div class="stack tight">
+          <p class="soft">No link matches “{linkSearch.trim()}”.</p>
+          <div class="row"><button type="button" class="btn alt" onClick={() => setLinkSearch('')}>Clear search</button></div>
+        </div>
+      )}
+      {state.kind === 'ready' && state.quizzes.length > 0 && (
         <ul class="card-list">
-          {state.quizzes.map((q) => (
+          {state.quizzes.filter((q) => q.name.toLowerCase().includes(linkSearch.trim().toLowerCase())).map((q) => (
             <li key={q.id} class="stack tight quiz-card">
               <div class="row between">
                 <h3 dir="auto">{q.name}</h3>

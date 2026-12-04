@@ -91,7 +91,7 @@ duplicate links get a fresh neutral label instead of inheriting an old
 possibly name-bearing one; print falls back to download if the browser
 blocks the print window.
 
-### Student experience (Agent 4) — built, review in progress
+### Student experience (Agent 4) — merged
 
 Branch `muse/round-3-agent4` (7 commits): the quiz page now paints its
 skeleton after about 50 KB gzipped instead of about 216 KB (index first
@@ -129,11 +129,14 @@ style); progress storage is bounded (entries older than 30 days
 dropped, at most 20 nickname histories, try-saving unaffected); the
 clear-progress confirm keeps keyboard focus; and a finish that lands
 after "Continue without saving" still records its progress entry.
-Re-review is in progress. At merge the lead will extend the privacy
-page's device paragraph to describe the progress list exactly, lower
-the index first-load budget, and derive the student star-rule text
-from Agent 2's threshold constants so words and marking share one
-source.
+Re-review passed (merge-ready); merged into `muse/round-3` as
+`b7304cd`. At the merge the lead extended the privacy page's device
+paragraph to describe the progress list exactly (30-day drop,
+clearable on the results page) and tightened the index budgets to
+200,000 raw / 65,000 gz first load and 780,000 / 240,000 total
+(measured after merge: 156,843 / 50,800 and 716,987 / 220,332).
+The student star-rule text will be derived from Agent 2's threshold
+constants when Agent 2 merges.
 
 ### Student identity (Agent 3) — built, review in progress
 
@@ -225,7 +228,15 @@ and cross-quiz history stay ID-free.
   interactivity + student 66 passed, 2 failed (the 20-students
   machine-limit test, both projects); gated specs skip by default
   (2 passed, 4 skipped) and run with SHOTS=1/PERF=1 (4 passed).
-  Re-review pending.
+  Re-review: merge-ready (reviewer re-ran unit — 854 passed with 2
+  wording-test timeouts under load, 104/104 on targeted rerun — and
+  e2e progress/rtl/shots/perf all passing across reruns). After the
+  merge: typecheck pass, unit pass, build + check:build pass with
+  the tightened budgets. Merge browser run: 81 desktop tests passed,
+  then the functions emulator died under the 20-students flood and
+  every later phone test timed out (the documented test-machine
+  limit); the failed specs rerun in a fresh session passed 74/74,
+  confirming the cascade was the machine, not the merge.
 - Agent 3 (student identity), before review: unit 842 passed / 53
   files; data tests 42 passed (7 new); rules 64 passed (6 new
   isolation tests); functions 74/74 passed (clean rerun); build +
@@ -305,7 +316,7 @@ is public and screenshots are evidence, not product):
 
 ## Push state
 
-- `muse/dashboard-round-2`: local head `190cca2`; push attempted three
+- `muse/dashboard-round-2`: local head `190cca2`; push attempted four
   times (latest 2026-12-04), approval timed out each time (owner
   asleep). Retry at the next merge milestone.
-- `muse/round-3`: local only so far.
+- `muse/round-3`: local only so far (student experience merged).

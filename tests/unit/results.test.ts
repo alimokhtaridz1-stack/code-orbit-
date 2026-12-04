@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nicknamesCsv, triesCsv } from '../../src/data/csv';
-import { conceptStats, filterGroups, finishedLate, needsPracticeDetail, questionStats, sortGroups, summarizeResults, tryStatus } from '../../src/data/results';
+import { conceptStats, filterGroups, finishedLate, historyWindow, loadAllPages, needsPracticeDetail, nicknameHistorySummary, questionStats, sortGroups, summarizeResults, tryStatus } from '../../src/data/results';
 import type { AttemptRecord } from '../../src/data/schema';
 
 const SECTIONS = ['s1', 's2', 's3'];
@@ -141,6 +141,67 @@ describe('summarizeResults', () => {
     sum(records);
     expect(JSON.stringify(records)).toBe(before);
     expect(records.map((r) => r.startedAt.getTime())).toEqual([at(5).getTime(), at(1).getTime()]);
+  });
+});
+
+describe('loadAllPages', () => {
+  it('threads cursors until a page has no next cursor', async () => {
+    const seen: unknown[] = [];
+    const pages = new Map<unknown, { items: number[]; next?: unknown }>([
+      [undefined, { items: [1, 2], next: 'a' }],
+      ['a', { items: [3], next: 'b' }],
+      ['b', { items: [4, 5] }],
+    ]);
+    const out = await loadAllPages(async (cursor) => {
+      seen.push(cursor);
+      return pages.get(cursor)!;
+    });
+    expect(out).toEqual([1, 2, 3, 4, 5]);
+    expect(seen).toEqual([undefined, 'a', 'b']);
+  });
+  it('a single page and an empty list both finish at once', async () => {
+    expect(await loadAllPages(async () => ({ items: ['x'] }))).toEqual(['x']);
+    expect(await loadAllPages(async () => ({ items: [] as string[] }))).toEqual([]);
+  });
+  it('an exact page multiple ends on the empty page after it', async () => {
+    let calls = 0;
+    const out = await loadAllPages(async () => {
+      calls += 1;
+      return calls < 3 ? { items: [calls], next: calls } : { items: [] as number[] };
+    });
+    expect(out).toEqual([1, 2]);
+    expect(calls).toBe(3);
+  });
+  it('stops with an error when cursors never end', async () => {
+    await expect(loadAllPages(async () => ({ items: [1], next: 'forever' }), 5)).rejects.toThrow(/too many pages/);
+  });
+});
+
+describe('nicknameHistorySummary', () => {
+  it('sums one nickname on one link, percents out of each try length', () => {
+    const records = [
+      rec(fin(0, { s1: 1 }, { questionCount: 4, totalScore: 1 })), // 25%
+      rec(fin(10, { s1: 3 }, { questionCount: 4, totalScore: 3 })), // 75%, latest
+      rec({ start: 20 }), // started only
+    ];
+    expect(nicknameHistorySummary(records)).toEqual({
+      tries: 3, finished: 2, bestPercent: 75, latestPercent: 75, lastActive: at(20).getTime(),
+    });
+  });
+  it('no finished try gives null percents', () => {
+    expect(nicknameHistorySummary([rec({ start: 5 })])).toMatchObject({ finished: 0, bestPercent: null, latestPercent: null });
+    expect(nicknameHistorySummary([])).toEqual({ tries: 0, finished: 0, bestPercent: null, latestPercent: null, lastActive: 0 });
+  });
+});
+
+describe('historyWindow', () => {
+  it('exactly the limit is complete; one more try proves truncation and is left out', () => {
+    const tries = Array.from({ length: 21 }, (_, i) => i);
+    expect(historyWindow(tries.slice(0, 20), 20)).toEqual({ window: tries.slice(0, 20), truncated: false });
+    const over = historyWindow(tries, 20);
+    expect(over.truncated).toBe(true);
+    expect(over.window).toEqual(tries.slice(0, 20));
+    expect(historyWindow([], 20)).toEqual({ window: [], truncated: false });
   });
 });
 

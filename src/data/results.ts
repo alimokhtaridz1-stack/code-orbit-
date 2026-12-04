@@ -181,6 +181,70 @@ export function conceptStats(
   return rows.sort((a, b) => a.right * b.total - b.right * a.total);
 }
 
+/** One nickname's record on one other link, for the cross-quiz history in student details. */
+export type NicknameHistorySummary = {
+  tries: number;
+  finished: number;
+  /** Best finished score as a whole percent of its try's length; null when nothing finished. */
+  bestPercent: number | null;
+  /** Latest finished score as a whole percent; null when nothing finished. */
+  latestPercent: number | null;
+  /** Latest start or finish time, in milliseconds since 1970. */
+  lastActive: number;
+};
+
+/**
+ * The history window of a nickname's tries on one link: the caller reads `limit + 1` tries (newest
+ * first) so an extra try proves there are more. Exactly `limit` tries is complete, not truncated.
+ * Pure; `window` keeps the newest `limit` tries in the order given.
+ */
+export function historyWindow<T>(fetched: readonly T[], limit: number): { window: T[]; truncated: boolean } {
+  return { window: fetched.slice(0, limit), truncated: fetched.length > limit };
+}
+
+/** Sums up one nickname's tries on one link. Percents use each try's own length. Pure. */
+export function nicknameHistorySummary(records: readonly AttemptRecord[]): NicknameHistorySummary {
+  const finished = records.filter((r) => r.status === 'finished' && r.questionCount > 0)
+    .sort(byStartThenId);
+  const percents = finished.map((r) => Math.round(((r.totalScore ?? 0) / r.questionCount) * 100));
+  let lastActive = 0;
+  for (const r of records) lastActive = Math.max(lastActive, r.startedAt.getTime(), r.finishedAt?.getTime() ?? 0);
+  return {
+    tries: records.length,
+    finished: records.filter((r) => r.status === 'finished').length,
+    bestPercent: percents.length ? Math.max(...percents) : null,
+    latestPercent: percents.length ? percents[percents.length - 1]! : null,
+    lastActive,
+  };
+}
+
+/**
+ * Loads every page of a cursor-paged list: `fetchPage` is called with the previous page's `next` cursor
+ * (undefined first) and returns that page's items plus the next cursor, or no cursor when the list ends.
+ * Each call must read a bounded page (a limit), so no single query ever reads a whole collection.
+ * `maxPages` is a safety stop against a cursor that never ends.
+ */
+export async function loadAllPages<T>(
+  fetchPage: (cursor: unknown) => Promise<{ items: T[]; next?: unknown }>, maxPages = 1000,
+): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: unknown;
+  for (let page = 0; page < maxPages; page++) {
+    const { items, next } = await fetchPage(cursor);
+    out.push(...items);
+    if (next === undefined) return out;
+    cursor = next;
+  }
+  throw new Error('Loading did not finish: too many pages.');
+}
+
+export const tryCount = (n: number): string => `${n} ${n === 1 ? 'try' : 'tries'}`;
+/** A nickname with its number of tries, such as "Sam (2 tries)". */
+export const withCount = (g: Pick<NicknameGroup, 'nickname' | 'tries'>): string => `${g.nickname} (${tryCount(g.tries)})`;
+/** A finished try's score out of its own question count, or a dash. */
+export const scoreOf = (r: AttemptRecord | undefined): string =>
+  r && r.status === 'finished' ? `${r.totalScore ?? 0} / ${r.questionCount}` : '-';
+
 /** Groups tries by nickname key and sums them up for the teacher. Does not change the records. */
 export function summarizeResults(
   records: AttemptRecord[], sectionIds: string[], limitMinutes: number, now: Date,
