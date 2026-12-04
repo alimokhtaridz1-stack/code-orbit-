@@ -31,19 +31,6 @@
   font-size: 1.05rem;
   font-weight: 600;
 }
-.message {
-  padding: 12px 16px;
-  border-inline-start: 5px solid var(--warn);
-  border-radius: 12px;
-  background: var(--warn-bg);
-}
-.message.error {
-  border-color: var(--bad);
-  background: var(--bad-bg);
-}
-.message .icon {
-  color: var(--warn);
-}
 .timer {
   gap: 8px;
   padding: 6px 14px;
@@ -1021,33 +1008,6 @@
   color: var(--heading);
   font-weight: 600;
 }
-.nav-entry-wrap {
-  display: grid;
-}
-.menu-hint {
-  padding-block: 0 8px;
-  padding-inline: 52px 14px;
-  color: var(--soft);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-.side-link[aria-disabled='true'] {
-  color: var(--soft);
-  cursor: not-allowed;
-}
-.side-link[aria-disabled='true'] .icon {
-  color: var(--soft);
-}
-.side-link[aria-disabled='true']:hover {
-  background: none;
-}
-@media (max-width: 900px) {
-  .menu-hint {
-    padding-block: 0 6px;
-    padding-inline: 44px 10px;
-  }
-}
-
 /* The quiz: time, progress and Finish stay in sight while scrolling. A flex column lets the bars stick. */
 .quiz-panel {
   display: flex;

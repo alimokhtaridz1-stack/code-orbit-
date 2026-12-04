@@ -615,7 +615,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
                 {f.options.map((o, i) => (
                   <li key={o.id} class={`stack tight option-item${o.correct && f.answerType !== 'order' ? ' correct-row' : ''}`}>
                     <label for={`${u}-option-${i}`}>{What} {i + 1}</label>
-                    {o.correct && f.answerType !== 'order' && <span class="chip good-chip">Correct</span>}
+                    {o.correct && f.answerType !== 'order' && <span class="chip good">Correct</span>}
                     <div class="row option-row">
                       {text({
                         id: `${u}-option-${i}`, value: o.text, class: 'grow', max: LIMITS.optionLength,

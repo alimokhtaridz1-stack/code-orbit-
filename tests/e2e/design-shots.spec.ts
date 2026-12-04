@@ -76,7 +76,7 @@ test('student: no link, not available, not open yet, privacy', async ({ browser 
   for (const w of WIDTHS) {
     const page = await newPage(browser, info, w);
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: 'Open your quiz link' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Open your quiz link' })).toBeVisible();
     await shot(page, `student-nolink-${w.name}`);
     await page.goto('./?quiz=no-such-quiz-0000000000000000');
     await expect(page.getByRole('heading', { name: 'Quiz not available' })).toBeVisible({ timeout: 30_000 });
@@ -109,7 +109,10 @@ test('student: start, quiz, finish check, results', async ({ browser }, info) =>
     await page.getByRole('button', { name: 'Next' }).click();
     const mark = page.getByRole('button', { name: /Mark.*review|Review later/i });
     if (await mark.count()) await mark.first().click();
-    await page.getByRole('button', { name: /^Question 3,/ }).click();
+    // On narrow screens the question numbers fold away; open them first.
+    const q3 = page.getByRole('button', { name: /^Question 3,/ });
+    if (!(await q3.isVisible())) await page.locator('.nav-toggle').click();
+    await q3.click();
     await page.getByRole('button', { name: 'Finish quiz' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await shot(page, `student-finish-dialog-${w.name}`, false);
@@ -222,8 +225,10 @@ test('teacher: home, create link, settings, link created, show link', async ({ b
     if (await showLink.count()) {
       await showLink.first().click();
       await shot(page, `teacher-show-link-${w.name}`, false);
-      const close = page.getByRole('button', { name: /Close|Done|Back/i });
-      if (await close.count()) await close.first().click();
+      // The Show link view replaced the settings panel; close it and reopen settings.
+      await showLink.first().click();
+      await card.getByRole('button', { name: 'Settings: Week 3 practice' }).click();
+      await expect(card.getByRole('group', { name: 'Link settings' })).toBeVisible();
     }
     await card.getByRole('button', { name: 'Close link: Week 3 practice' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();

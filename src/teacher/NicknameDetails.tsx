@@ -187,8 +187,8 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
                     return (
                       <li key={qi}>
                         <span class="grow"><span dir="auto">{q.title}</span> <span class="small soft">· {conceptTitle(q.templateId)}</span></span>
-                        {v === 1 && <span class="chip good-chip"><Icon name="check" /> Right</span>}
-                        {v === 0 && <span class="chip bad-chip"><Icon name="cross" /> Wrong</span>}
+                        {v === 1 && <span class="chip good"><Icon name="check" /> Right</span>}
+                        {v === 0 && <span class="chip bad"><Icon name="cross" /> Wrong</span>}
                         {v === null && <span class="small soft">No result</span>}
                       </li>
                     );

@@ -60,9 +60,13 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
+  --space-6: 32px;
   --radius-s: 12px;
   --radius-m: 16px;
   --radius-l: 20px;
+  --radius-pill: 99px;
+  /* functional small text never goes below this */
+  --text-small: 0.875rem;
   --radius: var(--radius-l);
   --shadow: 0 1px 2px #1b214214, 0 8px 24px #2a3c8a17;
   /* Poppins has no Arabic letters, so Arabic uses the fonts after it. */
@@ -95,6 +99,13 @@ body {
     radial-gradient(#2563eb14 1.2px, transparent 1.7px);
   background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
   font: 400 1rem/1.6 var(--font);
+}
+/* Long user text (nicknames, links, IDs) may break anywhere; page text wraps normally. */
+.profile-name,
+.ranking-name,
+.link-text,
+.show-link-url,
+td .nickname-cell {
   overflow-wrap: anywhere;
 }
 h1,
@@ -162,7 +173,7 @@ button {
 }
 .panel {
   min-width: 0;
-  padding: clamp(18px, 2.6vw, 28px);
+  padding: clamp(var(--space-4), 2.6vw, var(--space-5));
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--panel);
@@ -191,17 +202,79 @@ button {
 }
 .chip {
   display: inline-flex;
+  gap: var(--space-1);
   align-items: center;
   padding: 4px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--raised);
   color: var(--chip-text);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-weight: 600;
+}
+/* Chip meanings, shared by every page. Colour is never the only signal: chips carry words or icons too. */
+.chip.good,
+.chip.open {
+  border-color: var(--good);
+  background: var(--good-bg);
+  color: var(--good);
+}
+.chip.bad {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.chip.warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.chip.closed {
+  border-color: var(--edge);
+  background: var(--deep);
+  color: var(--soft);
+}
+.chip .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+/* One message box for every page: a warning by default, .error for problems, .success for good news. */
+.message {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 5px solid var(--warn);
+  border-radius: var(--radius-s);
+  background: var(--warn-bg);
+}
+.message.error {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.message.success {
+  border-color: var(--good);
+  background: var(--good-bg);
+}
+.message .icon {
+  margin-top: 2px;
+  color: var(--warn);
+}
+.message.error .icon {
+  color: var(--bad);
+}
+.message.success .icon {
+  color: var(--good);
 }
 .table-scroll {
   overflow-x: auto;
+  /* A soft shadow at each edge hints that the table scrolls sideways. */
+  background:
+    linear-gradient(to right, var(--panel) 30%, transparent) left center / 32px 100% no-repeat,
+    linear-gradient(to left, var(--panel) 30%, transparent) right center / 32px 100% no-repeat,
+    radial-gradient(farthest-side at 0 50%, #1b21421f, transparent) left center / 14px 100% no-repeat,
+    radial-gradient(farthest-side at 100% 50%, #1b21421f, transparent) right center / 14px 100% no-repeat;
+  background-attachment: local, local, scroll, scroll;
 }
 
 /* Buttons sit on a darker edge, like a key you can press. */
@@ -213,7 +286,7 @@ button {
   min-height: 48px;
   padding: 10px 22px;
   border: 2px solid transparent;
-  border-radius: 14px;
+  border-radius: var(--radius-s);
   background: var(--blue) linear-gradient(var(--blue-top), var(--sky)) border-box;
   box-shadow: 0 4px 0 var(--blue-low), 0 8px 18px #2563eb38;
   color: #fff;
@@ -247,6 +320,17 @@ button {
   background: var(--bad-hover);
   box-shadow: 0 4px 0 var(--bad-low), 0 10px 24px #b4182c55;
 }
+/* Reversible danger (close a link, remove a row): outlined, so solid red keeps meaning "this deletes". */
+.btn.danger-alt {
+  border-color: var(--bad);
+  background: var(--panel);
+  box-shadow: 0 3px 0 var(--line-strong);
+  color: var(--bad);
+}
+.btn.danger-alt:hover {
+  background: var(--bad-bg);
+  color: var(--bad-hover);
+}
 /* Buttons that are off use flat colours, not see-through ones, so their words stay easy to read. */
 .btn:disabled,
 .btn:disabled:hover {
@@ -257,7 +341,7 @@ button {
 }
 .btn.alt:disabled,
 .btn.alt:disabled:hover {
-  border-color: var(--line-strong);
+  border-color: var(--edge);
   background: var(--deep);
   box-shadow: none;
   color: var(--soft);
@@ -296,6 +380,13 @@ button {
 }
 
 input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'],
 select,
 textarea {
   width: 100%;
@@ -306,6 +397,13 @@ textarea {
   background: var(--panel);
 }
 input[type='text']:focus-visible,
+input[type='email']:focus-visible,
+input[type='password']:focus-visible,
+input[type='number']:focus-visible,
+input[type='search']:focus-visible,
+input[type='date']:focus-visible,
+input[type='time']:focus-visible,
+input[type='datetime-local']:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   border-color: var(--blue);

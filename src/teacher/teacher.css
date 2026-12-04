@@ -6,46 +6,13 @@
   flex: 1 1 180px;
   min-width: 0;
 }
-.message {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 10px 14px;
-  border-inline-start: 4px solid var(--gold);
-  border-radius: 10px;
-  background: var(--deep);
-}
-.message.error {
-  border-color: var(--bad);
-  background: var(--bad-bg);
-}
-.message .icon {
-  color: var(--gold);
-}
-.message.error .icon {
-  color: var(--bad);
-}
 .row.end {
   justify-content: flex-end;
 }
 .stats dd.stat-sub {
   color: var(--soft);
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   font-weight: 400;
-}
-.chip.good-chip {
-  border-color: var(--good);
-  background: var(--good-bg);
-  color: var(--good);
-}
-.chip.bad-chip {
-  border-color: var(--bad);
-  background: var(--bad-bg);
-  color: var(--bad);
-}
-.chip .icon {
-  width: 1.1em;
-  height: 1.1em;
 }
 .clickable-row {
   cursor: pointer;
@@ -54,11 +21,17 @@
   background: var(--deep);
 }
 .next-weakest summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   cursor: pointer;
   color: var(--sky);
 }
 .try-questions summary,
 .pick-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   cursor: pointer;
   font-weight: 600;
   color: var(--heading);
@@ -307,11 +280,6 @@
 .card-list .chip {
   justify-self: start;
 }
-.chip.closed {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--edge);
-  color: var(--soft);
-}
 .course-sections {
   display: grid;
   gap: 2px;
@@ -353,7 +321,9 @@
   min-width: 0;
 }
 .check {
-  gap: 10px;
+  min-height: 44px;
+  padding-block: var(--space-2);
+  gap: var(--space-3);
   cursor: pointer;
 }
 .field-error {
@@ -452,20 +422,6 @@ input[aria-invalid='true'] {
   line-height: 1.25;
 }
 
-/* Create link: number and date fields look like the text fields */
-input[type='number'],
-input[type='datetime-local'] {
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 2px solid var(--edge);
-  border-radius: 12px;
-  background: var(--panel);
-}
-input[type='number']:focus-visible,
-input[type='datetime-local']:focus-visible {
-  border-color: var(--blue);
-}
 input[readonly] {
   background: var(--deep);
 }
@@ -621,20 +577,6 @@ fieldset.lock:disabled {
   background: var(--panel);
 }
 
-/* Teacher sign-in: email and password fields look like the text fields */
-input[type='email'],
-input[type='password'] {
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 2px solid var(--edge);
-  border-radius: 12px;
-  background: var(--panel);
-}
-input[type='email']:focus-visible,
-input[type='password']:focus-visible {
-  border-color: var(--blue);
-}
 /* A button that reads like a link, for switching between the email forms */
 .text-btn {
   min-height: 44px;
@@ -651,11 +593,7 @@ input[type='password']:focus-visible {
   color: var(--heading);
 }
 
-/* Teacher pages keep one soft background glow; the student pages keep the full theme background. */
-body {
-  background-image: radial-gradient(circle at 6% 0, #d6f1ff 0, #d6f1ff00 360px);
-  background-size: 100% 100%;
-}
+/* Teacher pages keep the theme background (dots and glows), like the student pages. */
 
 /* Teacher sign-in: one narrow card at the top of the page */
 .content:has(> .signin) {
