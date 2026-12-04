@@ -329,19 +329,23 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const shownReply = replies[q.questionId];
 
   // Keyboard answering: 1 to 4 choose, arrows move. Answers go through answer(), so a checked question
-  // stays locked. The controller removes the listener when the question, the checks or the page change.
+  // stays locked. The listener is added once and always reads the page as it is now (keys), so a key pressed
+  // right after a question change acts on the new question, never on the one before.
+  const keys = useRef({ q, index, count: questions.length, answer, go });
+  keys.current = { q, index, count: questions.length, answer, go };
   useEffect(() => {
     const controller = new AbortController();
     const onKey = (e: KeyboardEvent) => {
-      const action = keyAction(keyInputOf(e), q, latest.current[q.questionId], index, questions.length);
+      const k = keys.current;
+      const action = keyAction(keyInputOf(e), k.q, latest.current[k.q.questionId], k.index, k.count);
       if (!action) return;
       e.preventDefault();
-      if (action.kind === 'answer') answer(q.questionId, action.answer);
-      else go(action.to);
+      if (action.kind === 'answer') k.answer(k.q.questionId, action.answer);
+      else k.go(action.to);
     };
     window.addEventListener('keydown', onKey, { signal: controller.signal });
     return () => controller.abort();
-  }, [index, questions, checked]);
+  }, []);
 
   const warning = timerWarning(left);
   const announce = warning.text;
