@@ -504,6 +504,6 @@ is public and screenshots are evidence, not product):
   timed out on approval while the owner slept.
 - `muse/round-3`: pushed per feature as snapshot commits on top of
   round 2 — setup `dbae4cc`, student experience `7bde211`, teacher
-  dashboard `73cda8e`, public pages `7d1a0ef` (remote tree verified
-  equal to local `8204348`). Student identity and the scalability
-  simulation push as they land.
+  dashboard `73cda8e`, public pages `7d1a0ef`, student identity
+  `9455972` (local `5197dd8`, including merge `2ff8a2a`). Remaining
+  round 3 stages push as they land.
