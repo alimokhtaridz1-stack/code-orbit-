@@ -1280,6 +1280,23 @@ describe('attacks', () => {
     }
   });
 
+  it('nobody, not even the owner, reads or writes the start limit counters (server only)', async () => {
+    const until = later(DAY);
+    await seed(async (d) => {
+      await setDoc(doc(d, 'startLimits/abc123-0'), { count: 199, expireAt: until });
+    });
+    for (const who of ['owner', 'alice', 'pat', 'rita', 'una', 'student'] as const) {
+      const d = db(who);
+      await assertFails(getDoc(doc(d, 'startLimits/abc123-0')));
+      await assertFails(getDocs(collection(d, 'startLimits')));
+      await assertFails(getDocs(collectionGroup(d, 'startLimits')));
+      await assertFails(setDoc(doc(d, 'startLimits/abc123-0'), { count: 0, expireAt: until }));
+      await assertFails(updateDoc(doc(d, 'startLimits/abc123-0'), { count: 0 }));
+      await assertFails(deleteDoc(doc(d, 'startLimits/abc123-0')));
+      await assertFails(setDoc(doc(d, `startLimits/new-${who}`), { count: 0, expireAt: until }));
+    }
+  });
+
   it('nobody can approve an account "with the code" from the browser: only the server writes approvedBy invite-code', async () => {
     const teacher = (uid: string) => ({ name: uid, email: `${uid}@example.com`, approvedAt: serverTimestamp(), approvedBy: 'invite-code' });
     // A requester, alone or with the request deleted in the same batch.

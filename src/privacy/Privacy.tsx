@@ -80,6 +80,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
         <p>For each try, Code Orbit saves in Google Firebase: your nickname, and your class name / student ID if you added one. It also saves when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
         <p>Your class name / student ID is kept apart from your try, where only your teacher can read it. It is never put on the try itself, and other students never see it.</p>
         <p>Code Orbit also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
+        <p>To stop misuse, the quiz server also counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">

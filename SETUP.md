@@ -241,7 +241,7 @@ a push to `build/quiz-app` also publishes everything, without a key.)
    database rules (`firestore.rules`), the indexes (`firestore.indexes.json`)
    and the quiz server (startTry, resumeTry, checkAnswer, finishTry, rankOnTry,
    rankOnQuiz, the teacher code check redeemTeacherCode, and the daily deletion
-   job cleanupOldTries). The indexes file also holds the three automatic
+   job cleanupOldTries). The indexes file also holds the five automatic
    deletion (TTL) policies (section 13). The
    first deploy may ask to turn on some Google Cloud services, including
    **Cloud Scheduler** (it starts cleanupOldTries once a day). Say yes. It
@@ -249,10 +249,13 @@ a push to `build/quiz-app` also publishes everything, without a key.)
    available in your region, see section 13.
 
 4. Wait until **Firestore > Indexes** shows every index as **Enabled**.
-5. Open **Firestore > Time-to-live (TTL)**. It should list three policies on the
-   field `expireAt`: collection groups `attempts`, `private` and `codeTries`,
-   all **Serving**. Creating them can take some minutes. (`codeTries` holds
-   wrong teacher code tries; it is deleted 24 hours after the last one.)
+5. Open **Firestore > Time-to-live (TTL)**. It should list five policies on the
+   field `expireAt`: collection groups `attempts`, `private`,
+   `attemptIdentities`, `codeTries` and `startLimits`, all **Serving**.
+   Creating them can take some minutes. (`codeTries` holds wrong teacher code
+   tries; it is deleted 24 hours after the last one. `startLimits` counts the
+   tries started from each network in 10 minutes, under a scrambled id; it is
+   deleted about 20 minutes later.)
 6. Open [Google Cloud > Cloud Scheduler](https://console.cloud.google.com/cloudscheduler).
    It should list one job for `cleanupOldTries`, every day at `03:00`,
    time zone `Asia/Dubai`. After its first night, **Last run** should say

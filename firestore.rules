@@ -110,6 +110,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Tries started per network in a 10-minute window (the start limit), under a keyed hash of the window and
+    // the network, never the address. Only the server function startTry reads and writes them, with admin
+    // access; Firestore TTL deletes them (expireAt). No client, not even the owner, can read or change them.
+    match /startLimits/{id} {
+      allow read, write: if false;
+    }
+
     // ---------- Courses and questions ----------
 
     // One course section: a map with exactly id and title. A missing id or title is an error, so it is refused.

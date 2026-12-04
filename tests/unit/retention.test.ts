@@ -56,6 +56,8 @@ describe('retention', () => {
     const page = readFileSync('src/privacy/Privacy.tsx', 'utf8');
     expect(page).toContain('AUTO_DELETE');
     expect(page).not.toMatch(/Nothing is deleted automatically/);
+    // The start limit's network counters (startLimits) are named, with their scrambled address and deletion.
+    expect(page).toContain('counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.');
   });
 });
 
@@ -66,9 +68,9 @@ describe('expireAt in firestore.indexes.json: TTL backstop plus the index the da
   it('keeps the TTL policies on tries, built questions and student IDs, with only a collection-group ascending index', () => {
     const ttl = spec.fieldOverrides.filter((f) => f.ttl === true);
     expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort())
-      .toEqual(['attemptIdentities.expireAt', 'attempts.expireAt', 'codeTries.expireAt', 'private.expireAt']);
+      .toEqual(['attemptIdentities.expireAt', 'attempts.expireAt', 'codeTries.expireAt', 'private.expireAt', 'startLimits.expireAt']);
     // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on all three groups.
-    for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
+    for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries' && x.collectionGroup !== 'startLimits')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
   });
 
   it('student IDs have the composite index the teacher history query needs, and no single-field index', () => {
@@ -86,6 +88,10 @@ describe('expireAt in firestore.indexes.json: TTL backstop plus the index the da
 
   it('wrong teacher code tries (codeTries) are deleted by TTL after expireAt; nothing queries them by date', () => {
     expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'codeTries')).toEqual({ collectionGroup: 'codeTries', fieldPath: 'expireAt', ttl: true, indexes: [] });
+  });
+
+  it('start limit counters (startLimits) are deleted by TTL after expireAt; nothing queries them by date', () => {
+    expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'startLimits')).toEqual({ collectionGroup: 'startLimits', fieldPath: 'expireAt', ttl: true, indexes: [] });
   });
 
   it('passes the firebase-tools deploy check', () => {

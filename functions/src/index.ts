@@ -2,7 +2,7 @@
 // browser. Callable functions (2nd gen), no sign-in. Every input is checked by shape and size first
 // (payload.ts); every error is a plain sentence the page can show.
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
@@ -27,6 +27,7 @@ import {
 import { deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
 import { CodeRefusal, redeemCode } from './teacherCode';
+import { checkStartLimit, StartLimited } from './startGate';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
@@ -55,12 +56,13 @@ const MESSAGES = {
   finished: 'This try is already finished.',
   timeOver: 'The time for this try is over.',
   server: 'Something went wrong. Try again.',
+  tooManyStarts: 'Too many tries were started. Wait a few minutes, then try again.',
 } as const;
 
 const fail = (code: 'not-found' | 'failed-precondition' | 'invalid-argument', message: string) => new HttpsError(code, message);
 
 /** One callable: checks the input, runs, and turns any unexpected error into a plain sentence. */
-function callable<I, O>(parse: (data: unknown) => I, run: (input: I, now: number) => Promise<O>) {
+function callable<I, O>(parse: (data: unknown) => I, run: (input: I, now: number, req: CallableRequest) => Promise<O>) {
   return onCall({ cors: true, enforceAppCheck: false }, async (req) => {
     let input: I;
     try {
@@ -73,7 +75,7 @@ function callable<I, O>(parse: (data: unknown) => I, run: (input: I, now: number
       throw e;
     }
     try {
-      return await run(input, Date.now());
+      return await run(input, Date.now(), req);
     } catch (e) {
       if (e instanceof HttpsError) throw e;
       logger.error('quiz server error', e);
@@ -378,8 +380,17 @@ export const cleanupOldTries = onSchedule({
 
 // ---------- Functions ----------
 
-/** Starts a try: checks the quiz is open, draws and builds the questions, saves the try. */
-export const startTry = callable(parseStartInput, async (input, now): Promise<StartReply> => {
+/** The caller's network, as redeemTeacherCode reads it (see clientAddress and networkOf in codeLock.ts). */
+function networkOfRequest(req: CallableRequest): string {
+  const raw = req.rawRequest;
+  return networkOf(clientAddress(raw?.headers?.['x-forwarded-for'], raw?.socket?.remoteAddress ?? raw?.ip));
+}
+
+/**
+ * Starts a try: checks the quiz is open and the start limit (startGate.ts), draws and builds the questions, saves
+ * the try.
+ */
+export const startTry = callable(parseStartInput, async (input, now, req): Promise<StartReply> => {
   const nick = cleanNickname(input.nickname);
   if (!nick.ok) throw fail('invalid-argument', nick.message);
   const q = await quizRef(input.quizId).get();
@@ -388,6 +399,16 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   const open = availability({ opensAt: quiz.opensAt, closesAt: quiz.closesAt }, now);
   if (open === 'notYet') throw fail('failed-precondition', MESSAGES.notYet);
   if (open === 'closed') throw fail('not-found', MESSAGES.notAvailable);
+  try {
+    await checkStartLimit(db, { quizId: input.quizId, nicknameKey: nick.key, network: networkOfRequest(req) }, now);
+  } catch (e) {
+    if (e instanceof StartLimited) {
+      // Only the kind of limit: never the nickname or the address.
+      logger.warn('start limit', { reason: e.reason });
+      throw new HttpsError('resource-exhausted', MESSAGES.tooManyStarts);
+    }
+    throw e;
+  }
   const content = readContent((await contentRef(input.quizId).get()).data(), quiz);
 
   // The same nickname's previous try on this quiz: its questions count as seen and its values change.
