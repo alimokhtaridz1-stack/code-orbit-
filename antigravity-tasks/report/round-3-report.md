@@ -40,7 +40,55 @@ pass, build and check:build pass.
 
 <!-- FEATURES -->
 
-### Teacher dashboard (Agent 2) — built, review fixes in progress
+### Public pages before sign-in (Agent 1) — built, review in progress
+
+Branch `muse/round-3-agent1` (8 commits): a public landing page at `/`
+(headline, what Code Orbit is, how it works in 3 steps — teacher
+creates a link, student opens it, teacher sees results — an HTML/CSS
+dashboard illustration with made-up numbers labelled as such, a
+6-item FAQ, a privacy panel, clear "Sign in with Google" and "I'm a
+student: open your quiz link" paths). The quiz app is a dynamic chunk
+loaded only when a quiz link is present, so the landing never loads
+quiz or sign-in code. The teacher sign-in page starts light with a
+welcome, completes full-page sign-in on boot, and can never wedge on
+a loading skeleton (a 1.5 s gate plus a 12 s watchdog). First load
+dropped from 704,417 raw / 215,470 gz to 64,872 / 21,078 (index) and
+from 883,292 / 262,560 to 198,295 / 61,707 (teacher); measured on
+throttled 4G, the landing headline shows in 892 ms and the teacher
+sign-in button in 1,088 ms — both inside the 2-second target.
+
+The "Sign in with Google stays on Signing in..." bug was root-caused:
+the popup-only flow could leave Firebase's popup promise pending
+forever in a fresh tab (blockers and storage partitioning sever the
+popup handshake), so the button never recovered. The fix races the
+popup against a 60 s timeout and falls back to full-page
+`signInWithRedirect` when the pop-up is blocked, closed, cancelled,
+or silent; the redirect result is completed on boot and the busy
+state always clears. Browser tests pin both the blocked-pop-up and
+silent-pop-up paths end to end in the emulator.
+
+Decisions (owner asleep): the headline stays "Open your quiz link"
+(existing tests pin it; the lede carries the welcome); an HTML/CSS
+illustration instead of a screenshot image (zero image bytes,
+RTL-safe, no real data); the 60 s popup timeout (the account picker
+needs time; a deliberate close also redirects, as the brief
+mandates); no font preload (swap display already avoids blocking).
+
+Agent 5 reviewed the branch: the sign-in fix, landing, and light
+teacher boot verified (sizes reproduced; public-pages 20, signin-page
+14, email-signin all passing). Fixes in progress: no spurious
+"did not finish" error on a slow first visit (the watchdog opens the
+form silently); the email form can no longer wedge forever if its
+code chunk fails to load (friendly error + Try again); the
+double-failure hint path is pinned by a test with aligned error
+codes; the background warm-up no longer caches a failed load; and
+the redirecting state gains a timed escape. At merge, budgets will
+be tightened to the measured sizes (index first load about
+72,000/24,000; teacher about 220,000/68,000), and when student
+identity merges, the landing's privacy panel and FAQ will mention
+the optional student ID.
+
+### Teacher dashboard (Agent 2) — merged
 
 Branch `muse/round-3-agent2` (8 commits from `8896399`): neutral link
 labels (`656a418` — new labels are course + quiz name only, e.g.
@@ -80,7 +128,16 @@ honestly and the duplicate recent query skipped; print report is
 RTL-safe; the practice star share is one constant behind words and
 marking; the label note is accurate after a manual edit). Verifying
 the fixes also exposed and fixed a pre-existing heatmap focus race.
-Re-review is in progress; the branch merges after it passes.
+Re-review passed (merge-ready; both extra decisions judged sound —
+the budget test now measures the production build the budgets were
+calibrated on, proven by an oversize check still failing, and the
+heatmap focus fix keeps equal assertion strength). Merged into
+`muse/round-3` as `1dd66e0`. At the merge the lead derived the
+student star-rule words from the marking constants (one source for
+words and marking) and added RTL direction handling to the print
+report's course name and hardest-question titles. The teacher
+first-load budget will be tightened after the public-pages merge,
+when sizes settle (current headroom about 90 KB raw).
 
 Definitions chosen (owner asleep): needing help = best score under 50%,
 or a concept under 50% over 3+ questions (low-evidence concepts
@@ -181,9 +238,36 @@ At merge, the Students-tab search will also match student IDs (a
 teacher will naturally search "7B-14"), while the printable report
 and cross-quiz history stay ID-free.
 
+Review fixes have landed: identity reads are bounded to the loaded
+tries (fetched by try ID in chunks of 30); deleting a nickname
+removes exactly its own tries' identities without scanning the quiz
+(batches of 10, because the security rule's per-batch document-check
+limit refuses larger batches — this also fixed the same latent flaw
+in quiz deletion); direction-changing and zero-width characters are
+refused in IDs so a spreadsheet cannot be tricked; list keys added;
+one rules-test assertion is marked emulator-only. Re-review is in
+progress.
+
 ## Tests
 
 <!-- TESTS -->
+
+- Agent 1 (public pages), before review: unit 826 passed / 52 files;
+  typecheck pass; production build + check:build + check:images
+  pass. Browser: public-pages + email-signin 30 passed; signin-page
+  passed in full (combined run 33 passed, one cross-project account
+  reuse fixed and rerun green); access 12; hosting 6; release 10
+  (after fixing a pre-existing stale selector from round 2, present
+  on the base before Agent 1's changes); student 144 passed with the
+  20-students machine-limit failure on both projects and two load
+  timeouts that pass on targeted rerun. Load measured with CDP 4G
+  throttling (1.6 Mbit/s, 150 ms latency, 360×800, median of 3):
+  landing headline 1,601 ms → 892 ms; teacher sign-in button
+  2,057 ms → 1,088 ms.
+- Agent 3 review fixes: unit 844 passed; data suite 44 passed;
+  rules 64 passed; functions 73/74 with one emulator lock-timeout
+  flake (rerun 1/1); build + check:build pass; targeted browser
+  tests (student-id, teacher-results) 43 passed.
 
 - Setup merge (`8896399`): typecheck pass; 817 unit tests pass; build +
   check:build pass with budget table.
@@ -209,7 +293,12 @@ and cross-quiz history stay ID-free.
   budget test was measuring a test-environment build (about 90 KB of
   dev code leaked in), so it now measures the production build the
   budgets were calibrated on; no budget number or assertion changed.
-  Re-review pending.
+  Re-review: merge-ready. After the merge: typecheck pass, unit 882
+  passed / 55 files, build + check:build pass (teacher first load
+  890,586 raw / 265,527 gz); targeted browser tests
+  (teacher-overview, teacher-report, teacher-results,
+  teacher-dashboard, home, quizzes, ranking-names, teacher-scale):
+  86 passed, 2 skipped.
 - Agent 4 (student experience), before review: unit 843 passed / 53
   files; typecheck pass; build + check:build pass (index first load
   155,689 raw / 50,348 gz). Browser batch 1 (student-perf,
@@ -257,6 +346,10 @@ and cross-quiz history stay ID-free.
 
 <!-- SCREENSHOTS -->
 
+- Agent 1 (public pages): `files/agent1/` — landing-desktop.png,
+  landing-phone.png, teacher-signin-desktop.png,
+  teacher-signin-phone.png, quiz-not-available-phone.png.
+
 Screenshots live outside the repo under the round 3 goal files (the repo
 is public and screenshots are evidence, not product):
 
@@ -292,6 +385,16 @@ is public and screenshots are evidence, not product):
    "same nickname on your other links" search? Choice: at most the 50
    newest other links, 20 tries each, partial coverage stated on
    screen — bounded reads over silent completeness.
+7. **Course list cap (Agent 2).** The teacher course list reads at
+   most 500 courses (a named safety bound, `COURSE_LIMIT`). Courses
+   are created by the site owner and number a handful, so the cap is
+   recorded here rather than surfaced in the UI; if it ever bit, the
+   first 500 in ID order would show.
+8. **Google sign-in pop-up timeout (Agent 1).** Question: how long
+   should the sign-in pop-up get before falling back to full-page
+   sign-in? Choice: 60 seconds (the account picker needs time), and
+   a deliberately closed pop-up also falls back, as the brief
+   mandates the fallback for blocked/closed pop-ups.
 3. **Quiz-server warm-up log noise (Agent 4).** Question: the warm-up
    GET that cut the cold start from 7.4 s to ~0.8 s makes the
    functions framework log one structured error per student page
@@ -316,7 +419,8 @@ is public and screenshots are evidence, not product):
 
 ## Push state
 
-- `muse/dashboard-round-2`: local head `190cca2`; push attempted four
+- `muse/dashboard-round-2`: local head `190cca2`; push attempted five
   times (latest 2026-12-04), approval timed out each time (owner
   asleep). Retry at the next merge milestone.
-- `muse/round-3`: local only so far (student experience merged).
+- `muse/round-3`: local only so far (student experience and teacher
+  dashboard merged).

@@ -9,6 +9,7 @@ import { conceptScores, orderWeakFirst, type GroupId } from '../quiz/concepts';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { QuizTimer } from '../quiz/timer';
+import { Landing } from '../public/Landing';
 import { Layout } from '../ui/Layout';
 import { checksInOrder, DeviceStore, type FinishReason, type SavedTry } from './deviceStore';
 import { lazyLoader } from './lazyData';
@@ -443,15 +444,7 @@ export function App({ quizId }: { quizId: string | null }) {
   if (view.kind === 'noLink') {
     return (
       <Layout area="plain" title="Open your quiz link">
-        <section class="panel stack">
-          <p>Open the quiz link your teacher gave you.</p>
-          <ol class="link-steps">
-            <li>Ask your teacher for the quiz link.</li>
-            <li>Open the link on this device.</li>
-            <li>Type a nickname and start.</li>
-          </ol>
-          <p class="teacher-quiet"><a href="teacher.html">Teacher sign-in</a></p>
-        </section>
+        <Landing />
       </Layout>
     );
   }
@@ -625,6 +618,8 @@ function LoadError({ error, onRetry }: { error: AppError; onRetry: () => void })
           </div>
         )}
       </section>
+      {/* A link that cannot open lands on the public page below the message, so the visitor still finds their way. */}
+      {unavailable && <Landing />}
     </Layout>
   );
 }

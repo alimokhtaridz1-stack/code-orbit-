@@ -1,16 +1,31 @@
 // Teacher and owner sign-in. Only teacher pages load this file (and with it Firebase Auth).
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
-  browserPopupRedirectResolver, browserSessionPersistence, connectAuthEmulator, createUserWithEmailAndPassword, GoogleAuthProvider,
+  browserPopupRedirectResolver, browserSessionPersistence, connectAuthEmulator, createUserWithEmailAndPassword, getRedirectResult, GoogleAuthProvider,
   initializeAuth, initializeRecaptchaConfig, inMemoryPersistence, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
-  signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut as firebaseSignOut, updateProfile, type ActionCodeSettings,
+  signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut as firebaseSignOut, updateProfile, type ActionCodeSettings,
   type Auth, type User,
 } from 'firebase/auth';
-import { deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
-import { emulatorHosts } from '../config';
-import { emailAuthError, NAME_NEEDED, passwordProblem, signUpName, type EmailAction } from './emailAuth';
-import { AppError, guard } from './errors';
-import { EMULATORS, firebaseApp, firestore } from './firebase';
-import type { TeacherRequestDoc } from './schema';
+import { emulatorHosts, emulatorSettings, releaseSettings } from '../config';
+import type { EmailAction } from './emailAuth';
+import { AppError, guard, toAppError } from './errors';
+import {
+  popupTimeoutMs, racePopupTimeout, raceRedirectNavigation, REDIRECT_FAILED, REDIRECT_NAVIGATION_TIMEOUT_MS,
+  redirectFailure, redirectNavigationStopped, shouldUseRedirect,
+} from './googleSignIn';
+
+/**
+ * True in emulator builds, written as a direct check of the build value so a production build replaces it
+ * with false (the same pattern as src/data/firebase.ts). This file starts Firebase itself instead of loading
+ * firebase.ts, so the sign-in page does not download Firestore before anyone has signed in: Firestore and the
+ * email sign-in messages load on first use, below.
+ */
+const EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true';
+
+/** The one Firebase app of the page (the same singleton firebase.ts returns). */
+function firebaseApp(): FirebaseApp {
+  return getApps().length > 0 ? getApp() : initializeApp(EMULATORS ? emulatorSettings() : releaseSettings(import.meta.env));
+}
 
 /** `verified`: the email is verified. Teacher data needs it (the rules check it too). */
 export type Person = { uid: string; name: string; email: string; verified: boolean };
@@ -27,19 +42,68 @@ function getAuthOnce(): Auth {
     ? { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver }
     : { persistence: inMemoryPersistence });
   if (EMULATORS) connectAuthEmulator(a, `http://${emulatorHosts().auth}`, { disableWarnings: true });
-  firestore(); // Start Firestore on the same app so requests carry the sign-in.
   auth = a;
   return a;
 }
 
 const toPerson = (u: User): Person => ({ uid: u.uid, name: u.displayName ?? '', email: u.email ?? '', verified: u.emailVerified });
 
-/** Google pop-up sign-in. If pop-ups are blocked, the error says how to allow them. */
-export async function signIn(): Promise<Person> {
+const googleProvider = (): GoogleAuthProvider => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await guard(signInWithPopup(getAuthOnce(), provider, browserPopupRedirectResolver));
-  return toPerson(cred.user);
+  return provider;
+};
+
+/** Emulator builds only: lets a browser test shorten the pop-up timeout, so a silent pop-up fails fast. */
+function popupTimeout(): number {
+  if (import.meta.env.VITE_USE_EMULATORS === 'true' && typeof window !== 'undefined') {
+    return popupTimeoutMs((window as { __codeOrbitPopupTimeoutMs?: unknown }).__codeOrbitPopupTimeoutMs);
+  }
+  return popupTimeoutMs(undefined);
+}
+
+/**
+ * Google sign-in. The pop-up is tried first. When the pop-up is blocked, closed, cancelled or stays silent
+ * (in a fresh tab its helper window can fail without any error, which used to leave the page on "Signing in..."),
+ * this falls back to the full-page sign-in: the page leaves for Google and comes back to this page, where
+ * finishRedirectSignIn completes the sign-in. Resolves with the person, or null when the page is leaving for
+ * Google. When both ways fail — or the move to Google is stopped and the page stays — it rejects with a plain
+ * message, so the button always becomes usable again.
+ */
+export async function signIn(): Promise<Person | null> {
+  const a = getAuthOnce();
+  const provider = googleProvider();
+  try {
+    const cred = await racePopupTimeout(signInWithPopup(a, provider, browserPopupRedirectResolver), popupTimeout());
+    return toPerson(cred.user);
+  } catch (e) {
+    if (!shouldUseRedirect(e)) throw toAppError(e);
+    try {
+      // Firebase's redirect promise never settles once the move to Google starts (the page is
+      // expected to leave), so it is raced: if the page is still here after a short wait, the
+      // move was stopped and sign-in ends with a plain message instead of a stuck button.
+      await raceRedirectNavigation(signInWithRedirect(a, provider, browserPopupRedirectResolver), REDIRECT_NAVIGATION_TIMEOUT_MS);
+      return null; // the page is leaving for Google
+    } catch (redirectError) {
+      if (redirectNavigationStopped(redirectError)) throw new AppError('unknown', REDIRECT_FAILED);
+      // The pop-up failure stays the cause, so the page can show its pop-up hint.
+      throw new AppError('unknown', REDIRECT_FAILED, { cause: e });
+    }
+  }
+}
+
+/**
+ * Completes a full-page Google sign-in when the teacher page opens again after Google. The signed-in person,
+ * or null when no full-page sign-in was waiting. Rejects with a plain message when Google sent the teacher
+ * back unfinished, so the sign-in page can say what to do next.
+ */
+export async function finishRedirectSignIn(): Promise<Person | null> {
+  try {
+    const cred = await getRedirectResult(getAuthOnce(), browserPopupRedirectResolver);
+    return cred ? toPerson(cred.user) : null;
+  } catch (e) {
+    throw redirectFailure(e);
+  }
 }
 
 let recaptcha: Promise<void> | undefined;
@@ -57,13 +121,14 @@ function recaptchaReady(a: Auth): Promise<void> {
   return recaptcha;
 }
 
-/** Runs an email sign-in step, with its errors turned into plain messages (emailAuth.ts). */
+/** Runs an email sign-in step, with its errors turned into plain messages (emailAuth.ts, loaded on first use). */
 async function emailStep<T>(action: EmailAction, fn: (a: Auth) => Promise<T>): Promise<T> {
   const a = getAuthOnce();
   try {
     if (action !== 'verify') await recaptchaReady(a);
     return await fn(a);
   } catch (e) {
+    const { emailAuthError } = await import('./emailAuth');
     throw emailAuthError(action, e) ?? e;
   }
 }
@@ -79,6 +144,7 @@ function returnHere(): ActionCodeSettings | undefined {
  * that verifies the address. The account is signed in, but has no teacher access until the email is verified.
  */
 export async function emailSignUp(name: string, email: string, password: string): Promise<Person> {
+  const { NAME_NEEDED, passwordProblem, signUpName } = await import('./emailAuth');
   const clean = signUpName(name);
   if (!clean) throw new AppError('invalid', NAME_NEEDED);
   const problem = passwordProblem(password);
@@ -143,7 +209,10 @@ export function watchUser(fn: (p: Person | null) => void): () => void {
   return onAuthStateChanged(getAuthOnce(), (u) => fn(u ? toPerson(u) : null));
 }
 
-const exists = async (path: string): Promise<boolean> => (await getDocFromServer(doc(firestore(), path))).exists();
+const exists = async (path: string): Promise<boolean> => {
+  const { recordExists } = await import('./access');
+  return recordExists(path);
+};
 
 /** True when the signed-in account (this person) signed in with Google, as the rules require of the owner. */
 async function signedInWithGoogle(p: Person): Promise<boolean> {
@@ -167,14 +236,15 @@ export async function getAccess(p: Person | null): Promise<Access> {
 }
 
 /** Sends an access request with the Google name (1-100 characters) and email. */
-export function requestAccess(p: Person): Promise<void> {
+export async function requestAccess(p: Person): Promise<void> {
   const name = [...(p.name.trim() || p.email.split('@')[0] || 'Teacher')].slice(0, 100).join('');
-  const data: TeacherRequestDoc<ReturnType<typeof serverTimestamp>> = { name, email: p.email, createdAt: serverTimestamp() };
-  return guard(setDoc(doc(firestore(), 'teacherRequests', p.uid), data));
+  const { sendAccessRequest } = await import('./access');
+  return guard(sendAccessRequest(p.uid, name, p.email));
 }
 
-export function cancelRequest(uid: string): Promise<void> {
-  return guard(deleteDoc(doc(firestore(), 'teacherRequests', uid)));
+export async function cancelRequest(uid: string): Promise<void> {
+  const { deleteAccessRequest } = await import('./access');
+  return guard(deleteAccessRequest(uid));
 }
 
 /**

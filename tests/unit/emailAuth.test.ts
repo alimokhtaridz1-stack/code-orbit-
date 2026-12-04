@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AppError, toAppError } from '../../src/data/errors';
+import { AppError } from '../../src/data/errors';
 import {
-  BAD_EMAIL, emailAuthError, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, PASSWORD_MIN, passwordProblem, popupFailed, RESEND_SECONDS,
+  BAD_EMAIL, emailAuthError, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, PASSWORD_MIN, passwordProblem, RESEND_SECONDS,
   RESET_SENT, ROBOT_CHECK, SHORT_PASSWORD, SIGN_UP_FAILED, signUpName, WRONG_LOGIN,
 } from '../../src/data/emailAuth';
 
@@ -133,22 +133,5 @@ describe('copy', () => {
       expect(m, m).toMatch(/[.]$/);
     }
     expect(RESEND_SECONDS).toBeGreaterThanOrEqual(30);
-  });
-});
-
-describe('popupFailed', () => {
-  const authError = (code: string) => Object.assign(new Error(code), { code });
-  it('is true when the Google sign-in window was blocked or closed, also after toAppError', () => {
-    for (const code of ['auth/popup-blocked', 'auth/popup-closed-by-user']) {
-      expect(popupFailed(authError(code)), code).toBe(true);
-      expect(popupFailed(toAppError(authError(code))), code).toBe(true);
-    }
-  });
-
-  it('is false for other errors', () => {
-    expect(popupFailed(toAppError(authError('auth/network-request-failed')))).toBe(false);
-    expect(popupFailed(toAppError(authError('auth/cancelled-popup-request')))).toBe(false); // a second click, not a blocked window
-    expect(popupFailed(new AppError('unknown'))).toBe(false);
-    expect(popupFailed(undefined)).toBe(false);
   });
 });

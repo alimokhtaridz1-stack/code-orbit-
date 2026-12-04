@@ -120,34 +120,39 @@ plus every shared chunk it pulls in. Two numbers per page:
 - **Total** — first load plus anything those scripts import later
   (lazy chunks included), so code-splitting cannot hide weight.
 
-Measured on the production build at the start of round 3
-(`npm run build` with the check environment's `VITE_*` values; gzip is
-Node's zlib at the default level, close to what static hosting sends):
+Measured on the production build after the round 3 public-pages merge
+(2026-12-04; `npm run build` with the check environment's `VITE_*`
+values; gzip is Node's zlib at the default level, close to what static
+hosting sends):
 
 | Page | First load raw | First load gz | Total raw | Total gz |
 |---|---|---|---|---|
-| `index.html` (student) | 704,417 B | 215,470 B | 704,417 B | 215,470 B |
-| `teacher.html` | 883,292 B | 262,560 B | 883,292 B | 262,560 B |
-| `privacy.html` | 56,283 B | 18,929 B | 56,283 B | 18,929 B |
+| `index.html` (student) | 64,573 B | 20,984 B | 715,238 B | 223,283 B |
+| `teacher.html` | 199,344 B | 62,159 B | 927,162 B | 281,986 B |
+| `privacy.html` | 56,994 B | 19,394 B | 56,994 B | 19,394 B |
 
-First load equals total today because nothing is lazy-loaded yet: the
-shared `Question` chunk (578,088 B raw, 175,575 B gz) is preloaded by
-both the student and teacher pages. It is the single biggest cost on
-the site and the first target for code-splitting.
+First load is now far below total: the landing page and the teacher
+sign-in render before any Firebase code loads, and the quiz, teacher
+app, and question chunks are lazy. At the start of round 3 nothing was
+lazy-loaded and both pages preloaded a shared `Question` chunk
+(578,088 B raw, 175,575 B gz); the splits landed in round 3 are what
+the tightened budgets below lock in.
 
 Budgets (current size plus headroom):
 
 | Page | First-load budget raw | First-load budget gz | Total budget raw | Total budget gz |
 |---|---|---|---|---|
-| `index.html` | 200,000 B | 65,000 B | 780,000 B | 240,000 B |
-| `teacher.html` | 980,000 B | 290,000 B | 1,060,000 B | 320,000 B |
+| `index.html` | 72,000 B | 24,000 B | 750,000 B | 235,000 B |
+| `teacher.html` | 220,000 B | 68,000 B | 1,000,000 B | 305,000 B |
 | `privacy.html` | 80,000 B | 30,000 B | 90,000 B | 35,000 B |
 
 Headroom reasoning: budgets exist to catch accidental bloat — a heavy
 new dependency, a duplicated chunk, a lost code-split — not to block
-planned feature work. Total budgets allow about 20% growth (rounded up
-to the nearest 10 KB raw / 5 KB gz, with a minimum of 30 KB raw /
-15 KB gz so the tiny privacy page can absorb a copy change). First-load
+planned feature work. First-load budgets allow about 10% growth and
+total budgets about 5–10% (rounded up to the nearest 10 KB raw /
+5 KB gz, with a minimum of 30 KB raw / 15 KB gz so the tiny privacy
+page can absorb a copy change); both were tightened at each round 3
+merge as the code-splits landed. First-load
 budgets allow only about 10%, because first load is what students on
 school networks and phones actually wait for, and round 3's aim is to
 reduce it, not grow it. A single accidental dependency typically adds
@@ -160,9 +165,9 @@ Rules that go with the budgets:
   within 2 seconds on a 4G connection. Size is the enforceable proxy
   (at roughly 1.6 Mbit/s effective, 200 KB gz is about a second of
   transfer alone); the time itself is measured in browser tests when
-  load-path work lands. The student page's current 215 KB gz first
-  load is already near the edge — new student-facing weight must come
-  with a code-split, not just headroom.
+  load-path work lands. The student page's first load is now about
+  21 KB gz — new student-facing weight must come with a code-split,
+  not just headroom, so it stays that way.
 - When code-splitting lands, lower the first-load budgets in the same
   change to lock in the win. Raising any budget is a deliberate act:
   same commit as the feature that needs it, with the reason stated in

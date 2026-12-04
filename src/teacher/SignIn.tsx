@@ -3,17 +3,19 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   cancelRequest, emailSignIn, emailSignUp, refreshUser, requestAccess, resendVerification, sendReset, signIn, signOut, type Person,
 } from '../data/auth';
-import { BAD_EMAIL, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, passwordProblem, popupFailed, RESEND_SECONDS, RESET_SENT, signUpName } from '../data/emailAuth';
-import { codeMessage, redeemCode } from '../data/teacherCode';
+import type * as EmailAuth from '../data/emailAuth';
 import { toAppError } from '../data/errors';
+import { popupFailed, REDIRECT_FAILED, REDIRECT_NAVIGATION_TIMEOUT_MS } from '../data/googleSignIn';
 import { NAME_SHOWN } from '../privacy/copy';
+import { GoogleLogo } from '../public/GoogleLogo';
+import { TeacherWelcome } from '../public/TeacherWelcome';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
 export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
-export const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
+export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again, or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
 export const CHECK_EMAIL = 'Open the link in that email to verify your address. Then come back to this page and press the button below.';
@@ -53,6 +55,62 @@ type EmailMode = 'signIn' | 'signUp' | 'reset';
 /** Sign-in needs no heading: it is the card's own form. The other two say what changed. */
 const EMAIL_TITLES: Record<EmailMode, string> = { signIn: '', signUp: 'Create an account', reset: 'Reset your password' };
 
+type EmailAuthLoad = {
+  mod: typeof EmailAuth | null;
+  failed: boolean;
+  retry: () => void;
+};
+
+/**
+ * The email sign-in messages and checks (emailAuth.ts), loaded after the page opens so the Google
+ * button and the welcome never wait for them. Null until they arrive. A failed load is forgotten,
+ * not kept: Try again loads the messages afresh instead of replaying the same failure for ever.
+ */
+function useEmailAuth(): EmailAuthLoad {
+  const [mod, setMod] = useState<typeof EmailAuth | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    import('../data/emailAuth').then(
+      (m) => {
+        if (alive) setMod(m);
+      },
+      () => {
+        if (alive) setFailed(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
+  const retry = () => {
+    setFailed(false);
+    setAttempt((a) => a + 1);
+  };
+  return { mod, failed, retry };
+}
+
+/** The email messages could not be loaded: say so plainly and offer another try. */
+const EmailFormFailed = ({ onRetry }: { onRetry: () => void }) => (
+  <div class="stack">
+    <p role="alert" class="message error"><Icon name="alert" /><span>Could not connect. Check your internet and try again.</span></p>
+    <div class="row">
+      <button type="button" class="btn alt" onClick={onRetry}>Try again</button>
+    </div>
+  </div>
+);
+
+/** While the email form loads: its shape, so the card does not jump when it arrives. */
+const EmailFormLoading = () => (
+  <div class="stack" aria-busy="true">
+    <p role="status" class="small soft">Loading the email sign-in form...</p>
+    <div class="boot-bar" aria-hidden="true" />
+    <div class="boot-bar" aria-hidden="true" />
+    <div class="boot-bar boot-bar-short" aria-hidden="true" />
+  </div>
+);
+
 /** Runs one sign-in step: busy while it runs, its error shown after. */
 function useStep() {
   const [busy, setBusy] = useState(false);
@@ -72,43 +130,58 @@ function useStep() {
   return { busy, error, run, setError };
 }
 
-/** The Google "G", drawn here so the page loads no picture from elsewhere. */
-const GoogleLogo = () => (
-  <svg class="google-logo" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false" stroke="none">
-    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-  </svg>
-);
-
-export function SignIn() {
+export function SignIn({ redirectError = '' }: { redirectError?: string }) {
   const google = useStep();
+  const setGoogleError = google.setError;
   const [popupHint, setPopupHint] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  // The full-page sign-in normally leaves this page at once. If the page is still here after a
+  // short wait, the move to Google was stopped, so the button comes back with a plain message
+  // instead of staying disabled for ever.
+  useEffect(() => {
+    if (!redirecting) return undefined;
+    const t = setTimeout(() => {
+      setRedirecting(false);
+      setGoogleError(REDIRECT_FAILED);
+    }, REDIRECT_NAVIGATION_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [redirecting, setGoogleError]);
   const googleSignIn = () => {
     setPopupHint(false);
-    void google.run(async () => { await signIn(); }, (e) => setPopupHint(popupFailed(e)));
+    setRedirecting(false);
+    void google.run(async () => {
+      const person = await signIn();
+      // No person: the pop-up failed and the full-page sign-in is taking this page to Google.
+      if (person === null) setRedirecting(true);
+    }, (e) => {
+      // Decided at once, in the same render as the error: a pop-up failure shows only its polite
+      // hint, never a generic error first and the hint after.
+      setPopupHint(popupFailed(e));
+    });
   };
   return (
     <Layout area="plain" homeHref="#home" title="Teacher sign-in">
-      <div class="signin stack">
+      <div class="signin signin-welcome stack">
+        <TeacherWelcome />
         <section class="panel stack signin-card" aria-label="Sign in">
+          {redirectError && <p role="alert" class="message error"><Icon name="alert" /><span>{redirectError}</span></p>}
           <div class="stack tight">
-            <button type="button" class="google-btn" disabled={google.busy} onClick={googleSignIn}>
+            <button type="button" class="google-btn" disabled={google.busy || redirecting} onClick={googleSignIn}>
               <GoogleLogo />
-              <span>{google.busy ? 'Signing in...' : 'Sign in with Google'}</span>
+              <span>{google.busy || redirecting ? 'Signing in...' : 'Sign in with Google'}</span>
             </button>
+            {redirecting && <p role="status" class="small soft">Taking you to Google to sign in...</p>}
             <p class="small soft">{NAME_SHOWN}</p>
           </div>
           {google.error && !popupHint && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
-          {/* A blocked or closed pop-up shows only this hint, announced politely. The region is always there (hidden and
-              out of the layout while empty), so screen readers announce the hint when it appears. */}
+          {/* A pop-up that was blocked, closed, cancelled or silent shows only this hint, announced politely. The region
+              is always there (hidden and out of the layout while empty), so screen readers announce the hint when it appears. */}
           <div role="status" class={popupHint ? undefined : 'visually-hidden'}>{popupHint && <p class="message small">{POPUPS}</p>}</div>
           <p class="or"><span>or</span></p>
           <EmailSignIn />
         </section>
         <p class="small student-line"><a href="./">Student?</a> Open the quiz link your teacher gave you.</p>
-        <div class="stack tight small soft">
+        <div class="stack tight small soft signin-notes">
           <p>
             This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy" {...outside}>Privacy Policy</a> and{' '}
             <a href="https://policies.google.com/terms" {...outside}>Terms of Service</a> apply.
@@ -153,6 +226,7 @@ type EmailField = 'name' | 'email' | 'password';
 
 /** Email and password: sign in, create an account, or reset the password. */
 function EmailSignIn() {
+  const { mod: ea, failed, retry } = useEmailAuth();
   const [mode, setMode] = useState<EmailMode>('signIn');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -170,6 +244,10 @@ function EmailSignIn() {
     if (first.current) first.current = false;
     else (heading.current ?? emailField.current)?.focus();
   }, [mode]);
+
+  if (failed) return <EmailFormFailed onRetry={retry} />;
+  if (!ea) return <EmailFormLoading />;
+  const { BAD_EMAIL, NAME_NEEDED, PASSWORD_HINT, RESET_SENT, passwordProblem, signUpName } = ea;
 
   const go = (m: EmailMode) => {
     setMode(m);
@@ -283,14 +361,34 @@ function EmailSignIn() {
  * is verified.
  */
 export function VerifyEmail({ person, onVerified }: { person: Person; onVerified: (p: Person) => void }) {
+  const { mod: ea, failed, retry } = useEmailAuth();
   const step = useStep();
-  const [wait, setWait] = useState(RESEND_SECONDS); // sign-up has just sent one
+  const [wait, setWait] = useState<number | null>(null); // sign-up has just sent one; the wait starts when the messages arrive
   const [note, setNote] = useState('');
   useEffect(() => {
-    if (wait <= 0) return undefined;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    if (ea && wait === null) setWait(ea.RESEND_SECONDS);
+  }, [ea, wait]);
+  useEffect(() => {
+    if (wait === null || wait <= 0) return undefined;
+    const t = setTimeout(() => setWait((w) => (w === null ? w : w - 1)), 1000);
     return () => clearTimeout(t);
   }, [wait]);
+
+  if (failed) {
+    return (
+      <Layout area="plain" homeHref="#home" title="Check your email" user={{ name: person.name || person.email }} extra={<SignOutButton />}>
+        <section class="panel stack"><EmailFormFailed onRetry={retry} /></section>
+      </Layout>
+    );
+  }
+  if (!ea || wait === null) {
+    return (
+      <Layout area="plain" homeHref="#home" title="Check your email" user={{ name: person.name || person.email }} extra={<SignOutButton />}>
+        <section class="panel stack"><EmailFormLoading /></section>
+      </Layout>
+    );
+  }
+  const { NOT_VERIFIED_YET, RESEND_SECONDS } = ea;
 
   const check = () => step.run(async () => {
     setNote('');
@@ -430,6 +528,7 @@ function CodeForm({ onApproved }: { onApproved: () => Promise<void> }) {
     setBusy(true);
     setNote(null);
     try {
+      const { codeMessage, redeemCode } = await import('../data/teacherCode');
       const reply = await redeemCode(code);
       setCode('');
       if (reply.result !== 'ok') fail(codeMessage(reply));

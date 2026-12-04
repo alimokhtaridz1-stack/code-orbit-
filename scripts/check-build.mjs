@@ -32,11 +32,12 @@ const NO_AUTH = ['index.html', 'privacy.html'];
  * Raising a budget is deliberate: same commit as the feature that needs it, reason stated.
  */
 export const BUDGETS = {
-  // Index first-load tightened 2026-12-04 (round 3 student-experience merge): the quiz data
-  // chunk now loads lazily, so first load measures ~157,000 raw / ~51,000 gz. Total tightened
-  // to match. Re-measure after the public-pages merge.
-  'index.html': { firstLoad: { raw: 200_000, gzip: 65_000 }, total: { raw: 780_000, gzip: 240_000 } },
-  'teacher.html': { firstLoad: { raw: 980_000, gzip: 290_000 }, total: { raw: 1_060_000, gzip: 320_000 } },
+  // Tightened 2026-12-04 (round 3 public-pages merge): the landing page and the teacher
+  // sign-in now render before any Firebase code loads, so first loads measure ~65,000 raw /
+  // ~21,000 gz (index) and ~199,000 / ~62,000 (teacher). Totals tightened to match, leaving
+  // room for the student-identity merge. Re-measure after that merge.
+  'index.html': { firstLoad: { raw: 72_000, gzip: 24_000 }, total: { raw: 750_000, gzip: 235_000 } },
+  'teacher.html': { firstLoad: { raw: 220_000, gzip: 68_000 }, total: { raw: 1_000_000, gzip: 305_000 } },
   'privacy.html': { firstLoad: { raw: 80_000, gzip: 30_000 }, total: { raw: 90_000, gzip: 35_000 } },
 };
 
