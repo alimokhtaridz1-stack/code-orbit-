@@ -1095,8 +1095,11 @@ is public and screenshots are evidence, not product):
   dashboard `73cda8e`, public pages `7d1a0ef`, student identity
   `9455972` (local `5197dd8`, including merge `2ff8a2a`), report
   push-state `e4d755a`, small simulation `761e7a6`, design batch A1
-  `dfc6739`. Queued locally after the A2 approval card timed out:
-  design batches A2–D, the phone-layout fix, English batches 1–3,
-  the features, and this report's final text. They push as one
-  snapshot on the owner's next approval; local and pushed states
-  are kept separate in every status report until then.
+  `dfc6739`. The queued remainder (design batches A2–D, the
+  phone-layout fix, English batches 1–3, the features, and this
+  report's final text; local `965200c`, 84 files) pushed as one
+  snapshot on 2026-12-04 after the owner approved: remote head
+  `6e39a42`, tree verified equal to local `965200c`. This
+  push-state update follows as a final report-only push. Round 3
+  is fully pushed; nothing was ever pushed to `build/quiz-app`
+  or `main`, and nothing was deployed.
