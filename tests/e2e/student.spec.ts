@@ -32,7 +32,8 @@ async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) 
   await open(page, id);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible();
+  // 30 seconds, like the other start helpers: up to 20 browsers start at once on a small CI machine.
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Holds every request to start a try (a slow cold start of the quiz server) until `release` is called. */
