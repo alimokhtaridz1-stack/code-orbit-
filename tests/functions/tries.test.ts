@@ -15,6 +15,7 @@ import type { FinishReply, ResumeReply, StartReply, CheckReply } from '../../src
 import { utcDay } from '../../src/quiz/stars';
 import { expireAtMillis, RETENTION_DAYS } from '../../src/quiz/retention';
 import { deleteExpiredTries } from '../../functions/src/cleanup';
+import { clearFirestore } from './clear';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -144,7 +145,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => { await env?.cleanup(); });
-beforeEach(async () => { await env.clearFirestore(); });
+beforeEach(async () => { await clearFirestore(env); });
 
 describe('startTry', () => {
   it('builds a try on the server and sends questions without answers', async () => {

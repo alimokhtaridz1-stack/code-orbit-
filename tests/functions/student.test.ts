@@ -10,6 +10,7 @@ import { checkAnswer, finishTry, loadQuiz, resumeTry, startTry } from '../../src
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
 import { makeQuizId } from '../../src/quiz/quizId';
+import { clearFirestore } from './clear';
 
 const PROJECT = 'demo-code-orbit';
 let env: RulesTestEnvironment;
@@ -70,7 +71,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => { await env?.cleanup(); });
-beforeEach(async () => { await env.clearFirestore(); });
+beforeEach(async () => { await clearFirestore(env); });
 
 describe('student data module with the quiz server', () => {
   it('loadQuiz reads only the public part of the quiz', async () => {

@@ -13,6 +13,7 @@ import { buildContent, contentSummary, encodeContent, type QuestionDef } from '.
 import { makeQuizId } from '../../src/quiz/quizId';
 import { checkStartLimit, StartLimited, startKey } from '../../functions/src/startGate';
 import { NETWORK_START_LIMIT, NICKNAME_START_LIMIT, shardIds, START_KEY_ID, START_LIMITS, START_SHARDS, START_WINDOW_MS, windowEnd, windowOf } from '../../functions/src/startLimit';
+import { clearFirestore } from './clear';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -96,7 +97,7 @@ afterAll(async () => { await env?.cleanup(); });
 /** A made-up start limit key, saved before each test so the tests can work out the shard ids. */
 const TEST_KEY = 'f'.repeat(64);
 beforeEach(async () => {
-  await env.clearFirestore();
+  await clearFirestore(env);
   await admin((d) => setDoc(doc(d, START_LIMITS, START_KEY_ID), { key: TEST_KEY }));
 });
 
