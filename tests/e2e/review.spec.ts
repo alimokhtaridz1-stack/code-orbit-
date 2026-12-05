@@ -17,7 +17,7 @@ const orderTexts = (c: Locator): Promise<string[]> => c.locator('.order-item .or
 /** The correct answer the page shows, as a list of texts. */
 const shownKey = (c: Locator): Promise<string[]> => keyOf(c).locator('.shown-value').allTextContents();
 
-async function check(c: Locator, expected: 'Correct' | 'Incorrect') {
+async function check(c: Locator, expected: 'Right' | 'Not right') {
   await button(c, 'Check my answer').click();
   await expect(c.locator('.try-result')).toHaveText(expected);
 }
@@ -66,7 +66,7 @@ test.describe('review page', () => {
     // Grouped by section, in exam concept order: Coordinates, Loops, Nested loops, Signals, Cloning, Lists, Mix.
     expect(ids).toEqual(['4', '1', '2', '3', '7', '8', '5', '6', '9'].flatMap((n) => IDS.filter((id) => id.startsWith(n))));
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
-    await expect(page.getByText('only for the trainer').first()).toBeVisible();
+    await expect(page.getByText('only for the teacher').first()).toBeVisible();
     await expect(page.getByText('not part of the published site').first()).toBeVisible();
     const c = card(page, '3A');
     await expect(c.getByRole('heading', { name: /3A.*Nested loops: add the inner count/ })).toBeVisible();
@@ -93,6 +93,8 @@ test.describe('review page', () => {
     await expect(nav.getByRole('listitem')).toHaveText(['1Coordinates', '2Loops', '3Nested loops', '4Signals', '5Cloning', '6Lists', '7Mix']);
     await nav.getByRole('link', { name: /Signals/ }).click();
     await expect(page.locator('#section-s5 h2')).toBeInViewport();
+    // The link for the part on screen is marked current.
+    await expect(nav.getByRole('link', { name: /Signals/ })).toHaveAttribute('aria-current', 'true');
   });
 
   test('the shown answer is correct for all 28 types, using only the keyboard', async ({ page }) => {
@@ -100,18 +102,18 @@ test.describe('review page', () => {
     for (const id of IDS) {
       await test.step(id, async () => {
         await answerCorrectly(page, card(page, id));
-        await check(card(page, id), 'Correct');
+        await check(card(page, id), 'Right');
       });
     }
   });
 
   test('a wrong or missing answer is not marked correct', async ({ page }) => {
     const c = card(page, '3A');
-    await check(c, 'Incorrect');
+    await check(c, 'Not right');
     const key = (await shownKey(c))[0]!;
     const texts = await c.locator('.choice-label').allTextContents();
     await c.getByRole('radio', { name: texts.find((t) => t !== key)!, exact: true }).check();
-    await check(c, 'Incorrect');
+    await check(c, 'Not right');
   });
 
   test('New values changes the values and the answer together', async ({ page }) => {
@@ -181,10 +183,10 @@ test.describe('answers', () => {
     await c.locator('.order-item').nth(1).getByRole('button', { name: /^Move up/ }).focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => orderTexts(c)).toEqual([before[1], before[0], ...before.slice(2)]);
-    // It is now first, so Move up is off and focus goes to the item's other button.
+    // It is now first, so Move up is aria-disabled and focus goes to the item's other button.
     const down = button(c, new RegExp(`^Move down: ${moved}$`));
     await expect(down).toBeFocused();
-    await expect(button(c, new RegExp(`^Move up: ${moved}$`))).toBeDisabled();
+    await expect(button(c, new RegExp(`^Move up: ${moved}$`))).toHaveAttribute('aria-disabled', 'true');
     const status = c.locator('.order-status');
     await expect(status).toHaveAttribute('aria-live', 'polite');
     await expect(status).toContainText(`${moved} is now 1 of ${before.length}.`);
@@ -196,13 +198,20 @@ test.describe('answers', () => {
   test('order: Use this order records the shown order', async ({ page }) => {
     const c = card(page, '1C');
     const shown = await orderTexts(c);
+    // The results toggle says whether the results view is on.
+    await expect(button(c, 'Show results view')).toHaveAttribute('aria-pressed', 'false');
     await button(c, 'Show results view').click();
+    await expect(button(c, 'Show question')).toHaveAttribute('aria-pressed', 'true');
     await expect(c.locator('.your-answer')).toContainText('No answer');
     await button(c, 'Show question').click();
+    await expect(button(c, 'Show results view')).toHaveAttribute('aria-pressed', 'false');
     await button(c, 'Use this order').click();
     await expect(c.getByText('This order is your answer.').first()).toBeVisible();
     await button(c, 'Show results view').click();
-    expect(await c.locator('.your-answer .shown-value').allTextContents()).toEqual(shown);
+    // The recorded order is shown back: in Your answer, or in Correct answer when it was right.
+    const verdict = await c.locator('.verdict').textContent();
+    const box = verdict === 'Right' ? '.correct-answer' : '.your-answer';
+    expect(await c.locator(`${box} .shown-value`).allTextContents()).toEqual(shown);
   });
 
   test('order: dragging works with a mouse', async ({ page }, info) => {
@@ -251,7 +260,7 @@ test.describe('review mode', () => {
       await button(card(page, id), 'Show results view').click();
       const q = card(page, id).locator('.question');
       await expect(q.locator('.your-answer')).toContainText('No answer');
-      await expect(q.locator('.verdict')).toHaveText('Incorrect');
+      await expect(q.locator('.verdict')).toHaveText('Not right');
       await expect(q.locator('.verdict svg')).toHaveCount(1);
       expect(await q.locator('.correct-answer .shown-value').allTextContents()).toEqual(key);
       expect(await q.locator('.explanation p').count()).toBeGreaterThan(0);
@@ -268,8 +277,9 @@ test.describe('review mode', () => {
     await button(c, 'Show question').click();
     await c.getByRole('textbox').fill(` ${key} `);
     await button(c, 'Show results view').click();
-    await expect(c.locator('.verdict')).toHaveText('Correct');
-    await expect(c.locator('.your-answer .shown-value')).toHaveText(key);
+    await expect(c.locator('.verdict')).toHaveText('Right');
+    // A right answer shows one box: it is the correct answer.
+    await expect(c.locator('.correct-answer .shown-value')).toHaveText(key);
   });
 });
 
@@ -475,7 +485,7 @@ test.describe('teacher text', () => {
     await expect(page.locator('.sample-card')).toHaveCount(4);
     for (const type of ['single', 'multiple', 'text', 'order']) {
       await answerCorrectly(page, page.locator(`#sample-${type}`));
-      await check(page.locator(`#sample-${type}`), 'Correct');
+      await check(page.locator(`#sample-${type}`), 'Right');
     }
   });
 
@@ -545,7 +555,8 @@ test.describe('look and shared parts', () => {
         const width = document.documentElement.clientWidth;
         if (document.documentElement.scrollWidth > width) out.push(`page is ${document.documentElement.scrollWidth} wide`);
         for (const el of document.querySelectorAll<HTMLElement>('#app *')) {
-          if (el.closest('.code, .table-scroll, .visually-hidden, .skip-link, svg')) continue;
+          // The section links are one sideways row of chips on narrow screens, so they may scroll too.
+          if (el.closest('.code, .table-scroll, .section-nav, .visually-hidden, .skip-link, svg')) continue;
           const box = el.getBoundingClientRect();
           if (box.width && (box.right > width + 1 || box.left < -1)) out.push(`outside: ${el.tagName}.${el.className}`);
           if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll|hidden/.test(getComputedStyle(el).overflowX)) {
@@ -570,7 +581,13 @@ test.describe('look and shared parts', () => {
     else expect(m.x + m.width).toBeLessThanOrEqual(main.x);
 
     await page.goto('/review.html?layout=student');
-    await expect(page.getByRole('navigation', { name: 'Student menu' }).getByRole('button', { name: 'Results' })).toBeDisabled();
+    await expect(page.getByRole('navigation', { name: 'Student menu' }).getByRole('button', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
+    // The locked item says why, like the real student menu.
+    await expect(page.getByText('Results appear after you finish')).toBeVisible();
+    // The sample nickname can be typed in and stays.
+    const sample = page.getByLabel('Nickname');
+    await sample.fill('Moon9');
+    await expect(sample).toHaveValue('Moon9');
   });
 
   test('the plain layout has no menu, and its first link goes to the content', async ({ page }) => {

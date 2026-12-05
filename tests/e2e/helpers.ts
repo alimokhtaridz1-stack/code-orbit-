@@ -193,20 +193,27 @@ export async function readDoc(path: string): Promise<DocumentData | undefined> {
  * A finished try with question results, saved with the rules off as the quiz server saves it. `questionIndexes`
  * (the drawn questions) defaults to the first questionResults.length questions of the quiz.
  */
-export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; questionIndexes?: number[]; finishedAt?: Date; stars?: number }): Promise<void> {
+export async function seedFinishedTry(quizId: string, o: { nickname: string; total: number; questionResults: (0 | 1)[]; questionIndexes?: number[]; finishedAt?: Date; stars?: number; studentId?: string }): Promise<void> {
   const finishedAt = o.finishedAt ?? new Date();
   const key = o.nickname.toLowerCase();
   await admin(async (d) => {
     const q = (await getDoc(doc(d, 'quizzes', quizId))).data();
     if (!q) throw new Error(`No quiz ${quizId}`);
     const ref = doc(collection(d, 'quizzes', quizId, 'attempts'));
+    const startedAt = Timestamp.fromMillis(finishedAt.getTime() - 60_000);
     await setDoc(ref, {
-      nickname: o.nickname, nicknameKey: key, status: 'finished', startedAt: Timestamp.fromMillis(finishedAt.getTime() - 60_000),
+      nickname: o.nickname, nicknameKey: key, status: 'finished', startedAt,
       questionCount: q.questionCount, sectionCounts: q.sectionCounts, finishedAt: Timestamp.fromDate(finishedAt),
       totalScore: o.total, sectionScores: {}, secondsUsed: 60, endedBy: 'student', questionResults: o.questionResults,
       questionIndexes: o.questionIndexes ?? o.questionResults.map((_, i) => i),
       ...(o.stars !== undefined ? { stars: o.stars } : {}),
     });
+    // The student ID the quiz server would have saved beside this try (teacher-only).
+    if (o.studentId !== undefined) {
+      await setDoc(doc(d, 'quizzes', quizId, 'attemptIdentities', ref.id), {
+        studentId: o.studentId, createdAt: startedAt, expireAt: Timestamp.fromMillis(finishedAt.getTime() + 30 * 24 * 60 * 60 * 1000),
+      });
+    }
   });
 }
 
@@ -230,6 +237,12 @@ export async function waitForBoard(quizId: string, players: number): Promise<voi
     if (Date.now() > until) throw new Error(`The ranking of ${quizId} has ${JSON.stringify(b?.players)} players, not ${players}.`);
     await new Promise((r) => setTimeout(r, 250));
   }
+}
+
+/** On phones the question numbers fold behind a "Question X of Y" button; opens them when folded. */
+export async function openQuestionNav(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: /^Question \d+ of \d+$/ });
+  if (await toggle.isVisible().catch(() => false)) await toggle.click();
 }
 
 /** Goes to the last question with Next. The Finish quiz button is only shown there. */

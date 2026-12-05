@@ -1,5 +1,8 @@
 import type { Answer } from '../data/schema';
+import { cleanNickname } from '../quiz/nickname';
+import { cleanStudentId, isStoredStudentId } from '../quiz/studentId';
 import type { StudentQuestion } from '../quiz/studentView';
+import { addProgress, boundProgressHistories, type ProgressEntry } from './progress';
 
 export type FinishReason = 'student' | 'timer';
 
@@ -29,6 +32,10 @@ export type SavedTry = {
   checkOrder?: string[];
   /** Set once the student has reached the last question, so Finish stays shown after a reload. */
   reachedLast?: true;
+  /** Questions marked for review, by question ID. Device only: marks are never sent to the quiz server. */
+  marked?: string[];
+  /** Set on a weak-first practice try, so its best streak still counts in the order shown after a reload. */
+  weakFirst?: true;
   /**
    * Set when Finish was pressed (or the time ran out). The try can never be continued after this; opening the
    * page sends the same finish again, and the quiz server gives the stored result if the first one arrived.
@@ -39,10 +46,23 @@ export type StoredCheck = { right: boolean };
 export type DeviceRecord = {
   v: 2;
   nickname: string;
+  /**
+   * The optional class name / student ID remembered with the nickname, so the student does not type it
+   * each time. Only the quiz's teacher ever sees it (the quiz server keeps it in `attemptIdentities`).
+   * Absent when none was given, or after the student cleared it.
+   */
+  studentId?: string;
   triesStarted: Record<string, number>; // by nickname key
   current: SavedTry | null;
   /** The last finished try and its nickname key, so the same nickname's next start gets different questions and values. */
   previous: { tryId: string; nicknameKey: string } | null;
+  // ---- progress history (Agent 4, round 3): additive section, separate from identity fields ----
+  /**
+   * Finished tries on this device, by nickname key, for the results page's "Your progress on this
+   * device" view (see progress.ts). Made only from results the quiz server sent here; never sent
+   * anywhere. Absent until a try finishes with storage available.
+   */
+  progress?: Record<string, ProgressEntry[]>;
 };
 export type Resumable =
   | { state: 'none' }
@@ -145,16 +165,22 @@ function toSavedTry(x: unknown): SavedTry | null {
   for (const [k, a] of Object.entries(x.answers)) answers[k] = a as Answer;
   const checks: Record<string, StoredCheck> = Object.create(null);
   for (const [k, c] of Object.entries(x.checks)) checks[k] = { right: (c as StoredCheck).right };
+  // Marks never score, so damaged marks are dropped and the try is kept: only unique IDs of its questions stay.
+  const questionIds = new Set(x.questions.map((q) => q.questionId));
+  const marked = isStrArr(x.marked) && new Set(x.marked).size === x.marked.length && x.marked.every((id) => questionIds.has(id))
+    ? [...x.marked] : undefined;
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
     questions: x.questions, answers, checks, ...(isStrArr(x.checkOrder) ? { checkOrder: [...x.checkOrder] } : {}),
     ...(x.reachedLast === true ? { reachedLast: true as const } : {}),
+    ...(marked && marked.length > 0 ? { marked } : {}),
+    ...(x.weakFirst === true ? { weakFirst: true as const } : {}),
     ...(finishing ? { finishing } : {}),
   };
 }
 
 /** Returns a validated record, or null when anything is off. A record of an older version is not used. A bad `previous` alone only resets previous. */
-function parse(raw: string): DeviceRecord | null {
+function parse(raw: string, now: number = Date.now()): DeviceRecord | null {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return null; }
   if (!isObj(data) || data.v !== 2 || !isStr(data.nickname) || !isObj(data.triesStarted)) return null;
@@ -172,7 +198,22 @@ function parse(raw: string): DeviceRecord | null {
   const p = data.previous;
   const previous = isObj(p) && Object.keys(p).length === 2 && isTryId(p.tryId) && isStr(p.nicknameKey)
     ? { tryId: p.tryId, nicknameKey: p.nicknameKey } : null;
-  return { v: 2, nickname: data.nickname, triesStarted: tries, current, previous };
+  const progress = parseProgressRecord(data.progress, now);
+  // A remembered student ID that is not valid stored text is dropped on its own; the try and counts stay.
+  const studentId = isStoredStudentId(data.studentId) ? data.studentId : undefined;
+  return { v: 2, nickname: data.nickname, ...(studentId ? { studentId } : {}), triesStarted: tries, current, previous, ...(progress ? { progress } : {}) };
+}
+
+// ---- progress history (Agent 4, round 3) ----
+/**
+ * The stored progress histories by nickname key, checked and bounded with progress.ts: damaged
+ * entries and entries older than 30 days are dropped, and at most the 20 most recently updated
+ * nickname histories stay. Progress is a nicety, never a reason to lose a try: a bad history loses
+ * only itself, and an empty result means no progress field at all.
+ */
+function parseProgressRecord(x: unknown, now: number): Record<string, ProgressEntry[]> | undefined {
+  const out = boundProgressHistories(x, now);
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** The checked question IDs in the order of checking (a try saved without an order: in key order). */
@@ -218,9 +259,11 @@ export class DeviceStore {
     }
   }
 
-  private write(rec: DeviceRecord): void {
-    if (!this.ok || !this.storage) return;
+  /** True when the record was written to the device. */
+  private write(rec: DeviceRecord): boolean {
+    if (!this.ok || !this.storage) return false;
     try { this.storage.setItem(this.key, JSON.stringify(rec)); } catch { this.ok = false; }
+    return this.ok;
   }
 
   load(): DeviceRecord {
@@ -233,6 +276,38 @@ export class DeviceStore {
     this.write(rec);
   }
 
+  // ---- student ID (round 3): the optional class name / student ID remembered with the nickname ----
+
+  /**
+   * Remembers the nickname with its optional class name / student ID, as one pair, so a new student's
+   * start never keeps the last student's ID. An empty or missing ID clears the remembered one; an
+   * invalid ID is never stored (the start page checks it first and shows the message).
+   */
+  saveIdentity(nickname: string, studentId?: string): void {
+    const rec = this.read();
+    rec.nickname = nickname;
+    const sid = cleanStudentId(studentId);
+    if (sid.ok && sid.studentId) rec.studentId = sid.studentId;
+    else delete rec.studentId;
+    this.write(rec);
+  }
+
+  /** Removes only the remembered student ID. The nickname, counts and any running try stay. */
+  clearStudentId(): void {
+    const rec = this.read();
+    if (!rec.studentId) return;
+    delete rec.studentId;
+    this.write(rec);
+  }
+
+  /** The remembered student ID, but only when it was remembered for this nickname key. */
+  studentIdFor(nicknameKey: string): string | undefined {
+    const rec = this.read();
+    if (!rec.studentId) return undefined;
+    const c = cleanNickname(rec.nickname);
+    return c.ok && c.key === nicknameKey ? rec.studentId : undefined;
+  }
+
   startTry(t: SavedTry): void {
     const rec = this.read();
     rec.triesStarted[t.nicknameKey] = (rec.triesStarted[t.nicknameKey] ?? 0) + 1;
@@ -240,10 +315,22 @@ export class DeviceStore {
     this.write(rec);
   }
 
-  saveAnswers(answers: Record<string, Answer>, now?: number): void {
+  /** Keeps the answers of the running try. True only when they were written to the device. */
+  saveAnswers(answers: Record<string, Answer>, now?: number): boolean {
     const rec = this.read();
-    if (!rec.current || rec.current.finishing) return; // answers are fixed once Finish is pressed
+    if (!rec.current || rec.current.finishing) return false; // answers are fixed once Finish is pressed
     rec.current = { ...rec.current, answers, seenAt: Math.max(rec.current.seenAt, now ?? 0) };
+    return this.write(rec);
+  }
+
+  /** Keeps the review marks of the try with this ID: unique IDs of its questions only. Marks are never sent anywhere. */
+  saveMarked(tryId: string, marked: readonly string[]): void {
+    const rec = this.read();
+    if (!rec.current || rec.current.tryId !== tryId || rec.current.finishing) return;
+    const ids = new Set(rec.current.questions.map((q) => q.questionId));
+    const clean = [...new Set(marked)].filter((id) => ids.has(id));
+    const { marked: _old, ...rest } = rec.current;
+    rec.current = { ...rest, ...(clean.length > 0 ? { marked: clean } : {}) };
     this.write(rec);
   }
 
@@ -289,6 +376,40 @@ export class DeviceStore {
     const rec = this.read();
     if (!rec.current) return;
     rec.current = null;
+    this.write(rec);
+  }
+
+  // ---- progress history (Agent 4, round 3) ----
+  /** This nickname's progress history on this device, oldest first. Empty when there is none. */
+  progressFor(nicknameKey: string): ProgressEntry[] {
+    return this.read().progress?.[nicknameKey] ?? [];
+  }
+
+  /**
+   * Adds one finished try to this nickname's progress history (see progress.ts for the rules). The
+   * stored histories are bounded again on the way out, so saving the 21st nickname's progress
+   * drops the least recently updated history instead of growing the record without limit.
+   */
+  saveProgress(nicknameKey: string, entry: ProgressEntry): void {
+    const rec = this.read();
+    const progress: Record<string, ProgressEntry[]> = Object.create(null);
+    for (const [k, v] of Object.entries(rec.progress ?? {})) progress[k] = v;
+    progress[nicknameKey] = addProgress(progress[nicknameKey] ?? [], entry);
+    const now = Number.isFinite(entry.at) && entry.at > 0 ? entry.at : Date.now();
+    const bounded = boundProgressHistories(progress, now, nicknameKey);
+    if (Object.keys(bounded).length > 0) rec.progress = bounded;
+    else delete rec.progress;
+    this.write(rec);
+  }
+
+  /** Clears this nickname's progress history on this device. Tries and counts stay. */
+  clearProgress(nicknameKey: string): void {
+    const rec = this.read();
+    if (!rec.progress || !Object.hasOwn(rec.progress, nicknameKey)) return;
+    const progress: Record<string, ProgressEntry[]> = Object.create(null);
+    for (const [k, v] of Object.entries(rec.progress)) if (k !== nicknameKey) progress[k] = v;
+    if (Object.keys(progress).length > 0) rec.progress = progress;
+    else delete rec.progress;
     this.write(rec);
   }
 

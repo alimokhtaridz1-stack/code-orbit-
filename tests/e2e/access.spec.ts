@@ -18,7 +18,7 @@ test.describe('landing and sign-out', () => {
     await seedOwner(p.uid);
     await page.reload();
     await expect(h1(page)).toHaveText('Home');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions', 'Settings']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions', 'Settings']);
     for (const hash of [...TEACHER_PAGES, '#teachers', '#courses']) {
       await page.goto(`teacher.html${hash}`);
       await expect(menu(page)).toBeVisible();
@@ -35,7 +35,7 @@ test.describe('landing and sign-out', () => {
     await seedTeacher({ ...p, name: 'Tess Teacher' });
     await page.reload();
     await expect(h1(page)).toHaveText('Home');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
     for (const hash of TEACHER_PAGES) {
       await page.goto(`teacher.html${hash}`);
       await expect(menu(page)).toBeVisible();
@@ -49,6 +49,23 @@ test.describe('landing and sign-out', () => {
       await expect(page.getByRole('button', { name: /Approve|Reject|Remove teacher|Add starter courses/ })).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(h1(page)).toHaveText('Teacher sign-in');
+  });
+
+  test('signing out with unsaved changes asks first; Stay keeps the work', async ({ page }, info) => {
+    const p = await signInAs(page, { email: mail(info, 'uma'), name: 'Uma Unsaved' });
+    await seedOwner(p.uid);
+    await page.reload();
+    await page.goto('teacher.html#courses');
+    await page.getByRole('button', { name: 'Add a course' }).click();
+    await page.getByLabel('Course name').fill('Unsaved course');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign out?' });
+    await expect(dialog).toContainText('You have unsaved changes. They will be lost.');
+    await dialog.getByRole('button', { name: 'Stay' }).click();
+    await expect(page.getByLabel('Course name')).toHaveValue('Unsaved course');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out' }).click();
     await expect(h1(page)).toHaveText('Teacher sign-in');
   });
 

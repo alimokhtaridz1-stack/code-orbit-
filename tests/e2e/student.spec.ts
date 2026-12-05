@@ -1,13 +1,13 @@
 // Student Start and quiz pages against the emulator build (npm run test:e2e -- student).
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import { builtIn, closeQuiz, finishQuizNow, fixedQuestion, moveTryStart, readTries, seedQuiz } from './helpers';
+import { builtIn, closeQuiz, finishQuizNow, fixedQuestion, moveTryStart, openQuestionNav, readTries, seedQuiz } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still loading. Check your internet, or try again in a few minutes.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, but not your answers.';
+const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, and your class name / student ID if you add one, but not your answers.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';
@@ -24,7 +24,7 @@ async function startRefused(page: Page, id: string, message: string) {
   await page.getByLabel('Nickname').fill('Star7');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('alert')).toHaveText(message);
-  await expect(page.getByText(/Question 1 of/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Question 1 of/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Start quiz' })).toBeEnabled();
 }
 
@@ -32,7 +32,8 @@ async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) 
   await open(page, id);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible();
+  // 30 seconds, like the other start helpers: up to 20 browsers start at once on a small CI machine.
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Holds every request to start a try (a slow cold start of the quiz server) until `release` is called. */
@@ -85,7 +86,7 @@ test.describe('opening the site', () => {
     await startRefused(page, id, 'Could not connect. Check your internet and try again.');
     await page.unroute(START);
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
   });
 
   test('connection problems show their message, and Try again loads the quiz', async ({ page }) => {
@@ -119,7 +120,10 @@ test.describe('Start', () => {
     const details = page.locator('.quiz-details');
     await expect(details).toContainText('221 - Blox Advanced fast');
     await expect(details.locator('div', { hasText: 'Questions' })).toContainText('3');
-    await expect(details.locator('div', { hasText: 'Sections' })).toContainText('2');
+    await expect(details.locator('div', { hasText: 'Sections' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
+    await expect(page.getByText('You see the answers at the end.')).toBeVisible();
+    await expect(page.getByText('You can skip a question and come back.')).toBeVisible();
     await expect(details.locator('div', { hasText: 'Time limit' })).toContainText('15 minutes');
     await expect(page.getByText(NICKNAME_MESSAGE, { exact: true })).toBeVisible();
     // One short privacy line with the link; the full notes are on the privacy page.
@@ -127,7 +131,7 @@ test.describe('Start', () => {
     await expect(page.getByRole('main')).not.toContainText(/Firebase|server/);
     await expect(page.getByRole('link', { name: 'Read the privacy page' })).toHaveAttribute('href', 'privacy.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Results' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByText(NO_STORAGE)).toHaveCount(0);
   });
 
@@ -162,46 +166,58 @@ test.describe('Start', () => {
     await page.getByLabel('Nickname').fill('Slow Sam');
     const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start quiz' }).dblclick();
-    const starting = page.getByRole('button', { name: 'Starting...' });
+    const starting = page.getByRole('button', { name: 'Starting…' });
     await expect(starting).toBeDisabled();
     await expect(page.getByText(SLOW)).toHaveCount(0);
     await expect(page.getByText(SLOW)).toBeVisible({ timeout: 20_000 });
     await expect(starting).toBeDisabled();
-    await expect(page.getByText('Question 1 of 3')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toHaveCount(0);
     await release();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
     expect(tries[0]).toMatchObject({ nickname: 'Slow Sam', nicknameKey: 'slow sam', status: 'started' });
   });
 
-  test('Finish quiz is only on the last question and asks Yes or No first', async ({ page }) => {
+  test('a link with answers turned off does not promise answers at the end', async ({ page }) => {
+    const id = await seedQuiz({ shuffle: false, showAnswers: false });
+    await page.goto(`/?quiz=${id}`);
+    await expect(page.getByText('At the end you see your score, not the answers.')).toBeVisible();
+    await expect(page.getByText('You see the answers at the end.')).toHaveCount(0);
+    await startQuiz(page, id, 'Quiet Quinn');
+    await page.getByRole('radio').first().click();
+    await finishQuizNow(page);
+    await expect(page.getByText('Your teacher has turned off answers for this quiz.')).toBeVisible();
+    await expect(page.getByText('Correct answer')).toHaveCount(0);
+  });
+
+  test('Finish quiz shows from the last question on, and its check lists what is not answered yet', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Last Lou');
     const finish = page.getByRole('button', { name: 'Finish quiz' });
-    for (const n of [1, 2]) {
-      await expect(page.getByText(`Question ${n} of 3`)).toBeVisible();
-      await expect(finish).toHaveCount(0);
-      await page.getByRole('button', { name: 'Next' }).click();
-    }
-    await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    // Finish is not shown until the student reaches the last question; then it stays.
+    await expect(finish).toHaveCount(0);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(finish).toHaveCount(0);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
     await expect(finish).toBeVisible();
-    // Once the last question was reached, Finish stays when the student goes back to revise.
     await page.getByRole('button', { name: 'Previous' }).click();
     await page.getByRole('button', { name: 'Previous' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
-    await expect(finish).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await finish.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Finish the quiz?');
+    await expect(dialog).toContainText('Not answered yet:');
+    await expect(dialog.getByRole('button', { name: 'Go to question 2' })).toBeVisible();
     await dialog.getByRole('button', { name: 'No' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
     // A reload resumes the try and Finish is still shown.
     await page.reload();
     await page.getByRole('button', { name: 'Continue your try' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await expect(finish).toBeVisible();
     await finish.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
@@ -237,6 +253,7 @@ test.describe('taking the quiz', () => {
     await expect(page.getByText('Nested loops', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Section \d+ of \d+/)).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0);
+    await openQuestionNav(page);
     const nav = page.getByRole('navigation', { name: 'Questions' });
     await expect(nav.getByRole('button')).toHaveText(['1', '2', '3']);
     await expect(nav.getByRole('button', { name: 'Question 1, not answered' })).toHaveAttribute('aria-current', 'step');
@@ -251,9 +268,9 @@ test.describe('taking the quiz', () => {
 
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(nav.getByRole('button', { name: 'Question 2, not answered' })).toHaveAttribute('aria-current', 'step');
-    await expect(page.getByText('Question 2 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
     await page.getByRole('button', { name: 'Previous' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await expect(prompt).toHaveText(firstPrompt!);
     await expect(page.locator('.code-text')).toHaveText(firstCode!);
     await expect(page.getByRole('radio').first()).toBeChecked();
@@ -263,7 +280,7 @@ test.describe('taking the quiz', () => {
 
     // Skip question 2 by choosing question 3.
     await nav.getByRole('button', { name: 'Question 3, not answered' }).click();
-    await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeFocused();
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
     await page.getByRole('radio', { name: '4' }).check();
@@ -271,9 +288,10 @@ test.describe('taking the quiz', () => {
 
     await page.getByRole('button', { name: 'Finish quiz' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('You have 1 unanswered question.');
+    await expect(dialog).toContainText('Not answered yet:');
+    await expect(dialog.getByRole('button', { name: 'Go to question 2' })).toBeVisible();
     await dialog.getByRole('button', { name: 'No' }).click();
-    await expect(page.getByText('Question 3 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'started' });
 
     await finishQuizNow(page);
@@ -326,7 +344,7 @@ test.describe('taking the quiz', () => {
     await expect(scratch).toBeVisible();
     await scratch.getByRole('button', { name: 'Close guide' }).click();
     await page.getByRole('button', { name: 'Previous' }).click();
-    await expect(page.getByText('Question 2 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
     await expect(lego).toHaveCount(0); // only the first time
     await page.getByRole('button', { name: 'Show block guide' }).click();
     await expect(lego).toBeVisible();
@@ -365,7 +383,7 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByLabel('Nickname')).toHaveCount(0);
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
     await page.getByRole('button', { name: 'Continue your try' }).click();
-    await expect(page.getByText('Question 1 of 2')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible();
     await expect(page.locator('.question .prompt')).toHaveText(prompt!);
     await expect(page.getByRole('radio').nth(2)).toBeChecked();
     await expect(page.getByText('Answered 1 of 2')).toBeVisible();
@@ -385,7 +403,7 @@ test.describe('this device remembers the try', () => {
     expect(await readTries(id)).toHaveLength(1);
     await page.getByRole('button', { name: 'Start again' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Start again' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await expect(page.getByText('Answered 0 of 3')).toBeVisible();
     expect(await readTries(id)).toHaveLength(2);
   });
@@ -414,12 +432,12 @@ test.describe('this device remembers the try', () => {
     await context.close();
   });
 
-  test('Not you? clears this quiz from the device after asking', async ({ page }) => {
+  test('Not you? Change clears this quiz from the device after asking', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Shared PC');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();
-    await page.getByRole('button', { name: 'Not you?' }).click();
+    await page.getByRole('button', { name: 'Not you? Change' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Clear this device' }).click();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     await expect(page.getByLabel('Nickname')).toHaveValue('');
@@ -461,10 +479,10 @@ test.describe('this device remembers the try', () => {
     const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start again' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Start again' }).click();
-    await expect(page.getByRole('button', { name: 'Starting...' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Starting…' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toBeVisible();
     await release();
-    await expect(page.getByText('Question 1 of 1')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 1' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.code-text')).not.toHaveText(code!);
   });
 
@@ -483,7 +501,7 @@ test.describe('this device remembers the try', () => {
     await open(later, id);
     await later.getByLabel('Nickname').fill('Second Sid');
     await later.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(later.getByText('Question 1 of 3')).toBeVisible();
+    await expect(later.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     const tries = await readTries(id);
     expect(tries.find((t) => t.nickname === 'First Fay')).toMatchObject({ status: 'finished', endedBy: 'timer' });
     expect(tries.find((t) => t.nickname === 'Second Sid')).toMatchObject({ status: 'started' });
@@ -499,7 +517,7 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByText(NO_STORAGE)).toBeVisible();
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     await page.getByRole('radio', { name: '4' }).check();
     await page.reload();
     await expect(page.getByLabel('Nickname')).toHaveValue('');

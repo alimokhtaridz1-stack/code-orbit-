@@ -162,7 +162,9 @@ and only its Content-Security-Policy allows them (section 9).
 1. Open **Project settings > General > Your apps > Add app > Web**. You do not
    need to set up Firebase Hosting in this form: the site is chosen in
    `firebase.json` (section 9).
-2. Copy `apiKey`, `authDomain`, `projectId` and `appId`.
+2. Copy `apiKey`, `authDomain`, `projectId` and `appId`. For `authDomain`, do
+   not use the `your-project.firebaseapp.com` shown there: use the site's own
+   address instead (section 7).
 
 These values are public by design. They are not passwords: sign-in, the
 database rules and the quiz server protect the data. Never put a private key
@@ -176,7 +178,7 @@ The website needs these values when it is built:
 | Value | What to put |
 |---|---|
 | `VITE_FIREBASE_API_KEY` | `apiKey` from section 6 |
-| `VITE_FIREBASE_AUTH_DOMAIN` | `authDomain` |
+| `VITE_FIREBASE_AUTH_DOMAIN` | the site's own address, `code-practice-uae-2027.web.app` (not `your-project.firebaseapp.com`). Safari and Firefox block Google sign-in that goes across two different sites. See "Google sign-in on the site's own address" below. |
 | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
 | `VITE_FIREBASE_APP_ID` | `appId` |
 | `VITE_FUNCTIONS_REGION` | the region from section 4 |
@@ -198,7 +200,7 @@ deploy from that computer.
 
   ```
   VITE_FIREBASE_API_KEY=...
-  VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+  VITE_FIREBASE_AUTH_DOMAIN=code-practice-uae-2027.web.app
   VITE_FIREBASE_PROJECT_ID=your-project
   VITE_FIREBASE_APP_ID=...
   VITE_FUNCTIONS_REGION=me-central1
@@ -206,6 +208,34 @@ deploy from that computer.
   VITE_DATA_LOCATION=Doha, Qatar (me-central1)
   VITE_RETENTION_PERIOD=30 days after each try. Then it is deleted automatically.
   ```
+
+### Google sign-in on the site's own address
+
+The Google sign-in window must open on the same site as the teacher page.
+Safari and Firefox block sign-in that goes across two different sites, so with
+`your-project.firebaseapp.com` the full-page sign-in (used when the pop-up is
+blocked) can fail. Firebase Hosting already serves the sign-in window on the
+site's own address, so only two changes are needed, once:
+
+1. Allow Google to send teachers back to the site. Open
+   [Google Cloud > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials),
+   open the **OAuth 2.0 Client ID** named **Web client (auto created by Google
+   Service)**, and under **Authorized redirect URIs** click **Add URI** and add
+   `https://code-practice-uae-2027.web.app/__/auth/handler`. Click **Save**.
+   It can take a few minutes to work.
+2. Set `VITE_FIREBASE_AUTH_DOMAIN=code-practice-uae-2027.web.app` in two places:
+   - `.env.production.local` in Cloud Shell;
+   - the copy auto-publish uses (Secret Manager secret
+     `CODE_ORBIT_ENV_PRODUCTION`, section 9.2): after editing the file, run the
+     setup script again (`bash scripts/setup-github-deploy.sh`), which saves the
+     file into the secret.
+
+   Then publish again (push, or re-run the latest Tests run). Do step 1 first:
+   without it, Google refuses the sign-in with "redirect_uri_mismatch".
+
+`code-practice-uae-2027.web.app` is already in **Authorized domains**
+(section 5). Keep `your-project.firebaseapp.com` there and in the Browser key
+list: it does no harm.
 
 ## 8. Publish the database rules, indexes and quiz server (before the site)
 
@@ -241,7 +271,7 @@ a push to `build/quiz-app` also publishes everything, without a key.)
    database rules (`firestore.rules`), the indexes (`firestore.indexes.json`)
    and the quiz server (startTry, resumeTry, checkAnswer, finishTry, rankOnTry,
    rankOnQuiz, the teacher code check redeemTeacherCode, and the daily deletion
-   job cleanupOldTries). The indexes file also holds the three automatic
+   job cleanupOldTries). The indexes file also holds the five automatic
    deletion (TTL) policies (section 13). The
    first deploy may ask to turn on some Google Cloud services, including
    **Cloud Scheduler** (it starts cleanupOldTries once a day). Say yes. It
@@ -249,10 +279,14 @@ a push to `build/quiz-app` also publishes everything, without a key.)
    available in your region, see section 13.
 
 4. Wait until **Firestore > Indexes** shows every index as **Enabled**.
-5. Open **Firestore > Time-to-live (TTL)**. It should list three policies on the
-   field `expireAt`: collection groups `attempts`, `private` and `codeTries`,
-   all **Serving**. Creating them can take some minutes. (`codeTries` holds
-   wrong teacher code tries; it is deleted 24 hours after the last one.)
+5. Open **Firestore > Time-to-live (TTL)**. It should list five policies on the
+   field `expireAt`: collection groups `attempts`, `private`,
+   `attemptIdentities`, `codeTries` and `startLimits`, all **Serving**.
+   Creating them can take some minutes. (`codeTries` holds wrong teacher code
+   tries; it is deleted 24 hours after the last one. `startLimits` counts the
+   tries started from each network in 10 minutes, under a scrambled id; it
+   expires about 20 minutes later and Firestore deletes it, usually within a
+   day. Its one `_key` document holds the random scrambling key and stays.)
 6. Open [Google Cloud > Cloud Scheduler](https://console.cloud.google.com/cloudscheduler).
    It should list one job for `cleanupOldTries`, every day at `03:00`,
    time zone `Asia/Dubai`. After its first night, **Last run** should say
@@ -349,7 +383,8 @@ it, and run the command again.
 - a **Content-Security-Policy** per page. The student page may load only its
   own files and contact only Firestore and the quiz server in `me-central1`.
   The privacy page contacts nothing. Only the teacher page may also use Google
-  sign-in (`apis.google.com`, the sign-in window on `your-project.firebaseapp.com`,
+  sign-in (`apis.google.com`, the sign-in window on the site's own address
+  `code-practice-uae-2027.web.app` or on `your-project.firebaseapp.com`,
   `identitytoolkit` and `securetoken`) and reCAPTCHA (`www.google.com/recaptcha`,
   `www.gstatic.com/recaptcha`). No page allows inline scripts; only the teacher
   page allows inline styles, because Google's sign-in helper and the reCAPTCHA

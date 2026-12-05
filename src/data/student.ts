@@ -1,11 +1,18 @@
 // What the student page loads and sends. It must never load Firebase Auth (checked in tests/rules/data.test.ts).
 // The quiz copy with answers stays on the server: tries are built, checked and marked by the quiz server
 // (Cloud Functions, functions/src/index.ts), so the browser never receives an answer key before the results.
+//
+// Load-path note (round 3): the student page loads this module with a dynamic import (see App.tsx), so the
+// Firebase SDKs stay out of the page's first load. The page starts that import during its first render, and
+// `warmQuizServer` wakes the quiz server while the student reads the Start page, so pressing Start does not
+// pay for a cold start.
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { emulatorHosts, functionsRegion } from '../config';
 import { cleanNickname } from '../quiz/nickname';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
+import { cleanStudentId } from '../quiz/studentId';
+import { DeviceStore } from '../student/deviceStore';
 import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../quiz/studentView';
 import type { BoardRow } from '../quiz/stars';
 import { AppError, toAppError, unavailable } from './errors';
@@ -15,14 +22,20 @@ import type { Answer } from './schema';
 
 export type { PublicQuiz } from './quizDoc';
 export type { CheckReply, FinishReply, ResumeReply, StartReply, StudentQuestion } from '../quiz/studentView';
-export type Nickname = { nickname: string; key: string };
+/**
+ * A student's nickname for a start. `studentId` is the optional class name / student ID (only the
+ * quiz's teacher ever sees it): a string when the student gave one, `null` when the start page said
+ * none was given, and missing when the start does not come from the start page (a retry after a
+ * reload), in which case the ID remembered on this device for this nickname is used.
+ */
+export type Nickname = { nickname: string; key: string; studentId?: string | null };
 /** The link's ranking: the top nicknames and star counts, and how many nicknames have stars. */
 export type Board = { top: BoardRow[]; players: number };
 /** A try on the quiz server: its ID and the nickname key that started it. */
 export type TryRef = { tryId: string; nicknameKey: string };
 
 /**
- * How long a call may wait. A cold start of the quiz server takes a few seconds; the page says "Starting..."
+ * How long a call may wait. A cold start of the quiz server takes a few seconds; the page says "Starting…"
  * (and later that it is still waiting) meanwhile, and never gives up early.
  */
 const CALL_TIMEOUT_MS = 70_000;
@@ -39,6 +52,32 @@ function quizServer(): Functions {
   }
   server = fns;
   return fns;
+}
+
+let warmed = false;
+/**
+ * Gets the quiz server ready while the student is still on the Start page: sets up its client, then sends
+ * one plain GET to the start function's address. A GET starts no try and reads nothing (the server only
+ * accepts POST calls), but it wakes a sleeping server instance, so the real Start call does not wait for a
+ * cold start. Runs once per page; failures are ignored, because the real call reports its own errors.
+ */
+export function warmQuizServer(): void {
+  if (warmed) return;
+  warmed = true;
+  void (async () => {
+    try {
+      quizServer();
+      const projectId = firebaseApp().options.projectId;
+      if (!projectId) return;
+      const region = functionsRegion();
+      const url = EMULATORS
+        ? `http://${emulatorHosts().functions}/${projectId}/${region}/startTry`
+        : `https://${region}-${projectId}.cloudfunctions.net/startTry`;
+      await fetch(url, { method: 'GET', mode: 'no-cors', credentials: 'omit' });
+    } catch {
+      // Warming up is best-effort only.
+    }
+  })();
 }
 
 /** Calls one quiz server function. Its refusals become AppErrors with the server's plain sentence. */
@@ -75,15 +114,40 @@ export async function loadQuiz(id: string): Promise<PublicQuiz> {
 }
 
 /**
+ * The class name / student ID to send with a start, checked exactly as the quiz server checks it
+ * (src/quiz/studentId.ts is shared). `null` from the start page means none was given, so nothing is
+ * sent. A missing ID (a retry after a reload, where the nickname was rebuilt from the device) uses
+ * the ID remembered on this device for this nickname, so the teacher still recognises the student.
+ */
+function startStudentId(quizId: string, key: string, given: string | null | undefined): string | undefined {
+  if (given === null) return undefined;
+  if (given !== undefined) {
+    const sid = cleanStudentId(given);
+    if (!sid.ok) throw new AppError('invalid', sid.message);
+    return sid.studentId;
+  }
+  try {
+    if (typeof window === 'undefined') return undefined;
+    return new DeviceStore(quizId, window.localStorage).studentIdFor(key);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Starts a try on the quiz server, which draws and builds the questions and saves the try. `previousTryId` is
  * this nickname's last try on this quiz (from this device or page), so the new one gets unseen questions and
- * new values first. The reply's questions have no answers.
+ * new values first. The reply's questions have no answers. The optional class name / student ID goes with
+ * the start only when one was given; the quiz server keeps it where only the quiz's teacher can read it.
  */
 export async function startTry(quizId: string, nickname: Nickname, previousTryId?: string): Promise<StartReply> {
   const clean = cleanNickname(nickname.nickname);
   if (!clean.ok) throw new AppError('invalid', clean.message);
   if (clean.nickname !== nickname.nickname || clean.key !== nickname.key) throw new AppError('invalid', 'The nickname is not valid.');
-  const reply = await call<StartReply>('startTry', { quizId, nickname: clean.nickname, ...(previousTryId ? { previousTryId } : {}) });
+  const studentId = startStudentId(quizId, clean.key, nickname.studentId);
+  const reply = await call<StartReply>('startTry', {
+    quizId, nickname: clean.nickname, ...(previousTryId ? { previousTryId } : {}), ...(studentId ? { studentId } : {}),
+  });
   if (!reply || !Array.isArray(reply.questions) || reply.questions.length === 0) throw new AppError('unknown');
   return reply;
 }

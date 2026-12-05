@@ -15,7 +15,7 @@ const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {
     points: [
       'Each script is a row of picture blocks. Read it from left to right. The text under a block goes with it.',
       'The first block says when the script starts. A key means a button is pressed. An envelope with an arrow going in means a signal arrives.',
-      'An hourglass waits for that many seconds. An envelope with an arrow going out sends a signal. The green block turns the motor.',
+      'The hourglass waits for the seconds shown under it. An envelope with an arrow going out sends a signal. The green block turns the motor.',
       'Blocks inside a loop frame run again and again. The number of times is at the bottom of the frame, next to the loop arrow.',
     ],
   },
@@ -30,19 +30,19 @@ const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {
 };
 
 /** A short guide to one code style. It does not stop the timer. */
-export function Guide({ style, onClose }: { style: GuideStyle; onClose: () => void }) {
+export function Guide({ style, onClose, id: regionId }: { style: GuideStyle; onClose: () => void; id?: string }) {
   const id = useId();
   const guide = GUIDES[style];
   return (
-    <section class="guide stack" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{guide.title}</h3>
-      <ul>
-        {guide.points.map((p) => <li key={p}>{p}</li>)}
-      </ul>
-      <p class="soft small">The timer keeps running while you read this.</p>
-      <div class="row">
-        <button type="button" class="btn alt" onClick={onClose}>Close guide</button>
+    <section class="guide stack" id={regionId} aria-labelledby={`${id}-title`}>
+      <div class="row between guide-head">
+        <h3 id={`${id}-title`}>{guide.title}</h3>
+        <button type="button" class="btn alt small-btn guide-close" onClick={onClose}>Close guide</button>
       </div>
+      <ol class="guide-steps">
+        {guide.points.map((p) => <li key={p}>{p}</li>)}
+      </ol>
+      <p class="guide-timer-note">The timer keeps running while you read this.</p>
     </section>
   );
 }

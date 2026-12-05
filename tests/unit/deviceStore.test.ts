@@ -335,3 +335,236 @@ describe('deviceStore', () => {
     });
   });
 });
+
+describe('deviceStore marks for review', () => {
+  it('keeps marks across a reload, and only for the try they belong to', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.startTry(mkTry());
+    a.saveMarked(T1, ['q2']);
+    expect(fresh(mem).load().current?.marked).toEqual(['q2']);
+    a.saveMarked(T2, ['q1']); // another try's marks are not kept
+    expect(fresh(mem).load().current?.marked).toEqual(['q2']);
+    a.saveMarked(T1, []);
+    expect(fresh(mem).load().current?.marked).toBeUndefined();
+  });
+
+  it('does not change marks once the try is finishing', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.startTry(mkTry());
+    a.saveMarked(T1, ['q1']);
+    a.markFinishing(T1, 'student', {});
+    a.saveMarked(T1, ['q2']);
+    expect(fresh(mem).load().current?.marked).toEqual(['q1']);
+  });
+
+  it('drops damaged marks but keeps the try: marks never score', () => {
+    const mem = new MemStorage();
+    const put = (marked: unknown) => mem.setItem(KEY, raw({ current: { ...mkTry(), marked } }));
+    for (const bad of ['q1', [1], ['q1', 'q1'], ['nope'], ['q1', 'nope'], null]) {
+      put(bad);
+      const rec = fresh(mem).load();
+      expect(rec.current?.tryId).toBe(T1);
+      expect(rec.current?.marked).toBeUndefined();
+    }
+    put(['q2', 'q1']);
+    expect(fresh(mem).load().current?.marked).toEqual(['q2', 'q1']);
+  });
+});
+
+describe('deviceStore progress history', () => {
+  const done = (tryId: string, at: number, score: number) => ({
+    tryId, at, score, total: 10, concepts: [{ id: 'loops' as const, right: score, total: 10 }],
+  });
+
+  it('keeps a history per nickname key, and only for that nickname', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveProgress('ann', done(T1, NOW, 4));
+    a.saveProgress('ann', done(T2, NOW + 1000, 7));
+    a.saveProgress('bob', done(T3, NOW + 2000, 9));
+    expect(fresh(mem).progressFor('ann').map((e) => e.score)).toEqual([4, 7]);
+    expect(fresh(mem).progressFor('bob').map((e) => e.score)).toEqual([9]);
+    expect(fresh(mem).progressFor('cid')).toEqual([]);
+  });
+
+  it('records the same try once and clears one nickname only', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveProgress('ann', done(T1, NOW, 4));
+    a.saveProgress('ann', done(T1, NOW + 500, 4));
+    a.saveProgress('bob', done(T3, NOW, 9));
+    expect(fresh(mem).progressFor('ann')).toHaveLength(1);
+    a.clearProgress('ann');
+    expect(fresh(mem).progressFor('ann')).toEqual([]);
+    expect(fresh(mem).progressFor('bob')).toHaveLength(1);
+    expect(fresh(mem).load().progress).toEqual({ bob: [done(T3, NOW, 9)] });
+  });
+
+  it('keeps the try and the rest of the record when stored progress is damaged', () => {
+    const mem = new MemStorage();
+    mem.setItem(KEY, raw({ progress: { ann: [{ tryId: 'x', at: 'soon', score: 99, total: 1, concepts: [] }], bob: 'nope' } }));
+    const rec = fresh(mem).load();
+    expect(rec.current?.tryId).toBe(T1);
+    expect(rec.progress).toBeUndefined();
+    mem.setItem(KEY, raw({ progress: { ann: [done(T2, NOW, 3), { broken: true }] } }));
+    expect(fresh(mem).progressFor('ann').map((e) => e.tryId)).toEqual([T2]);
+    expect(fresh(mem).load().current?.tryId).toBe(T1);
+  });
+
+  it('keeps at most 20 nickname histories, dropping the least recently updated', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    for (let i = 0; i < 21; i++) a.saveProgress(`nick${i}`, done(T1, NOW + i * 1000, 5));
+    const rec = fresh(mem).load();
+    expect(Object.keys(rec.progress ?? {})).toHaveLength(20);
+    expect(fresh(mem).progressFor('nick0')).toEqual([]);
+    expect(fresh(mem).progressFor('nick1')).toHaveLength(1);
+    expect(fresh(mem).progressFor('nick20')).toHaveLength(1);
+    // A nickname whose history was dropped can start a new one, and the next-oldest goes instead.
+    a.saveProgress('nick0', done(T2, NOW + 21_000, 6));
+    expect(fresh(mem).progressFor('nick0').map((e) => e.score)).toEqual([6]);
+    expect(fresh(mem).progressFor('nick1')).toEqual([]);
+    expect(Object.keys(fresh(mem).load().progress ?? {})).toHaveLength(20);
+  });
+
+  it('drops progress older than 30 days when the record is read', () => {
+    const mem = new MemStorage();
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    mem.setItem(KEY, raw({
+      progress: {
+        ann: [done('old-try', now - 31 * day, 3), done('fresh-try', now - day, 7)],
+        bob: [done('bob-old', now - 31 * day, 9)],
+      },
+    }));
+    const rec = fresh(mem).load();
+    expect(rec.current?.tryId).toBe(T1);
+    expect(fresh(mem).progressFor('ann').map((e) => e.tryId)).toEqual(['fresh-try']);
+    expect(fresh(mem).progressFor('bob')).toEqual([]);
+    expect(Object.keys(rec.progress ?? {})).toEqual(['ann']);
+  });
+
+  it('a try still starts and saves answers after progress pruning', () => {
+    const mem = new MemStorage();
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    mem.setItem(KEY, raw({ current: null, progress: { ann: [done('old-try', now - 31 * day, 3)] } }));
+    const a = fresh(mem);
+    a.startTry(mkTry());
+    expect(a.saveAnswers({ q1: { type: 'single', choiceId: 'c2' } }, now)).toBe(true);
+    const rec = fresh(mem).load();
+    expect(rec.current?.answers).toEqual({ q1: { type: 'single', choiceId: 'c2' } });
+    // The write persisted the pruning: the old entry is gone from storage, the try is not.
+    expect(mem.getItem(KEY)).not.toContain('old-try');
+    expect(rec.progress).toBeUndefined();
+    // And progress saving itself still works afterwards.
+    a.saveProgress('ann', done(T1, now, 8));
+    expect(fresh(mem).progressFor('ann').map((e) => e.score)).toEqual([8]);
+    expect(fresh(mem).load().current?.tryId).toBe(T1);
+  });
+
+  it('forgetting the device clears the progress too', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveProgress('ann', done(T1, NOW, 4));
+    a.forget();
+    expect(fresh(mem).progressFor('ann')).toEqual([]);
+  });
+
+  it('an old record without progress still loads, and gains progress when a try finishes', () => {
+    const mem = new MemStorage();
+    mem.setItem(KEY, raw());
+    expect(fresh(mem).progressFor('ann')).toEqual([]);
+    fresh(mem).saveProgress('ann', done(T1, NOW, 6));
+    expect(fresh(mem).progressFor('ann').map((e) => e.score)).toEqual([6]);
+    expect(fresh(mem).load().current?.tryId).toBe(T1);
+  });
+});
+
+describe('deviceStore student ID', () => {
+  it('remembers the nickname and student ID together, trimmed', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', ' 7B-14 ');
+    const rec = fresh(mem).load();
+    expect(rec.nickname).toBe('Ann');
+    expect(rec.studentId).toBe('7B-14');
+  });
+
+  it('an empty or missing ID clears the remembered one, and a new nickname never keeps the old ID', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    a.saveIdentity('Ann', '');
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    a.saveIdentity('Ann', '7B-14');
+    a.saveIdentity('Bo'); // Bo gave no ID: Ann's must not stay
+    const rec = fresh(mem).load();
+    expect(rec.nickname).toBe('Bo');
+    expect(rec.studentId).toBeUndefined();
+  });
+
+  it('never stores an invalid ID', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', 'x'.repeat(41));
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    a.saveIdentity('Ann', '7B\n14');
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    a.saveIdentity('Ann', '7B-14');
+    expect(fresh(mem).load().studentId).toBe('7B-14');
+  });
+
+  it('clearStudentId removes only the ID: nickname, counts and the running try stay', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    a.startTry(mkTry());
+    a.clearStudentId();
+    const rec = fresh(mem).load();
+    expect(rec.studentId).toBeUndefined();
+    expect(rec.nickname).toBe('Ann');
+    expect(rec.triesStarted).toEqual({ ann: 1 });
+    expect(rec.current?.tryId).toBe(T1);
+  });
+
+  it('studentIdFor gives the ID only for the nickname it was remembered with', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    expect(a.studentIdFor('ann')).toBe('7B-14');
+    expect(a.studentIdFor('bo')).toBeUndefined();
+    a.clearStudentId();
+    expect(a.studentIdFor('ann')).toBeUndefined();
+  });
+
+  it('keeps the ID through the try flow, and forget removes it with everything else', () => {
+    const mem = new MemStorage();
+    const a = fresh(mem);
+    a.saveIdentity('Ann', '7B-14');
+    a.saveNickname('Ann'); // the try flow saves the nickname again
+    a.startTry(mkTry());
+    a.finishTry();
+    expect(fresh(mem).load().studentId).toBe('7B-14');
+    a.forget();
+    expect(mem.getItem(KEY)).toBeNull();
+    expect(fresh(mem).load().studentId).toBeUndefined();
+  });
+
+  it('loads a record saved before student IDs, and drops a damaged ID but keeps the try', () => {
+    const mem = new MemStorage();
+    mem.setItem(KEY, raw()); // no studentId field at all
+    expect(fresh(mem).load().current?.tryId).toBe(T1);
+    expect(fresh(mem).load().studentId).toBeUndefined();
+    for (const bad of [' 7B-14 ', '', 'x'.repeat(41), '7B\n14', 7, null, ['7B-14']]) {
+      mem.setItem(KEY, raw({ studentId: bad }));
+      const rec = fresh(mem).load();
+      expect(rec.current?.tryId, JSON.stringify(bad)).toBe(T1);
+      expect(rec.studentId, JSON.stringify(bad)).toBeUndefined();
+    }
+    mem.setItem(KEY, raw({ studentId: '7B-14' }));
+    expect(fresh(mem).load().studentId).toBe('7B-14');
+  });
+});

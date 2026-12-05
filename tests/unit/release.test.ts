@@ -217,6 +217,11 @@ const MADE_UP = {
 
 /** Builds the real site into a new folder with these build values. */
 async function buildSite(env: Record<string, string>): Promise<string> {
+  // The budgets in scripts/check-build.mjs were measured on the production build
+  // (docs/engineering-rules.md). Vitest runs workers with NODE_ENV=test, which inflates the
+  // chunks with development code (~90 KB on the teacher page) and is not the build that ships,
+  // so build as production here; the assertions below are unchanged.
+  vi.stubEnv('NODE_ENV', 'production');
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
   const outDir = join(work, `dist${++n}`);
   await build({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'silent', mode: 'production', build: { outDir, emptyOutDir: true } });

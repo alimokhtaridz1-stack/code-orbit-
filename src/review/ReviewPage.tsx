@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { STARTER_COURSES } from '../quiz/courses';
 import { TEMPLATES } from '../quiz/templates/registry';
 import { Icon } from '../ui/icons';
@@ -10,26 +11,70 @@ import { ANSWER_TYPES, TypeCard } from './TypeCard';
 /** The starter sections that have built-in types (Start and Signals and cloning have none yet). */
 const SECTIONS = STARTER_COURSES[0]!.sections.filter((s) => TEMPLATES.some((t) => t.sectionId === s.id));
 
+/** Every part the section links jump to, in page order. */
+const NAV_IDS = [...SECTIONS.map((s) => `section-${s.id}`), 'samples', 'parts'];
+
+/**
+ * Which part is on screen now, for the section links. The part crossing the middle band of the
+ * screen counts as current; the first part starts as current before anything scrolls.
+ */
+function useCurrentSection(): string {
+  const [current, setCurrent] = useState(NAV_IDS[0]!);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) if (entry.isIntersecting) setCurrent(entry.target.id);
+      },
+      { rootMargin: '-40% 0px -55% 0px' },
+    );
+    for (const id of NAV_IDS) {
+      const el = document.getElementById(id);
+      if (el) seen.observe(el);
+    }
+    return () => seen.disconnect();
+  }, []);
+  return current;
+}
+
 /** All 28 built-in question types, then examples of teacher-written questions and shared parts. */
 export function ReviewPage() {
+  const current = useCurrentSection();
+  const nav = useRef<HTMLElement>(null);
+  // On narrow screens the links are one sideways row; keep the current chip in sight inside it.
+  useEffect(() => {
+    const bar = nav.current;
+    const chip = bar?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!bar || !chip || bar.scrollWidth <= bar.clientWidth) return;
+    // The sticky bar is the chip's offset parent, so offsetLeft is its place inside the row.
+    const left = chip.offsetLeft;
+    if (left < bar.scrollLeft || left + chip.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollLeft = left - 8;
+    }
+  }, [current]);
+  const mark = (id: string) => (current === id ? ('true' as const) : undefined);
   return (
     <Layout area="plain" title="Question review">
       <p class="trainer-note">
         <Icon name="alert" />
         <span>
-          This page is <strong>only for the trainer</strong>. It is <strong>not part of the published site</strong>.
-          Please check all {TEMPLATES.length} question types. New values makes another version, like a student's next try.
+          This page is <strong>only for the teacher</strong>. It is <strong>not part of the published site</strong>.
+          Please check all {TEMPLATES.length} question types. Press New values to make a new version of the question, like a student's next try.
         </span>
       </p>
       <div class="review-columns">
-        <nav class="section-nav" aria-label="Sections">
+        <nav class="section-nav" aria-label="Sections" ref={nav}>
           <ol>
             {SECTIONS.map((section, i) => (
-              <li key={section.id}><a href={`#section-${section.id}`}><span class="order-number">{i + 1}</span>{section.title}</a></li>
+              <li key={section.id}>
+                <a href={`#section-${section.id}`} aria-current={mark(`section-${section.id}`)}>
+                  <span class="order-number">{i + 1}</span>{section.title}
+                </a>
+              </li>
             ))}
           </ol>
-          <a href="#samples">Fixed question examples</a>
-          <a href="#parts">Page layouts and dialog</a>
+          <a href="#samples" aria-current={mark('samples')}>Fixed question examples</a>
+          <a href="#parts" aria-current={mark('parts')}>Page layouts and dialog</a>
         </nav>
         <div class="stack review-sections">
           {SECTIONS.map((section, i) => (
@@ -43,7 +88,7 @@ export function ReviewPage() {
 
           <section class="stack" id="samples" aria-labelledby="heading-samples">
             <h2 id="heading-samples">Fixed question examples</h2>
-            <p class="soft">Teachers will be able to write questions like these. This is made-up data.</p>
+            <p class="soft">Teachers can write questions like these. This is made-up data.</p>
             {SAMPLES.map((def, i) => def.kind === 'fixed' && (
               <article key={def.id} class="panel stack sample-card" id={def.id} aria-labelledby={`title-${def.id}`}>
                 <h3 id={`title-${def.id}`}>{def.title}</h3>

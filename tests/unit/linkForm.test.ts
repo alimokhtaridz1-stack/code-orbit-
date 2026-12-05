@@ -3,7 +3,7 @@ import { unsupportedQuestion, type UnsupportedQuestion } from '../../src/data/ba
 import type { SavedQuestion } from '../../src/data/teacher';
 import { buildContent, builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
-import { chosenQuestions, createOnce, defaultPick, isNewerVersion, pickerSections, quizLink } from '../../src/teacher/linkForm';
+import { chosenQuestions, createOnce, linkParts, defaultPick, filterPickSections, filterQuestionsByTitle, isNewerVersion, pickerSections, quizLink, titleMatches } from '../../src/teacher/linkForm';
 
 const C221: Course = STARTER_COURSES[0]!;
 const OWN: Course = { id: 'own', name: 'Own', active: true, sections: [{ id: 'sb', title: 'B' }, { id: 'sa', title: 'A' }] };
@@ -148,5 +148,45 @@ describe('pickerSections', () => {
     const u: UnsupportedQuestion = { id: 'u', teacherId: 'alice', teacherName: 'Alice', courseId: 'own', sectionId: 'sa', title: 'Future' };
     const s = pickerSections(OWN, [saved(fixed('a2', 'sa')), saved(fixed('a1', 'sa')), saved(fixed('b1', 'sb'))], [u], none);
     expect(chosenQuestions(s, new Set(['a1', 'b1', 'a2', 'u', 'missing'])).map((q) => q.id)).toEqual(['b1', 'a2', 'a1']);
+  });
+});
+
+describe('title search', () => {
+  it('matches part of a title, capitals and outside spaces aside', () => {
+    expect(titleMatches('Loop practice', 'loop')).toBe(true);
+    expect(titleMatches('Loop practice', '  PRACTICE ')).toBe(true);
+    expect(titleMatches('Loop practice', 'list')).toBe(false);
+    expect(titleMatches('Loop practice', '')).toBe(true);
+    expect(titleMatches('Loop practice', '   ')).toBe(true);
+  });
+
+  it('filterQuestionsByTitle keeps matching items in order, as a new list', () => {
+    const items = [{ title: 'Loops one' }, { title: 'Lists' }, { title: 'Nested loops' }];
+    expect(filterQuestionsByTitle(items, 'loop')).toEqual([{ title: 'Loops one' }, { title: 'Nested loops' }]);
+    expect(filterQuestionsByTitle(items, '')).toEqual(items);
+    expect(filterQuestionsByTitle(items, '')).not.toBe(items);
+    expect(filterQuestionsByTitle(items, 'zzz')).toEqual([]);
+  });
+
+  it('filterPickSections hides non-matching rows and empty sections, keeping selection data', () => {
+    const sections = pickerSections(OWN, [saved(fixed('a1', 'sa')), saved(fixed('b1', 'sb'))], [], new Map());
+    const out = filterPickSections(sections, 'T b1');
+    expect(out.map((s) => [s.id, s.entries.map((e) => e.id)])).toEqual([['sb', ['b1']]]);
+    expect(filterPickSections(sections, '')).toEqual(sections);
+    expect(filterPickSections(sections, 'no match')).toEqual([]);
+    // Filtering only changes what is shown: chosenQuestions still reads the full sections.
+    expect(chosenQuestions(sections, new Set(['a1'])).map((q) => q.id)).toEqual(['a1']);
+  });
+});
+
+describe('linkParts', () => {
+  it('splits a quiz link ID into its label and code', () => {
+    expect(linkParts('anna-221-loops-23456789abcdefgh')).toEqual({ label: 'anna-221-loops', code: '23456789abcdefgh' });
+    expect(linkParts('quiz-23456789abcdefgh')).toEqual({ label: 'quiz', code: '23456789abcdefgh' });
+  });
+
+  it('keeps an ID without the code shape whole, with an empty code', () => {
+    expect(linkParts('e2e-quiz')).toEqual({ label: 'e2e-quiz', code: '' });
+    expect(linkParts('')).toEqual({ label: '', code: '' });
   });
 });

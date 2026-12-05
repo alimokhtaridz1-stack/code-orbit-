@@ -4,17 +4,21 @@ import {
   serverTimestamp, setDoc, startAfter, Timestamp, updateDoc, where, writeBatch, type DocumentData, type DocumentSnapshot,
   type FieldValue, type Query, type QueryConstraint,
 } from 'firebase/firestore';
+import { conceptOf } from '../quiz/concepts';
 import { buildContent, contentSummary, encodeContent, type QuestionDef } from '../quiz/content';
 import type { Course } from '../quiz/courses';
 import { cleanNickname } from '../quiz/nickname';
 import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
 import { defaultQuestionsPerTry, TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
+import { isStoredStudentId } from '../quiz/studentId';
 import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, validateQuestion } from '../quiz/validate';
 import { authorName, unsupportedQuestion, type UnsupportedQuestion } from './bank';
 import type { DashboardQuiz } from './dashboard';
 import { AppError, guard, toAppError } from './errors';
 import { firestore, randomHexId } from './firebase';
 import { parseAttempt, parsePublicQuiz, parseQuiz, parseSummary, type PublicQuiz, type Quiz, type QuizSummary } from './quizDoc';
+import { historyWindow, loadAllPages, nicknameHistorySummary, type NicknameHistorySummary } from './results';
+import { studentIdHistorySummary, type StudentIdHistorySummary } from './studentIds';
 import type { AttemptRecord, QuestionDoc, QuizContentDoc, QuizDoc, QuizStatus, QuizSummaryDoc } from './schema';
 
 export type { PublicQuiz, Quiz, QuizSummary } from './quizDoc';
@@ -51,9 +55,17 @@ export class IdTakenError extends AppError {
   }
 }
 
-/** Courses, in ID order. Pages offer only active ones for new quizzes and questions. */
+/** The most courses listCourses reads. Courses are owner-made (a handful), so this is a safety bound. */
+export const COURSE_LIMIT = 500;
+
+/**
+ * Courses, in ID order. Pages offer only active ones for new quizzes and questions. At most
+ * COURSE_LIMIT courses are read: if there were ever more, only the first COURSE_LIMIT in ID order
+ * would be offered, and the rest would be missing from the pickers. Courses are made by the site
+ * owner and number a handful, so the cap is a bound on reads, not an expected limit.
+ */
 export async function listCourses(): Promise<Course[]> {
-  const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()))));
+  const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()), limit(COURSE_LIMIT))));
   const out: Course[] = [];
   for (const s of snap.docs) {
     const d = s.data();
@@ -76,12 +88,21 @@ export async function listBank(): Promise<SavedQuestion[]> {
  * The bank as listBank gives it, plus the questions of a type or type version this site does not have (saved by
  * a newer version of the site), which the link picker shows with a warning. Other broken questions are left out.
  */
+/** Saved questions read per bank page. The bank is shared by every teacher, so it is read in pages. */
+export const BANK_PAGE = 200;
+
 export async function loadBank(): Promise<{ questions: SavedQuestion[]; unsupported: UnsupportedQuestion[] }> {
-  const q = query(collection(db(), 'questions'), orderBy('updatedAt', 'desc'));
-  const snap = await guard(getDocsFromServer(q));
+  const docs = await loadAllPages(async (cursor) => {
+    const parts: QueryConstraint[] = [orderBy('updatedAt', 'desc')];
+    if (cursor !== undefined) parts.push(startAfter(cursor as DocumentSnapshot));
+    parts.push(limit(BANK_PAGE));
+    const snap = await guard(getDocsFromServer(query(collection(db(), 'questions'), ...parts)));
+    const last = snap.docs.at(-1);
+    return { items: snap.docs, next: snap.size >= BANK_PAGE && last ? last : undefined };
+  });
   const questions: SavedQuestion[] = [];
   const unsupported: UnsupportedQuestion[] = [];
-  for (const s of snap.docs) {
+  for (const s of docs) {
     const d = s.data();
     let question: unknown;
     try { question = JSON.parse(d.contentJson); } catch { continue; }
@@ -225,10 +246,20 @@ export async function createQuiz(
   }
 }
 
+/** Quiz summaries read per page when listing a teacher's links. */
+export const QUIZ_PAGE = 100;
+
+/** The teacher's quiz summaries, newest first, read in bounded pages (teacherId + createdAt index). */
 export async function listQuizzes(uid: string): Promise<QuizSummary[]> {
-  const q = query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid), orderBy('createdAt', 'desc'));
-  const snap = await guard(getDocsFromServer(q));
-  return snap.docs.map((s) => parseSummary(s.id, s.data()));
+  const docs = await loadAllPages(async (cursor) => {
+    const parts: QueryConstraint[] = [where('teacherId', '==', uid), orderBy('createdAt', 'desc')];
+    if (cursor !== undefined) parts.push(startAfter(cursor as DocumentSnapshot));
+    parts.push(limit(QUIZ_PAGE));
+    const snap = await guard(getDocsFromServer(query(collection(db(), 'quizSummaries'), ...parts)));
+    const last = snap.docs.at(-1);
+    return { items: snap.docs, next: snap.size >= QUIZ_PAGE && last ? last : undefined };
+  });
+  return docs.map((s) => parseSummary(s.id, s.data()));
 }
 
 /** The public part of one of the teacher's quizzes (its settings), without the question copy. */
@@ -287,6 +318,57 @@ const deleteTryIn = (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => {
   b.delete(s.ref);
 };
 
+// ---- Student IDs (round 3): `attemptIdentities/{tryId}`, written only by the quiz server ----
+
+/** The optional class name / student ID of each try. Only the quiz's teacher can read these (firestore.rules). */
+const identities = (quizId: string) => collection(db(), 'quizzes', quizId, 'attemptIdentities');
+
+/**
+ * Identity deletes per batch. The rules check each deleted ID's try is gone, and Firestore allows
+ * only 20 such document checks in one batch request, so identity deletes go in small batches
+ * even though a batch could hold 500 writes.
+ */
+const IDENTITY_DELETE_GROUP = 10;
+
+/**
+ * Deletes the student IDs of the given tries by try ID, in batches of 10. The tries must already
+ * be gone: the rules allow the delete only then. A try that never had an ID deletes nothing. This
+ * reads nothing, so deleting a nickname never scans other students' IDs.
+ */
+async function deleteIdentities(quizId: string, tryIds: readonly string[]): Promise<void> {
+  for (let at = 0; at < tryIds.length; at += IDENTITY_DELETE_GROUP) {
+    const b = writeBatch(db());
+    for (const id of tryIds.slice(at, at + IDENTITY_DELETE_GROUP)) b.delete(doc(db(), 'quizzes', quizId, 'attemptIdentities', id));
+    await guard(b.commit());
+  }
+}
+
+/**
+ * Deletes every student ID whose try is gone. This full sweep runs only when a quiz is deleted:
+ * deleting one nickname removes exactly its own tries' IDs by try ID (deleteNickname), so the
+ * sweep here is the backstop for IDs left behind by an interrupted delete. Reads one page of IDs
+ * at a time and checks each try, so it never deletes the ID of a try that still exists (the rules
+ * refuse that too). Safe to call again after a stop.
+ */
+async function deleteOrphanIdentities(quizId: string): Promise<void> {
+  let after: string | undefined;
+  for (;;) {
+    const parts: QueryConstraint[] = [orderBy(documentId())];
+    if (after !== undefined) parts.push(startAfter(after));
+    parts.push(limit(CHANGE_GROUP));
+    const snap = await guard(getDocsFromServer(query(identities(quizId), ...parts)));
+    if (snap.empty) return;
+    const orphans: string[] = [];
+    for (const s of snap.docs) {
+      const t = await guard(getDocFromServer(doc(db(), 'quizzes', quizId, 'attempts', s.id)));
+      if (!t.exists()) orphans.push(s.id);
+    }
+    await deleteIdentities(quizId, orphans);
+    after = snap.docs.at(-1)!.id;
+    if (snap.size < CHANGE_GROUP) return;
+  }
+}
+
 /**
  * Deletes a quiz with all its tries (each with its built questions). Closes it first, deletes tries in groups of
  * 200, then deletes the quiz, its question copy and its summary only after a final check finds no tries left. If it stops partway, the quiz stays closed and
@@ -307,15 +389,20 @@ export async function deleteQuiz(id: string, uid: string, onProgress: Progress, 
     if (there) throw err;
     // The quiz and its summary are always deleted together, so no summary of this teacher means it is gone.
     // (Another teacher's closed quiz also has neither; the page only offers the teacher's own quizzes.)
-    // (The rules refuse a query that also filters on the document ID, so this reads the teacher's summaries.)
-    const mine = await guard(getDocsFromServer(query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid))));
-    if (!mine.docs.some((d) => d.id === id)) {
+    // (The rules refuse a query that also filters on the document ID, so this reads the teacher's summaries, in pages.)
+    const mine = await listQuizzes(uid);
+    if (!mine.some((d) => d.id === id)) {
       await onProgress(0, 0);
       return;
     }
     throw err;
   }
-  await changeAll(query(attempts(id)), onProgress, deleteTryIn);
+  // Tries first, then the student IDs left without tries, until a pass finds no tries left.
+  for (;;) {
+    const deleted = await changeAll(query(attempts(id)), onProgress, deleteTryIn);
+    await deleteOrphanIdentities(id);
+    if (deleted === 0) break;
+  }
   const b = writeBatch(db());
   b.delete(contentDoc(id));
   b.delete(doc(db(), 'quizzes', id));
@@ -325,11 +412,13 @@ export async function deleteQuiz(id: string, uid: string, onProgress: Progress, 
 
 /**
  * Applies `change` to every try `q` finds, in groups of 200, loading the remaining tries again for each group,
- * until a final load finds nothing.
+ * until a final load finds nothing. `onGroup` runs after each group's batch commits, with that
+ * group's try IDs, so a caller can follow up on exactly the tries that were changed.
  */
 async function changeAll(
   q: Query, onProgress: Progress,
   change: (b: ReturnType<typeof writeBatch>, s: DocumentSnapshot) => void,
+  onGroup: (tryIds: string[]) => void = () => undefined,
 ): Promise<number> {
   const total = (await guard(getCountFromServer(q))).data().count;
   let done = 0;
@@ -339,6 +428,7 @@ async function changeAll(
     const b = writeBatch(db());
     for (const s of snap.docs) change(b, s);
     await guard(b.commit());
+    onGroup(snap.docs.map((s) => s.id));
     done += snap.size;
     await onProgress(done, Math.max(total, done));
   }
@@ -364,11 +454,136 @@ export async function loadTries(quizId: string, after?: unknown, size: number = 
   return { records, next: { startedAt: last.get('startedAt') as Timestamp, id: last.id } };
 }
 
-/** Deletes one try with its built questions. */
+/** Tries read per link for the cross-quiz nickname history, and the most other links checked. */
+export const HISTORY_PER_QUIZ = 20;
+export const HISTORY_QUIZ_SCAN = 50;
+
+/** One other link where the same nickname has tries. The same nickname may not be the same student. */
+export type NicknameHistoryEntry = NicknameHistorySummary & {
+  quizId: string; quizName: string; status: QuizStatus;
+  /** True when only the HISTORY_PER_QUIZ most recent tries were read. */
+  truncated: boolean;
+};
+
+/**
+ * The same nickname's tries on the teacher's other links, newest links first. Bounded: at most
+ * HISTORY_QUIZ_SCAN other links are checked (one indexed query each, nicknameKey + startedAt), and at
+ * most HISTORY_PER_QUIZ + 1 tries are read per link — the extra try only proves there are more, so a
+ * link with exactly HISTORY_PER_QUIZ tries is complete, not truncated. `scanned` and `totalOthers`
+ * say how much was checked, so the page can be honest when a teacher has more links than the scan covers.
+ */
+export async function loadNicknameHistory(
+  uid: string, nicknameKey: string, excludeQuizId: string,
+): Promise<{ entries: NicknameHistoryEntry[]; scanned: number; totalOthers: number }> {
+  const summaries = await listQuizzes(uid);
+  const others = summaries.filter((s) => s.id !== excludeQuizId);
+  const scanned = others.slice(0, HISTORY_QUIZ_SCAN);
+  const entries: NicknameHistoryEntry[] = [];
+  for (const s of scanned) {
+    const q = query(attempts(s.id), where('nicknameKey', '==', nicknameKey), orderBy('startedAt', 'desc'), limit(HISTORY_PER_QUIZ + 1));
+    const snap = await guard(getDocsFromServer(q));
+    if (snap.empty) continue;
+    const { window, truncated } = historyWindow(snap.docs.map((d) => parseAttempt(d.id, d.data())), HISTORY_PER_QUIZ);
+    entries.push({
+      quizId: s.id, quizName: s.name, status: s.status,
+      truncated,
+      ...nicknameHistorySummary(window),
+    });
+  }
+  entries.sort((a, b) => b.lastActive - a.lastActive || (a.quizId < b.quizId ? -1 : 1));
+  return { entries, scanned: scanned.length, totalOthers: others.length };
+}
+
+/** Most try IDs one identity query asks for: Firestore allows at most 30 values in an `in` query. */
+const IDENTITY_QUERY_GROUP = 30;
+
+/**
+ * The student IDs of the given tries, by try ID. Only the quiz's teacher can read them. The IDs are
+ * fetched by try ID in groups of 30, so a Results load reads at most one identity document per try
+ * it shows, never the whole collection. A try with no ID, and a saved ID that is not valid stored
+ * text, are simply absent (the quiz server only writes valid ones). A failed fetch fails the load:
+ * results are never shown or downloaded quietly missing their IDs.
+ */
+export async function loadStudentIds(quizId: string, tryIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const wanted = [...new Set(tryIds)];
+  for (let at = 0; at < wanted.length; at += IDENTITY_QUERY_GROUP) {
+    const snap = await guard(getDocsFromServer(query(identities(quizId), where(documentId(), 'in', wanted.slice(at, at + IDENTITY_QUERY_GROUP)))));
+    for (const s of snap.docs) {
+      const v: unknown = s.data().studentId;
+      if (isStoredStudentId(v)) out.set(s.id, v);
+    }
+  }
+  return out;
+}
+
+/** One other link where a student ID was used, with the nicknames used there. */
+export type StudentIdHistoryEntry = StudentIdHistorySummary & {
+  quizId: string; quizName: string; status: QuizStatus;
+  /** The student ID that matched (a nickname can carry two). */
+  studentId: string;
+  /** True when only the HISTORY_PER_QUIZ most recent matched tries were read. */
+  truncated: boolean;
+};
+
+/**
+ * Tries carrying any of these student IDs on the teacher's other links, newest links first. Bounded
+ * like the nickname history: at most HISTORY_QUIZ_SCAN other links are checked, and at most
+ * HISTORY_PER_QUIZ + 1 matched tries are read per link and student ID, newest first (an identity's
+ * createdAt is its try's start time; the query needs the attemptIdentities studentId + createdAt
+ * composite index in firestore.indexes.json). Only the teacher's own links are queried, and the
+ * rules allow identity reads only to that link's teacher, so no other teacher's IDs can appear.
+ * `scanned` and `totalOthers` say how many links were checked; `idsSearched` and `totalIds` say how
+ * many of the nickname's student IDs were searched (at most IDENTITY_QUERY_GROUP).
+ */
+export async function loadStudentIdHistory(
+  uid: string, studentIds: readonly string[], excludeQuizId: string,
+): Promise<{ entries: StudentIdHistoryEntry[]; scanned: number; totalOthers: number; idsSearched: number; totalIds: number }> {
+  const distinct = [...new Set(studentIds)];
+  const ids = distinct.slice(0, IDENTITY_QUERY_GROUP);
+  if (ids.length === 0) return { entries: [], scanned: 0, totalOthers: 0, idsSearched: 0, totalIds: 0 };
+  const summaries = await listQuizzes(uid);
+  const others = summaries.filter((s) => s.id !== excludeQuizId);
+  const scanned = others.slice(0, HISTORY_QUIZ_SCAN);
+  const entries: StudentIdHistoryEntry[] = [];
+  for (const s of scanned) {
+    // One query per student ID, so a busy ID can never crowd another ID's matches out of the cap.
+    const byId = new Map<string, string[]>();
+    for (const studentId of ids) {
+      const idSnap = await guard(getDocsFromServer(query(identities(s.id), where('studentId', '==', studentId), orderBy('createdAt', 'desc'), limit(HISTORY_PER_QUIZ + 1))));
+      const list = idSnap.docs.map((d) => d.id);
+      if (list.length > 0) byId.set(studentId, list);
+    }
+    if (byId.size === 0) continue;
+    const tryIds = [...byId.values()].flat();
+    const snap = await guard(getDocsFromServer(query(attempts(s.id), where(documentId(), 'in', tryIds))));
+    const records = new Map(snap.docs.map((d) => [d.id, parseAttempt(d.id, d.data())]));
+    for (const [studentId, matched] of byId) {
+      const found = matched.map((id) => records.get(id)).filter((r): r is AttemptRecord => r !== undefined)
+        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+      if (found.length === 0) continue;
+      const { window, truncated: windowTruncated } = historyWindow(found, HISTORY_PER_QUIZ);
+      entries.push({
+        quizId: s.id, quizName: s.name, status: s.status, studentId,
+        // More identities than the window proves older tries exist, even if some identities'
+        // tries are gone (an interrupted delete) and the window itself came back short.
+        truncated: windowTruncated || matched.length > HISTORY_PER_QUIZ,
+        ...studentIdHistorySummary(window),
+      });
+    }
+  }
+  entries.sort((a, b) => b.lastActive - a.lastActive
+    || (a.quizId < b.quizId ? -1 : a.quizId > b.quizId ? 1 : 0)
+    || (a.studentId < b.studentId ? -1 : a.studentId > b.studentId ? 1 : 0));
+  return { entries, scanned: scanned.length, totalOthers: others.length, idsSearched: ids.length, totalIds: distinct.length };
+}
+
+/** Deletes one try with its built questions and its student ID, in one batch. */
 export function deleteTry(quizId: string, id: string): Promise<void> {
   const b = writeBatch(db());
   b.delete(builtDoc(quizId, id));
   b.delete(doc(db(), 'quizzes', quizId, 'attempts', id));
+  b.delete(doc(db(), 'quizzes', quizId, 'attemptIdentities', id));
   return guard(b.commit());
 }
 
@@ -381,16 +596,51 @@ export async function mergeNickname(quizId: string, fromKey: string, to: { nickn
     (b, s) => b.update(s.ref, { nickname: clean.nickname, nicknameKey: clean.key }));
 }
 
-/** Deletes every try of one nickname key in this quiz, each with its built questions. */
+/**
+ * Deletes every try of one nickname key in this quiz, each with its built questions, and then
+ * exactly those tries' student IDs. The ID deletes are follow-up batches: a changeAll batch holds
+ * 200 tries and their built questions (400 writes), so adding 200 ID deletes would pass the
+ * 500-write batch limit, and the rules' per-batch document checks keep the ID batches small
+ * anyway (see IDENTITY_DELETE_GROUP). If deleting the tries stops partway, the IDs of the tries
+ * already gone are still deleted before the error is reported, and calling this again finishes
+ * the rest. An ID whose try was deleted by an earlier, separate stop is not swept here; the
+ * quiz-deletion sweep and the 30-day cleanup remove it.
+ */
 export async function deleteNickname(quizId: string, key: string, onProgress: Progress): Promise<void> {
-  await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, deleteTryIn);
+  const deletedIds: string[] = [];
+  let stopped: unknown;
+  try {
+    await changeAll(query(attempts(quizId), where('nicknameKey', '==', key)), onProgress, deleteTryIn,
+      (tryIds) => { deletedIds.push(...tryIds); });
+  } catch (e) {
+    stopped = e;
+  }
+  await deleteIdentities(quizId, deletedIds);
+  if (stopped) throw stopped;
+}
+
+/** Latest finished tries read per open link for Home's recent activity. */
+export const RECENT_PER_QUIZ = 10;
+
+/**
+ * A link's latest finished tries, newest first: one bounded query on the status + finishedAt index.
+ * At most `max` (10 by default) tries are read, however many the link has.
+ */
+export async function loadRecentFinished(quizId: string, max: number = RECENT_PER_QUIZ): Promise<AttemptRecord[]> {
+  if (!Number.isInteger(max) || max < 1 || max > 100) throw invalid('Recent tries: 1-100.');
+  const q = query(attempts(quizId), where('status', '==', 'finished'), orderBy('finishedAt', 'desc'), limit(max));
+  const snap = await guard(getDocsFromServer(q));
+  return snap.docs.map((s) => parseAttempt(s.id, s.data()));
 }
 
 /**
  * The teacher's quizzes for the Home page, newest first. Open quizzes include their question titles (in saved
- * order) and tries, loaded in groups of 500. Exactly 2,000 tries in total are read at most; then nothing more
- * is read and the rest are marked incomplete. An open quiz whose saved data is not valid is marked incomplete
- * and skipped. Closed quizzes have no tries here.
+ * order) and tries loaded in groups of 500, at most TRY_STOP (2,000) tries across all links; a link the cap
+ * stops is marked incomplete. Recent activity stays exact either way: a link whose tries loaded completely
+ * needs no extra query (its latest finished tries are among them), while a capped link gets one bounded
+ * latest-finished query of at most RECENT_PER_QUIZ tries. Total try reads are therefore at most TRY_STOP
+ * plus RECENT_PER_QUIZ per capped open link. An open quiz whose saved data is not valid is marked
+ * incomplete and skipped. Closed quizzes have no tries here.
  */
 export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]> {
   const summaries = await listQuizzes(teacherUid);
@@ -398,10 +648,12 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
   let loaded = 0;
   for (const s of summaries) {
     const open = s.status === 'open';
-    const item: DashboardQuiz = { id: s.id, name: s.name, open, questionTitles: [], tries: [], complete: true };
+    const item: DashboardQuiz = {
+      id: s.id, name: s.name, open, questionTitles: [], questionConcepts: [], tries: [], complete: true,
+      closesAt: s.closesAt?.getTime() ?? null, createdAt: s.createdAt.getTime(),
+    };
     out.push(item);
     if (!open) continue;
-    if (loaded >= TRY_STOP) { item.complete = false; continue; }
     let quiz: Quiz;
     try {
       quiz = await getQuiz(s.id);
@@ -411,6 +663,13 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
       throw e;
     }
     item.questionTitles = quiz.content.sections.flatMap((sec) => sec.questions.map((q) => q.title));
+    item.questionConcepts = quiz.content.sections.flatMap((sec) =>
+      sec.questions.map((q) => conceptOf(q.kind === 'generated' ? q.templateId : undefined)));
+    if (loaded >= TRY_STOP) {
+      item.complete = false;
+      item.recentFinished = await loadRecentFinished(s.id);
+      continue;
+    }
     let after: unknown;
     for (;;) {
       if (loaded >= TRY_STOP) { item.complete = false; break; }
@@ -420,6 +679,9 @@ export async function loadDashboard(teacherUid: string): Promise<DashboardQuiz[]
       if (page.next === undefined) break;
       after = page.next;
     }
+    // Only a capped link needs the bounded latest-finished query; a complete link's recent
+    // activity is already exact from its loaded tries.
+    if (!item.complete) item.recentFinished = await loadRecentFinished(s.id);
   }
   return out;
 }

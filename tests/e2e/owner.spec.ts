@@ -114,6 +114,10 @@ test.describe('owner', () => {
     const request = card(page, mail(info, 'amal'));
     await expect(request).toContainText('Amal Applicant');
     await request.getByRole('button', { name: 'Approve' }).click();
+    const approveDialog = page.getByRole('dialog', { name: 'Approve this teacher?' });
+    await expect(approveDialog).toContainText('Amal Applicant');
+    await expect(approveDialog).toContainText(mail(info, 'amal'));
+    await approveDialog.getByRole('button', { name: 'Approve' }).click();
     await expect(status(page)).toHaveText('Amal Applicant can now use the teacher pages.');
     expect((await readDoc(`teachers/${a.uid}`))?.approvedBy).toBe(me.uid);
 
@@ -171,7 +175,7 @@ test.describe('owner', () => {
 
   test('teachers do not see Settings and cannot use its links', async ({ page }, info) => {
     await signInTeacher(page, info, 'tom', 'Tom Teacher');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quizzes', 'Questions']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
     for (const hash of ['#teachers', '#courses']) {
       await page.goto(`teacher.html${hash}`);
       await expect(page.getByText(OWNER_ONLY)).toBeVisible();
@@ -189,6 +193,7 @@ test.describe('owner', () => {
 
     await signInOwner(page, info, 'teacher.html#teachers');
     const teacher = card(page, t.email);
+    await teacher.locator('summary').click();
     await expect(teacher).toContainText('Tess open quiz');
     await expect(teacher.getByRole('listitem').filter({ hasText: 'Tess open quiz' })).toContainText('Open');
     await expect(teacher.getByRole('listitem').filter({ hasText: 'Tess closed quiz' })).toContainText('Closed');
@@ -245,7 +250,7 @@ test.describe('courses', () => {
     // Errors appear next to the fields, and the first one gets focus.
     await form.getByRole('button', { name: 'Save course' }).click();
     await expect(form.getByLabel('Course ID')).toBeFocused();
-    await expect(form.getByText(/^The course ID must have 1-\d+ letters, numbers, hyphens or underscores/)).toBeVisible();
+    await expect(form.getByText(/^The course ID: use 1-\d+ letters, numbers, hyphens or underscores/)).toBeVisible();
     await expect(form.getByText('The course name cannot be empty.')).toBeVisible();
     await expect(form.getByText('The section name cannot be empty.')).toBeVisible();
     await form.getByLabel('Course ID').fill(id);
@@ -266,6 +271,8 @@ test.describe('courses', () => {
     await form.getByRole('button', { name: 'Save course' }).click();
     await expect(form.getByText('A course with this ID already exists.')).toBeVisible();
     await form.getByRole('button', { name: 'Cancel' }).click();
+    // Unsaved changes: cancelling asks first.
+    await page.getByRole('dialog', { name: 'Cancel without saving?' }).getByRole('button', { name: 'Discard changes' }).click();
 
     const course: Course = { id, name, active: true, sections: [{ id: 's1', title: 'Intro' }, { id: 's2', title: 'Loops' }] };
     const quizId = await seedQuiz({ course, questions: [fixedQuestion('fa', 's1'), fixedQuestion('fb', 's2')] });
@@ -290,7 +297,7 @@ test.describe('courses', () => {
 
     await page.reload();
     const renamed = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: `${name} 2` }) });
-    await expect(renamed).toContainText('Hidden from new quizzes and questions');
+    await expect(renamed.getByText('Hidden', { exact: true })).toBeVisible();
     // Section IDs are not shown: only the titles.
     await expect(renamed.locator('.course-sections li')).toHaveText(['Loops', 'Introduction']);
     await renamed.getByRole('button', { name: 'Edit course' }).click();
@@ -323,7 +330,7 @@ test.describe('pages', () => {
       await route.abort().catch(() => undefined);
     });
     await page.getByRole('button', { name: 'Refresh' }).click();
-    await expect(page.getByText('Loading teachers...')).toBeVisible();
+    await expect(page.getByText('Loading teachers…')).toBeVisible();
     release();
     await expect(page.getByText('Could not connect. Check your internet and try again.')).toBeVisible({ timeout: 30_000 });
     await page.unroute(FIRESTORE);

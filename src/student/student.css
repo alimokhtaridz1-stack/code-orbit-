@@ -5,12 +5,30 @@
 .quiz-details {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
+}
+@media (max-width: 560px) {
+  .quiz-details {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .quiz-details div {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   border-inline-start: 5px solid var(--cyan);
-  border-radius: 14px;
+  border-radius: var(--radius-m);
+  background: var(--deep);
+}
+.start-form {
+  max-width: 560px;
+}
+.start-btn {
+  min-width: 180px;
+}
+.id-hints {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-s);
   background: var(--deep);
 }
 .quiz-details div:nth-child(4n + 2) {
@@ -31,25 +49,6 @@
   font-size: 1.05rem;
   font-weight: 600;
 }
-.message {
-  padding: 12px 16px;
-  border-inline-start: 5px solid var(--warn);
-  border-radius: 12px;
-  background: var(--warn-bg);
-}
-.message.error {
-  border-color: var(--bad);
-  background: var(--bad-bg);
-}
-.message .icon {
-  color: var(--warn);
-}
-.small-btn {
-  min-height: 40px;
-  padding: 6px 14px;
-  font-size: 0.875rem;
-}
-
 .timer {
   gap: 8px;
   padding: 6px 14px;
@@ -66,14 +65,39 @@
 .plain-head .chip.timer {
   margin-bottom: 0;
 }
-.timer.low {
+.timer.warn {
   border-color: var(--warn);
   background: var(--warn-bg);
   color: var(--warn-text);
 }
+.timer.low {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.timer.warn::before,
 .timer.low::before {
   content: '!';
   font-weight: 700;
+}
+.timer-left-label {
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* The last minute pulses, only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .timer.low {
+    animation: timer-pulse 1s ease-in-out infinite;
+  }
+}
+@keyframes timer-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
 }
 .question-nav {
   display: flex;
@@ -100,10 +124,26 @@
   background: var(--deep);
 }
 .question-link.answered {
+  border-color: var(--blue);
+  background: var(--deep);
+  color: var(--heading);
+  font-weight: 600;
+}
+.question-link.checked-right {
   border-color: var(--good);
   background: var(--good-bg);
   color: var(--good);
   font-weight: 600;
+}
+.nav-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.question-link[aria-current] .nav-dot {
+  background: #fff;
 }
 .question-link .icon {
   width: 14px;
@@ -150,89 +190,118 @@
   border-radius: 99px;
   background: linear-gradient(90deg, var(--blue), var(--violet));
 }
+.mark-toggle.marked {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.question-link .nav-flag {
+  width: 0.85em;
+  height: 0.85em;
+  color: var(--warn-text);
+}
+.finish-check-label {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.finish-check-list {
+  flex-wrap: wrap;
+}
+.weak-practice {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.weak-practice-note {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
 .quiz-actions {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
 .guide {
-  padding: 16px 18px;
-  border: 2px solid #c3d1f5;
-  border-radius: 16px;
+  padding: var(--space-4) var(--space-5);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
   background: var(--deep);
 }
-.guide ul {
+.guide-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding-block: var(--space-2);
+  background: var(--deep);
+}
+.guide-close {
+  margin-inline-start: auto;
+}
+.guide-steps {
   display: grid;
-  gap: 6px;
+  gap: var(--space-3);
   margin: 0;
-  padding-inline-start: 1.2em;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+}
+.guide-steps li {
+  position: relative;
+  padding-inline-start: 40px;
+  counter-increment: guide-step;
+}
+.guide-steps li::before {
+  content: counter(guide-step);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--blue);
+  color: #fff;
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+@media (max-width: 768px) {
+  .guide {
+    max-height: 60dvh;
+    overflow-y: auto;
+  }
 }
 .score {
   justify-self: start;
   padding: 14px 22px;
-  border: 2px solid #c3d1f5;
-  border-radius: 18px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-l);
   background: var(--raised);
   color: var(--heading);
-  font-size: clamp(1.35rem, 4vw, 1.75rem);
+  font-size: clamp(1.6rem, 5vw, 2rem);
   font-weight: 700;
   line-height: 1.3;
 }
-.concept-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+button.concept-row {
+  width: 100%;
+  border-top: 0;
+  border-inline-end: 0;
+  border-bottom: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
-.concept-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  align-items: center;
-  padding: 10px 14px;
-  border-inline-start: 5px solid var(--blue);
-  border-radius: 12px;
-  background: var(--deep);
+button.concept-row:hover {
+  background: var(--raised);
 }
-.concept-row.weak {
-  border-color: var(--warn);
-  background: var(--warn-bg);
+.concept-row .concept-go {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--soft);
 }
-.concept-name {
-  flex: 1 1 8em;
-  min-width: 0;
-  color: var(--heading);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.concept-count {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.concept-weak {
-  padding: 2px 10px;
-  border: 2px solid currentColor;
-  border-radius: 99px;
-  color: var(--warn-text);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.concept-bar {
-  flex: 1 1 100%;
-  height: 10px;
-  overflow: hidden;
-  border: 1px solid var(--edge);
-  border-radius: 99px;
-  background: var(--panel);
-}
-.concept-bar span {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--blue), var(--violet));
-}
-.concept-row.weak .concept-bar span {
-  background: var(--warn);
+[dir='rtl'] .concept-row .concept-go .icon {
+  transform: scaleX(-1);
 }
 .concept-advice {
   font-weight: 600;
@@ -307,6 +376,135 @@
   gap: 8px 14px;
   align-items: center;
 }
+/* Before an answer is chosen, the hint says what to do. Once chosen, the lock warning takes its place. */
+.check-hint {
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.lock-warning {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  border: 2px solid var(--warn);
+  border-radius: 99px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.lock-warning .icon {
+  color: var(--warn);
+}
+.keyboard-hint {
+  color: var(--soft);
+  font-size: 1rem;
+}
+/* Touch screens have no keyboard to hint about. */
+@media (hover: none) {
+  .keyboard-hint {
+    display: none;
+  }
+}
+/* Short button labels on narrow screens; the full words stay as the accessible name. */
+.label-short {
+  display: none;
+}
+@media (max-width: 560px) {
+  .label-long {
+    display: none;
+  }
+  .label-short {
+    display: inline;
+  }
+}
+/* The score fills up: the bar, its percent, and the time used. */
+.score-meter-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 560px;
+}
+.score-meter {
+  flex: 1 1 auto;
+  height: 16px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--deep);
+}
+.score-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--blue), var(--violet));
+  width: var(--fill, 0%);
+}
+.score-percent {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.time-used {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.encouragement {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.stars-rule {
+  max-width: 560px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+/* Progress on this device: last tries and concept trends. Words carry the meaning; bars only back them up. */
+.progress-change {
+  color: var(--heading);
+  font-weight: 600;
+}
+.progress-tries,
+.progress-concepts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.progress-tries li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.progress-when {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.progress-score {
+  color: var(--heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.progress-concepts li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.progress-concept-line {
+  color: var(--heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .streak-count {
   display: inline-flex;
   gap: 6px;
@@ -376,6 +574,7 @@
   display: inline-flex;
   gap: 10px;
   align-items: center;
+  max-width: min(320px, calc(100vw - 32px));
   padding: 12px 24px;
   border: 3px solid var(--sun);
   border-radius: 99px;
@@ -384,7 +583,8 @@
   color: var(--heading);
   font-size: clamp(1.05rem, 4vw, 1.3rem);
   font-weight: 700;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
   animation: badge-pop 1.5s ease-out both;
 }
 .streak-badge {
@@ -582,9 +782,52 @@
   font-size: 1.1rem;
 }
 .ranking-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
   color: var(--heading);
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+.ranking-fold summary::-webkit-details-marker {
+  display: none;
+}
+.ranking-fold summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  /* Physical borders on purpose: this chevron points down (45deg) or up (225deg), never sideways,
+     so the same corner is right in both directions. A logical border-inline-end would move the
+     corner in RTL and point the chevron the wrong way. */
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.ranking-fold[open] summary::after {
+  transform: rotate(225deg);
+}
+.ranked-narrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.ranked-narrow .results-score {
+  order: 1;
+}
+.ranked-narrow .results-progress {
+  order: 2;
+}
+.ranked-narrow .ranking-fold {
+  order: 3;
+}
+.ranked-narrow .results-questions {
+  order: 4;
+}
+.ranked-narrow .results-bottom {
+  order: 5;
 }
 .ranking-fold[open] summary {
   margin-bottom: 10px;
@@ -631,18 +874,16 @@
 .ranking-name {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ranking-you {
   flex: none;
-  padding: 0 8px;
+  padding: 2px 8px;
   white-space: nowrap;
   border-radius: 99px;
   background: var(--blue);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .medal {
@@ -672,4 +913,255 @@
 
 .ranking-row .star-count {
   flex: none;
+}
+
+/* Phase 3: student pages */
+.link-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+.teacher-quiet {
+  font-size: 0.875rem;
+}
+.teacher-quiet a {
+  color: var(--soft);
+}
+.loading-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.loading-line .spinner {
+  color: var(--blue);
+}
+/* The loading skeleton: the Start page's shape in quiet blocks, so nothing jumps when the quiz arrives. */
+.skeleton {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+.skeleton-line,
+.skeleton-box {
+  display: block;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.skeleton-title {
+  width: min(320px, 80%);
+  height: 28px;
+}
+.skeleton-short {
+  width: min(220px, 60%);
+  height: 16px;
+}
+.skeleton-box {
+  height: 84px;
+}
+.skeleton-input {
+  width: min(360px, 100%);
+  height: 48px;
+}
+.skeleton-button {
+  width: 160px;
+  height: 48px;
+  border-radius: 99px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line,
+  .skeleton-box {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.opens-in {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.how-it-works ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.nickname-hint {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--text);
+  font-size: 1rem;
+}
+.nickname-hint .icon {
+  margin-top: 2px;
+  color: var(--warn);
+}
+.tries-left {
+  color: var(--heading);
+  font-weight: 600;
+}
+/* The quiz: time, progress and Finish stay in sight while scrolling. A flex column lets the bars stick. */
+.quiz-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* Scrolled-to and focused things stop below the sticky bars instead of hiding under them. On phones the
+   sticky code panel (top 158px, up to 30dvh tall) sits above the choices, so they stop below it too. */
+.quiz-panel .choice,
+.quiz-panel .question-heading,
+.quiz-panel .order-item,
+.quiz-panel input[type='text'] {
+  scroll-margin-top: 150px;
+  scroll-margin-bottom: 120px;
+}
+@media (max-width: 768px) {
+  .quiz-panel .choice,
+  .quiz-panel .order-item,
+  .quiz-panel input[type='text'] {
+    scroll-margin-top: calc(170px + 30dvh);
+  }
+}
+.quiz-sticky-top {
+  position: sticky;
+  z-index: 20;
+  top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: 0 6px 18px #2a3c8a1f;
+}
+.quiz-sticky-top .progress-row {
+  flex: 1 1 220px;
+}
+.quiz-finish {
+  margin-inline-start: auto;
+}
+.progress-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 160px;
+  align-items: center;
+}
+.progress-wrap progress {
+  flex: 1 1 auto;
+}
+.progress-tick {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--heading);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.progress-caption {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.question-heading {
+  scroll-margin-top: 150px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .question-heading {
+    animation: heading-flash 0.9s ease-out;
+  }
+}
+@keyframes heading-flash {
+  0% {
+    background: var(--raised);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.question-nav-wrap {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.question-nav[hidden] {
+  display: none;
+}
+.question-nav-wrap .question-nav {
+  justify-self: stretch;
+}
+.guide-timer-note {
+  color: var(--warn-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.multiple-hint {
+  color: var(--heading);
+  font-weight: 600;
+}
+.answer-saved {
+  min-height: 1.4em;
+  color: var(--good);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.quiz-bottom {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (max-width: 768px) {
+  .quiz-bottom {
+    position: sticky;
+    z-index: 20;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-m);
+    background: var(--panel);
+    box-shadow: 0 -6px 18px #2a3c8a1f;
+  }
+  .plain .content > h1 {
+    font-size: 1.3rem;
+  }
+  .question-heading {
+    scroll-margin-top: 170px;
+  }
+}
+.results-bottom {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+/* On phones the celebration keeps its own space instead of floating over the concept list. */
+@media (max-width: 560px) {
+  .rewards .celebrate-at {
+    min-height: 40px;
+  }
+}
+.back-to-top {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.result-list .your-answer-line {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }

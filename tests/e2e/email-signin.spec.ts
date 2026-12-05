@@ -13,6 +13,7 @@ const RESET_SENT = 'If this email has an account, we sent a reset link.';
 const SIGN_UP_FAILED = "We couldn't create this account. If you already have one, sign in or reset your password.";
 const SHORT_PASSWORD = 'Your password is too short. Use at least 10 characters.';
 const PASSWORD_HINT = 'Use at least 10 characters. Never use your Logiscool password.';
+const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
 const NOT_VERIFIED_YET = 'Your email is not verified yet. Open the link in the email, then press the button again.';
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const PASSWORD = 'a-long-password-1';
@@ -74,12 +75,15 @@ test.describe('email and password', () => {
 
     await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Create an account' })).toBeFocused();
-    await expect(field(page, 'Password')).toHaveAccessibleDescription(PASSWORD_HINT);
+    await expect(field(page, 'Password')).toHaveAccessibleDescription(`${PASSWORD_HINT} ${LOGISCOOL_HINT}`);
     await field(page, 'Your name').fill('  Erin   Email ');
     await field(page, 'Email').fill(email);
     await field(page, 'Password').fill('too-short');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page.getByRole('alert')).toHaveText(SHORT_PASSWORD);
+    // The problem is marked on the field itself, and the field gets the keyboard.
+    await expect(field(page, 'Password')).toHaveAttribute('aria-invalid', 'true');
+    await expect(field(page, 'Password')).toBeFocused();
+    await expect(page.getByText(SHORT_PASSWORD)).toBeVisible();
     await field(page, 'Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
 
@@ -115,6 +119,7 @@ test.describe('email and password', () => {
     const request = ownerPage.getByRole('listitem').filter({ hasText: email });
     await expect(request).toContainText('Erin Email');
     await request.getByRole('button', { name: 'Approve' }).click();
+    await ownerPage.getByRole('dialog', { name: 'Approve this teacher?' }).getByRole('button', { name: 'Approve' }).click();
     await expect.poll(async () => (await readDoc(`teachers/${uid}`))?.approvedBy).toBe(owner.uid);
 
     await page.getByRole('button', { name: 'Check again' }).click();
@@ -126,7 +131,9 @@ test.describe('email and password', () => {
     await form.getByRole('button', { name: 'Create link' }).click();
     const link = page.getByRole('textbox', { name: 'Quiz link' });
     await expect(link).toBeVisible({ timeout: 30_000 });
-    expect(await link.inputValue()).toContain('?quiz=erin-221-email-week-');
+    const value = await link.inputValue();
+    expect(value).toContain('?quiz=221-email-week-'); // course + quiz name only
+    expect(value).not.toContain('erin'); // a new link never carries the teacher's name
   });
 
   test('a wrong password and an unknown email show the same message', async ({ page }, info) => {
@@ -172,7 +179,8 @@ test.describe('email and password', () => {
     expect(await emails(nobody, 'PASSWORD_RESET')).toHaveLength(0);
 
     await page.getByRole('button', { name: 'Back to sign in' }).click();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0); // the sign-in form has no heading
+    // The sign-in form has no heading (the welcome above it has the page's h2).
+    await expect(page.getByRole('region', { name: 'Sign in' }).getByRole('heading', { level: 2 })).toHaveCount(0);
     await expect(field(page, 'Email')).toBeFocused();
   });
 
@@ -187,6 +195,32 @@ test.describe('email and password', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByRole('alert')).toHaveText(SIGN_UP_FAILED);
     await expect(h1(page)).toHaveText('Teacher sign-in');
+  });
+
+  test('if the check-your-email messages cannot load, it says so and Try again loads them', async ({ page }, info) => {
+    const email = mail(info, 'vera');
+    await makeAccount(email);
+    await page.goto('teacher.html');
+    await field(page, 'Email').fill(email);
+    await field(page, 'Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(h1(page)).toHaveText('Check your email');
+
+    // A fresh load whose email messages cannot be fetched: the page says so instead of loading for ever.
+    let blocked = true;
+    await page.route('**/emailAuth-*.js', async (route) => {
+      if (blocked) await route.abort();
+      else await route.continue();
+    });
+    await page.reload();
+    await expect(h1(page)).toHaveText('Check your email');
+    await expect(page.getByText('Could not connect. Check your internet and try again.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: "I've verified, continue" })).toHaveCount(0);
+
+    blocked = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText(`We sent an email to ${email}.`)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: "I've verified, continue" })).toBeVisible();
   });
 
   test('fits a phone screen without sideways scrolling', async ({ page }) => {

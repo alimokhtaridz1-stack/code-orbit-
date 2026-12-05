@@ -19,6 +19,7 @@ import { defaultSettings } from '../../src/quiz/settings';
 import { codeMessage, type CodeReply } from '../../src/data/teacherCode';
 import { CodeRefusal, redeemCode } from '../../functions/src/teacherCode';
 import { MAX_TRIES, SITE_LIMIT } from '../../functions/src/codeLock';
+import { clearFirestore } from './clear';
 
 const PROJECT = 'demo-code-orbit';
 const REGION = process.env.FUNCTIONS_REGION ?? 'europe-west1';
@@ -141,8 +142,8 @@ beforeAll(async () => {
   });
 });
 // Leave nothing locked or counted for the next test file (tries.test.ts runs next on the same emulator).
-afterAll(async () => { await env?.clearFirestore(); await env?.cleanup(); });
-beforeEach(async () => { await env.clearFirestore(); });
+afterAll(async () => { if (env) await clearFirestore(env); await env?.cleanup(); });
+beforeEach(async () => { await clearFirestore(env); });
 
 describe('redeemTeacherCode: the right code', () => {
   it('approves at once: teachers/{uid} as the owner would write it (approvedBy invite-code), the request removed; then the teacher can make a link', async () => {

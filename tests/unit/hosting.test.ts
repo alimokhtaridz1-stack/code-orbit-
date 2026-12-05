@@ -15,7 +15,9 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 const FUNCTIONS = 'https://me-central1-code-orbit-8545e.cloudfunctions.net';
 const FIRESTORE = 'https://firestore.googleapis.com';
-const AUTH_HANDLER = 'https://code-orbit-8545e.firebaseapp.com';
+// The Google sign-in window: the site's own address (the same site as the page, so Safari and Firefox let the
+// full-page sign-in finish), and the project's firebaseapp.com address that older builds still use.
+const AUTH_HANDLERS = ['https://code-practice-uae-2027.web.app', 'https://code-orbit-8545e.firebaseapp.com'];
 const SIGN_IN = ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'];
 const STUDENT = ['/', '/index.html'];
 const TEACHER = ['/teacher', '/teacher.html'];
@@ -146,14 +148,14 @@ describe('Content-Security-Policy', () => {
       expect(p.get('img-src'), path).toEqual(["'self'", 'https://www.gstatic.com/recaptcha/']);
       // The server only for the teacher code (redeemTeacherCode).
       expect(p.get('connect-src'), path).toEqual(["'self'", FIRESTORE, FUNCTIONS, ...SIGN_IN, 'https://www.google.com/recaptcha/']);
-      expect(p.get('frame-src'), path).toEqual([AUTH_HANDLER, 'https://www.google.com/recaptcha/', 'https://recaptcha.google.com/recaptcha/']);
+      expect(p.get('frame-src'), path).toEqual([...AUTH_HANDLERS, 'https://www.google.com/recaptcha/', 'https://recaptcha.google.com/recaptcha/']);
       expect(header(path, 'Cross-Origin-Opener-Policy'), path).toBe('same-origin-allow-popups');
     }
   });
 
   it('only the teacher page allows sign-in, reCAPTCHA or Google script addresses', () => {
     for (const path of [...STUDENT, ...PRIVACY]) {
-      expect(header(path, 'Content-Security-Policy'), path).not.toMatch(/identitytoolkit|securetoken|recaptcha|apis\.google\.com|firebaseapp\.com|unsafe-inline/);
+      expect(header(path, 'Content-Security-Policy'), path).not.toMatch(/identitytoolkit|securetoken|recaptcha|apis\.google\.com|firebaseapp\.com|web\.app|unsafe-inline/);
     }
   });
 });
@@ -227,9 +229,15 @@ describe('checkHosting: the build and the Content-Security-Policy agree', () => 
     expect(other).toEqual([expect.stringMatching(/^index.html: .*made-up-project/), expect.stringMatching(/^teacher.html: .*made-up-project/)]);
   });
 
+  it('accepts a build whose sign-in address is the site itself (code-practice-uae-2027.web.app)', async () => {
+    expect(await checkHosting(await built(values({ authDomain: 'code-practice-uae-2027.web.app' })), hosting)).toEqual([]);
+  });
+
   it('refuses a build whose sign-in address the teacher page may not open', async () => {
     const problems = await checkHosting(await built(values({ authDomain: 'example.invalid' })), hosting);
     expect(problems).toEqual([expect.stringMatching(/^teacher.html: .*https:\/\/example\.invalid.*frame-src/)]);
+    const otherSite = await checkHosting(await built(values({ authDomain: 'some-other-site.web.app' })), hosting);
+    expect(otherSite).toEqual([expect.stringMatching(/^teacher.html: .*https:\/\/some-other-site\.web\.app.*frame-src/)]);
   });
 
   it('refuses a page without a Content-Security-Policy', async () => {

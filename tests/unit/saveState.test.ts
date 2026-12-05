@@ -22,7 +22,7 @@ describe('rejectedSave', () => {
   });
   it('the save messages are exact', () => {
     expect(SAVE_TEXT).toEqual({
-      saving: 'Saving...',
+      saving: 'Saving…',
       saved: 'Saved',
       failed: 'Not saved. Keep this page open.',
       unconfirmed: 'Not sure it was saved. Ask your teacher.',

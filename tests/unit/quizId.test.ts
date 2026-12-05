@@ -21,27 +21,39 @@ describe('isValidLabel', () => {
 });
 
 describe('suggestLabel', () => {
-  it('joins the parts', () => {
-    expect(suggestLabel({ teacherFirstName: 'Ali', courseId: '221', quizName: 'Week 3 practice!' })).toBe(
-      'ali-221-week-3-practice',
-    );
+  it('joins the course and the quiz name, with no teacher name', () => {
+    expect(suggestLabel({ courseId: '221', quizName: 'Week 3 practice!' })).toBe('221-week-3-practice');
+  });
+  it('two teachers with the same course and quiz name get the same label; the code keeps links apart', () => {
+    const label = suggestLabel({ courseId: '212', quizName: 'Loops' });
+    expect(label).toBe('212-loops');
+    const a = makeQuizId(label);
+    const b = makeQuizId(label);
+    expect(a).not.toBe(b);
+    expect(QUIZ_ID_PATTERN.test(a)).toBe(true);
+    expect(QUIZ_ID_PATTERN.test(b)).toBe(true);
   });
   it('cuts to 40 without trailing hyphen', () => {
-    const label = suggestLabel({ teacherFirstName: 'Ali', courseId: '221', quizName: 'a'.repeat(33) + ' tail' });
+    const label = suggestLabel({ courseId: '221', quizName: 'a'.repeat(37) + ' tail' });
     expect(label.length).toBeLessThanOrEqual(40);
     expect(label.endsWith('-')).toBe(false);
-    expect(label).toBe('ali-221-' + 'a'.repeat(32));
-    const hyphenCut = suggestLabel({ teacherFirstName: 'Ali', courseId: '221', quizName: 'a'.repeat(31) + ' b' });
-    expect(hyphenCut).toBe('ali-221-' + 'a'.repeat(31));
+    expect(label).toBe('221-' + 'a'.repeat(36));
+    const hyphenCut = suggestLabel({ courseId: '221', quizName: 'a'.repeat(35) + ' b' });
+    expect(hyphenCut).toBe('221-' + 'a'.repeat(35));
   });
-  it('drops accents and non-Latin names, keeping course and quiz words', () => {
-    expect(suggestLabel({ teacherFirstName: 'Zoë', courseId: '221', quizName: 'Quiz' })).toBe('zoe-221-quiz');
-    expect(suggestLabel({ teacherFirstName: 'علي', courseId: '221', quizName: 'Week 3' })).toBe('221-week-3');
+  it('drops accents and non-Latin words, keeping course and quiz words', () => {
+    expect(suggestLabel({ courseId: '221', quizName: 'Zoë quiz' })).toBe('221-zoe-quiz');
+    expect(suggestLabel({ courseId: '221', quizName: 'علي Week 3' })).toBe('221-week-3');
   });
   it("falls back to 'quiz' when the result is empty or shorter than 3 characters", () => {
-    expect(suggestLabel({ teacherFirstName: 'علي', courseId: '', quizName: '' })).toBe('quiz');
-    expect(suggestLabel({ teacherFirstName: 'a', courseId: '', quizName: '' })).toBe('quiz');
-    expect(isValidLabel(suggestLabel({ teacherFirstName: '', courseId: '1', quizName: '' }))).toBe(true);
+    expect(suggestLabel({ courseId: '', quizName: '' })).toBe('quiz');
+    expect(suggestLabel({ courseId: '', quizName: 'a' })).toBe('quiz');
+    expect(isValidLabel(suggestLabel({ courseId: '1', quizName: '' }))).toBe(true);
+    expect(suggestLabel({ courseId: '221', quizName: '' })).toBe('221');
+  });
+  it('existing links with a teacher name in the label stay valid IDs', () => {
+    expect(QUIZ_ID_PATTERN.test(makeQuizId('mokhtari-212-week-1'))).toBe(true);
+    expect(isValidLabel('mokhtari-212-week-1')).toBe(true);
   });
 });
 

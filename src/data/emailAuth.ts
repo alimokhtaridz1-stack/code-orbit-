@@ -7,7 +7,7 @@ import { AppError, toAppError } from './errors';
 export const PASSWORD_MIN = 10;
 export const PASSWORD_HINT = 'Use at least 10 characters. Never use your Logiscool password.';
 export const SHORT_PASSWORD = 'Your password is too short. Use at least 10 characters.';
-const POLICY = 'This password does not meet the site rules. Use a longer password with letters and numbers.';
+const POLICY = 'This password does not meet the password rules. Use a longer password with letters and numbers.';
 export const NAME_NEEDED = 'Enter your name. Other teachers see it next to questions you add.';
 export const WRONG_LOGIN = 'Email or password is not right.';
 export const RESET_SENT = 'If this email has an account, we sent a reset link.';
@@ -17,13 +17,6 @@ export const BAD_EMAIL = 'Enter a full email address, like name@example.com.';
 export const ROBOT_CHECK = 'The robot check did not work. Reload the page and try again.';
 export const NOT_VERIFIED_YET = 'Your email is not verified yet. Open the link in the email, then press the button again.';
 const NOT_TURNED_ON = 'Email sign-in is not turned on for this site. Ask the site owner.';
-const POPUP_FAILED = new Set(['auth/popup-blocked', 'auth/popup-closed-by-user']);
-
-/** The Google sign-in window (not email, but the same sign-in page) was blocked or closed (the error itself, or the AppError made from it). */
-export function popupFailed(e: unknown): boolean {
-  const codeOf = (x: unknown) => (typeof x === 'object' && x !== null && 'code' in x ? String((x as { code: unknown }).code) : '');
-  return POPUP_FAILED.has(codeOf(e)) || (e instanceof AppError && POPUP_FAILED.has(codeOf(e.cause)));
-}
 
 /** Seconds before the verification email can be sent again. */
 export const RESEND_SECONDS = 60;

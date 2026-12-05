@@ -2,6 +2,7 @@
 // Pure: no Firebase imports, so the unit tests can load it.
 import type { Answer } from '../../src/data/schema';
 import { QUIZ_ID_PATTERN } from '../../src/quiz/quizId';
+import { cleanStudentId } from '../../src/quiz/studentId';
 import { isSafeId, LIMITS } from '../../src/quiz/validate';
 
 export const MAX_PAYLOAD_BYTES = 64 * 1024;
@@ -12,15 +13,20 @@ const MAX_KEY = 48;
 const MAX_IDS = 20;
 const TRY_ID = /^[0-9a-f]{32}$/;
 
-/** The page sent something the server cannot use. The message is a plain sentence the page can show. */
+/**
+ * The page sent something the server cannot use. The message is a plain sentence the page can show;
+ * `detail` says what was wrong, for the server log only (students never see it).
+ */
 export class PayloadError extends Error {
-  constructor(message: string) {
+  readonly detail: string;
+  constructor(message: string, detail = message) {
     super(message);
     this.name = 'PayloadError';
+    this.detail = detail;
   }
 }
 
-export type StartInput = { quizId: string; nickname: string; previousTryId?: string };
+export type StartInput = { quizId: string; nickname: string; previousTryId?: string; studentId?: string };
 export type TryRef = { quizId: string; tryId: string; nicknameKey: string };
 export type ResumeInput = TryRef & { answers: Record<string, Answer> };
 export type CheckInput = TryRef & { questionId: string; answer: Answer };
@@ -30,7 +36,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 const chars = (s: string): number => [...s].length;
-const bad = (what: string): PayloadError => new PayloadError(`The quiz server could not read the request: ${what}.`);
+const bad = (what: string): PayloadError => new PayloadError('Something went wrong. Try again.', `The quiz server could not read the request: ${what}.`);
 
 function object(data: unknown, required: string[], optional: string[] = []): Obj {
   if (!isObj(data)) throw bad('it is not an object');
@@ -40,7 +46,7 @@ function object(data: unknown, required: string[], optional: string[] = []): Obj
   } catch {
     throw bad('it is not plain data');
   }
-  if (size > MAX_PAYLOAD_BYTES) throw new PayloadError('The request is too big for the quiz server.');
+  if (size > MAX_PAYLOAD_BYTES) throw new PayloadError('Something went wrong. Try again.', 'The request is too big for the quiz server.');
   const allowed = new Set([...required, ...optional]);
   for (const k of Object.keys(data)) if (!allowed.has(k)) throw bad(`"${k}" is not expected`);
   for (const k of required) if (!Object.hasOwn(data, k)) throw bad(`"${k}" is missing`);
@@ -113,10 +119,15 @@ function tryRef(d: Obj): TryRef {
 }
 
 export function parseStartInput(data: unknown): StartInput {
-  const d = object(data, ['quizId', 'nickname'], ['previousTryId']);
+  const d = object(data, ['quizId', 'nickname'], ['previousTryId', 'studentId']);
   if (typeof d.nickname !== 'string' || chars(d.nickname) > MAX_NICKNAME_INPUT) throw bad('the nickname is not valid');
   const out: StartInput = { quizId: quizId(d.quizId), nickname: d.nickname };
   if (d.previousTryId !== undefined) out.previousTryId = tryId(d.previousTryId);
+  // The optional class name / student ID (teacher only). An invalid one is refused with the
+  // friendly message the start page shows, never silently dropped. Empty means not provided.
+  const sid = cleanStudentId(d.studentId);
+  if (!sid.ok) throw new PayloadError(sid.message);
+  if (sid.studentId !== undefined) out.studentId = sid.studentId;
   return out;
 }
 

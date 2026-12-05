@@ -92,7 +92,8 @@ export const afterSiteWrong = (s: SiteCount): SiteCount => ({ ...s, fails: s.fai
 // ---------- The caller's network ----------
 
 const V4_PRIVATE = [/^10\./, /^127\./, /^0\./, /^169\.254\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./];
-function isPublic(ip: string): boolean {
+/** A public address: not loopback, private, shared (CGNAT), link-local or unspecified. */
+export function isPublic(ip: string): boolean {
   if (isIP(ip) === 4) return !V4_PRIVATE.some((r) => r.test(ip));
   const v6 = ip.toLowerCase();
   if (v6.startsWith('::ffff:') && isIP(v6.slice(7)) === 4) return isPublic(v6.slice(7));

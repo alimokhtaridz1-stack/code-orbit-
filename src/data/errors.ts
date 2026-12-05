@@ -51,7 +51,7 @@ const CODES: Record<string, ErrorKind> = {
 
 const AUTH_MESSAGES: Record<string, string> = {
   'auth/popup-blocked': 'The sign-in window was blocked. Allow pop-ups for this site in your browser, then try again.',
-  'auth/popup-closed-by-user': 'The sign-in window was closed before signing in finished.',
+  'auth/popup-closed-by-user': 'The sign-in window was closed before you finished signing in. Try again.',
   'auth/cancelled-popup-request': 'The sign-in window was closed before signing in finished.',
 };
 

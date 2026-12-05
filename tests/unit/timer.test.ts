@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QuizTimer, timeLimitMinutes } from '../../src/quiz/timer';
+import { QuizTimer, timeLimitMinutes, timerWarning } from '../../src/quiz/timer';
 
 function clocks(wall0 = 1_700_000_000_000, steady0 = 5000) {
   const c = { wall: wall0, steady: steady0 };
@@ -79,5 +79,18 @@ describe('QuizTimer', () => {
     expect(new QuizTimer(600, wallNow, steadyNow, -5000).used()).toBe(0);
     expect(new QuizTimer(600, wallNow, steadyNow, Number.NaN).used()).toBe(0);
     expect(new QuizTimer(600, wallNow, steadyNow, 900_000).remaining()).toBe(0);
+  });
+});
+
+describe('timerWarning', () => {
+  it('warns at 5, 2 and 1 minutes left, and says nothing before that', () => {
+    expect(timerWarning(600)).toEqual({ tier: 'none', text: '' });
+    expect(timerWarning(301)).toEqual({ tier: 'none', text: '' });
+    expect(timerWarning(300)).toEqual({ tier: 'five', text: '5 minutes left.' });
+    expect(timerWarning(121)).toEqual({ tier: 'five', text: '5 minutes left.' });
+    expect(timerWarning(120)).toEqual({ tier: 'two', text: 'Less than 2 minutes left.' });
+    expect(timerWarning(61)).toEqual({ tier: 'two', text: 'Less than 2 minutes left.' });
+    expect(timerWarning(60)).toEqual({ tier: 'one', text: 'Less than 1 minute left.' });
+    expect(timerWarning(0)).toEqual({ tier: 'one', text: 'Less than 1 minute left.' });
   });
 });

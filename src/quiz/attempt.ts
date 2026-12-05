@@ -66,7 +66,7 @@ function wrongOrder(key: OrderKey, saved: Choice[], shown: Choice[], rng: Rng, s
     const candidate = p.map((i) => saved[i]!);
     if (!isRight(candidate)) return candidate;
   }
-  throw new Error('This ordering question has no order that is not correct. Add another item or change the items.');
+  throw new Error('This ordering question has no wrong order. Add another item or change the items.');
 }
 
 /** Shuffles the choices, then gives each one a new id that only says where it is shown. */

@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { builtInQuestions } from '../../src/quiz/content';
-import { builtQuestions, finishQuizNow, fixedQuestion, readTries, seedQuiz } from './helpers';
+import { builtQuestions, finishQuizNow, fixedQuestion, openQuestionNav, readTries, seedQuiz } from './helpers';
 
 const COURSE = STARTER_COURSES[0]!;
 const builtIn28 = () => builtInQuestions(COURSE.id);
@@ -20,7 +20,7 @@ async function startQuiz(page: Page, id: string, nickname: string, total: number
   await open(page, id);
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
-  await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
 }
 
 async function finishQuiz(page: Page) {
@@ -54,8 +54,8 @@ test.describe('what reaches the browser', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.getByText('Question 1 of 29')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 29' })).toBeVisible({ timeout: 30_000 });
 
     const all = await replies();
     expect(all.map((r) => r.name)).toEqual(['startTry', 'finishTry', 'startTry']);
@@ -90,10 +90,11 @@ test.describe('a bank of questions', () => {
   test('a 28-question quiz with 20 per try shows 20, and Start says so', async ({ page }) => {
     const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
     await open(page, id);
-    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions from a bank of 28');
+    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 28');
     await page.getByLabel('Nickname').fill('Bank Bo');
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 20')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
+    await openQuestionNav(page);
     await expect(page.getByRole('navigation', { name: 'Questions' }).getByRole('button')).toHaveCount(20);
     const [row] = await readTries(id);
     expect(row).toMatchObject({ questionCount: 20, status: 'started' });
@@ -108,8 +109,8 @@ test.describe('a bank of questions', () => {
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     const first = await resultIds(page);
     expect(first).toHaveLength(20);
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.getByText('Question 1 of 20')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     const second = await resultIds(page);
@@ -128,7 +129,7 @@ test.describe('a bank of questions', () => {
     const prompt = await page.locator('.question .prompt').textContent();
     await page.reload();
     await page.getByRole('button', { name: 'Continue your try' }).click();
-    await expect(page.getByText('Question 1 of 20')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible();
     await expect(page.locator('.question .prompt')).toHaveText(prompt!);
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
@@ -157,7 +158,7 @@ test.describe('a bank of questions', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.locator('.save-state')).toHaveText(SAVED);
     await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
-    await expect(page.locator('[data-question] .verdict')).toHaveText(['Correct', 'Incorrect', 'Incorrect']);
+    await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
@@ -178,14 +179,14 @@ test.describe('a bank of questions', () => {
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     const firstId = await page.evaluate((key) => (JSON.parse(localStorage.getItem(key)!) as { previous: { tryId: string } }).previous.tryId, `code-orbit:quiz:${id}`);
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.getByText('Question 1 of 20')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     await open(page, id);
     await page.getByLabel('Nickname').fill('Other Ola');
     await page.getByRole('button', { name: 'Start quiz' }).click();
-    await expect(page.getByText('Question 1 of 20')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
     expect(sentPrevious).toHaveLength(3);
     expect(sentPrevious[0]).toBeUndefined();
     expect(sentPrevious[1]).toBe(firstId);

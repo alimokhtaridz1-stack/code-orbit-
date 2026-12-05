@@ -4,6 +4,7 @@ import { toAppError, type AppError } from '../data/errors';
 import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 import { AccessCheck, type TeacherPageProps } from './access';
 import { Courses } from './Courses';
+import { DirtyContext } from './dirty';
 import { CreateQuiz } from './CreateQuiz';
 import { Home } from './Home';
 import { EditorContext, LockedDrafts, type Editors, type EditorStore } from './QuestionForm';
@@ -44,6 +45,14 @@ export function App() {
   const [editors, setEditors] = useState<Editors>({ add: null, questions: null });
   const update = useCallback<EditorStore['update']>((slot, fn) => setEditors((all) => ({ ...all, [slot]: fn(all[slot]) })), []);
   const store = useMemo(() => ({ editors, update }), [editors, update]);
+  // Unsaved-changes flags from the Create link and Courses forms, for the sign-out question.
+  const [dirtyFlags, setDirtyFlags] = useState<Record<string, boolean>>({});
+  const setDirty = useCallback((id: string, dirty: boolean) => {
+    setDirtyFlags((all) => (all[id] === dirty ? all : { ...all, [id]: dirty }));
+  }, []);
+  const anyDirty = Object.values(dirtyFlags).some(Boolean)
+    || [editors.add, editors.questions].some((e) => e !== null && e.dirty);
+  const dirtyStore = useMemo(() => ({ anyDirty, setDirty }), [anyDirty, setDirty]);
 
   /** `quiet` keeps the current page on screen while checking, and ignores a failed check. */
   const check = async (p: Person | null, quiet: boolean) => {
@@ -110,8 +119,8 @@ export function App() {
 
   if (gate.kind === 'loading') {
     return (
-      <Layout area="plain" title="Teacher sign-in">
-        <section class="panel"><p role="status">Checking your access...</p></section>
+      <Layout area="plain" homeHref="#home" title="Teacher sign-in">
+        <section class="panel stack" aria-busy="true"><p role="status">Checking your access…</p><div class="skeleton" aria-hidden="true"><span class="skeleton-line skeleton-line-title" /><span class="skeleton-line" /><span class="skeleton-line skeleton-line-short" /></div></section>
       </Layout>
     );
   }
@@ -129,7 +138,7 @@ export function App() {
   }
   if (gate.kind === 'broken') {
     return (
-      <Layout area="plain" title="Teacher sign-in">
+      <Layout area="plain" homeHref="#home" title="Teacher sign-in">
         <section class="panel stack">
           <p role="alert">Sign-in is not available right now. Ask the site owner.</p>
         </section>
@@ -138,7 +147,7 @@ export function App() {
   }
   if (gate.kind === 'failed') {
     return (
-      <Layout area="plain" title="Could not check your access" user={{ name: gate.person.name || gate.person.email }} extra={<SignOutButton />}>
+      <Layout area="plain" homeHref="#home" title="Could not check your access" user={{ name: gate.person.name || gate.person.email }} extra={<SignOutButton />}>
         <section class="panel stack">
           <p role="alert">{gate.error.message}</p>
           <div class="row">
@@ -159,7 +168,9 @@ export function App() {
   return (
     <AccessCheck.Provider value={recheck}>
       <EditorContext.Provider value={store}>
-        <TeacherPages person={gate.person} access={gate.access} page={page} />
+        <DirtyContext.Provider value={dirtyStore}>
+          <TeacherPages person={gate.person} access={gate.access} page={page} />
+        </DirtyContext.Provider>
       </EditorContext.Provider>
     </AccessCheck.Provider>
   );
@@ -167,12 +178,23 @@ export function App() {
 
 const GROUPS: { id: string; label: string; icon: MenuItem['icon']; pages: { id: PageId; label: string }[]; owner?: boolean }[] = [
   { id: 'home', label: 'Home', icon: 'home', pages: [{ id: 'home', label: 'Home' }] },
-  { id: 'quizzes', label: 'Quizzes', icon: 'quizzes', pages: [{ id: 'create', label: 'Create link' }, { id: 'results', label: 'Student results' }] },
+  { id: 'quizzes', label: 'Quiz links', icon: 'quizzes', pages: [{ id: 'create', label: 'Create link' }, { id: 'results', label: 'Student results' }] },
   { id: 'questions', label: 'Questions', icon: 'questions', pages: [{ id: 'questions', label: 'Question bank' }, { id: 'add', label: 'Add question' }] },
   { id: 'settings', label: 'Settings', icon: 'settings', pages: [{ id: 'teachers', label: 'Teachers' }, { id: 'courses', label: 'Courses' }], owner: true },
 ];
 
 function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageId }) {
+  // Moving to another page starts reading at its heading. The first page shown keeps the
+  // browser's own focus, and same-page updates never move focus.
+  const shownPage = useRef<PageId | null>(null);
+  useEffect(() => {
+    if (shownPage.current === null || shownPage.current === page) {
+      shownPage.current = page;
+      return;
+    }
+    shownPage.current = page;
+    document.querySelector<HTMLElement>('h1')?.focus();
+  }, [page]);
   const owner = access === 'owner';
   const group = GROUPS.find((g) => g.pages.some((p) => p.id === page))!;
   const allowed = !group.owner || owner;

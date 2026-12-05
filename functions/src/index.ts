@@ -2,7 +2,7 @@
 // browser. Callable functions (2nd gen), no sign-in. Every input is checked by shape and size first
 // (payload.ts); every error is a plain sentence the page can show.
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
@@ -27,6 +27,7 @@ import {
 import { deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
 import { CodeRefusal, redeemCode } from './teacherCode';
+import { checkStartLimit, StartLimited, type CountStart } from './startGate';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
@@ -55,22 +56,26 @@ const MESSAGES = {
   finished: 'This try is already finished.',
   timeOver: 'The time for this try is over.',
   server: 'Something went wrong. Try again.',
+  tooManyStarts: 'Too many tries were started. Wait a few minutes, then try again.',
 } as const;
 
 const fail = (code: 'not-found' | 'failed-precondition' | 'invalid-argument', message: string) => new HttpsError(code, message);
 
 /** One callable: checks the input, runs, and turns any unexpected error into a plain sentence. */
-function callable<I, O>(parse: (data: unknown) => I, run: (input: I, now: number) => Promise<O>) {
+function callable<I, O>(parse: (data: unknown) => I, run: (input: I, now: number, req: CallableRequest) => Promise<O>) {
   return onCall({ cors: true, enforceAppCheck: false }, async (req) => {
     let input: I;
     try {
       input = parse(req.data);
     } catch (e) {
-      if (e instanceof PayloadError) throw fail('invalid-argument', e.message);
+      if (e instanceof PayloadError) {
+        logger.warn('bad request', { detail: e.detail });
+        throw fail('invalid-argument', e.message);
+      }
       throw e;
     }
     try {
-      return await run(input, Date.now());
+      return await run(input, Date.now(), req);
     } catch (e) {
       if (e instanceof HttpsError) throw e;
       logger.error('quiz server error', e);
@@ -99,6 +104,8 @@ const quizRef = (quizId: string) => db.collection('quizzes').doc(quizId);
 const contentRef = (quizId: string) => quizRef(quizId).collection('private').doc('content');
 const attemptRef = (quizId: string, tryId: string) => quizRef(quizId).collection('attempts').doc(tryId);
 const builtRef = (quizId: string, tryId: string) => attemptRef(quizId, tryId).collection('private').doc('built');
+/** The try's optional class name / student ID. Only the quiz's teacher reads it (firestore.rules); it is joined to the try by tryId. */
+const identityRef = (quizId: string, tryId: string) => quizRef(quizId).collection('attemptIdentities').doc(tryId);
 /** Every nickname key's star total on the link (server only), and the public top 10 (`public/board`). */
 const rankingRef = (quizId: string) => quizRef(quizId).collection('private').doc('ranking');
 const boardRef = (quizId: string) => quizRef(quizId).collection('public').doc('board');
@@ -373,8 +380,17 @@ export const cleanupOldTries = onSchedule({
 
 // ---------- Functions ----------
 
-/** Starts a try: checks the quiz is open, draws and builds the questions, saves the try. */
-export const startTry = callable(parseStartInput, async (input, now): Promise<StartReply> => {
+/** The caller's network, as redeemTeacherCode reads it (see clientAddress and networkOf in codeLock.ts). */
+function networkOfRequest(req: CallableRequest): string {
+  const raw = req.rawRequest;
+  return networkOf(clientAddress(raw?.headers?.['x-forwarded-for'], raw?.socket?.remoteAddress ?? raw?.ip));
+}
+
+/**
+ * Starts a try: checks the quiz is open and the start limit (startGate.ts), draws and builds the questions, saves
+ * the try.
+ */
+export const startTry = callable(parseStartInput, async (input, now, req): Promise<StartReply> => {
   const nick = cleanNickname(input.nickname);
   if (!nick.ok) throw fail('invalid-argument', nick.message);
   const q = await quizRef(input.quizId).get();
@@ -383,6 +399,17 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
   const open = availability({ opensAt: quiz.opensAt, closesAt: quiz.closesAt }, now);
   if (open === 'notYet') throw fail('failed-precondition', MESSAGES.notYet);
   if (open === 'closed') throw fail('not-found', MESSAGES.notAvailable);
+  let countStart: CountStart;
+  try {
+    countStart = await checkStartLimit(db, { quizId: input.quizId, nicknameKey: nick.key, network: networkOfRequest(req) }, now);
+  } catch (e) {
+    if (e instanceof StartLimited) {
+      // Only the kind of limit: never the nickname or the address.
+      logger.warn('start limit', { reason: e.reason });
+      throw new HttpsError('resource-exhausted', MESSAGES.tooManyStarts);
+    }
+    throw e;
+  }
   const content = readContent((await contentRef(input.quizId).get()).data(), quiz);
 
   // The same nickname's previous try on this quiz: its questions count as seen and its values change.
@@ -413,7 +440,15 @@ export const startTry = callable(parseStartInput, async (input, now): Promise<St
     questionIndexes: made.built.questionIndexes,
   });
   batch.create(builtRef(input.quizId, tryId), { ...builtToDoc(made.built), expireAt });
+  // The optional class name / student ID, in the same batch so it can never be saved without its
+  // try. It is never put on the try itself and never sent back to the student. It has the try's
+  // expireAt, so the daily cleanup and the TTL backstop delete it with the try.
+  if (input.studentId !== undefined) {
+    batch.create(identityRef(input.quizId, tryId), { studentId: input.studentId, createdAt: Timestamp.fromMillis(now), expireAt });
+  }
   await batch.commit();
+  // Counted for the network only now that the try is saved. A failed count must not fail the start.
+  await countStart().catch((e: unknown) => logger.warn('start limit count failed', { error: e instanceof Error ? e.message : String(e) }));
   const reply: StartReply = {
     tryId, startedAt: now, endsAt: now + quiz.timeLimitMinutes * 60_000, questionCount: made.counts.questionCount,
     sectionCounts: made.counts.sectionCounts, questions: studentQuestions(made.built),

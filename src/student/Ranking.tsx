@@ -2,10 +2,10 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useState } from 'preact/hooks';
 import type { Board } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
-import { ordinal, sharedPlaces, starsText, withMine, type Standing } from '../quiz/stars';
+import { ordinal, sharedPlaces, STAR_RULE, starsText, withMine, type Standing } from '../quiz/stars';
 
 export const RANKING_EMPTY = 'No stars yet. Finish a try to earn the first one!';
-export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet.';
+export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet, then load it again.';
 export const FIRST_STAR = 'Earn your first star to join the ranking.';
 /** The ranking shows on the left from this width; below it, folded above the results. */
 const WIDE = '(min-width: 1024px)';
@@ -15,6 +15,8 @@ export type RankingView = {
   board: { state: 'loading' } | { state: 'failed' } | { state: 'ready'; board: Board };
   /** This student: nickname and key, and their stars and place from the quiz server (when known). */
   me: { nickname: string; key: string; standing?: Standing };
+  /** Loads the ranking again, after a failed load. */
+  onRetry?: () => void;
 };
 
 function useWide(): boolean {
@@ -57,10 +59,21 @@ function Medal() {
 }
 
 /** The top 10 with places (ties share one), the student's row highlighted, else their own line below. */
-function RankingList({ view }: { view: RankingView }) {
+function RankingList({ view, rule = true }: { view: RankingView; rule?: boolean }) {
   const { board, me } = view;
-  if (board.state === 'loading') return <p class="soft small">Loading the ranking...</p>;
-  if (board.state === 'failed') return <p class="soft small">{RANKING_FAILED}</p>;
+  if (board.state === 'loading') return <p class="soft small">Loading the ranking…</p>;
+  if (board.state === 'failed') {
+    return (
+      <>
+        <p class="soft small">{RANKING_FAILED}</p>
+        {view.onRetry && (
+          <div class="row">
+            <button type="button" class="btn alt small-btn" onClick={view.onRetry}>Load ranking again</button>
+          </div>
+        )}
+      </>
+    );
+  }
   const standing = me.standing;
   const isMine = (row: { nickname: string }) => {
     const c = cleanNickname(row.nickname);
@@ -83,7 +96,8 @@ function RankingList({ view }: { view: RankingView }) {
             return (
               <li key={`${i}-${r.nickname}`} class={`ranking-row${you ? ' you' : ''}${place <= 3 ? ` top${place}` : ''}`} aria-current={you ? 'true' : undefined}>
                 <span class="ranking-place">{place <= 3 && <Medal />}{ordinal(place)}</span>
-                <bdi class="ranking-name">{r.nickname}</bdi>
+                {/* The full nickname always shows (it wraps; it is never cut off), with the same text as a tooltip. */}
+                <bdi class="ranking-name" dir="auto" title={r.nickname}>{r.nickname}</bdi>
                 {you && <span class="ranking-you">You</span>}
                 <StarCount n={r.stars} />
               </li>
@@ -91,6 +105,7 @@ function RankingList({ view }: { view: RankingView }) {
           })}
         </ol>
       )}
+      {rule && <p class="soft small ranking-stars-rule">{STAR_RULE}</p>}
       {standing && mine < 0 && (
         standing.place === null || standing.stars <= 0 ? (
           <p class="ranking-me soft small">{FIRST_STAR}</p>
@@ -105,30 +120,30 @@ function RankingList({ view }: { view: RankingView }) {
 }
 
 /**
- * The page with the link's ranking: on the left at 1024 px and wider, otherwise folded in a "Ranking" box above
- * the page (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking.
+ * The page with the link's ranking: on the left at 1024 px and wider, otherwise folded in a "Ranking" box below
+ * the score panel (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking.
  */
-export function WithRanking({ view, narrow = 'fold', children }: { view?: RankingView; narrow?: 'fold' | 'hide'; children: ComponentChildren }) {
+export function WithRanking({ view, narrow = 'fold', rule = true, children }: { view?: RankingView; narrow?: 'fold' | 'hide'; rule?: boolean; children: ComponentChildren }) {
   const id = useId();
   const wide = useWide();
   if (!view) return <>{children}</>;
   if (!wide) {
     if (narrow === 'hide') return <>{children}</>;
     return (
-      <>
-        <details class="panel ranking-fold">
-          <summary>Ranking</summary>
-          <div class="stack tight ranking-body"><RankingList view={view} /></div>
-        </details>
+      <div class="ranked-narrow">
         {children}
-      </>
+        <details class="panel ranking-fold" open={view.board.state === 'ready' && view.board.board.top.length > 0}>
+          <summary>Ranking</summary>
+          <div class="stack tight ranking-body"><RankingList view={view} rule={rule} /></div>
+        </details>
+      </div>
     );
   }
   return (
     <div class="ranked">
       <aside class="panel ranking" aria-labelledby={`${id}-ranking`}>
         <h2 id={`${id}-ranking`}>Ranking</h2>
-        <div class="stack tight ranking-body"><RankingList view={view} /></div>
+        <div class="stack tight ranking-body"><RankingList view={view} rule={rule} /></div>
       </aside>
       <div class="ranked-main">{children}</div>
     </div>

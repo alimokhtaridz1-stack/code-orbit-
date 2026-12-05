@@ -66,7 +66,7 @@ const RESERVED_ID = /^__.*__$/;
 export const isSafeId = (v: unknown): v is string =>
   isStr(v) && v.length > 0 && v.length <= LIMITS.idLength && ID_PATTERN.test(v) && !RESERVED_ID.test(v);
 const idMessage = (what: string): string =>
-  `${what} must have 1-${LIMITS.idLength} letters, numbers, hyphens or underscores, and cannot start and end with two underscores (__).`;
+  `${what}: use 1-${LIMITS.idLength} letters, numbers, hyphens or underscores, and do not start and end with two underscores (__).`;
 export const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length;
 const noDot = (prefix: string) => prefix.replace(/\.$/, '');
 
@@ -87,7 +87,7 @@ function checkKeys(errs: FieldError[], prefix: string, o: Obj, allowed: readonly
   let ok = true;
   for (const key of Object.keys(o)) {
     if (!allowed.includes(key)) {
-      errs.push({ path: prefix + key, message: `"${key}" is not allowed here. Remove it.` });
+      errs.push({ path: prefix + key, message: `"${key}" cannot be saved here. Remove it.` });
       ok = false;
     }
   }
@@ -198,7 +198,7 @@ function checkPicture(errs: FieldError[], path: string, pic: unknown): void {
 function checkFixed(errs: FieldError[], prefix: string, f: unknown): void {
   const p = (name: string) => prefix + name;
   if (!isObj(f)) {
-    errs.push({ path: noDot(prefix), message: 'The fixed question data is missing.' });
+    errs.push({ path: noDot(prefix), message: "This question's data is missing." });
     return;
   }
   checkKeys(errs, prefix, f, ['answerType', 'prompt', 'explanation', 'picture', 'options', 'correctIds', 'accepted']);
@@ -303,7 +303,7 @@ function checkGenerated(errs: FieldError[], prefix: string, q: Obj): void {
     if (!t) errs.push({ path: p('templateVersion'), message: 'This version of the question type is not supported.' });
   }
   if (!isObj(q.parameters)) {
-    errs.push({ path: p('parameters'), message: 'The question needs parameters.' });
+    errs.push({ path: p('parameters'), message: 'This question is missing its settings.' });
     return;
   }
   const params = q.parameters;

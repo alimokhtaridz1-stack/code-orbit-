@@ -1,0 +1,495 @@
+/* Public pages before sign-in: the landing page, the teacher welcome, and the loading skeleton in the
+   static HTML. Uses the shared look in src/ui/theme.css. Logical properties throughout, so layouts mirror
+   correctly in right-to-left languages. */
+
+/* The loading skeleton: static HTML in index.html and teacher.html, styled here so the first paint shows
+   the page frame before any JavaScript or Firebase code arrives. The app replaces it when it boots. */
+.boot-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px clamp(16px, 4vw, 40px);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 2px 10px #2a3c8a0d;
+}
+.boot-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.boot-brand svg {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.boot-main {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px);
+}
+.boot-main h1 {
+  font-size: clamp(1.6rem, 2.8vw, 2.1rem);
+  text-align: center;
+}
+.boot-bar {
+  height: 18px;
+  border-radius: 9px;
+  background: var(--raised);
+}
+.boot-bar-title {
+  width: min(420px, 80%);
+  height: 34px;
+}
+.boot-bar-short {
+  width: 55%;
+}
+.boot-card {
+  height: 180px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.boot-card-narrow {
+  width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+}
+.boot-status {
+  padding: 0 16px 24px;
+  color: var(--soft);
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boot-bar,
+  .boot-card {
+    animation: boot-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes boot-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* The landing page. Its h1 is the page frame's title; here it reads as the headline. */
+.content:has(> .landing) > h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+.landing .stack.tight {
+  gap: 6px;
+}
+.landing.stack {
+  gap: var(--space-6);
+}
+.landing-signin-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  font-weight: 600;
+  text-decoration: none;
+}
+.landing-signin-link:hover {
+  border-color: var(--blue);
+  background: var(--deep);
+}
+.card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-inline-end: var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  color: var(--sky);
+  vertical-align: -8px;
+}
+.landing-card {
+  display: flex;
+  flex-direction: column;
+}
+.landing-card .card-note {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+@media (max-width: 719px) {
+  .landing-card-student {
+    order: -1;
+  }
+}
+.landing-privacy {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+.landing-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-start;
+}
+.landing-lede {
+  flex: 1 1 420px;
+  font-size: 1.125rem;
+}
+.landing-signin {
+  margin-inline-start: auto;
+}
+.landing-paths {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 720px) {
+  .landing-paths {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.landing-card h3 {
+  font-size: 1.25rem;
+}
+.landing-cta {
+  margin-top: auto;
+}
+.landing-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+.step-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--blue) linear-gradient(var(--blue-top), var(--sky));
+  box-shadow: 0 3px 0 var(--blue-low);
+  color: #fff;
+  font-weight: 700;
+}
+.landing-how {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-how li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+@media (min-width: 900px) {
+  .landing-how {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .landing-how li {
+    display: grid;
+    justify-items: start;
+  }
+}
+
+/* The teacher results page, drawn in HTML and CSS (DashboardIllustration in Landing.tsx). */
+.dash-figure {
+  margin: 0;
+}
+.dash {
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.dash-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.dash-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+.dash-dot-pink {
+  background: var(--pink);
+}
+.dash-dot-sun {
+  background: var(--sun);
+}
+.dash-dot-green {
+  background: var(--green);
+}
+.dash-title {
+  margin-inline-start: 8px;
+  color: var(--heading);
+  font-weight: 600;
+}
+.dash-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+@media (min-width: 560px) {
+  .dash-stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.dash-stats div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.dash-num {
+  color: var(--heading);
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dash-label {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.dash-cols {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+@media (min-width: 640px) {
+  .dash-cols {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dash-box {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.dash-box-title {
+  margin-bottom: 8px;
+  color: var(--heading);
+  font-weight: 600;
+}
+.dash-bar-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+  padding-block: 3px;
+  font-size: 0.875rem;
+}
+.dash-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--raised);
+}
+.dash-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--pink);
+}
+.fill-54 {
+  width: 54%;
+}
+.fill-63 {
+  width: 63%;
+}
+.fill-71 {
+  width: 71%;
+}
+.dash-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-block: 3px;
+  font-size: 0.875rem;
+}
+.dash-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.dash-stars {
+  display: inline-flex;
+  color: var(--blue);
+}
+.dash-stars .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.dash-pct {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dash-figure figcaption {
+  margin-top: 8px;
+}
+
+/* Questions and answers: native details, so they work with keyboard and screen readers with no script. */
+.landing-faq {
+  display: grid;
+  gap: 10px;
+}
+.landing-faq details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+}
+.landing-faq summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 14px;
+  color: var(--heading);
+  font-weight: 600;
+  cursor: pointer;
+}
+.landing-faq summary::marker {
+  color: var(--sky);
+}
+.landing-faq summary::after {
+  content: '›' / '';
+  margin-inline-start: auto;
+  color: var(--sky);
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1;
+}
+.landing-faq details[open] summary::after {
+  transform: rotate(90deg);
+}
+.landing-faq details p {
+  padding: 0 14px 14px;
+}
+
+/* Teacher sign-in with the welcome: beside the card on wide screens, above it on phones.
+   The card keeps its narrow width and the sign-in buttons stay in the first screen. */
+.content > .signin.signin-welcome {
+  display: grid;
+  grid-template-areas:
+    'welcome'
+    'card'
+    'student'
+    'notes';
+  gap: 16px;
+  width: 100%;
+  max-width: 420px;
+  text-align: start;
+}
+.signin-welcome .teacher-welcome {
+  grid-area: welcome;
+}
+.signin-welcome .signin-card {
+  grid-area: card;
+}
+.signin-welcome .student-line {
+  grid-area: student;
+  text-align: center;
+}
+.signin-welcome .signin-notes {
+  grid-area: notes;
+  text-align: center;
+}
+@media (min-width: 900px) {
+  .content > .signin.signin-welcome {
+    grid-template-areas:
+      'welcome card'
+      'welcome student'
+      'welcome notes';
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 14px 32px;
+    max-width: 1020px;
+  }
+}
+.teacher-welcome {
+  align-content: start;
+}
+.teacher-welcome h2 {
+  font-size: 1.4rem;
+}
+.welcome-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* On phones the welcome stays short, so both sign-in buttons remain in the first screen:
+   smaller heading, the steps as compact rows, and the note reduced to its link. */
+@media (max-width: 899px) {
+  .content:has(> .signin.signin-welcome) {
+    gap: 8px;
+    padding-top: 12px;
+  }
+  .content:has(> .signin.signin-welcome) > h1 {
+    font-size: 1.35rem;
+  }
+  .content > .signin.signin-welcome {
+    gap: 10px;
+  }
+  .teacher-welcome {
+    gap: 5px;
+  }
+  .teacher-welcome h2 {
+    font-size: 1.15rem;
+  }
+  .welcome-lede {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .welcome-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+  }
+  .welcome-steps li {
+    gap: 6px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .teacher-welcome .step-badge {
+    width: 20px;
+    height: 20px;
+    font-size: 0.75rem;
+  }
+  .welcome-note-text {
+    display: none;
+  }
+  .welcome-note a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .signin-welcome .signin-card {
+    gap: 10px;
+    padding: 16px;
+  }
+  .signin-welcome .signin-card .stack {
+    gap: 10px;
+  }
+}

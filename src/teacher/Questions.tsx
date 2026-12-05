@@ -9,6 +9,7 @@ import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, type TeacherPageProps } from './access';
 import { LiveMessages, type Note } from './LiveMessages';
+import { bankCount, dedupeBuiltIns, filterBankByTitle } from './questionSearch';
 import { AddedBy, Preview } from './Preview';
 import { ANSWER_TYPES, newSession, QuestionForm, questionSession, useEditors, type EditorSlot } from './QuestionForm';
 
@@ -18,13 +19,13 @@ type View = 'all' | 'mine';
 
 export const SHARING = 'All teachers can see and use every question. Only the teacher who added a question can change or delete it.';
 
-/** What kind of question this is, in words. */
+/** What kind of question this is, in words. Question type codes are never shown. */
 export function questionKind(q: QuestionDef): string {
   if (q.kind === 'generated') {
     const t = TEMPLATES.find((x) => x.id === q.templateId);
-    return `Changing values: ${q.templateId}${t ? ` ${t.title}` : ''}`;
+    return t ? `Changing values · ${t.title}` : 'Changing values';
   }
-  return `Fixed: ${ANSWER_TYPES.find((t) => t.id === q.fixed.answerType)?.label ?? ''}`;
+  return `Fixed · ${ANSWER_TYPES.find((t) => t.id === q.fixed.answerType)?.label ?? ''}`;
 }
 
 /**
@@ -40,6 +41,9 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   const [view, setView] = useState<View>('all');
   const [courseFilter, setCourseFilter] = useState('');
   const [sectionFilter, setSectionFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const previewBtns = useRef(new Map<string, HTMLButtonElement>());
   const [discard, setDiscard] = useState<(() => void) | null>(null); // waits for "Discard changes"
 
   const run = useRef(0);
@@ -55,11 +59,18 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   const load = async (quiet = false) => {
     const n = ++run.current;
     if (!quiet) setState({ kind: 'loading' });
+    else setRefreshing(true);
     try {
       const [courses, questions] = await Promise.all([listCourses(), listBank()]);
       if (n === run.current) setState({ kind: 'ready', data: { courses, questions } });
     } catch (e) {
-      if (n === run.current) setState({ kind: 'error', error: checkError(e) });
+      if (n !== run.current) return;
+      const error = checkError(e);
+      // A quiet refresh that fails keeps the list on screen and says so in a note.
+      if (quiet && state.kind === 'ready') setNote({ text: error.message, error: true });
+      else setState({ kind: 'error', error });
+    } finally {
+      if (n === run.current) setRefreshing(false);
     }
   };
   useEffect(() => {
@@ -102,7 +113,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
     focusForm();
   });
   const discardDialog = discard && (
-    <Dialog title="Discard your changes?" confirmLabel="Discard changes" onCancel={() => setDiscard(null)}
+    <Dialog title="Discard your changes?" confirmLabel="Discard changes" confirmVariant="danger" onCancel={() => setDiscard(null)}
       onConfirm={() => { setDiscard(null); discard(); }}>
       <p>The question has changes that are not saved. They will be lost.</p>
     </Dialog>
@@ -137,7 +148,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   );
   const problem = state.kind === 'error' && (
     <section class="panel stack">
-      <p role="alert" class="message error">{state.error.message}</p>
+      <p role="alert" class="message error"><Icon name="alert" /><span>{state.error.message}</span></p>
       <div class="row"><button type="button" class="btn" onClick={() => void load()}>Try again</button></div>
     </section>
   );
@@ -147,7 +158,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
       <div class="stack">
         <p class="soft small">{SHARING}</p>
         {form}
-        {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses...</p></section>}
+        {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses…</p></section>}
         {!editor && problem}
         {!editor && state.kind === 'ready' && !hasCourse && (
           <section class="panel"><p class="soft">There are no courses for new questions yet. Ask the site owner to add a course.</p></section>
@@ -157,19 +168,28 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
     );
   }
 
-  const groups = groupBank(courses, questions, {
+  const grouped = groupBank(courses, questions, {
     ...(courseFilter ? { courseId: courseFilter } : {}),
     ...(courseFilter && sectionFilter ? { sectionId: sectionFilter } : {}),
     ...(view === 'mine' ? { teacherId: person.uid } : {}),
   });
-  const filtered = courseFilter !== '';
+  // With every course shown, a built-in question (in 221 and 212) appears once, with its course chips.
+  const deduped = courseFilter === '' ? dedupeBuiltIns(grouped) : { groups: grouped, coursesById: new Map<string, string[]>() };
+  const groups = filterBankByTitle(deduped.groups, search);
+  const shownCount = bankCount(groups);
+  const filtered = courseFilter !== '' || search.trim() !== '';
   const hasMine = questions.some((q) => q.teacherId === person.uid);
   const filterCourse = courses.find((c) => c.id === courseFilter);
   const heading = view === 'all' ? 'All questions' : 'My questions';
   const key = (q: BankQuestion) => `${q.courseId}/${q.id}`; // a built-in question is listed in each of its courses
+  const hidePreview = (k: string) => {
+    setOpen(null);
+    requestAnimationFrame(() => previewBtns.current.get(k)?.focus());
+  };
   const previewButton = (k: string, title: string) => (
     <button type="button" class="btn alt small-btn" aria-expanded={open === k} aria-label={`${open === k ? 'Hide preview' : 'Preview'}: ${title}`}
-      onClick={() => setOpen(open === k ? null : k)}>
+      ref={(el) => { if (el) previewBtns.current.set(k, el); else previewBtns.current.delete(k); }}
+      onClick={() => (open === k ? hidePreview(k) : setOpen(k))}>
       {open === k ? 'Hide preview' : 'Preview'}
     </button>
   );
@@ -181,11 +201,15 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
     const q = bq.question;
     const author = bankAuthor(bq, person.uid);
     const k = key(bq);
+    const inCourses = bq.builtIn ? deduped.coursesById.get(bq.id) : undefined;
     return (
       <li key={k} class="stack tight">
         <h5 dir="auto">{q.title}</h5>
-        <span class="small soft">{questionKind(q)}</span>
+        <span class="chip">{questionKind(q)}</span>
         <AddedBy author={author} />
+        {inCourses && inCourses.length > 1 && (
+          <span class="chip" aria-label={`In courses ${inCourses.join(' and ')}`}>{inCourses.join(' + ')}</span>
+        )}
         <div class="row">
           {previewButton(k, q.title)}
           {author.kind === 'you' && (
@@ -195,10 +219,10 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
           <button type="button" class="btn alt small-btn" aria-label={`Duplicate: ${q.title}`} disabled={state.kind !== 'ready' || !hasCourse}
             onClick={() => duplicate(bq)}>Duplicate</button>
           {author.kind === 'you' && (
-            <button type="button" class="btn alt small-btn" aria-label={`Delete: ${q.title}`} onClick={() => setConfirm(bq)}>Delete</button>
+            <button type="button" class="btn danger small-btn" aria-label={`Delete: ${q.title}`} onClick={() => setConfirm(bq)}>Delete</button>
           )}
         </div>
-        {open === k && <Preview question={q} author={author} />}
+        {open === k && <Preview question={q} author={author} onHide={() => hidePreview(k)} />}
       </li>
     );
   };
@@ -207,17 +231,25 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
     <div class="stack">
       <div class="row between">
         <a class="btn" href="#add">Add question</a>
-        <button type="button" class="btn alt small-btn" onClick={() => { setNote(null); void load(); }}>
-          <Icon name="refresh" /> Refresh
-        </button>
+        <span class="row">
+          {refreshing && <span class="small soft" role="status">Updating…</span>}
+          <button type="button" class="btn alt small-btn" disabled={refreshing} onClick={() => { setNote(null); void load(true); }}>
+            <Icon name="refresh" /> Refresh
+          </button>
+        </span>
       </div>
       <LiveMessages note={note} focusRef={statusRef} />
       {form}
       {problem}
       <section class="panel stack bank" aria-labelledby="bank-questions">
-        <h2 id="bank-questions" tabIndex={-1} ref={headingRef}>{heading}</h2>
+        <h2 id="bank-questions" tabIndex={-1} ref={headingRef}>{state.kind === 'ready' ? `${heading} (${shownCount})` : heading}</h2>
         <p class="small soft">{SHARING}</p>
         <div class="form-grid">
+          <div class="stack tight">
+            <label for="bank-search">Search questions</label>
+            <input id="bank-search" type="text" dir="auto" value={search} placeholder="Type part of a question title"
+              onInput={(e) => { setSearch(e.currentTarget.value); setOpen(null); }} />
+          </div>
           <div class="stack tight">
             <label for="bank-view">Show</label>
             <select id="bank-view" value={view} onChange={(e) => { setView(e.currentTarget.value as View); setOpen(null); }}>
@@ -242,7 +274,12 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
             {!filterCourse && <span id="bank-section-hint" class="small soft">Choose a course first.</span>}
           </div>
         </div>
-        {state.kind === 'loading' && <p class="soft">Loading the questions...</p>}
+        {filtered && (
+          <div class="row">
+            <button type="button" class="btn alt small-btn" onClick={() => { setSearch(''); setCourseFilter(''); setSectionFilter(''); setOpen(null); }}>Clear filters</button>
+          </div>
+        )}
+        {state.kind === 'loading' && <p class="soft">Loading the questions…</p>}
         {state.kind === 'ready' && view === 'mine' && !hasMine && (
           <p class="soft">You have no questions yet. Add one, or duplicate one from All questions.</p>
         )}
@@ -254,7 +291,10 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
             <h3 dir="auto">{c.name}</h3>
             {c.sections.map((sec) => (
               <div key={sec.id} class="stack tight">
-                <h4 class="small-title" dir="auto">{sec.title}</h4>
+                <div class="row">
+                  <h4 class="small-title" dir="auto">{sec.title}</h4>
+                  <span class="chip">{sec.questions.length} {sec.questions.length === 1 ? 'question' : 'questions'}</span>
+                </div>
                 <ul class="card-list" aria-label={`${c.name}: ${sec.title}`}>{sec.questions.map(row)}</ul>
               </div>
             ))}
@@ -262,7 +302,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
         ))}
       </section>
       {confirm && (
-        <Dialog title="Delete this question?" confirmLabel="Delete question" onCancel={() => setConfirm(null)} onConfirm={() => void remove(confirm)}>
+        <Dialog title="Delete this question?" confirmLabel="Delete question" confirmVariant="danger" onCancel={() => setConfirm(null)} onConfirm={() => void remove(confirm)}>
           <p dir="auto"><strong>{confirm.question.title}</strong></p>
           <p>This cannot be undone. Quiz links that already use it keep their own copy.</p>
         </Dialog>

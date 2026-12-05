@@ -56,6 +56,8 @@ describe('retention', () => {
     const page = readFileSync('src/privacy/Privacy.tsx', 'utf8');
     expect(page).toContain('AUTO_DELETE');
     expect(page).not.toMatch(/Nothing is deleted automatically/);
+    // The start limit's network counters (startLimits) are named, with their scrambled address and deletion.
+    expect(page).toContain('counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.');
   });
 });
 
@@ -63,15 +65,33 @@ describe('expireAt in firestore.indexes.json: TTL backstop plus the index the da
   type Override = { collectionGroup: string; fieldPath: string; ttl?: boolean; indexes: unknown[] };
   const spec = JSON.parse(readFileSync('firestore.indexes.json', 'utf8')) as { indexes: unknown[]; fieldOverrides: Override[] };
 
-  it('keeps the TTL policies on tries and built questions, with only a collection-group ascending index', () => {
+  it('keeps the TTL policies on tries, built questions and student IDs, with only a collection-group ascending index', () => {
     const ttl = spec.fieldOverrides.filter((f) => f.ttl === true);
-    expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort()).toEqual(['attempts.expireAt', 'codeTries.expireAt', 'private.expireAt']);
-    // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on both groups.
-    for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
+    expect(ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).sort())
+      .toEqual(['attemptIdentities.expireAt', 'attempts.expireAt', 'codeTries.expireAt', 'private.expireAt', 'startLimits.expireAt']);
+    // cleanupOldTries runs collectionGroup(...).where('expireAt', '<=', now).orderBy('expireAt') on all three groups.
+    for (const f of ttl.filter((x) => x.collectionGroup !== 'codeTries' && x.collectionGroup !== 'startLimits')) expect(f.indexes).toEqual([{ order: 'ASCENDING', queryScope: 'COLLECTION_GROUP' }]);
+  });
+
+  it('student IDs have the composite index the teacher history query needs, and no single-field index', () => {
+    // loadStudentIdHistory queries attemptIdentities by studentId, newest first (src/data/teacher.ts).
+    // Without this composite index that query fails in production; the emulator ignores indexes, so
+    // this spec is the only guard. The single-field exemption stays: every studentId query uses the composite.
+    const indexes = spec.indexes as { collectionGroup: string; queryScope: string; fields: { fieldPath: string; order: string }[] }[];
+    expect(indexes).toContainEqual({
+      collectionGroup: 'attemptIdentities', queryScope: 'COLLECTION',
+      fields: [{ fieldPath: 'studentId', order: 'ASCENDING' }, { fieldPath: 'createdAt', order: 'DESCENDING' }],
+    });
+    expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'attemptIdentities' && f.fieldPath === 'studentId'))
+      .toEqual({ collectionGroup: 'attemptIdentities', fieldPath: 'studentId', indexes: [] });
   });
 
   it('wrong teacher code tries (codeTries) are deleted by TTL after expireAt; nothing queries them by date', () => {
     expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'codeTries')).toEqual({ collectionGroup: 'codeTries', fieldPath: 'expireAt', ttl: true, indexes: [] });
+  });
+
+  it('start limit counters (startLimits) are deleted by TTL after expireAt; nothing queries them by date', () => {
+    expect(spec.fieldOverrides.find((f) => f.collectionGroup === 'startLimits')).toEqual({ collectionGroup: 'startLimits', fieldPath: 'expireAt', ttl: true, indexes: [] });
   });
 
   it('passes the firebase-tools deploy check', () => {

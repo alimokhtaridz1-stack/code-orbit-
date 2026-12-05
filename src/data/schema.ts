@@ -142,3 +142,11 @@ export type FinishTryFields<T> = {
  */
 export type BoardDoc<T> = { top: { nickname: string; stars: number }[]; players: number; updatedAt: T };
 export type FinishedTryDoc<T> = Omit<StartedTryDoc<T>, 'status'> & FinishTryFields<T>;
+/**
+ * `quizzes/{quizId}/attemptIdentities/{tryId}`: the optional class name / student ID of one try, written
+ * only by the quiz server when the try starts (never on the try itself). Only the quiz's teacher can read
+ * it (firestore.rules); students never see it. It has the try's `expireAt` and is deleted with the try:
+ * by teacher deletes, the daily cleanup and the TTL backstop. There is no nickname key here: the teacher
+ * joins it to its try by ID, so renaming or merging nicknames never makes it stale.
+ */
+export type AttemptIdentityDoc<T> = { studentId: string; createdAt: T; expireAt: T };

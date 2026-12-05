@@ -1,5 +1,6 @@
 import { finishedLate, resultFor, tryStatus } from './results';
 import type { AttemptRecord, ResultsSummary } from './schema';
+import { groupStudentIdText, type StudentIds } from './studentIds';
 
 type Section = { id: string; name: string };
 
@@ -37,13 +38,15 @@ const own = (o: Record<string, number> | undefined, id: string): number | null =
  * blank, and so does a question the try did not draw. The percentage is out of the try's own question count.
  * With `timing` (the quiz's time limit and now), an open try's status is "in progress" or "unfinished" (as on the
  * results page), and Late says "yes" for a try finished after the time limit + 5 minutes.
+ * `studentIds` (by try ID) fills the Student ID column; a try without one leaves it blank. Teacher-only:
+ * this file is made on the teacher's device and never sent to students.
  */
 export function triesCsv(
   _quizName: string, sectionNames: Section[], questionTitles: string[], tries: AttemptRecord[], timeZone?: string,
-  timing?: { limitMinutes: number; now: Date },
+  timing?: { limitMinutes: number; now: Date }, studentIds?: StudentIds,
 ): string {
   const header = [
-    'Nickname', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage', 'Late', 'Stars',
+    'Nickname', 'Student ID', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage', 'Late', 'Stars',
     ...sectionNames.map((s) => s.name), ...questionTitles,
   ];
   // Try number counts the nickname's tries by start time.
@@ -66,7 +69,7 @@ export function triesCsv(
     const status = !timing ? r.status
       : ({ finished: 'finished', inProgress: 'in progress', unfinished: 'unfinished' } as const)[tryStatus(r, timing.limitMinutes, timing.now)];
     out += line([
-      r.nickname, tryNo.get(r.id) ?? 1, status, localIso(r.startedAt, timeZone),
+      r.nickname, studentIds?.get(r.id) ?? '', tryNo.get(r.id) ?? 1, status, localIso(r.startedAt, timeZone),
       done ? localIso(r.finishedAt, timeZone) : '',
       done && typeof r.secondsUsed === 'number' ? Math.round(r.secondsUsed / 6) / 10 : null,
       done ? (r.endedBy ?? '') : '',
@@ -81,15 +84,19 @@ export function triesCsv(
   return out;
 }
 
-/** One row per nickname, with the same fields as the results table. */
-export function nicknamesCsv(summary: ResultsSummary, sectionNames: Section[]): string {
+/**
+ * One row per nickname, with the same fields as the results table. The Student ID cell holds the
+ * nickname's distinct student IDs, most recent first, joined with "; " (see groupStudentIdText);
+ * it is empty when no try of the nickname has one.
+ */
+export function nicknamesCsv(summary: ResultsSummary, sectionNames: Section[], studentIds?: StudentIds): string {
   const sectionName = (id: string) => sectionNames.find((s) => s.id === id)?.name ?? id;
   let out = BOM + line([
-    'Nickname', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Stars', 'Last active',
+    'Nickname', 'Student ID', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Stars', 'Last active',
   ]);
   for (const g of summary.groups) {
     out += line([
-      g.nickname, g.tries, g.finished, g.unfinished, g.inProgress, g.best, g.latest,
+      g.nickname, groupStudentIdText(g.records, studentIds), g.tries, g.finished, g.unfinished, g.inProgress, g.best, g.latest,
       g.needsPractice === null ? '' : g.needsPractice === 'none' ? 'none' : sectionName(g.needsPractice), g.stars,
       localIso(g.lastActive),
     ]);

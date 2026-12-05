@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
 import { AUTO_DELETE, AUTO_DELETE_DELAY } from '../quiz/retention';
 import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
+import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SIGN_IN_PROVIDER } from './copy';
 import './privacy.css';
@@ -9,9 +10,25 @@ import './privacy.css';
 /** Shown in place of a detail the trainer has not given yet (test builds only: production builds stop). */
 export const MISSING_DETAIL = 'The site owner has not added this yet.';
 
-function Section({ id, title, children }: { id: string; title: string; children: ComponentChildren }) {
+/** The sections below, in page order, for the Contents links at the top. The words match the headings. */
+const CONTENTS: { id: string; title: string }[] = [
+  { id: 'short', title: 'In short' },
+  { id: 'saved', title: 'What is saved' },
+  { id: 'not-saved', title: 'What is not saved' },
+  { id: 'why', title: 'Why it is saved' },
+  { id: 'who', title: 'Who can see it' },
+  { id: 'ranking', title: 'The ranking' },
+  { id: 'teachers', title: 'Teachers' },
+  { id: 'device', title: 'On this device' },
+  { id: 'where', title: 'Where it is kept' },
+  { id: 'how-long', title: 'How long it is kept' },
+  { id: 'deletion', title: 'Asking for deletion' },
+  { id: 'services', title: 'Other services' },
+];
+
+function Section({ id, title, standout, children }: { id: string; title: string; standout?: boolean; children: ComponentChildren }) {
   return (
-    <section class="panel stack" aria-labelledby={`privacy-${id}`}>
+    <section class={`panel stack${standout ? ' privacy-standout' : ''}`} aria-labelledby={`privacy-${id}`}>
       <h2 id={`privacy-${id}`}>{title}</h2>
       {children}
     </section>
@@ -33,49 +50,66 @@ const Missing = () => <strong>{MISSING_DETAIL}</strong>;
  */
 export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
   return (
-    <Layout area="plain" title="Privacy">
+    <Layout area="plain" title="Privacy" backLink={{ href: './', label: 'Back to Code Orbit' }}>
       {!details && (
         <section class="panel stack">
-          <p class="message error" role="alert"><strong>{NOT_READY}</strong> Some privacy details are missing. Use only made-up nicknames until the site owner adds them.</p>
+          <p class="message error" role="alert">
+            <Icon name="alert" />
+            <span><strong>{NOT_READY}</strong> Some privacy details are missing. Use only made-up nicknames until the site owner adds them.</span>
+          </p>
         </section>
       )}
 
-      <Section id="short" title="In short">
-        <p>Code Orbit is a practice quiz for the Visual Programming exam. Students do not sign in. They type a nickname only.</p>
+      <nav class="panel stack privacy-contents" aria-label="Contents">
+        <h2>Contents</h2>
+        <ul>
+          {CONTENTS.map((item) => (
+            <li key={item.id}><a href={`#privacy-${item.id}`}>{item.title}</a></li>
+          ))}
+        </ul>
+      </nav>
+
+      <Section id="short" title="In short" standout>
+        <p>Code Orbit is a practice quiz for the Visual Programming Exam. Students do not sign in. They type a nickname, and they may add their class name / student ID.</p>
         <p>Please use a made-up nickname, not your real name. Your teacher uses your nickname to see how your practice is going.</p>
+        <p>Your class name / student ID is optional. Only your teacher can see it, so they can tell which student each nickname is. Do not enter your Logiscool password.</p>
         <p>Results are for practice. They are not official grades.</p>
       </Section>
 
       <Section id="saved" title="What is saved">
-        <p>For each try, Code Orbit saves in Google Firebase: your nickname, when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
-        <p>The quiz server also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
+        <p>For each try, Code Orbit saves in Google Firebase: your nickname, and your class name / student ID if you added one. It also saves when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
+        <p>Your class name / student ID is kept apart from your try, where only your teacher can read it. It is never put on the try itself, and other students never see it.</p>
+        <p>Code Orbit also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
+        <p>To stop misuse, the quiz server also counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">
         <p>Code Orbit does not ask for or save a student's real name, email, account, photo or address. It has no ads and no tracking.</p>
+        <p>It never asks for a password. Do not enter your Logiscool password. The class name / student ID box takes only the text you type there, such as your class and number.</p>
       </Section>
 
       <Section id="why" title="Why it is saved">
         <p>Your tries are saved to mark them, and so your teacher can see what the class finds easy or hard.</p>
+        <p>Your class name / student ID is saved only so your teacher can tell which student a nickname is, on different quiz links too.</p>
         <p>Your teacher may use this to help you practise. Nothing is used for anything else.</p>
       </Section>
 
       <Section id="who" title="Who can see it">
         <ul class="stack">
-          <li>Your teacher can see everything above except your answers, only for their own quiz links.</li>
-          <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results.</li>
-          <li>Other students can see only the ranking, if it is on. See below.</li>
+          <li>Your teacher can see everything above, except your answers, and only for their own quiz links. Your class name / student ID is part of this: only your teacher can see it.</li>
+          <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results or your class name / student ID.</li>
+          <li>Other students can see only the ranking, if it is on. They never see your class name / student ID. See below.</li>
         </ul>
       </Section>
 
       <Section id="ranking" title="The ranking">
         <p>{RANKING_PRIVACY}</p>
-        <p>If you are in the top {BOARD_SIZE}, the ranking shows your nickname with your star count. It shows no scores, times or tries. It is only for that quiz link.</p>
+        <p>If you are in the top {BOARD_SIZE}, the ranking shows your nickname with your star count. It shows no scores, times or tries. It never shows your class name / student ID. It is only for that quiz link.</p>
       </Section>
 
       <Section id="teachers" title="Teachers">
         <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code). If the site owner removes a teacher, Code Orbit keeps a note of when, so a teacher code cannot add them back.</p>
-        <p>To stop guessing, wrong teacher code tries are counted for up to 24 hours after the last one, with a scrambled network address.</p>
+        <p>To stop guessing, tries with a wrong teacher code are counted for up to 24 hours after the last one, with a scrambled network address.</p>
         <p>{SIGN_IN_PROVIDER} Google keeps the password. Code Orbit never saves it.</p>
         <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
         <p>This is not a Logiscool login. Never enter your Logiscool password.</p>
@@ -83,7 +117,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="device" title="On this device">
         <p>{DEVICE_PRIVACY}</p>
-        <p>On a shared computer, press <strong>Not you?</strong> on the quiz page to remove everything for that quiz.</p>
+        <p>On a shared computer, press <strong>Not you? Change</strong> on the quiz page to remove everything for that quiz, including your nickname and your class name / student ID.</p>
         <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.</p>
         <p>Code Orbit uses no cookies. A teacher stays signed in only until they close the browser.</p>
       </Section>
@@ -95,16 +129,17 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       <Section id="how-long" title="How long it is kept">
         <p>{details ? <span dir="auto">{details.retention}</span> : <Missing />}</p>
         <p><strong>{AUTO_DELETE}</strong> {AUTO_DELETE_DELAY}</p>
+        <p>Your class name / student ID is deleted together with the try it was saved with. On this device, your nickname and your class name / student ID stay until you clear them.</p>
         <p>Teachers can delete tries sooner, at any time. Closing a quiz link does not delete its results.</p>
       </Section>
 
-      <Section id="deletion" title="Asking for deletion">
-        <p>Ask your teacher to delete your tries. Tell them the quiz and your nickname.</p>
+      <Section id="deletion" title="Asking for deletion" standout>
+        <p>Ask your teacher to delete your tries. Tell them the quiz and your nickname. Deleting your tries also deletes your class name / student ID.</p>
         <p>You or your parent can also contact: {details ? <Contact value={details.contact} /> : <Missing />}</p>
       </Section>
 
       <Section id="services" title="Other services">
-        <p>Google runs the website (Firebase Hosting), Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
+        <p>Google provides the website hosting, Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
       </Section>
     </Layout>
   );

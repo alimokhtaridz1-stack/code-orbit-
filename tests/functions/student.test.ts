@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc, Timestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
-import { AppError } from '../../src/data/errors';
+import { AppError, studentMessage } from '../../src/data/errors';
 import { checkAnswer, finishTry, loadQuiz, resumeTry, startTry } from '../../src/data/student';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, contentSummary, encodeContent, type QuestionDef } from '../../src/quiz/content';
 import { makeQuizId } from '../../src/quiz/quizId';
+import { clearFirestore } from './clear';
 
 const PROJECT = 'demo-code-orbit';
 let env: RulesTestEnvironment;
@@ -70,7 +71,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => { await env?.cleanup(); });
-beforeEach(async () => { await env.clearFirestore(); });
+beforeEach(async () => { await clearFirestore(env); });
 
 describe('student data module with the quiz server', () => {
   it('loadQuiz reads only the public part of the quiz', async () => {
@@ -135,5 +136,15 @@ describe('student data module with the quiz server', () => {
       .toMatchObject({ kind: 'invalid', message: 'Checking answers is turned off for this quiz.' });
     await admin((d) => updateDoc(doc(d, 'quizzes', id), { opensAt: Timestamp.fromMillis(Date.now() + 86_400_000) }));
     expect(await kindOf(startTry(id, STAR))).toMatchObject({ kind: 'invalid', message: 'This quiz is not open yet. Try again when it opens.' });
+  });
+
+  it('after 10 starts with one nickname on one quiz in 10 minutes, startTry gets the limit error', async () => {
+    const id = await seedQuiz({ questionsPerTry: 1 });
+    for (let i = 0; i < 10; i++) await startTry(id, STAR);
+    const err = await kindOf(startTry(id, STAR));
+    expect(err).toMatchObject({ kind: 'limit', message: 'The quiz is busy right now. Try again in a few minutes.' });
+    expect(studentMessage(err)).toBe('The quiz is busy right now. Try again in a few minutes.');
+    // Another nickname on the same quiz can still start.
+    await expect(startTry(id, { nickname: 'Star 8', key: 'star 8' })).resolves.toMatchObject({ questionCount: 1 });
   });
 });

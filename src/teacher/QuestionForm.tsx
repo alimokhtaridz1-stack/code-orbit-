@@ -245,14 +245,14 @@ export function pictureKind(b: Uint8Array): PictureKind | undefined {
  */
 export async function checkPictureFile(file: string): Promise<string | null> {
   const notFound = `"${file}" could not be found. Check the name, or ask the site owner to add it.`;
-  const wrongType = 'This file is not a PNG, JPEG or WebP picture, or its type does not match its name.';
+  const wrongType = 'The file name does not match the picture type. Use a PNG, JPEG or WebP picture with a matching name.';
   const tooBig = 'This picture is larger than 2 MB. Use a smaller file.';
   let res: Response;
   try {
     // A relative address, so it also works when the site is in a subfolder. The name cannot leave the folder.
     res = await fetch(`images/${file}`, { cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
   } catch {
-    return 'The picture could not be checked. Check your internet connection and try again.';
+    return 'The picture could not be checked. Check your internet and try again.';
   }
   if (!res.ok) return notFound;
   const type = (res.headers.get('content-type') ?? '').toLowerCase();
@@ -262,7 +262,7 @@ export async function checkPictureFile(file: string): Promise<string | null> {
   try {
     blob = await res.blob();
   } catch {
-    return 'The picture could not be checked. Check your internet connection and try again.';
+    return 'The picture could not be checked. Check your internet and try again.';
   }
   if (blob.size > MAX_PICTURE_BYTES) return tooBig;
   const kind = pictureKind(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
@@ -291,6 +291,9 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
   const u = useId();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<QuestionDef | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ key: 'options' | 'accepted'; index: number; row: OptionRow } | null>(null);
+  const [moveNote, setMoveNote] = useState('');
   const [previewKey, setPreviewKey] = useState(0);
   /** Where focus goes once the new errors or message are on screen. */
   const pendingFocus = useRef<'error' | 'note' | null>(null);
@@ -329,6 +332,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
   const set = (change: Partial<FormState> | ((f: FormState) => Partial<FormState>)) => {
     if (locked) return;
     setPreview(null);
+    setPreviewError(null);
     update((old) => {
       const next = { ...old.form, ...(typeof change === 'function' ? change(old.form) : change) };
       return { ...old, form: next, dirty: true, note: null, shownPicture: next.pictureFile === old.form.pictureFile ? old.shownPicture : '' };
@@ -399,6 +403,8 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
     const def = await fullCheck();
     setPreview(def);
     setPreviewKey((k) => k + 1);
+    // A draft that does not build yet says so in the preview area instead of showing nothing.
+    setPreviewError(def ? null : 'This draft cannot be previewed yet. Fix the messages above, then preview again.');
   });
   const checkPicture = () => void run(async () => {
     const file = f.pictureFile.trim();
@@ -439,9 +445,27 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
   const removeRow = (key: 'options' | 'accepted', i: number) => {
     const rows = key === 'options' ? f.options : f.accepted;
     const field = key === 'options' ? 'option' : 'accepted';
+    const row = rows[i]!;
+    // One step of Undo: the removed row, with its text, can come back where it was.
+    setRemoved({ key, index: i, row: key === 'options' ? { ...(row as OptionRow) } : { ...row, correct: false } });
     // The keyboard goes to the row that takes its place, or the one before, or the Add button.
     setFocusAfter(i < rows.length - 1 ? `${u}-${field}-${i}` : i > 0 ? `${u}-${field}-${i - 1}` : `${u}-add-${key}`);
     set((old) => ({ [key]: old[key].filter((_, j) => j !== i) }));
+  };
+  const undoRemove = () => {
+    if (!removed) return;
+    const { key, index, row } = removed;
+    setRemoved(null);
+    set((old) => {
+      const next = [...old[key]];
+      next.splice(Math.min(index, next.length), 0, key === 'options' ? row : { id: row.id, text: row.text });
+      // Choose one keeps exactly one correct choice: a restored correct row unticks the others.
+      const fixed = key === 'options' && old.answerType === 'single' && row.correct
+        ? (next as OptionRow[]).map((o) => ({ ...o, correct: o.id === row.id }))
+        : next;
+      return { [key]: fixed };
+    });
+    setFocusAfter(`${u}-${key === 'options' ? 'option' : 'accepted'}-${index}`);
   };
   const move = (i: number, by: -1 | 1) => {
     set((old) => {
@@ -451,6 +475,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
       return { options: next };
     });
     setMoved({ index: i + by, dir: by < 0 ? 'up' : 'down' });
+    setMoveNote(`Item ${i + by + 1} of ${f.options.length}`);
   };
   const chooseTemplate = (id: string) => set((old) => {
     const t = TEMPLATES.find((x) => x.id === id);
@@ -532,7 +557,8 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
           </fieldset>
           <div class="stack tight">
             <label for={`${u}-prompt`}>Question</label>
-            {text({ id: `${u}-prompt`, value: f.prompt, area: true, onInput: (v) => set({ prompt: v }), max: LIMITS.promptLength, describedBy: a11y(['fixed.prompt']) })}
+            {text({ id: `${u}-prompt`, value: f.prompt, area: true, onInput: (v) => set({ prompt: v }), max: LIMITS.promptLength, describedBy: a11y(['fixed.prompt'], `${u}-prompt-count`) })}
+            <p id={`${u}-prompt-count`} class="small soft counter">{textLength(f.prompt)} / {LIMITS.promptLength} characters</p>
             {errorText('fixed.prompt')}
           </div>
 
@@ -558,11 +584,18 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
                         </button>
                       )}
                     </div>
+                    <p class="small soft counter">{textLength(r.text)} / {LIMITS.acceptedLength} characters</p>
                     {errorText(`fixed.accepted.${i}`)}
                   </li>
                 ))}
               </ol>
               {errorText('fixed.accepted')}
+              {!locked && removed?.key === 'accepted' && (
+                <div class="row">
+                  <span class="small soft" role="status">Accepted answer removed.</span>
+                  <button type="button" class="btn alt small-btn" disabled={busy} onClick={undoRemove}>Undo</button>
+                </div>
+              )}
               {!locked && (
                 <div class="row">
                   <button type="button" id={`${u}-add-accepted`} class="btn alt small-btn" disabled={busy || f.accepted.length >= LIMITS.acceptedAnswers.max} onClick={() => addRow('accepted', 'a')}>
@@ -580,8 +613,9 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
               </p>
               <ol class="option-list">
                 {f.options.map((o, i) => (
-                  <li key={o.id} class="stack tight">
+                  <li key={o.id} class={`stack tight option-item${o.correct && f.answerType !== 'order' ? ' correct-row' : ''}`}>
                     <label for={`${u}-option-${i}`}>{What} {i + 1}</label>
+                    {o.correct && f.answerType !== 'order' && <span class="chip good">Correct</span>}
                     <div class="row option-row">
                       {text({
                         id: `${u}-option-${i}`, value: o.text, class: 'grow', max: LIMITS.optionLength,
@@ -614,12 +648,20 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
                         </button>
                       )}
                     </div>
+                    <p class="small soft counter">{textLength(o.text)} / {LIMITS.optionLength} characters</p>
                     {errorText(`fixed.options.${i}`)}
                   </li>
                 ))}
               </ol>
+              {isOrder && <p class="visually-hidden" aria-live="polite">{moveNote}</p>}
               {errorText('fixed.options')}
               {errorText('fixed.correctIds')}
+              {!locked && removed?.key === 'options' && (
+                <div class="row">
+                  <span class="small soft" role="status">{What} removed.</span>
+                  <button type="button" class="btn alt small-btn" disabled={busy} onClick={undoRemove}>Undo</button>
+                </div>
+              )}
               {!locked && (
                 <div class="row">
                   <button type="button" id={`${u}-add-options`} class="btn alt small-btn" disabled={busy || f.options.length >= limits.max} onClick={() => addRow('options', 'o')}>
@@ -632,7 +674,8 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
 
           <div class="stack tight">
             <label for={`${u}-explanation`}>Explanation</label>
-            {text({ id: `${u}-explanation`, value: f.explanation, area: true, onInput: (v) => set({ explanation: v }), max: LIMITS.explanationLength, describedBy: a11y(['fixed.explanation']) })}
+            {text({ id: `${u}-explanation`, value: f.explanation, area: true, onInput: (v) => set({ explanation: v }), max: LIMITS.explanationLength, describedBy: a11y(['fixed.explanation'], `${u}-explanation-count`) })}
+            <p id={`${u}-explanation-count`} class="small soft counter">{textLength(f.explanation)} / {LIMITS.explanationLength} characters</p>
             {errorText('fixed.explanation')}
           </div>
 
@@ -688,14 +731,14 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
             <label for={`${u}-template`}>Question type</label>
             <select id={`${u}-template`} value={f.templateId} disabled={readOnly} {...a11y(['templateId'])} onChange={(e) => chooseTemplate(e.currentTarget.value)}>
               <option value="">Choose a type</option>
-              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.id}: {t.title}</option>)}
+              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.title} ({t.id})</option>)}
             </select>
             {errorText('templateId')}
           </div>
           {template && (
             <fieldset class="stack tight">
               <legend>Ranges</legend>
-              <p class="small soft">You can make a range smaller than the catalogue range, not bigger.</p>
+              <p class="small soft">You can make a range smaller than the full range, not bigger.</p>
               <div class="range-grid">
                 {Object.entries(template.ranges).map(([name, rule], k) => {
                   const r = f.ranges[name] ?? { min: '', max: '' };
@@ -708,7 +751,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
                       <div class="row">
                         {(['min', 'max'] as const).map((end) => (
                           <div key={end} class="stack tight grow">
-                            <label for={`${u}-range-${name}-${end}`}><span class="visually-hidden">{rule.label} </span>{end}</label>
+                            <label for={`${u}-range-${name}-${end}`}><span class="visually-hidden">{rule.label} </span>{end === 'min' ? 'Min' : 'Max'}</label>
                             <input id={`${u}-range-${name}-${end}`} type="text" inputMode="decimal" dir="ltr" autocomplete="off" value={r[end]} readOnly={readOnly}
                               {...a11y([...(parseNumber(r[end]) === undefined ? [`${path}.number`] : []), ...(end === 'min' ? [path] : []), ...(end === 'min' && k === 0 ? ['parameters'] : [])], hint)}
                               onInput={(e) => setEnd(end, e.currentTarget.value)} />
@@ -748,15 +791,22 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
         </>
       )}
 
-      {otherErrors.length > 0 && <p class="message error">{otherErrors.map((e) => e.message).join(' ')}</p>}
+      {otherErrors.length > 0 && <p class="message error"><Icon name="alert" /><span>{otherErrors.map((e) => e.message).join(' ')}</span></p>}
       <LiveMessages note={s.note} focusRef={noteRef} />
       {!locked && (
-        <div class="row">
-          <button type="submit" class="btn" disabled={busy}>{busy ? 'Working...' : 'Save question'}</button>
+        <div class="row sticky-bar">
+          <button type="submit" class="btn" disabled={busy || !s.dirty}>{busy ? 'Working…' : 'Save question'}</button>
           <button type="button" class="btn alt" disabled={busy} onClick={showPreview}>Preview</button>
+          {s.dirty && <span class="chip">Unsaved changes</span>}
           {onNew && s.mode !== 'new' && <button type="button" class="btn alt" disabled={busy} onClick={onNew}>Add another question</button>}
           {onClose && <button type="button" class="btn alt" disabled={busy} onClick={onClose}>Close</button>}
         </div>
+      )}
+      {!locked && previewError && (
+        <section class="stack tight" aria-label="Preview">
+          <h4 class="small-title">Preview</h4>
+          <p role="alert" class="message error preview-error"><Icon name="alert" /><span>{previewError}</span></p>
+        </section>
       )}
       {preview && !locked && (
         <section class="stack tight" aria-label="Preview">
