@@ -130,7 +130,7 @@ test('the teacher sees the student ID in Results, details and both CSVs; deletin
   await openResults(page, id);
   const students = page.getByRole('tabpanel', { name: 'Students' });
   const row = students.getByRole('row').filter({ hasText: 'S03' });
-  await expect(row).toContainText('S03 · ID: 7B-14');
+  await expect(row).toContainText('S03 · Username: 7B-14');
 
   await students.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
@@ -325,8 +325,8 @@ test('the same student ID under two nicknames is marked, with a merge hint in th
   await finishAllRight(studentPage);
 
   await openResults(page, quizId);
-  const row = page.getByRole('row').filter({ hasText: 'S03 · ID: 7B-14' }).first();
-  await expect(row).toContainText('Same ID as s03-new');
+  const row = page.getByRole('row').filter({ hasText: 'S03 · Username: 7B-14' }).first();
+  await expect(row).toContainText('Same username as s03-new');
   await page.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
   await expect(details).toContainText('This username also appears under s03-new on this link. If it is the same student, merge the nicknames below.');

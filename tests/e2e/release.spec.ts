@@ -219,7 +219,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   const stat = (label: string) => teacher.locator('.snapshot-grid div').filter({ has: teacher.getByText(label, { exact: true }) }).locator('dd').first();
   await expect(stat('Finished tries')).toHaveText('3');
   await teacher.getByRole('tab', { name: 'Students' }).click();
-  const row = teacher.getByRole('region', { name: 'Nicknames' }).getByRole('row').filter({ has: teacher.getByRole('cell', { name: 'Rocket Kid', exact: true }) });
+  const row = teacher.getByRole('region', { name: 'Nicknames' }).getByRole('row').filter({ has: teacher.getByRole('cell', { name: /^Rocket Kid( · Username: .*)?$/ }) });
   await expect(row.getByRole('cell').nth(1)).toHaveText('3');
   await row.getByRole('button', { name: 'Show tries: Rocket Kid' }).click();
   await teacher.getByRole('region', { name: 'Tries of Rocket Kid' }).getByRole('button', { name: 'Delete all tries of Rocket Kid' }).click();

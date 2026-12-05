@@ -34,7 +34,7 @@ test('a 16-character nickname shows in full in the ranking, with the star rule',
   await expect(name).toBeVisible();
   await expect(name).toHaveText(LONG);
   await expect(name).toHaveAttribute('title', LONG);
-  await expect(page.getByText(/70% or more earns 1 star, 90% or more earns 2 stars/)).toBeVisible();
+  await expect(page.getByText(/70% or more = 1 star, 90% or more = 2 stars/)).toBeVisible();
   // The full name fits the page: its box stays inside the viewport and the page never scrolls sideways.
   const box = await name.boundingBox();
   const viewport = page.viewportSize()!;

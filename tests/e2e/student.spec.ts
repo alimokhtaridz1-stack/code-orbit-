@@ -447,7 +447,7 @@ test.describe('this device remembers the try', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Clear this device' }).click();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     await expect(page.getByLabel('Nickname')).toHaveValue('');
-    await expect(page.getByLabel('Nickname')).toBeFocused();
+    await expect(page.getByLabel('Logiscool username')).toBeFocused();
     expect(await page.evaluate((key) => localStorage.getItem(key), `code-orbit:quiz:${id}`)).toBeNull();
     await page.reload();
     await expect(page.getByLabel('Nickname')).toHaveValue('');

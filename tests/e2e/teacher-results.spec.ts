@@ -24,7 +24,10 @@ const openTab = async (page: Page, name: string): Promise<void> => {
   await page.getByRole('tab', { name }).click();
 };
 /** The row of one nickname in the Nicknames table, as its cells' text. */
-const nickRow = (page: Page, name: string) => nicknames(page).getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
+// A nickname cell also shows the teacher-only Logiscool username after it (" · Username: x").
+const escapeRe = (t: string) => t.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+const nickCellName = (name: string) => new RegExp('^' + escapeRe(name) + '( · Usernames?: .*)?$');
+const nickRow = (page: Page, name: string) => nicknames(page).getByRole('row').filter({ has: page.getByRole('cell', { name: nickCellName(name) }) });
 const details = (page: Page, name: string) => page.getByRole('region', { name: `Tries of ${name}` });
 // Phone card rows repeat each header as a visual label; strip it back off.
 const cells = (row: Locator) => row.getByRole('cell').evaluateAll((els) => els.map((el) => {
@@ -503,8 +506,8 @@ test.describe('with the quiz server', () => {
     await expect(stat(page, 'Finished tries')).toHaveText('2');
     await expect(stat(page, 'Average best score')).toHaveText('50%');
     await openTab(page, 'Students');
-    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
-    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
+    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student · Username: user.7', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
+    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student · Username: user.7', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
     await nickRow(page, 'Ann Student').getByRole('button', { name: 'Show tries: Ann Student' }).click();
     await expect(details(page, 'Ann Student')).toBeVisible();
     const row = details(page, 'Ann Student').getByRole('row').nth(1);

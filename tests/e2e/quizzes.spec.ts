@@ -162,10 +162,9 @@ test.describe('the new link form', () => {
     await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
     await form.getByLabel('Search questions').fill('');
     await expect(form.getByText('Suggested', { exact: true })).toBeVisible();
-    await expect(form.getByText(/your name is not in the link/)).toBeVisible();
-    // Typing a label of your own changes the note: it no longer claims the label was suggested.
+    await expect(form.getByText('Students see this in the link.')).toBeVisible();
+    // Typing a label of your own drops the Suggested chip.
     await form.getByLabel('Link label').fill('my-own-label');
-    await expect(form.getByText(/This is your own label/)).toBeVisible();
     await expect(form.getByText('Suggested', { exact: true })).toHaveCount(0);
     await form.getByLabel('Link label').fill('221-week-1');
     await expect(row.getByRole('region', { name: 'Answer' })).toContainText('4');

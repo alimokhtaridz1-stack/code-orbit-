@@ -757,10 +757,10 @@ export function Results({ person }: TeacherPageProps) {
                               <td role="cell" data-label="Nickname" dir="auto">
                                 {g.nickname}
                                 {sids.length > 0 && (
-                                  <span class="id-chip"> · {sids.length === 1 ? 'ID' : 'IDs'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</span>
+                                  <span class="id-chip"> · {sids.length === 1 ? 'Username' : 'Usernames'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</span>
                                 )}
                                 {sharedWith.length > 0 && (
-                                  <span class="id-chip"><span class="chip warn">Same ID as {sharedWith.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)}</span></span>
+                                  <span class="id-chip"><span class="chip warn">Same username as {sharedWith.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)}</span></span>
                                 )}
                               </td>
                               <td role="cell" data-label="Tries" class="num">{g.tries}</td>

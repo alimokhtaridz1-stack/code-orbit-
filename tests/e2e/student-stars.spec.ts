@@ -121,7 +121,9 @@ test.describe('blue stars', () => {
     await playAndFinish(page, 1);
     await expect(page.locator('.stars-none')).toHaveText(NO_STAR);
     await expect(page.locator('.stars-won')).toHaveCount(0);
-    await expect(page.locator('.stars-total')).toHaveText(FIRST_STAR);
+    // The first-star line shows once, in the ranking panel, not again under the score.
+    await expect(page.locator('.stars-total')).toHaveCount(0);
+    await expect(page.locator('.ranking-me').filter({ hasText: FIRST_STAR }).first()).toBeAttached();
 
     for (let n = 0; n < 2; n++) {
       await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
