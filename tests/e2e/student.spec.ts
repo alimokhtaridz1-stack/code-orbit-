@@ -7,7 +7,7 @@ const NICKNAME_MESSAGE = "Not your real name. Use the same one every time.";
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still loading. Check your internet.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, and your class name / student ID if you add one, but not your answers.';
+const START_PRIVACY = 'Only your teacher sees your Logiscool username. Other students only see your nickname.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';

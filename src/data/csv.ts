@@ -46,7 +46,7 @@ export function triesCsv(
   timing?: { limitMinutes: number; now: Date }, studentIds?: StudentIds,
 ): string {
   const header = [
-    'Nickname', 'Student ID', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage', 'Late', 'Stars',
+    'Nickname', 'Logiscool username', 'Try', 'Status', 'Started', 'Finished', 'Time used (minutes)', 'Finish reason', 'Total', 'Percentage', 'Late', 'Stars',
     ...sectionNames.map((s) => s.name), ...questionTitles,
   ];
   // Try number counts the nickname's tries by start time.
@@ -92,7 +92,7 @@ export function triesCsv(
 export function nicknamesCsv(summary: ResultsSummary, sectionNames: Section[], studentIds?: StudentIds): string {
   const sectionName = (id: string) => sectionNames.find((s) => s.id === id)?.name ?? id;
   let out = BOM + line([
-    'Nickname', 'Student ID', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Stars', 'Last active',
+    'Nickname', 'Logiscool username', 'Tries', 'Finished', 'Unfinished', 'In progress', 'Best', 'Latest', 'Needs practice', 'Stars', 'Last active',
   ]);
   for (const g of summary.groups) {
     out += line([

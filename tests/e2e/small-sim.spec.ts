@@ -173,12 +173,12 @@ test('small school: 5 trainers, 20 links, under 300 tries — teacher numbers ma
 
   // Students tab: searching a student ID finds its nickname; the two-ID nickname shows both.
   await page.getByRole('tab', { name: 'Students' }).click();
-  await page.getByLabel('Search nicknames or student IDs').fill('7B-150');
+  await page.getByLabel('Search nicknames or usernames').fill('7B-150');
   await expect(students(page).getByRole('row').filter({ hasText: 'Sim05' })).toHaveCount(1);
-  await page.getByLabel('Search nicknames or student IDs').fill('Sim05');
+  await page.getByLabel('Search nicknames or usernames').fill('Sim05');
   await students(page).getByRole('button', { name: 'Show tries: Sim05' }).click();
   const details = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: /Tries of Sim05/ }) });
-  await expect(details.getByRole('heading', { name: /Tries of Sim05/ })).toContainText('IDs: 7B-150; 7B-105');
+  await expect(details.getByRole('heading', { name: /Tries of Sim05/ })).toContainText('Usernames: 7B-150; 7B-105');
   // Cross-quiz history names the second class and carries no student ID.
   const historyItem = details.getByRole('listitem').filter({ hasText: 'Sim second class' });
   await expect(historyItem).toContainText('3 finished tries of 3');
@@ -192,11 +192,11 @@ test('small school: 5 trainers, 20 links, under 300 tries — teacher numbers ma
     ]);
     return readFile(await dl.path(), 'utf8');
   };
-  await page.getByLabel('Search nicknames or student IDs').fill('');
+  await page.getByLabel('Search nicknames or usernames').fill('');
   const csv1 = await downloadCsv();
-  expect(csv1).toContain('Student ID');
+  expect(csv1).toContain('Logiscool username');
   expect(csv1).toContain('7B-150');
-  await page.getByLabel('Search nicknames or student IDs').fill('Sim1');
+  await page.getByLabel('Search nicknames or usernames').fill('Sim1');
   const csv2 = await downloadCsv();
   expect(csv2).toBe(csv1);
 
@@ -213,7 +213,7 @@ test('small school: 5 trainers, 20 links, under 300 tries — teacher numbers ma
   // Student view: the ID field is labelled exactly, with the password note; no ID leaks to students.
   const studentPage = await page.context().newPage();
   await studentPage.goto(`./?quiz=${encodeURIComponent(main)}`);
-  await expect(studentPage.getByLabel('Class name / student ID')).toBeVisible({ timeout: 60_000 });
+  await expect(studentPage.getByLabel('Logiscool username')).toBeVisible({ timeout: 60_000 });
   await expect(studentPage.getByText('Do not enter your Logiscool password')).toBeVisible();
   await expect(studentPage.getByText('Only your teacher can see this')).toBeVisible();
   const startText = await studentPage.locator('body').innerText();

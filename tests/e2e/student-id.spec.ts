@@ -8,10 +8,10 @@ import { expect, test, type Browser, type Page, type TestInfo } from '@playwrigh
 import { collection, getDocs } from 'firebase/firestore';
 import { admin, finishQuizNow, readDoc, readTries, seedFinishedTry, seedQuiz, seedTeacher, signInAs, waitForBoard, type TestTeacher } from './helpers';
 
-const ID_LABEL = 'Class name / student ID';
+const ID_LABEL = 'Logiscool username';
 const ID_HINT = 'Only your teacher sees this.';
 const PASSWORD_NOTE = 'Do not enter your Logiscool password.';
-const TOO_LONG = 'Your class name / student ID is too long. Use 40 characters or fewer.';
+const TOO_LONG = 'Your Logiscool username is too long. Use 40 characters or fewer.';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
 const openStudent = (page: Page, id: string) => page.goto(`./?quiz=${encodeURIComponent(id)}`);
@@ -26,10 +26,10 @@ async function readIdentities(quizId: string): Promise<Map<string, Record<string
 }
 
 /** Starts a try from the start page (the nickname and ID boxes are filled as given). */
-async function startTry(page: Page, id: string, nickname: string, studentId?: string): Promise<void> {
+async function startTry(page: Page, id: string, nickname: string, studentId = 'pupil.1'): Promise<void> {
   await openStudent(page, id);
   await page.getByLabel('Nickname').fill(nickname);
-  if (studentId !== undefined) await idBox(page).fill(studentId);
+  await idBox(page).fill(studentId);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
 }
@@ -63,7 +63,7 @@ const downloadCsv = async (page: Page, name: string): Promise<string> => {
   return readFile((await download.path())!, 'utf8');
 };
 
-test('the start page offers the optional student ID, and starting with one stores it for the teacher only', async ({ page }) => {
+test('the start page asks for the Logiscool username first, and starting stores it for the teacher only', async ({ page }) => {
   const id = await seedQuiz();
   await openStudent(page, id);
   await expect(page.getByLabel('Nickname')).toBeVisible();
@@ -72,7 +72,9 @@ test('the start page offers the optional student ID, and starting with one store
   await expect(page.getByText(ID_HINT)).toBeVisible();
   await expect(page.getByText(PASSWORD_NOTE)).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
-  await expect(page.getByText('Logiscool username')).toHaveCount(0);
+  // The username box comes before the nickname box (Ali, 2026-12-05).
+  const order = await page.locator('.start-form input[type="text"]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).labels?.[0]?.textContent));
+  expect(order).toEqual(['Logiscool username', 'Nickname']);
 
   await startTry(page, id, 'S03', ' 7B-14 ');
   const tries = await readTries(id);
@@ -132,14 +134,14 @@ test('the teacher sees the student ID in Results, details and both CSVs; deletin
 
   await students.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
-  await expect(details.getByRole('heading', { name: /Tries of S03/ })).toContainText('ID: 7B-14');
-  await expect(details.getByText('The class name / student ID is shown only to you.')).toBeVisible();
+  await expect(details.getByRole('heading', { name: /Tries of S03/ })).toContainText('Username: 7B-14');
+  await expect(details.getByText('Only you see the Logiscool username.')).toBeVisible();
   const tryRows = details.getByRole('row');
   await expect(tryRows.nth(1)).toContainText('7B-14'); // try 1
   await expect(tryRows.nth(2)).not.toContainText('7B-14'); // try 2 has none
 
   const names = await downloadCsv(page, 'Download nicknames CSV');
-  expect(names.startsWith('﻿"Nickname","Student ID","Tries"')).toBe(true);
+  expect(names.startsWith('﻿"Nickname","Logiscool username","Tries"')).toBe(true);
   expect(names).toContain('"S03","7B-14","2"');
   const triesCsv = await downloadCsv(page, 'Download tries CSV');
   expect(triesCsv).toContain('"S03","7B-14","1","finished"');
@@ -214,35 +216,33 @@ test('the device remembers the ID, emptying the box clears it, and Not you? Chan
   await expect(idBox(page)).toHaveValue('7B-14');
   await page.getByRole('button', { name: 'Not you? Change' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('your class name / student ID');
+  await expect(dialog).toContainText('your nickname, username and any unfinished try');
   await dialog.getByRole('button', { name: 'Clear this device' }).click();
   await expect(page.getByLabel('Nickname')).toHaveValue('');
   await expect(idBox(page)).toHaveValue('');
-  await expect(page.getByLabel('Nickname')).toBeFocused();
+  await expect(idBox(page)).toBeFocused();
   expect(await page.evaluate((key) => localStorage.getItem(key), `code-orbit:quiz:${id}`)).toBeNull();
   await page.reload();
   await expect(page.getByLabel('Nickname')).toHaveValue('');
   await expect(idBox(page)).toHaveValue('');
 
-  // The next student starts without an ID, and none is saved for their try.
-  await startTry(page, id, 'New Kid');
+  // The next student types their own username, and it is saved for their try.
+  await startTry(page, id, 'New Kid', 'new.kid');
   const tries = await readTries(id);
   const mine = tries.find((t) => t.nickname === 'New Kid')!;
-  expect((await readIdentities(id)).has(mine.id)).toBe(false);
+  expect((await readIdentities(id)).get(mine.id)?.studentId).toBe('new.kid');
 });
 
-test('starting without a student ID works exactly as before', async ({ page }, info) => {
-  const t = await signInTeacher(page, info);
-  const id = await seedQuiz({ teacherId: t.uid, name: 'Plain quiz' });
-  await startTry(page, id, 'Plain Pat');
-  await finishAllRight(page);
+test('starting without a Logiscool username is refused at its box and no try starts', async ({ page }) => {
+  const id = await seedQuiz();
+  await openStudent(page, id);
+  await page.getByLabel('Nickname').fill('Plain Pat');
+  await idBox(page).fill('   ');
+  await page.getByRole('button', { name: 'Start quiz' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Type your Logiscool username.');
+  await expect(idBox(page)).toBeFocused();
+  expect(await readTries(id)).toHaveLength(0);
   expect((await readIdentities(id)).size).toBe(0);
-
-  await openResults(page, id);
-  const students = page.getByRole('tabpanel', { name: 'Students' });
-  await expect(students.getByRole('cell', { name: 'Plain Pat', exact: true })).toBeVisible();
-  const names = await downloadCsv(page, 'Download nicknames CSV');
-  expect(names).toContain('"Plain Pat","","1"');
 });
 
 test('the privacy page explains the Logiscool username in a few plain lines', async ({ page }) => {
@@ -301,7 +301,7 @@ test.describe('pictures', () => {
 
     await openResults(teacherPage, id);
     await expect(teacherPage.getByRole('tabpanel', { name: 'Students' }).getByRole('row').filter({ hasText: 'S03' }))
-      .toContainText('ID: 7B-14');
+      .toContainText('Username: 7B-14');
     await shot(teacherPage, 'teacher-results-with-student-id');
     await teacherPage.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
     await expect(teacherPage.getByRole('region', { name: /Tries of S03/ })).toBeVisible();
@@ -329,7 +329,7 @@ test('the same student ID under two nicknames is marked, with a merge hint in th
   await expect(row).toContainText('Same ID as s03-new');
   await page.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
-  await expect(details).toContainText('This student ID also appears under s03-new on this link. If it is the same student, merge the nicknames below.');
+  await expect(details).toContainText('This username also appears under s03-new on this link. If it is the same student, merge the nicknames below.');
   // The other link's different ID is not mixed in.
   await expect(details).not.toContainText('7B-99');
 });

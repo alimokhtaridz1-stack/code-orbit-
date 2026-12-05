@@ -132,11 +132,11 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
           Total stars: {group.stars}. {STAR_RULE}
           {percents.length > 0 && <> Best: {Math.max(...percents)}% · Latest: {percents[percents.length - 1]}%.</>}
         </p>
-        {hasIds && <p class="small soft">The class name / student ID is shown only to you. Other students never see it.</p>}
+        {hasIds && <p class="small soft">Only you see the Logiscool username.</p>}
         {sharedWith.length > 0 && (
           <p class="message">
             <Icon name="alert" />
-            <span>{sids.length === 1 ? 'This student ID also appears under' : 'One of these student IDs also appears under'} {sharedWith.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)} on this link. If it is the same student, merge the nicknames below.</span>
+            <span>{sids.length === 1 ? 'This username also appears under' : 'One of these usernames also appears under'} {sharedWith.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)} on this link. If it is the same student, merge the nicknames below.</span>
           </p>
         )}
         {sectionChips.length > 0 && (
@@ -152,7 +152,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
           <thead>
             <tr>
               <th scope="col">Try</th>
-              {hasIds && <th scope="col">Student ID</th>}
+              {hasIds && <th scope="col">Username</th>}
               <th scope="col">Status</th>
               <th scope="col">Score</th>
               {sections.map((s) => <th key={s.id} scope="col" dir="auto" class="wrap">{s.title}</th>)}
@@ -169,7 +169,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
               return (
                 <tr key={r.id}>
                   <td class="num" data-label="Try">{i + 1}</td>
-                  {hasIds && <td dir="auto" data-label="Student ID">{studentIds?.get(r.id) ?? '-'}</td>}
+                  {hasIds && <td dir="auto" data-label="Username">{studentIds?.get(r.id) ?? '-'}</td>}
                   <td data-label="Status">
                     {STATUS[tryStatus(r, limitMinutes, now)]}
                     {finishedLate(r, limitMinutes) && <div class="small late-note">{LATE_NOTE}</div>}
@@ -274,12 +274,12 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
 
       {hasIds && (
         <div class="stack tight">
-          <h3>Same student ID on your other links</h3>
+          <h3>Same username on your other links</h3>
           <p class="small soft">
-            Student IDs are typed by students, so the same ID may not always be the same student.
-            Only you can see these IDs.
+            Students type their own username, so a match may not be the same student.
+            Only you see usernames.
           </p>
-          {idHistory.kind === 'loading' && <p class="soft" role="status">Looking for this student ID on your other links…</p>}
+          {idHistory.kind === 'loading' && <p class="soft" role="status">Looking for this username on your other links…</p>}
           {idHistory.kind === 'error' && (
             <div class="stack tight">
               <p role="alert" class="message error"><Icon name="alert" /><span>{idHistory.message}</span></p>
@@ -289,9 +289,9 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
           {idHistory.kind === 'ready' && (
             idHistory.entries.length === 0 ? (
               <p class="soft">
-                This student ID was not used on your other links.
+                This username was not used on your other links.
                 {idHistory.scanned < idHistory.totalOthers && <> Your {idHistory.scanned} newest other links were checked.</>}
-                {idHistory.idsSearched < idHistory.totalIds && <> Only the {idHistory.idsSearched} newest student IDs were checked, of {idHistory.totalIds}.</>}
+                {idHistory.idsSearched < idHistory.totalIds && <> Only the {idHistory.idsSearched} newest usernames were checked, of {idHistory.totalIds}.</>}
               </p>
             ) : (
               <>
@@ -302,7 +302,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
                         <span dir="auto">{h.quizName}</span>
                         {h.status === 'closed' && <span class="chip closed">Closed</span>}
                         <span class="small soft">
-                          {' '}· ID <bdi dir="auto">{h.studentId}</bdi> as {h.nicknames.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)}
+                          {' '}· username <bdi dir="auto">{h.studentId}</bdi> as {h.nicknames.map((n, i) => <Fragment key={n}>{i > 0 && ', '}<bdi dir="auto">{n}</bdi></Fragment>)}
                           {h.truncated
                             ? <> · In the {h.tries} most recent tries: {h.finished} finished</>
                             : <> · {h.finished} finished {h.finished === 1 ? 'try' : 'tries'} of {h.tries}</>}
@@ -320,7 +320,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
                   <p class="small soft">Your {idHistory.scanned} newest other links were checked, of {idHistory.totalOthers}.</p>
                 )}
                 {idHistory.idsSearched < idHistory.totalIds && (
-                  <p class="small soft">Only the {idHistory.idsSearched} newest student IDs were checked, of {idHistory.totalIds}.</p>
+                  <p class="small soft">Only the {idHistory.idsSearched} newest usernames were checked, of {idHistory.totalIds}.</p>
                 )}
               </>
             )

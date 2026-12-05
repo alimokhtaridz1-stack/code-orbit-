@@ -30,11 +30,11 @@ export function groupStudentIdText(records: readonly AttemptRecord[], ids: Stude
   return groupStudentIds(records, ids).join('; ');
 }
 
-/** How a nickname's student IDs read next to the nickname: "ID: 7B-14", or "IDs: 7B-14; 7B-15". Empty when none. */
+/** How a nickname's student IDs read next to the nickname: "Username: 7B-14", or "Usernames: 7B-14; 7B-15". Empty when none. */
 export function studentIdLabel(records: readonly AttemptRecord[], ids: StudentIds | undefined): string {
   const list = groupStudentIds(records, ids);
   if (list.length === 0) return '';
-  return `${list.length === 1 ? 'ID' : 'IDs'}: ${list.join('; ')}`;
+  return `${list.length === 1 ? 'Username' : 'Usernames'}: ${list.join('; ')}`;
 }
 
 /**

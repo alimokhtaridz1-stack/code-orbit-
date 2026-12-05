@@ -43,7 +43,7 @@ describe('triesCsv', () => {
   });
   it('has one column per section and per question, blanks for unfinished', () => {
     expect(lines[0]).toBe(
-      '"Nickname","Student ID","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Late","Stars","Loops","Variables","Q ""one""","\'=Q2"',
+      '"Nickname","Logiscool username","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Late","Stars","Loops","Variables","Q ""one""","\'=Q2"',
     );
     expect(lines[1]).toContain('"Ali","","1","finished"');
     expect(lines[1]!.endsWith('"1","0"')).toBe(true);
@@ -81,7 +81,7 @@ describe('nicknamesCsv', () => {
     const g = rec({ id: 'z', nickname: 'Sam', nicknameKey: 'sam', status: 'finished', totalScore: 1, sectionScores: { s1: 0, s2: 1 }, finishedAt: new Date(2000) });
     const s = summarizeResults([f, g], ['s1', 's2'], 30, new Date('2030-01-01'));
     const lines = nicknamesCsv(s, sections).slice(1).split('\r\n');
-    expect(lines[0]).toBe('"Nickname","Student ID","Tries","Finished","Unfinished","In progress","Best","Latest","Needs practice","Stars","Last active"');
+    expect(lines[0]).toBe('"Nickname","Logiscool username","Tries","Finished","Unfinished","In progress","Best","Latest","Needs practice","Stars","Last active"');
     expect(lines).toHaveLength(4);
     expect(lines.some((l) => l.startsWith('"Sam","","1","1","0","0","1","1","Loops","0"'))).toBe(true);
     expect(lines.some((l) => l.startsWith('"Ali","","1","1","0","0","2","2","none","2"'))).toBe(true);
@@ -125,7 +125,7 @@ describe('student IDs in the teacher CSVs', () => {
   it('pins the exact bytes with student IDs', () => {
     const ids = new Map([['b', '7B-14']]);
     expect(triesCsv('Quiz', sections, ['Q1'], [older], 'UTC', undefined, ids)).toBe(
-      `${BOM}"Nickname","Student ID","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Late","Stars","Loops","Variables","Q1"\r\n`
+      `${BOM}"Nickname","Logiscool username","Try","Status","Started","Finished","Time used (minutes)","Finish reason","Total","Percentage","Late","Stars","Loops","Variables","Q1"\r\n`
       + '"Ali","7B-14","1","finished","2026-11-30T08:00:00","2026-11-30T08:10:05","10.1","timer","1","50","","","1","0","1"\r\n',
     );
   });

@@ -710,8 +710,8 @@ export function Results({ person }: TeacherPageProps) {
                     </select>
                   </div>
                   <div class="stack tight">
-                    <label for="results-search">Search nicknames or student IDs</label>
-                    <input id="results-search" type="text" dir="auto" value={search} placeholder="Type part of a nickname or student ID"
+                    <label for="results-search">Search nicknames or usernames</label>
+                    <input id="results-search" type="text" dir="auto" value={search} placeholder="Type part of a nickname or username"
                       onInput={(e) => setSearch(e.currentTarget.value)} />
                   </div>
                 </div>
