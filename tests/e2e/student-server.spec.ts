@@ -18,6 +18,7 @@ const open = (page: Page, id: string) => page.goto(`./?quiz=${encodeURIComponent
 
 async function startQuiz(page: Page, id: string, nickname: string, total: number) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
@@ -91,6 +92,7 @@ test.describe('a bank of questions', () => {
     const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
     await open(page, id);
     await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 28');
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Bank Bo');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
@@ -184,6 +186,7 @@ test.describe('a bank of questions', () => {
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     await open(page, id);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Other Ola');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });

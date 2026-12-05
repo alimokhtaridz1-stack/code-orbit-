@@ -25,6 +25,7 @@ const saveState = (page: Page): Locator => page.locator('.save-state');
 
 async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible();

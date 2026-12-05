@@ -47,19 +47,19 @@ test.describe('the privacy page', () => {
     expect(style.border).toBe(style.bad);
     expect(style.background).toBe(style.badBg);
     for (const heading of [
-      'In short', 'What is saved', 'What is not saved', 'Why it is saved', 'Who can see it', 'The ranking', 'Teachers',
-      'On this device', 'Where it is kept', 'How long it is kept', 'Asking for deletion', 'Other services',
+      'In short', 'What is saved', 'Who can see it', 'On this device', 'Where and how long', 'Asking for deletion', 'Teachers',
+      'Other services',
     ]) {
       await expect(page.getByRole('heading', { level: 2, name: heading, exact: true })).toBeVisible();
     }
     // Missing details are named, never made up.
     await expect(page.getByText('The site owner has not added this yet.').first()).toBeVisible();
-    await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
+    await expect(page.getByText('the top 10 nicknames and star counts', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
-    await expect(page.getByText('Code Orbit also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
-    await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
-    await expect(page.getByText('This device remembers your nickname and how many tries you started.', { exact: false })).toBeVisible();
-    await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Code Orbit also keeps your answers to mark them. Your teacher does not see your answers.', { exact: false })).toBeVisible();
+    await expect(page.getByText('a small technical note with the days the site was used', { exact: false })).toBeVisible();
+    await expect(page.getByText('This device remembers your nickname, your Logiscool username and the try you are doing', { exact: false })).toBeVisible();
+    await expect(page.getByText('It does not hold your nickname or answers.', { exact: false })).toBeVisible();
     await expect(page.getByText('Not you?', { exact: false }).first()).toBeVisible();
     // The host: Firebase Hosting, run by Google (no other host is named), said once.
     await expect(page.getByText('Google provides the website hosting, Firebase and teacher sign-in', { exact: false })).toBeVisible();
@@ -109,6 +109,7 @@ test('a whole student quiz contacts only the site and the emulators, and stores 
   });
   const page = await context.newPage();
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Quiet Fox');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -197,6 +198,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
   const studentContext = await browser.newContext();
   const student = await studentContext.newPage();
   await student.goto(link);
+  await student.getByLabel('Logiscool username').fill('user.7');
   await student.getByLabel('Nickname').fill('Rocket Kid');
   await student.getByRole('button', { name: 'Start quiz' }).click();
   for (let round = 0; round < 3; round++) {

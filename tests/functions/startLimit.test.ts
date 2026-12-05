@@ -79,7 +79,7 @@ type Called = { ok: true } | { ok: false; status: string; message: string };
 async function startOver(quizId: string, nickname: string, forwardedFor?: string): Promise<Called> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (forwardedFor) headers['X-Forwarded-For'] = forwardedFor;
-  const res = await fetch(`http://${FUNCTIONS}/${PROJECT}/${REGION}/startTry`, { method: 'POST', headers, body: JSON.stringify({ data: { quizId, nickname } }) });
+  const res = await fetch(`http://${FUNCTIONS}/${PROJECT}/${REGION}/startTry`, { method: 'POST', headers, body: JSON.stringify({ data: { quizId, nickname, studentId: 'user.7' } }) });
   const body = await res.json() as { result?: unknown; error?: { status: string; message: string } };
   if (body.error) return { ok: false, status: body.error.status, message: body.error.message };
   return { ok: true };

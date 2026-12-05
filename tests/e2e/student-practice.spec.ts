@@ -9,6 +9,7 @@ const particles = (page: Page) => page.locator('.celebration .spark');
 
 async function startQuiz(page: Page, id: string, nickname: string, total = 5) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });

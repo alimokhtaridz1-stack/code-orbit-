@@ -60,7 +60,7 @@ async function kindOf(p: Promise<unknown>): Promise<AppError> {
   throw new Error('expected a refusal');
 }
 
-const STAR = { nickname: 'Star 7', key: 'star 7' };
+const STAR = { nickname: 'Star 7', key: 'star 7', studentId: 'user.7' };
 
 beforeAll(async () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST!;
@@ -145,6 +145,6 @@ describe('student data module with the quiz server', () => {
     expect(err).toMatchObject({ kind: 'limit', message: 'The quiz is busy right now. Try again in a few minutes.' });
     expect(studentMessage(err)).toBe('The quiz is busy right now. Try again in a few minutes.');
     // Another nickname on the same quiz can still start.
-    await expect(startTry(id, { nickname: 'Star 8', key: 'star 8' })).resolves.toMatchObject({ questionCount: 1 });
+    await expect(startTry(id, { nickname: 'Star 8', key: 'star 8', studentId: 'user.8' })).resolves.toMatchObject({ questionCount: 1 });
   });
 });

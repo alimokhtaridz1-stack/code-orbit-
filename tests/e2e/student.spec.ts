@@ -21,6 +21,7 @@ const timerSeconds = async (page: Page): Promise<number> => {
 /** Opens the quiz and presses Start quiz; the start is refused with this message, and no try is shown. */
 async function startRefused(page: Page, id: string, message: string) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Star7');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('alert')).toHaveText(message);
@@ -30,6 +31,7 @@ async function startRefused(page: Page, id: string, message: string) {
 
 async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   // 30 seconds, like the other start helpers: up to 20 browsers start at once on a small CI machine.
@@ -54,7 +56,7 @@ test.describe('opening the site', () => {
   test('without a quiz link: a short message and the teacher sign-in link, no quiz list', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
+    await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Teacher sign-in' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
   });
@@ -138,9 +140,11 @@ test.describe('Start', () => {
   test('checks the nickname before saving anything', async ({ page }) => {
     const id = await seedQuiz();
     await open(page, id);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('🙂🙂');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByText('Use only letters, numbers, spaces, - and _. No emoji or other symbols.')).toBeVisible();
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('a');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByText('Your nickname is too short. Use at least 2 characters.')).toBeVisible();
@@ -163,6 +167,7 @@ test.describe('Start', () => {
     test.setTimeout(90_000);
     const id = await seedQuiz();
     await open(page, id);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Slow Sam');
     const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start quiz' }).dblclick();
@@ -235,6 +240,7 @@ test.describe('Start', () => {
     await expect(page.getByLabel('Nickname')).toHaveValue('Limit Lee');
     await expect(page.getByText('You have used all your tries for this quiz on this device.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeDisabled();
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Other Name');
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeEnabled();
     expect(await readTries(id)).toHaveLength(1);
@@ -499,6 +505,7 @@ test.describe('this device remembers the try', () => {
     await open(later, id);
     await expect(later.getByText('Saved', { exact: true })).toBeVisible();
     await open(later, id);
+    await later.getByLabel('Logiscool username').fill('user.7');
     await later.getByLabel('Nickname').fill('Second Sid');
     await later.getByRole('button', { name: 'Start quiz' }).click();
     await expect(later.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -515,6 +522,7 @@ test.describe('this device remembers the try', () => {
     const id = await seedQuiz();
     await open(page, id);
     await expect(page.getByText(NO_STORAGE)).toBeVisible();
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -523,6 +531,7 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByLabel('Nickname')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await finishQuizNow(page);

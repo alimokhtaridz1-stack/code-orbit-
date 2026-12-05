@@ -11,6 +11,7 @@ const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more 
 
 async function startQuiz(page: Page, id: string, nickname: string, total = 3) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
@@ -42,6 +43,7 @@ test.describe('blue stars', () => {
     await expect(page.getByText(RANKING_HINT)).toBeVisible();
     // The ranking is said once on the Start page (the hint); the privacy page explains it.
     await expect(page.getByText('other students using the same link can see your nickname and star count')).toHaveCount(0);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Comet Kid');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -154,6 +156,7 @@ test.describe('blue stars', () => {
     await expect(page.getByText(RANKING_HINT)).toHaveCount(0);
     let boardReads = 0;
     page.on('request', (r) => { if (r.url().includes('public%2Fboard') || r.url().includes('public/board')) boardReads++; });
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Quiet Quinn');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });

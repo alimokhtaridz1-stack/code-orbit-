@@ -12,6 +12,7 @@ test.skip(process.env.SHOTS !== '1', 'Screenshots are made only with SHOTS=1.');
 
 async function startQuiz(page: Page, id: string, nickname: string) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: /Question 1 of/ })).toBeVisible();
@@ -35,6 +36,7 @@ test('report screenshots: skeleton, question, results with progress', async ({ p
   release();
   await page.unroute('**/google.firestore.v1.Firestore/**');
 
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Shot Sue');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();

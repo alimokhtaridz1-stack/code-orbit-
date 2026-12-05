@@ -69,6 +69,7 @@ test('the policy is enforced and a violation is noticed', async ({ page, context
 async function studentQuiz(page: Page) {
   const id = await seedQuiz({ showAnswers: true });
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Careful Cat');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });

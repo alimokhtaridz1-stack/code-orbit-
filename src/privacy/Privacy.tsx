@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { NOT_READY, type PrivacyDetails } from '../config';
 import { AUTO_DELETE, AUTO_DELETE_DELAY } from '../quiz/retention';
-import { BOARD_SIZE, RANKING_PRIVACY } from '../quiz/stars';
+import { BOARD_SIZE } from '../quiz/stars';
 import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { DEVICE_PRIVACY, HEARTBEAT_PRIVACY, NAME_SHOWN, SIGN_IN_PROVIDER } from './copy';
@@ -14,15 +14,11 @@ export const MISSING_DETAIL = 'The site owner has not added this yet.';
 const CONTENTS: { id: string; title: string }[] = [
   { id: 'short', title: 'In short' },
   { id: 'saved', title: 'What is saved' },
-  { id: 'not-saved', title: 'What is not saved' },
-  { id: 'why', title: 'Why it is saved' },
   { id: 'who', title: 'Who can see it' },
-  { id: 'ranking', title: 'The ranking' },
-  { id: 'teachers', title: 'Teachers' },
   { id: 'device', title: 'On this device' },
-  { id: 'where', title: 'Where it is kept' },
-  { id: 'how-long', title: 'How long it is kept' },
+  { id: 'how-long', title: 'Where and how long' },
   { id: 'deletion', title: 'Asking for deletion' },
+  { id: 'teachers', title: 'Teachers' },
   { id: 'services', title: 'Other services' },
 ];
 
@@ -70,76 +66,56 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </nav>
 
       <Section id="short" title="In short" standout>
-        <p>Code Orbit is a practice quiz for the Visual Programming Exam. Students do not sign in. They type a nickname, and they may add their class name / student ID.</p>
-        <p>Please use a made-up nickname, not your real name. Your teacher uses your nickname to see how your practice is going.</p>
-        <p>Your class name / student ID is optional. Only your teacher can see it, so they can tell which student each nickname is. Do not enter your Logiscool password.</p>
-        <p>Results are for practice. They are not official grades.</p>
-      </Section>
-
-      <Section id="saved" title="What is saved">
-        <p>For each try, Code Orbit saves in Google Firebase: your nickname, and your class name / student ID if you added one. It also saves when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
-        <p>Your class name / student ID is kept apart from your try, where only your teacher can read it. It is never put on the try itself, and other students never see it.</p>
-        <p>Code Orbit also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
-        <p>To stop misuse, the quiz server also counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.</p>
-      </Section>
-
-      <Section id="not-saved" title="What is not saved">
-        <p>Code Orbit does not ask for or save a student's real name, email, account, photo or address. It has no ads and no tracking.</p>
-        <p>It never asks for a password. Do not enter your Logiscool password. The class name / student ID box takes only the text you type there, such as your class and number.</p>
-      </Section>
-
-      <Section id="why" title="Why it is saved">
-        <p>Your tries are saved to mark them, and so your teacher can see what the class finds easy or hard.</p>
-        <p>Your class name / student ID is saved only so your teacher can tell which student a nickname is, on different quiz links too.</p>
-        <p>Your teacher may use this to help you practise. Nothing is used for anything else.</p>
-      </Section>
-
-      <Section id="who" title="Who can see it">
-        <ul class="stack">
-          <li>Your teacher can see everything above, except your answers, and only for their own quiz links. Your class name / student ID is part of this: only your teacher can see it.</li>
-          <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results or your class name / student ID.</li>
-          <li>Other students can see only the ranking, if it is on. They never see your class name / student ID. See below.</li>
+        <ul class="stack tight">
+          <li>Students type their Logiscool username and a nickname. There are no student accounts.</li>
+          <li>Only your teacher sees your username. Other students only see nicknames.</li>
+          <li>Do not enter your Logiscool password.</li>
+          <li>Results are for practice, not grades.</li>
+          <li>{AUTO_DELETE}</li>
         </ul>
       </Section>
 
-      <Section id="ranking" title="The ranking">
-        <p>{RANKING_PRIVACY}</p>
-        <p>If you are in the top {BOARD_SIZE}, the ranking shows your nickname with your star count. It shows no scores, times or tries. It never shows your class name / student ID. It is only for that quiz link.</p>
+      <Section id="saved" title="What is saved">
+        <p>For each try: your Logiscool username, nickname, start and finish times, score, stars and which questions were right.</p>
+        <p>Your username is kept apart from your try, where only your teacher can read it.</p>
+        <p>Code Orbit also keeps your answers to mark them. Your teacher does not see your answers.</p>
+        <p>To stop misuse, it counts tries per network, using a scrambled address that is deleted within a day.</p>
+        <p>No email, photo, address or password. No ads and no tracking.</p>
       </Section>
 
-      <Section id="teachers" title="Teachers">
-        <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code). If the site owner removes a teacher, Code Orbit keeps a note of when, so a teacher code cannot add them back.</p>
-        <p>To stop guessing, tries with a wrong teacher code are counted for up to 24 hours after the last one, with a scrambled network address.</p>
-        <p>{SIGN_IN_PROVIDER} Google keeps the password. Code Orbit never saves it.</p>
-        <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
-        <p>This is not a Logiscool login. Never enter your Logiscool password.</p>
+      <Section id="who" title="Who can see it">
+        <ul class="stack tight">
+          <li>Your teacher, for their own quiz links only.</li>
+          <li>Other students see the ranking only, if it is on: the top {BOARD_SIZE} nicknames and star counts. It never shows your username.</li>
+          <li>The site owner approves teachers and sees quiz names, but not your results or username.</li>
+        </ul>
       </Section>
 
       <Section id="device" title="On this device">
         <p>{DEVICE_PRIVACY}</p>
-        <p>On a shared computer, press <strong>Not you? Change</strong> on the quiz page to remove everything for that quiz, including your nickname and your class name / student ID.</p>
-        <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.</p>
-        <p>Code Orbit uses no cookies. A teacher stays signed in only until they close the browser.</p>
+        <p>On a shared computer, press <strong>Not you? Change</strong> on the quiz page to clear it.</p>
+        <p>{HEARTBEAT_PRIVACY} It does not hold your nickname or answers. No cookies.</p>
       </Section>
 
-      <Section id="where" title="Where it is kept">
-        <p>Saved tries and quiz links are kept in Google Firebase, in this location: {details ? <span dir="auto">{details.location}</span> : <Missing />}</p>
-      </Section>
-
-      <Section id="how-long" title="How long it is kept">
+      <Section id="how-long" title="Where and how long">
+        <p>Kept in Google Firebase, in: {details ? <span dir="auto">{details.location}</span> : <Missing />}</p>
         <p>{details ? <span dir="auto">{details.retention}</span> : <Missing />}</p>
-        <p><strong>{AUTO_DELETE}</strong> {AUTO_DELETE_DELAY}</p>
-        <p>Your class name / student ID is deleted together with the try it was saved with. On this device, your nickname and your class name / student ID stay until you clear them.</p>
-        <p>Teachers can delete tries sooner, at any time. Closing a quiz link does not delete its results.</p>
+        <p><strong>{AUTO_DELETE}</strong> {AUTO_DELETE_DELAY} Teachers can delete tries sooner.</p>
       </Section>
 
       <Section id="deletion" title="Asking for deletion" standout>
-        <p>Ask your teacher to delete your tries. Tell them the quiz and your nickname. Deleting your tries also deletes your class name / student ID.</p>
+        <p>Ask your teacher. Tell them the quiz and your nickname.</p>
         <p>You or your parent can also contact: {details ? <Contact value={details.contact} /> : <Missing />}</p>
       </Section>
 
+      <Section id="teachers" title="Teachers">
+        <p>Teachers sign in with Google or with email and password. Code Orbit saves their name, email and when they were approved. {NAME_SHOWN} It appears as <strong>Added by</strong> in the question bank.</p>
+        <p>{SIGN_IN_PROVIDER} Google keeps the password. Wrong teacher codes are counted for up to 24 hours to stop guessing.</p>
+        <p>This is not a Logiscool login. Never enter your Logiscool password.</p>
+      </Section>
+
       <Section id="services" title="Other services">
-        <p>Google provides the website hosting, Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
+        <p>Google provides the website hosting, Firebase and teacher sign-in (with reCAPTCHA on the teacher sign-in page only). They may use technical data, such as your IP address, to run the site.</p>
       </Section>
     </Layout>
   );

@@ -471,6 +471,7 @@ test('another teacher cannot see any of these results', async ({ page, browser }
 test.describe('with the quiz server', () => {
   async function studentTry(page: Page, quizId: string, nickname: string, right: boolean): Promise<void> {
     await page.goto(`./?quiz=${encodeURIComponent(quizId)}`);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill(nickname);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible({ timeout: 30_000 });

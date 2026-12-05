@@ -100,6 +100,7 @@ test('student: start, quiz, finish check, results', async ({ browser }, info) =>
     await page.goto(`./?quiz=${encodeURIComponent(id)}`);
     await expect(page.getByLabel('Nickname')).toBeVisible({ timeout: 30_000 });
     await shot(page, `student-start-${w.name}`);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill(`Comet ${w.name}`);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -138,6 +139,7 @@ test('student: block guide, practice check, timer warnings', async ({ browser },
   for (const w of WIDTHS) {
     const page = await newPage(browser, info, w);
     await page.goto(`./?quiz=${encodeURIComponent(guideQuiz)}`);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill(`Guide ${w.name}`);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -152,6 +154,7 @@ test('student: block guide, practice check, timer warnings', async ({ browser },
 
     const practice = await newPage(browser, info, w);
     await practice.goto(`./?quiz=${encodeURIComponent(practiceQuiz)}`);
+    await practice.getByLabel('Logiscool username').fill('user.7');
     await practice.getByLabel('Nickname').fill(`Pia ${w.name}`);
     await practice.getByRole('button', { name: 'Start quiz' }).click();
     await expect(practice.getByRole('heading', { name: 'Question 1 of 4' })).toBeVisible({ timeout: 30_000 });
@@ -167,6 +170,7 @@ test('student: block guide, practice check, timer warnings', async ({ browser },
     const timed = await newPage(browser, info, w);
     await timed.clock.install();
     await timed.goto(`./?quiz=${encodeURIComponent(guideQuiz)}`);
+    await timed.getByLabel('Logiscool username').fill('user.7');
     await timed.getByLabel('Nickname').fill(`Timer ${w.name}`);
     await timed.getByRole('button', { name: 'Start quiz' }).click();
     await expect(timed.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });

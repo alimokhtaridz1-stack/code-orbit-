@@ -245,26 +245,20 @@ test('starting without a student ID works exactly as before', async ({ page }, i
   expect(names).toContain('"Plain Pat","","1"');
 });
 
-test('the privacy page explains the student ID exactly', async ({ page }) => {
+test('the privacy page explains the Logiscool username in a few plain lines', async ({ page }) => {
   const id = await seedQuiz();
   await openStudent(page, id);
-  await expect(page.getByText('and your class name / student ID if you add one')).toBeVisible();
+  await expect(page.getByText('Only your teacher sees your Logiscool username. Other students only see your nickname.')).toBeVisible();
   await page.getByRole('link', { name: 'Read the privacy page' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
-  await expect(page.getByText('They type a nickname, and they may add their class name / student ID.')).toBeVisible();
-  await expect(page.getByText('Only your teacher can see it, so they can tell which student each nickname is.')).toBeVisible();
+  await expect(page.getByText('Students type their Logiscool username and a nickname. There are no student accounts.')).toBeVisible();
+  await expect(page.getByText('Only your teacher sees your username. Other students only see nicknames.')).toBeVisible();
   await expect(page.getByText('Do not enter your Logiscool password.').first()).toBeVisible();
-  await expect(page.getByText('Your class name / student ID is kept apart from your try, where only your teacher can read it.')).toBeVisible();
-  await expect(page.getByText('saved only so your teacher can tell which student a nickname is')).toBeVisible();
-  await expect(page.getByText('but not your results or your class name / student ID')).toBeVisible();
-  await expect(page.getByText('They never see your class name / student ID.')).toBeVisible();
-  await expect(page.getByText('It never shows your class name / student ID.')).toBeVisible();
-  await expect(page.getByText('If you added a class name / student ID, it remembers that too')).toBeVisible();
-  await expect(page.getByText('To remove it from this device, empty the class name / student ID box on the quiz page.')).toBeVisible();
+  await expect(page.getByText('Your username is kept apart from your try, where only your teacher can read it.')).toBeVisible();
+  await expect(page.getByText('but not your results or username')).toBeVisible();
+  await expect(page.getByText('It never shows your username.', { exact: false })).toBeVisible();
   await expect(page.getByText('Not you? Change')).toBeVisible();
-  await expect(page.getByText('Your class name / student ID is deleted together with the try it was saved with.')).toBeVisible();
-  await expect(page.getByText('Deleting your tries also deletes your class name / student ID.')).toBeVisible();
-  await expect(page.getByText('Logiscool username')).toHaveCount(0);
+  await expect(page.getByText('class name / student ID')).toHaveCount(0);
 });
 
 // Pictures for the owner, made only with SHOTS=1 (`SHOTS=1 SHOTS_DIR=<folder> npm run test:e2e -- student-id`).

@@ -17,6 +17,7 @@ async function measureOnce(page: Page, id: string, run: number): Promise<Marks> 
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await page.getByLabel('Nickname').waitFor({ state: 'visible' });
   const toStartMs = Date.now() - t0;
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(`Perf${run}`);
   const tClick = Date.now();
   await page.getByRole('button', { name: 'Start quiz' }).click();

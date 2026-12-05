@@ -30,6 +30,7 @@ test('the quiz and results work right-to-left', async ({ page }) => {
   const id = await seedQuiz({ label: 'rtl-quiz', questions: [fixedQuestion('r1'), fixedQuestion('r2'), fixedQuestion('r3', 's2')] });
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await setRtl(page);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Rtl Rana');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
