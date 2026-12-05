@@ -130,7 +130,7 @@ async function studentRun(page: Page, id: string, nickname: string, size: string
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
   }
   await finishQuizNow(page);
-  await expect(page.getByText('You scored 3 of 3.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('You got 3 of 3 right.')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.stars-won')).toBeVisible();
   await shot(page, `student-results-${size}`, true);
 }

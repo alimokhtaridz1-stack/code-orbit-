@@ -28,9 +28,8 @@ const practiceShareWords = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2
  * marking. Shown wherever stars appear: teacher Results and student details, Home, and the ranking.
  */
 export const STAR_RULE =
-  `How stars work: ${STAR_PERCENTS.one}% or more earns 1 star, ${STAR_PERCENTS.two}% or more earns 2 stars, ` +
-  `and every question right earns 3 stars. In practice mode, checking every question with at least ${practiceShareWords} ` +
-  `right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+  `Stars: ${STAR_PERCENTS.one}% or more = 1 star, ${STAR_PERCENTS.two}% or more = 2 stars, all right = 3 stars. ` +
+  `Practice quizzes: check every question and get at least ${practiceShareWords} right = 1 star. Up to ${DAILY_STAR_LIMIT} a day.`;
 
 /**
  * The stars a try earns before the daily limit.

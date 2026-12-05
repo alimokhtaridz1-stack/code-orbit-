@@ -3,9 +3,9 @@ import { expect, test, type Browser, type Page, type Route } from '@playwright/t
 import { builtIn, closeQuiz, finishQuizNow, fixedQuestion, moveTryStart, openQuestionNav, readTries, seedQuiz } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
+const NICKNAME_MESSAGE = "Not your real name. Use the same one every time.";
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const SLOW = 'Still loading. Check your internet, or try again in a few minutes.';
+const SLOW = 'Still loading. Check your internet.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, and your class name / student ID if you add one, but not your answers.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
@@ -187,7 +187,7 @@ test.describe('Start', () => {
   test('a link with answers turned off does not promise answers at the end', async ({ page }) => {
     const id = await seedQuiz({ shuffle: false, showAnswers: false });
     await page.goto(`/?quiz=${id}`);
-    await expect(page.getByText('At the end you see your score, not the answers.')).toBeVisible();
+    await expect(page.getByText('At the end you see your score.')).toBeVisible();
     await expect(page.getByText('You see the answers at the end.')).toHaveCount(0);
     await startQuiz(page, id, 'Quiet Quinn');
     await page.getByRole('radio').first().click();
@@ -227,7 +227,7 @@ test.describe('Start', () => {
     await finish.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'finished', endedBy: 'student' });
   });
 
@@ -235,7 +235,7 @@ test.describe('Start', () => {
     const id = await seedQuiz({ tryLimit: 1 });
     await startQuiz(page, id, 'Limit Lee');
     await finishQuizNow(page);
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     await open(page, id);
     await expect(page.getByLabel('Nickname')).toHaveValue('Limit Lee');
     await expect(page.getByText('You have used all your tries for this quiz on this device.')).toBeVisible();
@@ -302,7 +302,7 @@ test.describe('taking the quiz', () => {
 
     await finishQuizNow(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     const [row] = await readTries(id);
     expect(row).toMatchObject({ status: 'finished', endedBy: 'student', questionCount: 3 });
     expect(row!.questionResults).toHaveLength(3);
@@ -323,7 +323,7 @@ test.describe('taking the quiz', () => {
     await page.clock.fastForward('01:30');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByText('Time is up.')).toHaveCount(1);
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     await page.clock.fastForward('01:00');
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
@@ -428,7 +428,7 @@ test.describe('this device remembers the try', () => {
     await open(later, id);
     await expect(later.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(later.getByText('Time is up.')).toBeVisible();
-    await expect(later.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(later.getByText('Score saved.', { exact: true })).toBeVisible();
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
     expect(tries[0]).toMatchObject({ status: 'finished', endedBy: 'timer', secondsUsed: 300, totalScore: 1 });
@@ -503,7 +503,7 @@ test.describe('this device remembers the try', () => {
     const later = await context.newPage();
     await later.clock.install({ time: Date.now() + 6 * 60_000 });
     await open(later, id);
-    await expect(later.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(later.getByText('Score saved.', { exact: true })).toBeVisible();
     await open(later, id);
     await later.getByLabel('Logiscool username').fill('user.7');
     await later.getByLabel('Nickname').fill('Second Sid');
@@ -535,7 +535,7 @@ test.describe('this device remembers the try', () => {
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await finishQuizNow(page);
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     expect((await readTries(id)).map((t) => t.status).sort()).toEqual(['finished', 'started']);
   });
 });

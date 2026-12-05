@@ -7,7 +7,7 @@ import { builtQuestions, finishQuizNow, fixedQuestion, openQuestionNav, readTrie
 
 const COURSE = STARTER_COURSES[0]!;
 const builtIn28 = () => builtInQuestions(COURSE.id);
-const SAVED = 'Saved';
+const SAVED = 'Score saved.';
 const NOT_SAVED = 'Not saved. Keep this page open.';
 const CALLABLE = /\/(startTry|resumeTry|checkAnswer|finishTry)$/;
 const FINISH = '**/finishTry';
@@ -159,7 +159,7 @@ test.describe('a bank of questions', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.locator('.save-state')).toHaveText(SAVED);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     const tries = await readTries(id);

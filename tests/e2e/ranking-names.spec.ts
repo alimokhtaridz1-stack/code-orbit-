@@ -20,7 +20,7 @@ async function playAndFinish(page: Page) {
   }
   await finishQuizNow(page);
   // Saving the finish can take a while when the test machine is busy; the ranking is the point here.
-  await expect(page.getByText('You scored 3 of 3.')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('You got 3 of 3 right.')).toBeVisible({ timeout: 90_000 });
 }
 
 test('a 16-character nickname shows in full in the ranking, with the star rule', async ({ page }, info) => {

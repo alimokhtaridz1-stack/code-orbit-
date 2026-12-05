@@ -119,7 +119,7 @@ test('a whole student quiz contacts only the site and the emulators, and stores 
   }
   await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
 
   expect([...contacted].filter((o) => !ALLOWED.has(o))).toEqual([]);
   expect(contacted.has(SITE)).toBe(true);
@@ -207,7 +207,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
     if (round !== 1) await student.getByRole('radio', { name: 'Blue' }).check();
     await finishQuizNow(student);
     await expect(student.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(student.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+    await expect(student.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
     if (round < 2) await student.getByRole('button', { name: 'Try the quiz again' }).first().click();
   }
   await expect.poll(async () => (await readTries(quizId)).filter((t) => t.status === 'finished').length).toBe(3);

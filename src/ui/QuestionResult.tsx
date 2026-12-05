@@ -50,7 +50,7 @@ export function QuestionResult({ question, answer, correct, viewBox, words, focu
       ) : !correct && (
         <div class="explanation">
           <div class="answer-title">Explanation</div>
-          <p>Look at the correct answer above — what is different from yours?</p>
+          <p>Compare the correct answer with yours. What is different?</p>
         </div>
       )}
     </div>

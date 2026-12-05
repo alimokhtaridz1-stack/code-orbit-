@@ -481,7 +481,7 @@ test.describe('with the quiz server', () => {
     }
     await finishQuizNow(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+    await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
   }
 
   test('tries made by two student pages appear after Refresh', async ({ page, browser }, info) => {

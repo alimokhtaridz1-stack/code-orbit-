@@ -48,7 +48,7 @@ test('the quiz and results work right-to-left', async ({ page }) => {
   await page.getByRole('radio', { name: '4', exact: true }).check();
   await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-  await expect(page.getByText(/^You scored \d of 3\.$/)).toBeVisible();
+  await expect(page.getByText(/^You got \d of 3 right.$/)).toBeVisible();
   expect(await pageOverflows(page)).toBe(false);
 
   // The ranking fold (shown below the wide layout) keeps its chevron pointing down when closed and

@@ -52,11 +52,11 @@ test('Practise my weak concepts starts a new try with the weak questions first',
   await answerByKey(page, correct['6A']!);
   await finishQuizNow(page);
 
-  await expect(page.getByText('You scored 2 of 3.')).toBeVisible();
-  await expect(page.getByText('Practise: Loops.')).toBeVisible();
+  await expect(page.getByText('You got 2 of 3 right.')).toBeVisible();
+  await expect(page.getByText('Practise next: Loops')).toBeVisible();
   const practise = page.getByRole('button', { name: 'Practise my weak concepts' }).first();
   await expect(practise).toBeVisible();
-  await expect(page.getByText('Starts a new try with questions from your weak concepts first.')).toBeVisible();
+  await expect(page.getByText('A new try with your weak concepts first.')).toBeVisible();
   await practise.click();
 
   // The new try opens on the Loops order question, not on Coordinates.
@@ -77,6 +77,6 @@ test('no weak concepts, no Practise button', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Question 1 of 1' })).toBeVisible({ timeout: 30_000 });
   await answerByKey(page, (await correctTexts(id, ['4A']))['4A']!);
   await finishQuizNow(page);
-  await expect(page.getByText('You scored 1 of 1.')).toBeVisible();
+  await expect(page.getByText('You got 1 of 1 right.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Practise my weak concepts' })).toHaveCount(0);
 });

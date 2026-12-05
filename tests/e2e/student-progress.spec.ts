@@ -22,7 +22,7 @@ async function answerAndFinish(page: Page, choices: [string, string, string]) {
   }
   await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
 }
 
 test('the results page shows progress on this device, with trends, and can clear it', async ({ page }) => {
@@ -32,22 +32,22 @@ test('the results page shows progress on this device, with trends, and can clear
   // First try: one right of three.
   await startQuiz(page, id, 'Prog Pat');
   await answerAndFinish(page, ['4', '5', '5']);
-  await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+  await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
   const progress = page.locator('.results-progress');
-  await expect(progress.getByRole('heading', { name: 'Your progress on this device' })).toBeVisible();
+  await expect(progress.getByRole('heading', { name: 'Your progress' })).toBeVisible();
   await expect(progress.getByText(/saved only on this device/i)).toBeVisible();
   await expect(progress.getByText(/1 of 3 · 33%/)).toBeVisible();
-  await expect(progress.getByText(/Other questions: 33% \(first time here\)/)).toBeVisible();
+  await expect(progress.getByText(/Other questions: 33% \(first try\)/)).toBeVisible();
 
   // Second try: everything right. The trend compares with the first try.
   await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
   await answerAndFinish(page, ['4', '4', '4']);
-  await expect(page.getByText('You scored 3 of 3.')).toBeVisible();
+  await expect(page.getByText('You got 3 of 3 right.')).toBeVisible();
   await expect(progress.getByText(/3 of 3 · 100%/)).toBeVisible();
   await expect(progress.getByText(/1 of 3 · 33%/)).toBeVisible();
   await expect(progress.getByText(/Other questions: 100% \(up from 33%\)/)).toBeVisible();
-  await expect(progress.getByText(/Your score went up: 33% last time, 100% now/)).toBeVisible();
+  await expect(progress.getByText(/Up from 33% to 100%/)).toBeVisible();
 
   // The history is on the device only, under this quiz's record.
   const stored = await page.evaluate((key) => localStorage.getItem(key), `code-orbit:quiz:${id}`);

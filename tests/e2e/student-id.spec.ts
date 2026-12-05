@@ -9,7 +9,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { admin, finishQuizNow, readDoc, readTries, seedFinishedTry, seedQuiz, seedTeacher, signInAs, waitForBoard, type TestTeacher } from './helpers';
 
 const ID_LABEL = 'Class name / student ID';
-const ID_HINT = 'Optional. Only your teacher can see this.';
+const ID_HINT = 'Only your teacher sees this.';
 const PASSWORD_NOTE = 'Do not enter your Logiscool password.';
 const TOO_LONG = 'Your class name / student ID is too long. Use 40 characters or fewer.';
 
@@ -41,7 +41,7 @@ async function finishAllRight(page: Page): Promise<void> {
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
   }
   await finishQuizNow(page);
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
 }
 
 async function signInTeacher(page: Page, info: TestInfo): Promise<TestTeacher> {

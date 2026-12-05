@@ -57,7 +57,7 @@ describe('retention', () => {
     expect(page).toContain('AUTO_DELETE');
     expect(page).not.toMatch(/Nothing is deleted automatically/);
     // The start limit's network counters (startLimits) are named, with their scrambled address and deletion.
-    expect(page).toContain('counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.');
+    expect(page).toContain('it counts tries per network, using a scrambled address that is deleted within a day.');
   });
 });
 

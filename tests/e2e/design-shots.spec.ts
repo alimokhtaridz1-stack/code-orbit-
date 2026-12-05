@@ -122,7 +122,7 @@ test('student: start, quiz, finish check, results', async ({ browser }, info) =>
     await page.getByRole('button', { name: /^Question 2,/ }).click();
     await page.getByRole('radio', { name: '4', exact: true }).check();
     await finishQuizNow(page);
-    await expect(page.getByText('You scored 2 of 3.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('You got 2 of 3 right.')).toBeVisible({ timeout: 30_000 });
     await shot(page, `student-results-${w.name}`);
     const wrongOnly = page.getByRole('button', { name: /Wrong only/i });
     if (await wrongOnly.count()) {

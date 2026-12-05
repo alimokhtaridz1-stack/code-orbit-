@@ -79,7 +79,7 @@ async function studentQuiz(page: Page) {
   }
   await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
 }
 
 test('a student quiz, the teacher sign-in and the privacy page run without a CSP violation', async ({ page, context }, info) => {

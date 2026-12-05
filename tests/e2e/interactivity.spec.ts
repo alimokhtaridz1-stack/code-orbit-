@@ -29,7 +29,7 @@ test.describe('keyboard answering', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
     // The hint is shown where there is a keyboard, and hidden on touch screens (no hover), by design.
-    const hint = page.getByText('Keyboard: press 1–4 to choose an answer. Use the arrow keys to move between questions.');
+    const hint = page.getByText('Keys: 1–4 to choose, arrows to move.');
     const touch = await page.evaluate(() => matchMedia('(hover: none)').matches);
     if (touch) await expect(hint).toBeHidden();
     else await expect(hint).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('results: filling score and Wrong only', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('radio', { name: '5', exact: true }).check();
     await finishQuizNow(page);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     const meter = page.getByRole('progressbar', { name: 'Score' });
     await expect(meter).toHaveAttribute('aria-valuenow', '33');
     await expect(page.locator('.score-percent')).toHaveText('33%');
@@ -93,7 +93,7 @@ test.describe('results: filling score and Wrong only', () => {
     await startQuiz(page, id, 'All Right', 1);
     await page.getByRole('radio', { name: '4', exact: true }).check();
     await finishQuizNow(page);
-    await expect(page.getByText('You scored 1 of 1.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 1 right.')).toBeVisible();
     await page.getByRole('button', { name: 'Wrong only (0)' }).click();
     await expect(page.getByText('No wrong answers. Every question was right.')).toBeVisible();
     await expect(page.locator('[data-question]')).toHaveCount(0);
