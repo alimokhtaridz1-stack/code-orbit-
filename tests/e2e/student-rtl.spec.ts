@@ -30,6 +30,7 @@ test('the quiz and results work right-to-left', async ({ page }) => {
   const id = await seedQuiz({ label: 'rtl-quiz', questions: [fixedQuestion('r1'), fixedQuestion('r2'), fixedQuestion('r3', 's2')] });
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await setRtl(page);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Rtl Rana');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -47,7 +48,7 @@ test('the quiz and results work right-to-left', async ({ page }) => {
   await page.getByRole('radio', { name: '4', exact: true }).check();
   await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-  await expect(page.getByText(/^You scored \d of 3\.$/)).toBeVisible();
+  await expect(page.getByText(/^You got \d of 3 right.$/)).toBeVisible();
   expect(await pageOverflows(page)).toBe(false);
 
   // The ranking fold (shown below the wide layout) keeps its chevron pointing down when closed and

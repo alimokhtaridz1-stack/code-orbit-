@@ -53,15 +53,17 @@ test.describe('the landing page', () => {
   test('says what Code Orbit is, with the teacher and student paths, three steps and answers', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText(/free practice for the Logiscool Visual Programming Exam \(courses 221 and 212\)/)).toBeVisible();
+    await expect(page.getByText('Free practice quizzes for the Logiscool Visual Programming Exam (courses 221 and 212).')).toBeVisible();
 
     const teachers = page.getByRole('region', { name: 'For teachers' });
     await expect(teachers.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByRole('link', { name: 'Teacher sign-in', exact: true })).toHaveAttribute('href', 'teacher.html');
 
-    const students = page.getByRole('region', { name: "I'm a student: open your quiz link" });
-    await expect(students.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
-    await expect(students.getByText(/No account and no password/)).toBeVisible();
+    // Ali (2026-12-05): the student box is one short line, with no steps or extra notes.
+    const students = page.getByRole('region', { name: 'For students' });
+    await expect(students.getByText('Open the quiz link from your teacher.')).toBeVisible();
+    await expect(students.locator('p')).toHaveCount(1);
+    await expect(students.locator('ol, ul')).toHaveCount(0);
 
     const how = page.getByRole('region', { name: 'How Code Orbit works' });
     await expect(how.getByRole('listitem')).toHaveCount(3);
@@ -69,7 +71,7 @@ test.describe('the landing page', () => {
     await expect(how.getByText('Students open the link and practise')).toBeVisible();
     await expect(how.getByText('The teacher sees what to teach next')).toBeVisible();
 
-    await expect(page.getByRole('figure')).toContainText('The teacher results page');
+    await expect(page.getByRole('figure')).toContainText('Example results page (made-up numbers).');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
 
     const faq = page.getByRole('region', { name: 'Questions and answers' });
@@ -147,7 +149,7 @@ test.describe('the landing page', () => {
     await expect(page.getByText(NOT_AVAILABLE)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
-    await expect(page.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
+    await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
   });
 
   test('without JavaScript the static skeleton and the JavaScript note show', async ({ browser }) => {
@@ -168,7 +170,7 @@ test.describe('the teacher sign-in page', () => {
     const welcome = page.getByRole('region', { name: 'Welcome, teacher' });
     await expect(welcome.getByText(/Practice quizzes for the Logiscool Visual Programming Exam \(courses 221 and 212\)/)).toBeVisible();
     await expect(welcome.getByText('Create a quiz link for your class.')).toBeVisible();
-    await expect(welcome.getByText('Students open the link and practise with a nickname.')).toBeVisible();
+    await expect(welcome.getByText('Students open it with their Logiscool username and a nickname.')).toBeVisible();
     await expect(welcome.getByText('See scores and the concepts to teach next.')).toBeVisible();
     await expect(googleButton(page)).toBeVisible();
     await expect(page.getByLabel('Email', { exact: true })).toBeVisible();

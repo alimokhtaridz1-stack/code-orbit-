@@ -14,7 +14,7 @@ import { LiveMessages, type Note } from './LiveMessages';
 
 export const COPIED = 'Link copied.';
 export const COPY_FAILED = 'Could not copy the link. It is selected: copy it with your keyboard or menu.';
-export const LABEL_HINT = "Students can see this. Don't use students' names.";
+export const LABEL_HINT = 'No student names.';
 export const TRY_LIMIT_HINT = 'Students can get around this by changing device or nickname.';
 export const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
 export const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';

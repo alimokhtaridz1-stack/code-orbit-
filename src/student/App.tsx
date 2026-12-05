@@ -401,6 +401,11 @@ export function App({ quizId }: { quizId: string | null }) {
     if (open === 'notYet' && quiz.opensAt) throw new AppError('unavailable', opensMessage(quiz.opensAt));
     if (open !== 'open') throw new AppError('unavailable', NOT_AVAILABLE);
     if (quiz.tryLimit > 0 && triesUsed(loaded, nickname.key) >= quiz.tryLimit) throw new AppError('invalid', TRY_LIMIT_REACHED);
+    // A try from before usernames were asked for has none on this device: the start page asks for it.
+    if (!nickname.studentId && !loaded.store.studentIdFor(nickname.key)) {
+      setView({ kind: 'start', loaded });
+      return;
+    }
     await begin(loaded, nickname, true, weakIds);
   };
 

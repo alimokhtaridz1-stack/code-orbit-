@@ -133,7 +133,7 @@ function expectNoSecrets(v: unknown) {
 }
 
 const start = (quizId: string, nickname = 'Star 7', previousTryId?: string) =>
-  ok<StartReply>('startTry', { quizId, nickname, ...(previousTryId ? { previousTryId } : {}) });
+  ok<StartReply>('startTry', { quizId, nickname, studentId: 'user.7', ...(previousTryId ? { previousTryId } : {}) });
 const ref = (quizId: string, tryId: string, nicknameKey = 'star 7') => ({ quizId, tryId, nicknameKey });
 
 beforeAll(async () => {
@@ -241,20 +241,20 @@ describe('startTry', () => {
     const notYet = await seedQuiz({ opensAt: new Date(Date.now() + 60 * MINUTE) });
     const ended = await seedQuiz({ closesAt: new Date(Date.now() - MINUTE) });
     const open = await seedQuiz({ opensAt: new Date(Date.now() - MINUTE), closesAt: new Date(Date.now() + MINUTE) });
-    const m1 = await refused('startTry', { quizId: closed, nickname: 'Star' }, 'NOT_FOUND');
-    const m2 = await refused('startTry', { quizId: 'missing-quiz-abcdefghjkmnpqrs', nickname: 'Star' }, 'NOT_FOUND');
+    const m1 = await refused('startTry', { quizId: closed, nickname: 'Star', studentId: 'user.7' }, 'NOT_FOUND');
+    const m2 = await refused('startTry', { quizId: 'missing-quiz-abcdefghjkmnpqrs', nickname: 'Star', studentId: 'user.7' }, 'NOT_FOUND');
     expect(m1).toBe(m2);
-    expect(await refused('startTry', { quizId: notYet, nickname: 'Star' }, 'FAILED_PRECONDITION')).toMatch(/not open yet/);
-    expect(await refused('startTry', { quizId: ended, nickname: 'Star' }, 'NOT_FOUND')).toBe(m1);
+    expect(await refused('startTry', { quizId: notYet, nickname: 'Star', studentId: 'user.7' }, 'FAILED_PRECONDITION')).toMatch(/not open yet/);
+    expect(await refused('startTry', { quizId: ended, nickname: 'Star', studentId: 'user.7' }, 'NOT_FOUND')).toBe(m1);
     await start(open);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes', closed, 'attempts'))).size)).toBe(0);
   });
 
   it('checks the nickname and the payload', async () => {
     const quizId = await seedQuiz();
-    expect(await refused('startTry', { quizId, nickname: '🙂🙂' }, 'INVALID_ARGUMENT')).toMatch(/letters, numbers/);
-    expect(await refused('startTry', { quizId, nickname: 'x' }, 'INVALID_ARGUMENT')).toMatch(/too short/);
-    await refused('startTry', { quizId, nickname: 'Star', questionCount: 1 }, 'INVALID_ARGUMENT');
+    expect(await refused('startTry', { quizId, nickname: '🙂🙂', studentId: 'user.7' }, 'INVALID_ARGUMENT')).toMatch(/letters, numbers/);
+    expect(await refused('startTry', { quizId, nickname: 'x', studentId: 'user.7' }, 'INVALID_ARGUMENT')).toMatch(/too short/);
+    await refused('startTry', { quizId, nickname: 'Star', studentId: 'user.7', questionCount: 1 }, 'INVALID_ARGUMENT');
     await refused('startTry', 'hello', 'INVALID_ARGUMENT');
     const r = await start(quizId, '  Star   Seven ');
     expect((await raw(`quizzes/${quizId}/attempts/${r.tryId}`))!.nickname).toBe('Star Seven');
@@ -267,7 +267,7 @@ describe('startTry', () => {
       const json = (await getDoc(ref)).data()!.contentJson as string;
       await updateDoc(ref, { contentJson: json.replace('"templateVersion":1', '"templateVersion":2') });
     });
-    expect(await refused('startTry', { quizId, nickname: 'Star' }, 'FAILED_PRECONDITION')).toMatch(/cannot show/);
+    expect(await refused('startTry', { quizId, nickname: 'Star', studentId: 'user.7' }, 'FAILED_PRECONDITION')).toMatch(/cannot show/);
   });
 });
 
@@ -300,15 +300,12 @@ describe('student IDs (optional class name / student ID)', () => {
     expect((idDoc!.expireAt as Timestamp).toMillis()).toBe(expireAtMillis(r.startedAt));
   });
 
-  it('no ID, an empty ID and spaces only store nothing, and the try works as before', async () => {
+  it('no username, an empty one and spaces only are refused and write nothing (required since 2026-12-05)', async () => {
     const quizId = await seedQuiz();
-    const plain = await start(quizId);
-    const empty = await startWithId(quizId, '');
-    const spaces = await startWithId(quizId, '   ');
-    for (const r of [plain, empty, spaces]) {
-      expect(await identity(quizId, r.tryId)).toBeUndefined();
-      expect(r.questions).toHaveLength(4);
+    for (const data of [{ quizId, nickname: 'Star 7' }, { quizId, nickname: 'Star 7', studentId: '' }, { quizId, nickname: 'Star 7', studentId: '   ' }]) {
+      expect(await refused('startTry', data, 'INVALID_ARGUMENT')).toBe('Type your Logiscool username.');
     }
+    expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'tries'))).size)).toBe(0);
     expect(await admin(async (d) => (await getDocs(collection(d, 'quizzes', quizId, 'attemptIdentities'))).size)).toBe(0);
   });
 
@@ -354,14 +351,14 @@ describe('student IDs (optional class name / student ID)', () => {
     expect((await identity(quizId, r.tryId))!.studentId).toBe(ID);
   });
 
-  it('each try keeps its own ID, and a later try without one does not change the first', async () => {
+  it('each try keeps its own ID, and a later try with another does not change the first', async () => {
     const quizId = await seedQuiz();
     const first = await startWithId(quizId, '7B-14');
     const second = await startWithId(quizId, '7B-99');
     const third = await start(quizId);
     expect((await identity(quizId, first.tryId))!.studentId).toBe('7B-14');
     expect((await identity(quizId, second.tryId))!.studentId).toBe('7B-99');
-    expect(await identity(quizId, third.tryId)).toBeUndefined();
+    expect((await identity(quizId, third.tryId))!.studentId).toBe('user.7');
   });
 });
 
@@ -895,7 +892,9 @@ describe('daily cleanup: tries older than 30 days are really deleted', () => {
       await updateDoc(doc(d, 'quizzes', quizId, 'attempts', noDate.tryId), { expireAt: deleteField() });
       await updateDoc(doc(d, 'quizzes', quizId, 'attempts', noDate.tryId, 'private', 'built'), { expireAt: deleteField() });
     });
-    expect(await deleteExpiredTries(adminDb, Date.now() + 365 * DAY)).toEqual({ tries: 0, orphans: 1 });
+    // Orphans: the left-behind built questions, plus both tries' Logiscool usernames (required since 2026-12-05),
+    // each past its own expireAt a year from now.
+    expect(await deleteExpiredTries(adminDb, Date.now() + 365 * DAY)).toEqual({ tries: 0, orphans: 3 });
     expect(await tryLeft(quizId, gone.tryId)).toEqual({ attempt: false, built: false });
     expect(await tryLeft(quizId, noDate.tryId)).toEqual({ attempt: true, built: true });
     expect(await raw(`quizzes/${quizId}/private/content`)).toBeDefined();
@@ -977,10 +976,10 @@ describe('attacks on the quiz server', () => {
   it('a start that is refused writes nothing', async () => {
     const closed = await seedQuiz({ status: 'closed' });
     const later = await seedQuiz({ opensAt: new Date(Date.now() + 86_400_000) });
-    await refused('startTry', { quizId: closed, nickname: 'Star 7' }, 'NOT_FOUND');
-    await refused('startTry', { quizId: later, nickname: 'Star 7' }, 'FAILED_PRECONDITION');
-    await refused('startTry', { quizId: makeQuizId('fn-none'), nickname: 'Star 7' }, 'NOT_FOUND');
-    await refused('startTry', { quizId: closed, nickname: 'x' }, 'INVALID_ARGUMENT');
+    await refused('startTry', { quizId: closed, nickname: 'Star 7', studentId: 'user.7' }, 'NOT_FOUND');
+    await refused('startTry', { quizId: later, nickname: 'Star 7', studentId: 'user.7' }, 'FAILED_PRECONDITION');
+    await refused('startTry', { quizId: makeQuizId('fn-none'), nickname: 'Star 7', studentId: 'user.7' }, 'NOT_FOUND');
+    await refused('startTry', { quizId: closed, nickname: 'x', studentId: 'user.7' }, 'INVALID_ARGUMENT');
     expect(await tries(closed)).toBe(0);
     expect(await tries(later)).toBe(0);
   });
@@ -989,7 +988,7 @@ describe('attacks on the quiz server', () => {
     const quizId = await seedQuiz({ practiceMode: true });
     const r = await start(quizId);
     for (const bad of [`${quizId}/attempts`, '../quizzes', `${quizId}/../x`, '', 'A'.repeat(200)]) {
-      await refused('startTry', { quizId: bad, nickname: 'Star 7' }, 'INVALID_ARGUMENT');
+      await refused('startTry', { quizId: bad, nickname: 'Star 7', studentId: 'user.7' }, 'INVALID_ARGUMENT');
       await refused('finishTry', { ...ref(bad, r.tryId), answers: {}, endedBy: 'student' }, 'INVALID_ARGUMENT');
     }
     for (const bad of ['../built', `${r.tryId}/private/built`, r.tryId.toUpperCase(), 'f'.repeat(31)]) {

@@ -1,4 +1,5 @@
-// The optional class name / student ID a student may add when starting a try. Only the quiz's
+// The student's Logiscool username (stored under the older name "student ID"), typed when starting a try.
+// Required for a new try since 2026-12-05; before that it was an optional class name / student ID. Only the quiz's
 // teacher ever sees it: the quiz server stores it in `attemptIdentities`, which students cannot
 // read (firestore.rules). This file is the one place that checks it: the start page, the device
 // store and the quiz server (functions/src/payload.ts) all use it, so they agree exactly.
@@ -7,9 +8,11 @@
 export const STUDENT_ID_MAX = 40;
 
 /** Shown when the ID is too long. A plain sentence the start page can show as it is. */
-export const STUDENT_ID_TOO_LONG = `Your class name / student ID is too long. Use ${STUDENT_ID_MAX} characters or fewer.`;
+export const STUDENT_ID_TOO_LONG = `Your Logiscool username is too long. Use ${STUDENT_ID_MAX} characters or fewer.`;
 /** Shown when the ID has a character that cannot be used (or is not text at all). */
-export const STUDENT_ID_BAD_CHARS = 'Your class name / student ID has a character that cannot be used. Type it again, or leave it empty.';
+export const STUDENT_ID_BAD_CHARS = 'Your Logiscool username has a character that cannot be used. Type it again.';
+/** Shown when a new try starts without a username (required since 2026-12-05). */
+export const STUDENT_ID_MISSING = 'Type your Logiscool username.';
 
 export type StudentIdResult = { ok: true; studentId?: string } | { ok: false; message: string };
 
@@ -41,6 +44,17 @@ export function cleanStudentId(raw: unknown): StudentIdResult {
   if ([...studentId].length > STUDENT_ID_MAX) return { ok: false, message: STUDENT_ID_TOO_LONG };
   for (const ch of studentId) if (badChar(ch.codePointAt(0)!)) return { ok: false, message: STUDENT_ID_BAD_CHARS };
   return { ok: true, studentId };
+}
+
+/**
+ * The Logiscool username a new try must carry (required since 2026-12-05): the same checks as
+ * cleanStudentId, but missing, empty and spaces-only are refused. The start page, the device and
+ * the quiz server (functions/src/payload.ts) all use this, so they agree exactly.
+ */
+export function requireStudentId(raw: unknown): StudentIdResult {
+  const r = cleanStudentId(raw);
+  if (r.ok && r.studentId === undefined) return { ok: false, message: STUDENT_ID_MISSING };
+  return r;
 }
 
 /** A student ID as stored (on the device or in the database): already trimmed and valid. */

@@ -4,13 +4,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { finishQuizNow, goToLastQuestion, fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
 
-const RANKING_HINT = 'Your nickname may appear in the ranking.';
-const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
+const RANKING_HINT = 'Other students may see it in the ranking.';
+const NO_STAR = "No star this time. Keep practising!";
 const FIRST_STAR = 'Earn your first star to join the ranking.';
-const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
+const STAR_LIMIT = "That's all your stars for today. Come back tomorrow!";
 
 async function startQuiz(page: Page, id: string, nickname: string, total = 3) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
@@ -23,7 +24,7 @@ async function playAndFinish(page: Page, right: number, total = 3) {
     if (i < total - 1) await page.getByRole('button', { name: 'Next' }).click();
   }
   await finishQuizNow(page);
-  await expect(page.getByText(`You scored ${right} of ${total}.`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(`You got ${right} of ${total} right.`)).toBeVisible({ timeout: 30_000 });
 }
 
 const box = async (page: Page, selector: string) => {
@@ -42,6 +43,7 @@ test.describe('blue stars', () => {
     await expect(page.getByText(RANKING_HINT)).toBeVisible();
     // The ranking is said once on the Start page (the hint); the privacy page explains it.
     await expect(page.getByText('other students using the same link can see your nickname and star count')).toHaveCount(0);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Comet Kid');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -119,7 +121,9 @@ test.describe('blue stars', () => {
     await playAndFinish(page, 1);
     await expect(page.locator('.stars-none')).toHaveText(NO_STAR);
     await expect(page.locator('.stars-won')).toHaveCount(0);
-    await expect(page.locator('.stars-total')).toHaveText(FIRST_STAR);
+    // The first-star line shows once, in the ranking panel, not again under the score.
+    await expect(page.locator('.stars-total')).toHaveCount(0);
+    await expect(page.locator('.ranking-me').filter({ hasText: FIRST_STAR }).first()).toBeAttached();
 
     for (let n = 0; n < 2; n++) {
       await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
@@ -154,6 +158,7 @@ test.describe('blue stars', () => {
     await expect(page.getByText(RANKING_HINT)).toHaveCount(0);
     let boardReads = 0;
     page.on('request', (r) => { if (r.url().includes('public%2Fboard') || r.url().includes('public/board')) boardReads++; });
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Quiet Quinn');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -187,7 +192,7 @@ test.describe('practice follow-ups', () => {
     await expect(page.locator('.quiz-panel .verdict')).toHaveText('Right! Nice work.', { timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Finish quiz' })).toBeEnabled();
     await finishQuizNow(page);
-    await expect(page.getByText('You scored 1 of 5.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('You got 1 of 5 right.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Best streak:/)).toHaveCount(0);
   });
 
@@ -240,7 +245,7 @@ test.describe('practice follow-ups', () => {
     expect(await page.locator('.celebration').evaluate((e) => getComputedStyle(e).position)).toBe('absolute');
 
     await finishQuizNow(page);
-    await expect(page.getByText('You scored 3 of 5.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('You got 3 of 5 right.')).toBeVisible({ timeout: 30_000 });
     await expect(badge).toHaveText('3 in a row!');
     const score = await box(page, '.score');
     const rb = await box(page, '.rewards .celebration');

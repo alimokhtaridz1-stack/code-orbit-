@@ -119,6 +119,7 @@ async function studentRun(page: Page, id: string, nickname: string, size: string
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
   await expect(page.getByLabel('Nickname')).toBeVisible({ timeout: 30_000 });
   await shot(page, `student-start-${size}`, true);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -129,7 +130,7 @@ async function studentRun(page: Page, id: string, nickname: string, size: string
     if (i < 2) await page.getByRole('button', { name: 'Next' }).click();
   }
   await finishQuizNow(page);
-  await expect(page.getByText('You scored 3 of 3.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('You got 3 of 3 right.')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.stars-won')).toBeVisible();
   await shot(page, `student-results-${size}`, true);
 }
@@ -192,6 +193,7 @@ test('student: practice check with the streak badge', async ({ browser }, info) 
   for (const [size, viewport] of [['1280', DESKTOP], ['360', PHONE]] as const) {
     const page = await newPage(browser, info, viewport);
     await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill(`Pia ${size}`);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 4' })).toBeVisible({ timeout: 30_000 });

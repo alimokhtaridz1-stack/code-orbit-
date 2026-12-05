@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanStudentId, isStoredStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_MAX, STUDENT_ID_TOO_LONG,
+  cleanStudentId, isStoredStudentId, requireStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_MAX, STUDENT_ID_MISSING, STUDENT_ID_TOO_LONG,
 } from '../../src/quiz/studentId';
 
 describe('cleanStudentId', () => {
@@ -81,5 +81,29 @@ describe('isStoredStudentId', () => {
     expect(isStoredStudentId('7B\u200b14')).toBe(false);
     expect(isStoredStudentId(undefined)).toBe(false);
     expect(isStoredStudentId(7)).toBe(false);
+  });
+});
+
+describe('requireStudentId (Logiscool username, required since 2026-12-05)', () => {
+  it('refuses missing, empty and spaces-only with the missing message', () => {
+    for (const raw of [undefined, '', '   ']) {
+      expect(requireStudentId(raw), JSON.stringify(raw)).toEqual({ ok: false, message: STUDENT_ID_MISSING });
+    }
+  });
+
+  it('accepts a valid username, trimmed', () => {
+    expect(requireStudentId(' sara.k7 ')).toEqual({ ok: true, studentId: 'sara.k7' });
+  });
+
+  it('keeps the other checks', () => {
+    expect(requireStudentId('x'.repeat(41))).toEqual({ ok: false, message: STUDENT_ID_TOO_LONG });
+    expect(requireStudentId('a\nb')).toEqual({ ok: false, message: STUDENT_ID_BAD_CHARS });
+    expect(requireStudentId(7)).toEqual({ ok: false, message: STUDENT_ID_BAD_CHARS });
+  });
+
+  it('names the field in plain words', () => {
+    expect(STUDENT_ID_MISSING).toBe('Type your Logiscool username.');
+    expect(STUDENT_ID_TOO_LONG).toContain('Logiscool username');
+    expect(STUDENT_ID_BAD_CHARS).toContain('Logiscool username');
   });
 });

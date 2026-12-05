@@ -375,7 +375,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <label for={FIELD_IDS.name}>Quiz name</label>
             <input id={FIELD_IDS.name} ref={nameRef} type="text" dir="auto" value={form.name} {...described('name', `${u}-name-hint`)}
               onInput={(e) => set({ name: e.currentTarget.value })} />
-            <p id={`${u}-name-hint`} class="small soft">1-{LIMITS.titleLength} characters · {textLength(form.name)} / {LIMITS.titleLength}</p>
+            <p id={`${u}-name-hint`} class="small soft">{textLength(form.name)} / {LIMITS.titleLength}</p>
             {err('name')}
           </div>
           <div class="stack tight">
@@ -389,15 +389,15 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           <div class="stack tight">
             <div class="row">
               <label for={FIELD_IDS.label}>Link label</label>
-              {form.label === null && <span class="chip">Suggested — edit if needed</span>}
+              {form.label === null && <span class="chip">Suggested</span>}
             </div>
             <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-note ${u}-label-hint`)}
               onInput={(e) => set({ label: e.currentTarget.value })} />
             <p id={`${u}-label-note`} class="small soft">
               {form.label === null ? (
-                <>Part of the link students open. Made from the course and quiz name; your name is not in the link.</>
+                <>Students see this in the link.</>
               ) : (
-                <>Part of the link students open. This is your own label; the suggested one came from the course and quiz name.</>
+                <>Students see this in the link.</>
               )}
             </p>
             <p id={`${u}-label-hint`} class="small soft">{LABEL_HINT}</p>
@@ -408,7 +408,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <fieldset id={FIELD_IDS.questions} class="stack picker" aria-describedby={errors.questions ? `${FIELD_IDS.questions}-error` : `${u}-picker-hint`}>
           <legend>Questions</legend>
           <p id={`${u}-picker-hint`} class="small soft">
-            Up to {LIMITS.contentQuestions.max} questions per link, in section order.
+            Up to {LIMITS.contentQuestions.max} questions.
           </p>
           <div class="row between picker-head">
             <p class="pick-total" role="status">{count === 1 ? '1 question selected' : `${count} questions selected`}</p>

@@ -10,7 +10,7 @@ const COUNT = '**/*:runAggregationQuery*';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 const S1 = COURSE.sections[0]!.title;
 const S2 = COURSE.sections[1]!.title;
-const PRACTICE = 'Results are for practice, not official grades.';
+const PRACTICE = 'Practice results, not grades.';
 const LATE = 'Finished late: the page was closed, or the device time was changed.';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
@@ -24,7 +24,10 @@ const openTab = async (page: Page, name: string): Promise<void> => {
   await page.getByRole('tab', { name }).click();
 };
 /** The row of one nickname in the Nicknames table, as its cells' text. */
-const nickRow = (page: Page, name: string) => nicknames(page).getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
+// A nickname cell also shows the teacher-only Logiscool username after it (" · Username: x").
+const escapeRe = (t: string) => t.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+const nickCellName = (name: string) => new RegExp('^' + escapeRe(name) + '( · Usernames?: .*)?$');
+const nickRow = (page: Page, name: string) => nicknames(page).getByRole('row').filter({ has: page.getByRole('cell', { name: nickCellName(name) }) });
 const details = (page: Page, name: string) => page.getByRole('region', { name: `Tries of ${name}` });
 // Phone card rows repeat each header as a visual label; strip it back off.
 const cells = (row: Locator) => row.getByRole('cell').evaluateAll((els) => els.map((el) => {
@@ -102,9 +105,9 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await expect(stat(page, 'In progress')).toHaveText('1');
   // Best shares 2/2, 1/2 and 2/2: mean 83%.
   await expect(stat(page, 'Average best score')).toHaveText('83%');
-  await expect(page.getByText('3 with a finished try')).toBeVisible();
-  await expect(page.getByText('2 questions in each try')).toBeVisible();
-  await expect(page.getByText('1 unfinished try in all')).toBeVisible();
+  await expect(page.getByText('3 finished')).toBeVisible();
+  await expect(page.getByText('2 questions each')).toBeVisible();
+  await expect(page.getByText('1 left unfinished')).toBeVisible();
   await expect(page.getByText('Results are incomplete', { exact: false })).toHaveCount(0);
 
   await openTab(page, 'Students');
@@ -228,7 +231,7 @@ test('downloads both CSV files with a byte-order mark and safe cells', async ({ 
   const tries = await get('Download tries CSV');
   expect(tries.file).toMatch(/^csv-quiz-tries-\d{4}-\d{2}-\d{2}\.csv$/);
   // Round 3: both teacher CSVs carry a Student ID column after Nickname (empty here: no ID was given).
-  expect(tries.text.startsWith('﻿"Nickname","Student ID","Try","Status"')).toBe(true);
+  expect(tries.text.startsWith('﻿"Nickname","Logiscool username","Try","Status"')).toBe(true);
   expect(tries.text).toContain('"Fixed r1","Fixed r2","Fixed r3","Fixed r4"');
   expect(tries.text).toContain('"\'-Minus Kid","","1","finished"');
   expect(tries.text).toContain('"1","","","0"\r\n');
@@ -471,6 +474,7 @@ test('another teacher cannot see any of these results', async ({ page, browser }
 test.describe('with the quiz server', () => {
   async function studentTry(page: Page, quizId: string, nickname: string, right: boolean): Promise<void> {
     await page.goto(`./?quiz=${encodeURIComponent(quizId)}`);
+    await page.getByLabel('Logiscool username').fill(`${nickname.split(' ')[0]!.toLowerCase()}.user`);
     await page.getByLabel('Nickname').fill(nickname);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible({ timeout: 30_000 });
@@ -480,7 +484,7 @@ test.describe('with the quiz server', () => {
     }
     await finishQuizNow(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+    await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
   }
 
   test('tries made by two student pages appear after Refresh', async ({ page, browser }, info) => {
@@ -502,15 +506,16 @@ test.describe('with the quiz server', () => {
     await expect(stat(page, 'Finished tries')).toHaveText('2');
     await expect(stat(page, 'Average best score')).toHaveText('50%');
     await openTab(page, 'Students');
-    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
-    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
+    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student\n· Username: ann.user', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
+    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student\n· Username: ben.user', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
     await nickRow(page, 'Ann Student').getByRole('button', { name: 'Show tries: Ann Student' }).click();
     await expect(details(page, 'Ann Student')).toBeVisible();
     const row = details(page, 'Ann Student').getByRole('row').nth(1);
-    expect((await cells(row)).slice(0, 3)).toEqual(['1', 'Finished', '2 / 2']);
+    // The try's Logiscool username has its own column after Try.
+    expect((await cells(row)).slice(0, 4)).toEqual(['1', 'ann.user', 'Finished', '2 / 2']);
     // One section column (both questions are in section 1): Finished by, then Stars.
-    await expect(row.getByRole('cell').nth(6)).toHaveText('Student');
-    await expect(row.getByRole('cell').nth(7)).toHaveText(/^[0-3]$/);
+    await expect(row.getByRole('cell').nth(7)).toHaveText('Student');
+    await expect(row.getByRole('cell').nth(8)).toHaveText(/^[0-3]$/);
   });
 });
 

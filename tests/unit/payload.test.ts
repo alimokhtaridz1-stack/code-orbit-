@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_ANSWER_CHARS, MAX_PAYLOAD_BYTES, parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError,
 } from '../../functions/src/payload';
+import { STUDENT_ID_MISSING } from '../../src/quiz/studentId';
 
 const QUIZ = 'week-3-abcdefghjkmnpqrs';
 const TRY = 'a'.repeat(32);
@@ -21,9 +22,10 @@ function refused(fn: () => unknown): string {
 }
 
 describe('payload validation', () => {
-  it('startTry: quiz ID, nickname and an optional previous try ID', () => {
-    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7' })).toEqual({ quizId: QUIZ, nickname: 'Star 7' });
-    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', previousTryId: TRY })).toEqual({ quizId: QUIZ, nickname: 'Star 7', previousTryId: TRY });
+  it('startTry: quiz ID, nickname, Logiscool username and an optional previous try ID', () => {
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'sara7' })).toEqual({ quizId: QUIZ, nickname: 'Star 7', studentId: 'sara7' });
+    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'sara7', previousTryId: TRY }))
+      .toEqual({ quizId: QUIZ, nickname: 'Star 7', studentId: 'sara7', previousTryId: TRY });
     for (const bad of [
       null, 'x', [], {}, { quizId: QUIZ }, { quizId: 'Bad ID', nickname: 'Star' }, { quizId: QUIZ, nickname: 7 },
       { quizId: QUIZ, nickname: 'x'.repeat(101) }, { quizId: QUIZ, nickname: 'Star', previousTryId: 'A'.repeat(32) },
@@ -31,13 +33,14 @@ describe('payload validation', () => {
     ]) refused(() => parseStartInput(bad));
   });
 
-  it('startTry: the optional class name / student ID is trimmed, and an invalid one is refused', () => {
+  it('startTry: the Logiscool username is trimmed, and a missing or invalid one is refused', () => {
     expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: ' 7B-14 ' }))
       .toEqual({ quizId: QUIZ, nickname: 'Star 7', studentId: '7B-14' });
     expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'Year 7 B' }).studentId).toBe('Year 7 B');
-    // Empty and spaces-only mean not provided: no studentId is kept.
-    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '' })).toEqual({ quizId: QUIZ, nickname: 'Star 7' });
-    expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '   ' })).toEqual({ quizId: QUIZ, nickname: 'Star 7' });
+    // Required since 2026-12-05: missing, empty and spaces-only are refused with the start page's message.
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7' }))).toBe(STUDENT_ID_MISSING);
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '' }))).toBe(STUDENT_ID_MISSING);
+    expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: '   ' }))).toBe(STUDENT_ID_MISSING);
     expect(parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'x'.repeat(40) }).studentId).toHaveLength(40);
     // Refused, never silently dropped, with a friendly message the start page can show.
     expect(refused(() => parseStartInput({ quizId: QUIZ, nickname: 'Star 7', studentId: 'x'.repeat(41) }))).toMatch(/too long/);

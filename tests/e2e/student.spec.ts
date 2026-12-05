@@ -3,11 +3,11 @@ import { expect, test, type Browser, type Page, type Route } from '@playwright/t
 import { builtIn, closeQuiz, finishQuizNow, fixedQuestion, moveTryStart, openQuestionNav, readTries, seedQuiz } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
+const NICKNAME_MESSAGE = "Not your real name. Use the same one every time.";
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const SLOW = 'Still loading. Check your internet, or try again in a few minutes.';
+const SLOW = 'Still loading. Check your internet.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, and your class name / student ID if you add one, but not your answers.';
+const START_PRIVACY = 'Only your teacher sees your Logiscool username. Other students only see your nickname.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';
@@ -21,6 +21,7 @@ const timerSeconds = async (page: Page): Promise<number> => {
 /** Opens the quiz and presses Start quiz; the start is refused with this message, and no try is shown. */
 async function startRefused(page: Page, id: string, message: string) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Star7');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('alert')).toHaveText(message);
@@ -30,6 +31,7 @@ async function startRefused(page: Page, id: string, message: string) {
 
 async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   // 30 seconds, like the other start helpers: up to 20 browsers start at once on a small CI machine.
@@ -54,7 +56,7 @@ test.describe('opening the site', () => {
   test('without a quiz link: a short message and the teacher sign-in link, no quiz list', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
+    await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Teacher sign-in' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
   });
@@ -138,9 +140,11 @@ test.describe('Start', () => {
   test('checks the nickname before saving anything', async ({ page }) => {
     const id = await seedQuiz();
     await open(page, id);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('🙂🙂');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByText('Use only letters, numbers, spaces, - and _. No emoji or other symbols.')).toBeVisible();
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('a');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByText('Your nickname is too short. Use at least 2 characters.')).toBeVisible();
@@ -163,6 +167,7 @@ test.describe('Start', () => {
     test.setTimeout(90_000);
     const id = await seedQuiz();
     await open(page, id);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Slow Sam');
     const release = await holdStarts(page);
     await page.getByRole('button', { name: 'Start quiz' }).dblclick();
@@ -182,7 +187,7 @@ test.describe('Start', () => {
   test('a link with answers turned off does not promise answers at the end', async ({ page }) => {
     const id = await seedQuiz({ shuffle: false, showAnswers: false });
     await page.goto(`/?quiz=${id}`);
-    await expect(page.getByText('At the end you see your score, not the answers.')).toBeVisible();
+    await expect(page.getByText('At the end you see your score.')).toBeVisible();
     await expect(page.getByText('You see the answers at the end.')).toHaveCount(0);
     await startQuiz(page, id, 'Quiet Quinn');
     await page.getByRole('radio').first().click();
@@ -222,7 +227,7 @@ test.describe('Start', () => {
     await finish.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     expect((await readTries(id))[0]).toMatchObject({ status: 'finished', endedBy: 'student' });
   });
 
@@ -230,11 +235,12 @@ test.describe('Start', () => {
     const id = await seedQuiz({ tryLimit: 1 });
     await startQuiz(page, id, 'Limit Lee');
     await finishQuizNow(page);
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     await open(page, id);
     await expect(page.getByLabel('Nickname')).toHaveValue('Limit Lee');
     await expect(page.getByText('You have used all your tries for this quiz on this device.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeDisabled();
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Other Name');
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeEnabled();
     expect(await readTries(id)).toHaveLength(1);
@@ -296,7 +302,7 @@ test.describe('taking the quiz', () => {
 
     await finishQuizNow(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     const [row] = await readTries(id);
     expect(row).toMatchObject({ status: 'finished', endedBy: 'student', questionCount: 3 });
     expect(row!.questionResults).toHaveLength(3);
@@ -317,7 +323,7 @@ test.describe('taking the quiz', () => {
     await page.clock.fastForward('01:30');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByText('Time is up.')).toHaveCount(1);
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     await page.clock.fastForward('01:00');
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
@@ -422,7 +428,7 @@ test.describe('this device remembers the try', () => {
     await open(later, id);
     await expect(later.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(later.getByText('Time is up.')).toBeVisible();
-    await expect(later.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(later.getByText('Score saved.', { exact: true })).toBeVisible();
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
     expect(tries[0]).toMatchObject({ status: 'finished', endedBy: 'timer', secondsUsed: 300, totalScore: 1 });
@@ -441,7 +447,7 @@ test.describe('this device remembers the try', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Clear this device' }).click();
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     await expect(page.getByLabel('Nickname')).toHaveValue('');
-    await expect(page.getByLabel('Nickname')).toBeFocused();
+    await expect(page.getByLabel('Logiscool username')).toBeFocused();
     expect(await page.evaluate((key) => localStorage.getItem(key), `code-orbit:quiz:${id}`)).toBeNull();
     await page.reload();
     await expect(page.getByLabel('Nickname')).toHaveValue('');
@@ -497,8 +503,9 @@ test.describe('this device remembers the try', () => {
     const later = await context.newPage();
     await later.clock.install({ time: Date.now() + 6 * 60_000 });
     await open(later, id);
-    await expect(later.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(later.getByText('Score saved.', { exact: true })).toBeVisible();
     await open(later, id);
+    await later.getByLabel('Logiscool username').fill('user.7');
     await later.getByLabel('Nickname').fill('Second Sid');
     await later.getByRole('button', { name: 'Start quiz' }).click();
     await expect(later.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -515,6 +522,7 @@ test.describe('this device remembers the try', () => {
     const id = await seedQuiz();
     await open(page, id);
     await expect(page.getByText(NO_STORAGE)).toBeVisible();
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -523,10 +531,11 @@ test.describe('this device remembers the try', () => {
     await expect(page.getByLabel('Nickname')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     expect((await readTries(id)).map((t) => t.status)).toEqual(['started']);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Private Pip');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await finishQuizNow(page);
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Score saved.', { exact: true })).toBeVisible();
     expect((await readTries(id)).map((t) => t.status).sort()).toEqual(['finished', 'started']);
   });
 });

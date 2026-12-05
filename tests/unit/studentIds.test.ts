@@ -48,9 +48,9 @@ describe('groupStudentIdText and studentIdLabel', () => {
     expect(groupStudentIdText([T1], undefined)).toBe('');
   });
 
-  it('reads "ID: x" for one and "IDs: x; y" for more, next to the nickname', () => {
-    expect(studentIdLabel([T1], new Map([[T1.id, '7B-14']]))).toBe('ID: 7B-14');
-    expect(studentIdLabel([T1, T3], new Map([[T1.id, '7B-14'], [T3.id, '7B-15']]))).toBe('IDs: 7B-15; 7B-14');
+  it('reads "Username: x" for one and "Usernames: x; y" for more, next to the nickname', () => {
+    expect(studentIdLabel([T1], new Map([[T1.id, '7B-14']]))).toBe('Username: 7B-14');
+    expect(studentIdLabel([T1, T3], new Map([[T1.id, '7B-14'], [T3.id, '7B-15']]))).toBe('Usernames: 7B-15; 7B-14');
     expect(studentIdLabel([T1], undefined)).toBe('');
   });
 });

@@ -6,7 +6,7 @@ import { builtInQuestions } from '../../src/quiz/content';
 import { builtIn, closeQuiz, deleteQuizAll, deleteTryAll, finishQuizNow, fixedQuestion, readTries, seedQuiz } from './helpers';
 
 const SAVING = 'Saving…';
-const SAVED = 'Saved';
+const SAVED = 'Score saved.';
 const NOT_SAVED = 'Not saved. Keep this page open.';
 const REFUSED = 'Not saved.';
 const UNCONFIRMED = 'Not sure it was saved. Ask your teacher.';
@@ -25,6 +25,7 @@ const saveState = (page: Page): Locator => page.locator('.save-state');
 
 async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible();
@@ -98,7 +99,7 @@ test.describe('results', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('radio', { name: '5' }).check();
     await finishQuiz(page);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();
     await expect(page.locator('.concept-name')).toHaveText(['Other questions']);
     await expect(page.locator('.concept-count')).toHaveText(['1 of 3 · 33%']);
@@ -136,7 +137,7 @@ test.describe('results', () => {
     await startQuiz(page, id, 'Hidden Hal');
     await page.getByRole('radio', { name: '4' }).check();
     await finishQuiz(page);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     await expect(page.locator('.concept-count')).toHaveText(['1 of 3 · 33%']);
     await expectNoSectionTitles(page);
     await expect(page.getByText(ANSWERS_OFF, { exact: true })).toBeVisible();
@@ -156,7 +157,7 @@ test.describe('results', () => {
     await expect(results).toBeEnabled();
     await expect(results).toHaveAttribute('aria-current', 'page');
     await results.click();
-    await expect(page.getByText(/^You scored \d of 3\.$/)).toBeVisible();
+    await expect(page.getByText(/^You got \d of 3 right.$/)).toBeVisible();
     await expect(saveState(page)).toHaveText(SAVED);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start');
@@ -170,13 +171,13 @@ test.describe('concepts', () => {
     await startQuiz(page, id, 'Weak Wen', 6);
     await answerFixedOnly(page, 6);
     await finishQuiz(page);
-    await expect(page.getByText('You scored 2 of 6.')).toBeVisible();
+    await expect(page.getByText('You got 2 of 6 right.')).toBeVisible();
     const block = page.getByRole('region', { name: 'Your concepts' });
     await expect(block.locator('.concept-name')).toHaveText(['Loops', 'Nested loops', 'Cloning', 'Other questions']);
     await expect(block.locator('.concept-count')).toHaveText(['0 of 2 · 0%', '0 of 1 · 0%', '0 of 1 · 0%', '2 of 2 · 100%']);
     await expect(block.locator('.concept-row')).toHaveText([/Needs practice/, /Needs practice/, /Needs practice/, /^(?!.*Needs practice)/]);
-    await expect(block.getByText(/^Practise:/)).toHaveText('Practise: Loops, Nested loops, Cloning.');
-    await expect(page.getByText('Great work! Every concept went well in this try.')).toHaveCount(0);
+    await expect(block.getByText(/^Practise next:/)).toHaveText('Practise next: Loops, Nested loops, Cloning');
+    await expect(page.getByText('Great work! Every concept went well.')).toHaveCount(0);
     // The question list is grouped by the same concepts, in the same order.
     await expect(page.locator('.result-section h3')).toHaveText(['Loops', 'Nested loops', 'Cloning', 'Other questions']);
     await expectNoSectionTitles(page);
@@ -192,8 +193,8 @@ test.describe('concepts', () => {
     await answerFixedOnly(page, 2);
     await finishQuiz(page);
     const block = page.getByRole('region', { name: 'Your concepts' });
-    await expect(block.getByText('Great work! Every concept went well in this try.')).toBeVisible();
-    await expect(block.getByText(/^Practise:/)).toHaveCount(0);
+    await expect(block.getByText('Great work! Every concept went well.')).toBeVisible();
+    await expect(block.getByText(/^Practise next:/)).toHaveCount(0);
     await expect(block.locator('.concept-count')).toHaveText(['2 of 2 · 100%']);
     await expect(block.getByText('Needs practice')).toHaveCount(0);
   });
@@ -346,7 +347,7 @@ test.describe('retry', () => {
     await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
     await expect(page.getByText(NOT_AVAILABLE)).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-    await expect(page.getByText(/^You scored \d of 3\.$/)).toBeVisible();
+    await expect(page.getByText(/^You got \d of 3 right.$/)).toBeVisible();
     expect((await readTries(id)).map((t) => t.status)).toEqual(['finished']);
   });
 });
@@ -367,7 +368,7 @@ test.describe('saving the result', () => {
     // Coming back online sends the same finish again by itself.
     await context.setOffline(false);
     await expect(saveState(page)).toHaveText(SAVED, { timeout: 60_000 });
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     const [row] = await readTries(id);
     expect(row).toMatchObject({ status: 'finished', totalScore: 1 });
   });
@@ -384,7 +385,7 @@ test.describe('saving the result', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(saveState(page)).toHaveText(SAVED);
     const tries = await readTries(id);
@@ -445,7 +446,7 @@ test.describe('saving the result', () => {
     await page.unroute(FINISH);
     await page.getByRole('button', { name: 'Save again' }).first().click();
     await expect(saveState(page)).toHaveText(SAVED);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     const tries = await readTries(id);
     expect(tries).toHaveLength(1);
     expect(tries[0]).toMatchObject({ status: 'finished', totalScore: 1 });

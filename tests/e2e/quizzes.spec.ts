@@ -7,7 +7,7 @@ import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { admin, fixedQuestion, readDoc, readTries, seedFinishedTry, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
-const LABEL_HINT = "Students can see this. Don't use students' names.";
+const LABEL_HINT = 'No student names.';
 const TRY_HINT = 'Students can get around this by changing device or nickname.';
 const PER_TRY_HINT = 'Students get this many of the selected questions in each try, from every section.';
 const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
@@ -88,6 +88,7 @@ async function chooseCourse(page: Page, name: string) {
 
 async function startAsStudent(page: Page, link: string, nickname: string, total: number) {
   await page.goto(link);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
@@ -160,12 +161,11 @@ test.describe('the new link form', () => {
     await expect(picker(page).getByRole('listitem').filter({ hasText: mine.title }).first()).toBeVisible();
     await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
     await form.getByLabel('Search questions').fill('');
-    await expect(form.getByText('Suggested — edit if needed')).toBeVisible();
-    await expect(form.getByText(/your name is not in the link/)).toBeVisible();
-    // Typing a label of your own changes the note: it no longer claims the label was suggested.
+    await expect(form.getByText('Suggested', { exact: true })).toBeVisible();
+    await expect(form.getByText('Students see this in the link.')).toBeVisible();
+    // Typing a label of your own drops the Suggested chip.
     await form.getByLabel('Link label').fill('my-own-label');
-    await expect(form.getByText(/This is your own label/)).toBeVisible();
-    await expect(form.getByText('Suggested — edit if needed')).toHaveCount(0);
+    await expect(form.getByText('Suggested', { exact: true })).toHaveCount(0);
     await form.getByLabel('Link label').fill('221-week-1');
     await expect(row.getByRole('region', { name: 'Answer' })).toContainText('4');
 

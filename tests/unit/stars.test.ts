@@ -47,9 +47,9 @@ describe('the star rule words', () => {
   it('states the same thresholds the marking uses', () => {
     expect(STAR_RULE).toContain(`${STAR_PERCENTS.one}%`);
     expect(STAR_RULE).toContain(`${STAR_PERCENTS.two}%`);
-    expect(STAR_RULE).toContain('every question right earns 3 stars');
-    expect(STAR_RULE).toContain('practice mode');
-    expect(STAR_RULE).toContain(`${DAILY_STAR_LIMIT} stars a day`);
+    expect(STAR_RULE).toContain('all right = 3 stars');
+    expect(STAR_RULE).toContain('Practice quizzes');
+    expect(STAR_RULE).toContain(`Up to ${DAILY_STAR_LIMIT} a day`);
     // The words and the marking agree at the edges.
     const exam = (score: number, questionCount = 10) => starsForTry({ practice: false, score, questionCount, checked: 0 });
     expect(exam(STAR_PERCENTS.one / 10)).toBe(1);
@@ -59,7 +59,7 @@ describe('the star rule words', () => {
   it('the practice share in the words is the share the marking uses', () => {
     // The sentence says "half" for a 1-in-2 share and would say the fraction otherwise.
     const words = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2 ? 'half' : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
-    expect(STAR_RULE).toContain(`at least ${words} right earns 1 star`);
+    expect(STAR_RULE).toContain(`at least ${words} right = 1 star`);
     // At the exact share the star is given; one question fewer and it is not.
     const practice = (score: number, questionCount: number) =>
       starsForTry({ practice: true, score, questionCount, checked: questionCount });

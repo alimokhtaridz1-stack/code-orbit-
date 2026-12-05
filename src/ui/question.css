@@ -74,12 +74,15 @@
 .choices.compact {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* Choices with drawings need room: one per row on phones, two per row on wider screens. */
-.choices.compact:has(.choice.has-drawing) {
+/* Choices with drawings, or with a Correct answer / Your answer tag after a check, need room:
+   one per row on phones, two per row on wider screens. */
+.choices.compact:has(.choice.has-drawing),
+.choices.compact:has(.review-tag) {
   grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 560px) {
-  .choices.compact:has(.choice.has-drawing) {
+  .choices.compact:has(.choice.has-drawing),
+  .choices.compact:has(.review-tag) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -166,6 +169,7 @@
 }
 .review-tag {
   flex: none;
+  max-width: 100%;
   margin-inline-start: auto;
   padding: 2px 10px;
   border: 2px solid currentColor;

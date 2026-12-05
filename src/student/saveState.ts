@@ -16,7 +16,7 @@ export type Save = { state: SaveState; again: boolean };
 
 export const SAVE_TEXT: Record<SaveState, string> = {
   saving: 'Saving…',
-  saved: 'Saved',
+  saved: 'Score saved.',
   failed: 'Not saved. Keep this page open.',
   unconfirmed: 'Not sure it was saved. Ask your teacher.',
   refused: 'Not saved.',

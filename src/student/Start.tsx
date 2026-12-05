@@ -3,7 +3,7 @@ import { studentMessage, toAppError } from '../data/errors';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
-import { cleanStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_TOO_LONG } from '../quiz/studentId';
+import { requireStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_MISSING, STUDENT_ID_TOO_LONG } from '../quiz/studentId';
 import { START_PRIVACY } from '../privacy/copy';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
@@ -11,15 +11,17 @@ import { Layout, type MenuItem } from '../ui/Layout';
 import { DeviceStore } from './deviceStore';
 import { clock } from './Quiz';
 
-export const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
-/** The optional class name / student ID: only the quiz's teacher ever sees it. */
-export const STUDENT_ID_LABEL = 'Class name / student ID';
-export const STUDENT_ID_HINT = 'Optional. Only your teacher can see this.';
+export const NICKNAME_MESSAGE = 'Not your real name. Use the same one every time.';
+/** The Logiscool username (required since 2026-12-05): only the quiz's teacher ever sees it. */
+export const STUDENT_ID_LABEL = 'Logiscool username';
+export const STUDENT_ID_HINT = 'Only your teacher sees this.';
+/** Starting again over a try from before usernames were asked for, with none on this device. */
+export const STUDENT_ID_NEEDED_AGAIN = 'Press Not you? Change, then type your Logiscool username.';
 export const STUDENT_ID_PASSWORD_NOTE = 'Do not enter your Logiscool password.';
 /** Under the nickname when the quiz has its ranking on. */
-export const RANKING_HINT = 'Your nickname may appear in the ranking.';
+export const RANKING_HINT = 'Other students may see it in the ranking.';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-export const SLOW_START = 'Still loading. Check your internet, or try again in a few minutes.';
+export const SLOW_START = 'Still loading. Check your internet.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
 export { START_PRIVACY } from '../privacy/copy';
@@ -103,7 +105,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
   const nicknameBox = useRef<HTMLInputElement>(null);
   const studentIdBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focusNickname) nicknameBox.current?.focus();
+    // The first box is the Logiscool username.
+    if (focusNickname) (studentIdBox.current ?? nicknameBox.current)?.focus();
     return () => { mounted.current = false; };
   }, []);
 
@@ -141,14 +144,19 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
       refuse(checked.message);
       return;
     }
-    // The optional class name / student ID, checked exactly as the quiz server checks it. With the
-    // form shown, the box is what counts (empty means not provided). Starting again over a running
-    // try shows no box, so only the ID remembered for that try's nickname goes with it.
+    // The Logiscool username (required), checked exactly as the quiz server checks it. With the
+    // form shown, the box is what counts. Starting again over a running try shows no box, so the
+    // username remembered for that try's nickname goes with it; a try from before usernames were
+    // asked for has none, so the student is told how to type one.
     let sid: string | undefined;
     if (running) {
       sid = store.studentIdFor(checked.key);
+      if (!sid) {
+        refuse(STUDENT_ID_NEEDED_AGAIN);
+        return;
+      }
     } else {
-      const checkedId = cleanStudentId(studentId);
+      const checkedId = requireStudentId(studentId);
       if (!checkedId.ok) {
         setIdError(checkedId.message);
         studentIdBox.current?.focus();
@@ -181,7 +189,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
       if (mounted.current) {
         const message = startError(e);
         // A student ID the quiz server refused is shown at its box, like the check above.
-        if (message === STUDENT_ID_TOO_LONG || message === STUDENT_ID_BAD_CHARS) {
+        if (message === STUDENT_ID_TOO_LONG || message === STUDENT_ID_BAD_CHARS || message === STUDENT_ID_MISSING) {
           setIdError(message);
           studentIdBox.current?.focus();
         } else {
@@ -224,17 +232,17 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
           <ul>
             {quiz.practiceMode ? (
               <>
-                <li>Check each answer as you go.</li>
-                <li>After Check, you cannot change that answer.</li>
+                <li>Press Check to see if each answer is right.</li>
+                <li>After Check, you can't change that answer.</li>
               </>
             ) : quiz.showAnswers ? (
               <li>You see the answers at the end.</li>
             ) : (
-              <li>At the end you see your score, not the answers.</li>
+              <li>At the end you see your score.</li>
             )}
             <li>You can skip a question and come back.</li>
-            <li>You can finish when you reach the last question.</li>
-            <li>If time runs out, the quiz finishes for you.</li>
+            <li>Finish on the last question.</li>
+            <li>When time is up, the quiz ends by itself.</li>
           </ul>
         </div>
       </section>
@@ -270,18 +278,6 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             }}
           >
             <div class="stack tight">
-              <label for={`${id}-nickname`}>Nickname</label>
-              <input
-                id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
-                ref={nicknameBox} value={nickname} readOnly={busy}
-                aria-describedby={[`${id}-hint`, ...(quiz.ranking ? [`${id}-ranking`] : []), ...(error ? [`${id}-error`] : [])].join(' ')}
-                aria-invalid={error !== '' && !clean.ok ? true : undefined}
-                onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
-              />
-              <p id={`${id}-hint`} class="nickname-hint"><Icon name="alert" /><span>{NICKNAME_MESSAGE}</span></p>
-              {quiz.ranking && <p id={`${id}-ranking`} class="small ranking-hint"><span class="star-sign" aria-hidden="true">★</span>{RANKING_HINT}</p>}
-            </div>
-            <div class="stack tight">
               <label for={`${id}-student-id`}>{STUDENT_ID_LABEL}</label>
               <input
                 id={`${id}-student-id`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
@@ -292,7 +288,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
                   const v = e.currentTarget.value;
                   setStudentId(v);
                   setIdError('');
-                  // Emptying the box removes the remembered ID from this device at once.
+                  // Emptying the box removes the remembered username from this device at once.
                   if (v.trim() === '') store.clearStudentId();
                 }}
               />
@@ -301,6 +297,18 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
                 <p id={`${id}-student-id-note`} class="nickname-hint"><Icon name="alert" /><span>{STUDENT_ID_PASSWORD_NOTE}</span></p>
               </div>
               {idError && <p id={`${id}-student-id-error`} class="message error" role="alert">{idError}</p>}
+            </div>
+            <div class="stack tight">
+              <label for={`${id}-nickname`}>Nickname</label>
+              <input
+                id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
+                ref={nicknameBox} value={nickname} readOnly={busy}
+                aria-describedby={[`${id}-hint`, ...(quiz.ranking ? [`${id}-ranking`] : []), ...(error ? [`${id}-error`] : [])].join(' ')}
+                aria-invalid={error !== '' && !clean.ok ? true : undefined}
+                onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
+              />
+              <p id={`${id}-hint`} class="nickname-hint"><Icon name="alert" /><span>{NICKNAME_MESSAGE}</span></p>
+              {quiz.ranking && <p id={`${id}-ranking`} class="small ranking-hint"><span class="star-sign" aria-hidden="true">★</span>{RANKING_HINT}</p>}
             </div>
             {quiz.tryLimit > 0 && clean.ok && (
               <p class="tries-left">Tries left on this device: {Math.max(0, quiz.tryLimit - triesUsed(clean.key))}</p>
@@ -325,7 +333,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
       {dialog === 'again' && (
         <Dialog title="Start again?" confirmLabel="Start again" onCancel={() => setDialog(null)} onConfirm={confirmAgain}>
-          <p>Your unfinished try stays unfinished, and you cannot go back to it. A new try starts now.</p>
+          <p>Your unfinished try ends here and you can't go back to it.</p>
         </Dialog>
       )}
       {dialog === 'forget' && (
@@ -338,7 +346,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             onForget();
           }}
         >
-          <p>This removes your nickname, your class name / student ID and any unfinished try for this quiz from this device. The next student can then type their own. You cannot continue that try after this.</p>
+          <p>This clears your nickname, username and any unfinished try from this device, so someone else can start.</p>
         </Dialog>
       )}
     </Layout>

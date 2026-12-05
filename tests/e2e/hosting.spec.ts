@@ -69,6 +69,7 @@ test('the policy is enforced and a violation is noticed', async ({ page, context
 async function studentQuiz(page: Page) {
   const id = await seedQuiz({ showAnswers: true });
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Careful Cat');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
@@ -78,7 +79,7 @@ async function studentQuiz(page: Page) {
   }
   await finishQuizNow(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
-  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
 }
 
 test('a student quiz, the teacher sign-in and the privacy page run without a CSP violation', async ({ page, context }, info) => {

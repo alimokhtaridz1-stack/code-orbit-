@@ -9,6 +9,7 @@ const particles = (page: Page) => page.locator('.celebration .spark');
 
 async function startQuiz(page: Page, id: string, nickname: string, total = 5) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
@@ -18,7 +19,7 @@ async function startQuiz(page: Page, id: string, nickname: string, total = 5) {
 async function answerAndCheck(page: Page, choice: '4' | '5') {
   await page.getByRole('radio', { name: choice, exact: true }).check();
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  await expect(page.locator('.quiz-panel .verdict')).toHaveText(choice === '4' ? 'Right! Nice work.' : 'Not right — see why below.', { timeout: 30_000 });
+  await expect(page.locator('.quiz-panel .verdict')).toHaveText(choice === '4' ? 'Right! Nice work.' : 'Not right. See why below.', { timeout: 30_000 });
 }
 
 async function next(page: Page) {
@@ -55,7 +56,7 @@ test.describe('practice mode', () => {
     await expect(page.getByRole('button', { name: 'Question 2, checked, right' })).toBeVisible();
     // Going back shows the locked question as it was checked.
     await page.getByRole('button', { name: 'Previous' }).click();
-    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Not right — see why below.');
+    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Not right. See why below.');
     await expect(page.getByRole('button', { name: 'Check', exact: true })).toHaveCount(0);
   });
 
@@ -107,7 +108,7 @@ test.describe('practice mode', () => {
     await page.reload();
     await page.getByRole('button', { name: 'Continue your try' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 5' })).toBeVisible();
-    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Not right — see why below.');
+    await expect(page.locator('.quiz-panel .verdict')).toHaveText('Not right. See why below.');
     // The device keeps right or wrong only; the correct answer and explanation come back from the quiz server.
     await expect(page.locator('.quiz-panel .correct-answer')).toContainText('4', { timeout: 30_000 });
     await expect(page.locator('.quiz-panel .explanation')).toContainText('Add them.');
@@ -136,7 +137,7 @@ test.describe('practice mode', () => {
       await answerAndCheck(page, '4');
     }
     await finishQuiz(page);
-    await expect(page.getByText('You scored 3 of 5.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('You got 3 of 5 right.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Best streak: 3 in a row')).toBeVisible();
     await expect(badge(page)).toHaveText('3 in a row!');
     await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();
@@ -168,7 +169,7 @@ test.describe('exam-style quizzes', () => {
       if (!(await page.getByRole('button', { name: 'Next' }).isDisabled())) await next(page);
     }
     await finishQuiz(page);
-    await expect(page.getByText('You scored 4 of 5.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('You got 4 of 5 right.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Best streak: 3 in a row')).toBeVisible();
     await expect(badge(page)).toHaveText('3 in a row!');
   });

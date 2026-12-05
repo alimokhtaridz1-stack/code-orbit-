@@ -38,7 +38,7 @@ export type PracticeProps = {
   details?: () => Promise<Record<string, CheckReply>>;
 };
 /** Practice checks encourage: a right answer is cheered, a wrong one points at the reason below. */
-export const CHECK_WORDS = { good: 'Right! Nice work.', bad: 'Not right — see why below.' };
+export const CHECK_WORDS = { good: 'Right! Nice work.', bad: 'Not right. See why below.' };
 export const CHECK_DETAILS_MISSING = 'The correct answer could not be loaded. It may be on your results page.';
 export type QuizProps = {
   quiz: PublicQuiz;
@@ -381,7 +381,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     <Layout area="plain" title={quiz.name} homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
       <GuideAnnounce signal={guideLatch.current.auto ? q.questionId : null} />
-      <WithRanking narrow="hide" {...(ranking ? { view: ranking } : {})}>
+      <WithRanking narrow="hide" rule={false} {...(ranking ? { view: ranking } : {})}>
       <div class="question-nav-wrap">
         {narrow && (
           <button
@@ -512,7 +512,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
                 {checking && <span class="spinner" aria-hidden="true" />}{checking ? 'Checking…' : 'Check'}
               </button>
               {isAnswered(answers[q.questionId]) ? (
-                <span class="lock-warning"><Icon name="alert" />You cannot change this answer after you press Check.</span>
+                <span class="lock-warning"><Icon name="alert" />After Check, you can't change this answer.</span>
               ) : (
                 <span class="check-hint">Choose an answer, then Check</span>
               )}
@@ -527,7 +527,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
             </div>
             <span class="answer-saved" aria-live="polite">{savedCount > 0 && <span key={savedCount}>Answer saved</span>}</span>
           </div>
-          <p class="keyboard-hint">Keyboard: press 1–4 to choose an answer. Use the arrow keys to move between questions. In a text answer, press Tab first.</p>
+          <p class="keyboard-hint">Keys: 1–4 to choose, arrows to move.</p>
         </div>
       </section>
       </WithRanking>

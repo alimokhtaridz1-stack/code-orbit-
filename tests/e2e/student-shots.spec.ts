@@ -12,6 +12,7 @@ test.skip(process.env.SHOTS !== '1', 'Screenshots are made only with SHOTS=1.');
 
 async function startQuiz(page: Page, id: string, nickname: string) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: /Question 1 of/ })).toBeVisible();
@@ -35,6 +36,7 @@ test('report screenshots: skeleton, question, results with progress', async ({ p
   release();
   await page.unroute('**/google.firestore.v1.Firestore/**');
 
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill('Shot Sue');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
@@ -43,13 +45,13 @@ test('report screenshots: skeleton, question, results with progress', async ({ p
   // Two tries, so the progress view has a trend to show.
   for (let t = 0; t < 2; t++) {
     await finishQuizNow(page);
-    await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 30_000 });
+    await expect(page.locator('.save-state')).toHaveText('Score saved.', { timeout: 30_000 });
     if (t === 0) {
       await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
       await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
     }
   }
-  await expect(page.getByRole('heading', { name: 'Your progress on this device' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your progress' })).toBeVisible();
   await page.locator('.results-progress').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${DIR}/results-progress-${testInfo.project.name}.png` });
   await page.evaluate(() => window.scrollTo(0, 0));

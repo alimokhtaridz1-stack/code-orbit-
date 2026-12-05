@@ -357,7 +357,7 @@ describe('sortGroups and filterGroups', () => {
     const studentIds = new Map(summary.groups.map((g) => [g.records[0]!.id, `ID-${g.key}`]));
     const beforeNames = nicknamesCsv(summary, sections, studentIds);
     const beforeTries = triesCsv('Quiz', sections, titles, summary.groups.flatMap((g) => g.records), undefined, undefined, studentIds);
-    expect(beforeNames).toContain('"Student ID"');
+    expect(beforeNames).toContain('"Logiscool username"');
     expect(beforeTries).toContain('"ID-amy"');
     const orderBefore = keys(summary.groups);
     const recordsBefore = summary.groups.map((g) => g.records.map((r) => r.id));

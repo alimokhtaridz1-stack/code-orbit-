@@ -7,7 +7,7 @@ import { builtQuestions, finishQuizNow, fixedQuestion, openQuestionNav, readTrie
 
 const COURSE = STARTER_COURSES[0]!;
 const builtIn28 = () => builtInQuestions(COURSE.id);
-const SAVED = 'Saved';
+const SAVED = 'Score saved.';
 const NOT_SAVED = 'Not saved. Keep this page open.';
 const CALLABLE = /\/(startTry|resumeTry|checkAnswer|finishTry)$/;
 const FINISH = '**/finishTry';
@@ -18,6 +18,7 @@ const open = (page: Page, id: string) => page.goto(`./?quiz=${encodeURIComponent
 
 async function startQuiz(page: Page, id: string, nickname: string, total: number) {
   await open(page, id);
+  await page.getByLabel('Logiscool username').fill('user.7');
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
@@ -91,6 +92,7 @@ test.describe('a bank of questions', () => {
     const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
     await open(page, id);
     await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 28');
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Bank Bo');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
@@ -157,7 +159,7 @@ test.describe('a bank of questions', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz finished');
     await expect(page.locator('.save-state')).toHaveText(SAVED);
-    await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
+    await expect(page.getByText('You got 1 of 3 right.')).toBeVisible();
     await expect(page.locator('[data-question] .verdict')).toHaveText(['Right', 'Not right', 'Not right']);
     await expect(page.getByRole('button', { name: 'Continue your try' })).toHaveCount(0);
     const tries = await readTries(id);
@@ -184,6 +186,7 @@ test.describe('a bank of questions', () => {
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     await open(page, id);
+    await page.getByLabel('Logiscool username').fill('user.7');
     await page.getByLabel('Nickname').fill('Other Ola');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });

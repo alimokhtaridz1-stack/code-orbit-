@@ -15,22 +15,22 @@ import { choiceName } from '../ui/shownAnswer';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
 import { conceptTrends, entryPercent, recentEntries, type ProgressEntry } from './progress';
-import { FIRST_STAR, StarCount, WithRanking, type RankingView } from './Ranking';
+import { StarCount, WithRanking, type RankingView } from './Ranking';
 import { clock, type FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
 
 export { SAVE_TEXT, type SaveState } from './saveState';
 export const ANSWERS_OFF = 'Your teacher has turned off answers for this quiz.';
-export const ALL_STRONG = 'Great work! Every concept went well in this try.';
+export const ALL_STRONG = 'Great work! Every concept went well.';
 export const WEAK_LABEL = 'Needs practice';
 /** Before the quiz server's reply: only the server marks a try. */
 export const SCORE_PENDING = 'Getting your score…';
-export const QUESTIONS_PENDING = 'Your questions will appear here when your score is ready.';
+export const QUESTIONS_PENDING = 'Your questions show here when your score is ready.';
 export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
-export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
-export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
+export const NO_STAR = 'No star this time. Keep practising!';
+export const STAR_LIMIT = "That's all your stars for today. Come back tomorrow!";
 /**
  * How stars are earned, in plain words. The numbers come from the marking constants in
  * src/quiz/stars.ts (STAR_PERCENTS, PRACTICE_STAR, DAILY_STAR_LIMIT), so the words follow the marking.
@@ -38,17 +38,17 @@ export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow fo
 const practiceShare = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2
   ? 'half'
   : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
-export const STAR_RULE_EXAM = `How stars work: ${STAR_PERCENTS.one}% or more earns 1 star, ${STAR_PERCENTS.two}% or more earns 2 stars, and every question right earns 3 stars. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
-export const STAR_RULE_PRACTICE = `How stars work: in a practice quiz, checking every question with at least ${practiceShare} right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+export const STAR_RULE_EXAM = `Stars: ${STAR_PERCENTS.one}% or more = 1 star, ${STAR_PERCENTS.two}% or more = 2 stars, all right = 3 stars. Up to ${DAILY_STAR_LIMIT} a day.`;
+export const STAR_RULE_PRACTICE = `Stars: check every question and get at least ${practiceShare} right = 1 star. Up to ${DAILY_STAR_LIMIT} a day.`;
 
 /** Warm words for a score, by percent. Every try gets encouragement, never a telling-off. */
 export function encouragementFor(percent: number): string {
-  if (percent >= 100) return 'Perfect — every question right. Brilliant work!';
-  if (percent >= 90) return 'Excellent work — nearly everything right!';
-  if (percent >= 70) return 'Good work — you are getting there!';
-  if (percent >= 50) return 'Nice effort — keep going, you are learning!';
-  if (percent > 0) return 'Good try — every try helps you learn. A little practice and you will climb!';
-  return 'Good try — starting is the hardest part. Practise a little and go again!';
+  if (percent >= 100) return 'Perfect! Every question right.';
+  if (percent >= 90) return 'Excellent! Nearly all right.';
+  if (percent >= 70) return 'Good work! You are getting there.';
+  if (percent >= 50) return 'Good effort! Keep going.';
+  if (percent > 0) return 'Good try! Every try helps you learn.';
+  return 'Good start! Practise a little and try again.';
 }
 /** The stars and the streak celebration start once the score has shown for a moment. */
 export const REWARD_DELAY_MS = 600;
@@ -188,7 +188,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         <h2 id={`${id}-name`} class="results-top" dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
         {reply ? (
           <>
-            <p class="score" aria-live="polite">You scored {reply.totalScore} of {reply.questionCount}.</p>
+            <p class="score" aria-live="polite">You got {reply.totalScore} of {reply.questionCount} right.</p>
             <div class="score-meter-row">
               <div class="score-meter" role="progressbar" aria-label="Score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
                 <span style={`--fill: ${percent}%`} />
@@ -196,7 +196,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               <span class="score-percent">{percent}%</span>
             </div>
             <p class="encouragement">{encouragementFor(percent)}</p>
-            <p class="time-used">Time used: {clock(reply.secondsUsed)} of {clock(quiz.timeLimitMinutes * 60)}.</p>
+            <p class="time-used">Time: {clock(reply.secondsUsed)} of {clock(quiz.timeLimitMinutes * 60)}</p>
           </>
         ) : (
           <p class="soft score-pending">{saveState === 'saving' || saveState === 'failed' ? SCORE_PENDING : SCORE_MISSING}</p>
@@ -205,7 +205,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
           <section class="stack tight concepts" aria-labelledby={`${id}-concepts`}>
             <h3 id={`${id}-concepts`}>Your concepts</h3>
             <p class="concept-advice">
-              {weak.length > 0 ? `Practise: ${weak.map((c) => c.title).join(', ')}.` : ALL_STRONG}
+              {weak.length > 0 ? `Practise next: ${weak.map((c) => c.title).join(', ')}` : ALL_STRONG}
             </p>
             <ul class="concept-list">
               {concepts.map((c) => (
@@ -260,7 +260,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                   >
                     {busy && <span class="spinner" aria-hidden="true" />}{busy ? 'Starting…' : 'Practise my weak concepts'}
                   </button>
-                  <span class="weak-practice-note">Starts a new try with questions from your weak concepts first.</span>
+                  <span class="weak-practice-note">A new try with your weak concepts first.</span>
                 </span>
               )}
             </>
@@ -432,7 +432,7 @@ function StarsEarned({ earned, limitReached, standing, ranking, practice }: { ea
           Your stars on this link: <StarCount n={standing.stars} />
           {ranking && standing.place !== null && <> · {ordinal(standing.place)} of {standing.players}</>}
         </p>
-      ) : ranking && <p class="stars-total soft">{FIRST_STAR}</p>}
+      ) : null}
     </div>
   );
 }
@@ -475,20 +475,19 @@ function ProgressOnDevice({ id, nickname, progress, cleared, onClear }: {
   const before = ordered[ordered.length - 2];
   const changeLine = latest && before
     ? entryPercent(latest) > entryPercent(before)
-      ? `Your score went up: ${entryPercent(before)}% last time, ${entryPercent(latest)}% now. Keep going!`
+      ? `Up from ${entryPercent(before)}% to ${entryPercent(latest)}%. Keep going!`
       : entryPercent(latest) < entryPercent(before)
-        ? `Your score went down this time: ${entryPercent(before)}% last time, ${entryPercent(latest)}% now. Every try helps you learn — practise the concepts above and go again!`
-        : `Same score as last time: ${entryPercent(latest)}%. Steady work — practise the concepts above to climb!`
+        ? `Down from ${entryPercent(before)}% to ${entryPercent(latest)}%. Practise the concepts above and try again.`
+        : `Same as last time: ${entryPercent(latest)}%. Practise the concepts above to climb.`
     : null;
   return (
     <section class="panel stack results-progress" aria-labelledby={`${id}-progress`}>
-      <h2 id={`${id}-progress`}>Your progress on this device</h2>
+      <h2 id={`${id}-progress`}>Your progress</h2>
       <p class="soft">
-        This list is saved only on this device, for the nickname <span dir="auto">{nickname}</span>. It is not
-        sent anywhere, and your teacher does not see this list.
+        Saved only on this device for <span dir="auto">{nickname}</span>. Your teacher can&apos;t see it.
       </p>
       {cleared ? (
-        <p role="status" tabIndex={-1} ref={clearedNote}>Progress cleared. Your next finished try will start a new list.</p>
+        <p role="status" tabIndex={-1} ref={clearedNote}>Progress cleared.</p>
       ) : (
         <>
           {changeLine && <p class="progress-change">{changeLine}</p>}
@@ -510,7 +509,7 @@ function ProgressOnDevice({ id, nickname, progress, cleared, onClear }: {
                 {trends.map((t) => (
                   <li key={t.id}>
                     <span class="progress-concept-line">
-                      {t.title}: {t.latest}% ({t.change === null ? 'first time here' : t.change > 0 ? `up from ${t.previous}%` : t.change < 0 ? `down from ${t.previous}%` : 'same as last time'})
+                      {t.title}: {t.latest}% ({t.change === null ? 'first try' : t.change > 0 ? `up from ${t.previous}%` : t.change < 0 ? `down from ${t.previous}%` : 'same as last time'})
                     </span>
                     <span class="concept-bar" aria-hidden="true"><span style={`--fill: ${t.latest}%`} /></span>
                   </li>
