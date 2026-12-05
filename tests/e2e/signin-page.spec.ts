@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
-const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
+const LOGISCOOL_HINT = 'Not a Logiscool login. Use a different password.';
 const RECAPTCHA = 'This site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.';
 
 const google = (page: Page) => page.getByRole('button', { name: 'Sign in with Google' });
@@ -192,7 +192,7 @@ test.describe('teacher sign-in page', () => {
     await page.goto('teacher.html');
     await expect(page.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Student?' })).toBeVisible();
-    await expect(page.getByText('New accounts are approved by the site owner.')).toBeVisible();
+    await expect(page.getByText('New accounts need approval.')).toBeVisible();
     await expect(page.getByText(RECAPTCHA)).toBeVisible();
     for (const [name, href] of [['Privacy Policy', 'https://policies.google.com/privacy'], ['Terms of Service', 'https://policies.google.com/terms']] as const) {
       const link = page.getByRole('link', { name, exact: true });

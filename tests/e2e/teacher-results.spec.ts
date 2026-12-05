@@ -10,7 +10,7 @@ const COUNT = '**/*:runAggregationQuery*';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 const S1 = COURSE.sections[0]!.title;
 const S2 = COURSE.sections[1]!.title;
-const PRACTICE = 'Results are for practice, not official grades.';
+const PRACTICE = 'Practice results, not grades.';
 const LATE = 'Finished late: the page was closed, or the device time was changed.';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
@@ -102,9 +102,9 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await expect(stat(page, 'In progress')).toHaveText('1');
   // Best shares 2/2, 1/2 and 2/2: mean 83%.
   await expect(stat(page, 'Average best score')).toHaveText('83%');
-  await expect(page.getByText('3 with a finished try')).toBeVisible();
-  await expect(page.getByText('2 questions in each try')).toBeVisible();
-  await expect(page.getByText('1 unfinished try in all')).toBeVisible();
+  await expect(page.getByText('3 finished')).toBeVisible();
+  await expect(page.getByText('2 questions each')).toBeVisible();
+  await expect(page.getByText('1 left unfinished')).toBeVisible();
   await expect(page.getByText('Results are incomplete', { exact: false })).toHaveCount(0);
 
   await openTab(page, 'Students');

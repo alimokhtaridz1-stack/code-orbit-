@@ -13,7 +13,6 @@ import {
   deleteNickname, deleteTry, getQuiz, listQuizzes, loadStudentIds, loadTries, mergeNickname, TRY_GROUP, TRY_STOP,
   type Quiz, type QuizSummary,
 } from '../data/teacher';
-import { STAR_RULE } from '../quiz/stars';
 // Student IDs (round 3): joining the teacher-only IDs to tries for display and CSV.
 import { alsoUnder, groupStudentIds, sharedStudentIds } from '../data/studentIds';
 import { Dialog } from '../ui/Dialog';
@@ -26,7 +25,7 @@ import type { NicknameDetails as NicknameDetailsType } from './NicknameDetails';
 import { DELETED, QuizActions, type QuizChange } from './QuizActions';
 import { takeResultsHandoff } from './resultsHandoff';
 
-export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
+export const PRACTICE_ONLY = 'Practice results, not grades.';
 export const DELETE_REMINDER = 'Delete the results at the end of the course.';
 const REPORT_FAILED = 'The class report could not be made. Check your internet, then try again.';
 
@@ -476,7 +475,7 @@ export function Results({ person }: TeacherPageProps) {
     <div class="stack">
       <section class="panel stack" aria-labelledby="results-quiz">
         <h2 id="results-quiz">Student results</h2>
-        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Nicknames are not verified. {DELETE_REMINDER}</span></p>
+        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} {DELETE_REMINDER}</span></p>
         <LiveMessages note={note} focusRef={noteRef} />
         {list.quizzes.length === 0 ? (
           <>
@@ -554,20 +553,20 @@ export function Results({ person }: TeacherPageProps) {
             <dl class="snapshot-grid">
               <div>
                 <dt>Nicknames</dt><dd>{snapshot.nicknames}</dd>
-                <dd class="stat-sub">{snapshot.withFinished} with a finished try</dd>
+                <dd class="stat-sub">{snapshot.withFinished} finished</dd>
               </div>
               <div>
                 <dt>Finished tries</dt><dd>{snapshot.finishedTries}</dd>
-                <dd class="stat-sub">{snapshot.perTry} {snapshot.perTry === 1 ? 'question' : 'questions'} in each try</dd>
+                <dd class="stat-sub">{snapshot.perTry} {snapshot.perTry === 1 ? 'question' : 'questions'} each</dd>
               </div>
               <div>
                 <dt>Average best score</dt>
                 <dd>{snapshot.averageBestPercent === null ? '-' : `${snapshot.averageBestPercent}%`}</dd>
-                <dd class="stat-sub">best try of each nickname</dd>
+                <dd class="stat-sub">each student's best try</dd>
               </div>
               <div>
                 <dt>In progress</dt><dd>{snapshot.inProgress}</dd>
-                <dd class="stat-sub">{snapshot.unfinishedTries} unfinished {snapshot.unfinishedTries === 1 ? 'try' : 'tries'} in all</dd>
+                <dd class="stat-sub">{snapshot.unfinishedTries === 0 ? 'none left unfinished' : `${snapshot.unfinishedTries} left unfinished`}</dd>
               </div>
             </dl>
             <div class="stack tight">
@@ -698,8 +697,7 @@ export function Results({ person }: TeacherPageProps) {
             {tab === 'students' && (
               <div role="tabpanel" id="panel-students" aria-labelledby="tab-students" class="stack">
                 <p class="small soft">
-                  Finished: completed. In progress: started, time not up yet. Unfinished: started, time ran out.
-                  Stars are each nickname's total over finished tries. {STAR_RULE}
+                  In progress: still answering. Unfinished: time ran out. Stars: total from finished tries.
                 </p>
                 <div class="form-grid">
                   <div class="stack tight">

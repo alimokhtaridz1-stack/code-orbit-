@@ -84,9 +84,9 @@ test('snapshot, Teach next and heatmap match the seeded class', async ({ page },
   await expect(stat(page, 'Finished tries')).toHaveText('14');
   await expect(stat(page, 'Average best score')).toHaveText('58%');
   await expect(stat(page, 'In progress')).toHaveText('1');
-  await expect(page.getByText('12 with a finished try')).toBeVisible();
-  await expect(page.getByText('8 questions in each try')).toBeVisible();
-  await expect(page.getByText('1 unfinished try in all')).toBeVisible();
+  await expect(page.getByText('12 finished')).toBeVisible();
+  await expect(page.getByText('8 questions each')).toBeVisible();
+  await expect(page.getByText('1 left unfinished')).toBeVisible();
   await expect(page.getByText('Results loaded. 14 nicknames, 14 finished tries. Weakest concept: Loops, 43%.')).toBeAttached();
 
   const teach = page.locator('.teach-row');

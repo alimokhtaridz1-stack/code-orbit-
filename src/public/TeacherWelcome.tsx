@@ -12,11 +12,11 @@ export function TeacherWelcome() {
       </p>
       <ol class="welcome-steps">
         <li><span class="step-badge" aria-hidden="true">1</span><span>Create a quiz link for your class.</span></li>
-        <li><span class="step-badge" aria-hidden="true">2</span><span>Students open the link and practise with a nickname.</span></li>
+        <li><span class="step-badge" aria-hidden="true">2</span><span>Students open it with their Logiscool username and a nickname.</span></li>
         <li><span class="step-badge" aria-hidden="true">3</span><span>See scores and the concepts to teach next.</span></li>
       </ol>
       <p class="small soft welcome-note">
-        <span class="welcome-note-text">Students never sign in here. They use the quiz link you give them. </span>
+        <span class="welcome-note-text">Students don't sign in. They use your quiz link. </span>
         <a href="./">See how Code Orbit works</a>
       </p>
     </section>

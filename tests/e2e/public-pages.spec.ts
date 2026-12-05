@@ -170,7 +170,7 @@ test.describe('the teacher sign-in page', () => {
     const welcome = page.getByRole('region', { name: 'Welcome, teacher' });
     await expect(welcome.getByText(/Practice quizzes for the Logiscool Visual Programming Exam \(courses 221 and 212\)/)).toBeVisible();
     await expect(welcome.getByText('Create a quiz link for your class.')).toBeVisible();
-    await expect(welcome.getByText('Students open the link and practise with a nickname.')).toBeVisible();
+    await expect(welcome.getByText('Students open it with their Logiscool username and a nickname.')).toBeVisible();
     await expect(welcome.getByText('See scores and the concepts to teach next.')).toBeVisible();
     await expect(googleButton(page)).toBeVisible();
     await expect(page.getByLabel('Email', { exact: true })).toBeVisible();

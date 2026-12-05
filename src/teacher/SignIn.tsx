@@ -14,14 +14,14 @@ import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
-export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
+export const LOGISCOOL_HINT = 'Not a Logiscool login. Use a different password.';
 export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
 export const CHECK_EMAIL = 'Open the link in that email to verify your address. Then come back to this page and press the button below.';
 export const RESENT = 'We sent the email again. Check your spam folder too.';
 export const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
-export const OWNER_APPROVES = 'New accounts are approved by the site owner.';
+export const OWNER_APPROVES = 'New accounts need approval.';
 export const CODE_INVITE = 'Enter your teacher code to start now.';
 
 const PrivacyLink = () => <p class="small"><a href="privacy.html">Privacy notice</a></p>;
