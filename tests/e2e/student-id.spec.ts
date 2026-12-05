@@ -114,46 +114,46 @@ test('the teacher sees the student ID in Results, details and both CSVs; deletin
   const t = await signInTeacher(page, info);
   const id = await seedQuiz({ teacherId: t.uid, name: 'ID quiz' });
 
-  // One finished try with an ID, then a second one from the same device with the box emptied.
+  // One finished try with a username, then a second one from the same device with another username.
   await startTry(page, id, 'S03', '7B-14');
   await finishAllRight(page);
   await openStudent(page, id);
   await expect(idBox(page)).toHaveValue('7B-14');
-  await idBox(page).fill('');
+  await idBox(page).fill('7B-15');
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
   await finishAllRight(page);
   const tries = await readTries(id);
   expect(tries).toHaveLength(2);
-  expect((await readIdentities(id)).size).toBe(1);
+  expect((await readIdentities(id)).size).toBe(2);
 
   await openResults(page, id);
   const students = page.getByRole('tabpanel', { name: 'Students' });
   const row = students.getByRole('row').filter({ hasText: 'S03' });
-  await expect(row).toContainText('S03 · Username: 7B-14');
+  await expect(row).toContainText('S03 · Usernames: 7B-15; 7B-14');
 
   await students.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
-  await expect(details.getByRole('heading', { name: /Tries of S03/ })).toContainText('Username: 7B-14');
+  await expect(details.getByRole('heading', { name: /Tries of S03/ })).toContainText('Usernames: 7B-15; 7B-14');
   await expect(details.getByText('Only you see the Logiscool username.')).toBeVisible();
   const tryRows = details.getByRole('row');
   await expect(tryRows.nth(1)).toContainText('7B-14'); // try 1
-  await expect(tryRows.nth(2)).not.toContainText('7B-14'); // try 2 has none
+  await expect(tryRows.nth(2)).toContainText('7B-15'); // try 2 has its own
 
   const names = await downloadCsv(page, 'Download nicknames CSV');
   expect(names.startsWith('﻿"Nickname","Logiscool username","Tries"')).toBe(true);
-  expect(names).toContain('"S03","7B-14","2"');
+  expect(names).toContain('"S03","7B-15; 7B-14","2"');
   const triesCsv = await downloadCsv(page, 'Download tries CSV');
   expect(triesCsv).toContain('"S03","7B-14","1","finished"');
-  expect(triesCsv).toContain('"S03","","2","finished"');
+  expect(triesCsv).toContain('"S03","7B-15","2","finished"');
 
-  // Deleting try 1 deletes its student ID too; the nickname then shows no ID.
+  // Deleting try 1 deletes its username too; the nickname then shows only try 2's.
   await details.getByRole('button', { name: 'Delete try 1' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete try' }).click();
   await expect(page.getByText('The try was deleted.')).toBeVisible();
-  expect((await readIdentities(id)).size).toBe(0);
+  expect((await readIdentities(id)).size).toBe(1);
   const rowAfter = students.getByRole('row').filter({ hasText: 'S03' });
-  await expect(rowAfter).not.toContainText('ID:');
+  await expect(rowAfter).toContainText('S03 · Username: 7B-15');
 });
 
 test('other students never see the student ID: not in the ranking, not on their pages, not in the ranking data', async ({ page, browser }, info) => {
@@ -353,9 +353,9 @@ test('the same student ID on another of my links is shown in the details; anothe
   await openResults(page, quizId);
   await page.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
-  await expect(details.getByRole('heading', { name: 'Same student ID on your other links' })).toBeVisible();
+  await expect(details.getByRole('heading', { name: 'Same username on your other links' })).toBeVisible();
   await expect(details).toContainText('Week 2 class');
-  await expect(details).toContainText('ID 7B-14 as orbit-fox');
+  await expect(details).toContainText('username 7B-14 as orbit-fox');
   await expect(details).toContainText('1 finished try of 1');
   await expect(details).not.toContainText('Stranger class');
 });
@@ -385,12 +385,12 @@ test('a busy student ID shows its 20 most recent tries on another link, and a se
   await openResults(page, quizId);
   await page.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
-  const idSection = details.locator('div.stack.tight').filter({ has: page.getByRole('heading', { name: 'Same student ID on your other links' }) });
-  await expect(idSection).toContainText('ID 7B-14 as busy-fox');
+  const idSection = details.locator('div.stack.tight').filter({ has: page.getByRole('heading', { name: 'Same username on your other links' }) });
+  await expect(idSection).toContainText('username 7B-14 as busy-fox');
   await expect(idSection).toContainText('In the 20 most recent tries: 20 finished');
   await expect(idSection).toContainText('Best 33%');
   await expect(idSection).not.toContainText('old-fox');
   // The second ID still gets its own complete entry.
-  await expect(idSection).toContainText('ID 7B-15 as quiet-fox');
+  await expect(idSection).toContainText('username 7B-15 as quiet-fox');
   await expect(idSection).toContainText('2 finished tries of 2');
 });

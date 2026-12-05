@@ -231,7 +231,7 @@ test('downloads both CSV files with a byte-order mark and safe cells', async ({ 
   const tries = await get('Download tries CSV');
   expect(tries.file).toMatch(/^csv-quiz-tries-\d{4}-\d{2}-\d{2}\.csv$/);
   // Round 3: both teacher CSVs carry a Student ID column after Nickname (empty here: no ID was given).
-  expect(tries.text.startsWith('﻿"Nickname","Student ID","Try","Status"')).toBe(true);
+  expect(tries.text.startsWith('﻿"Nickname","Logiscool username","Try","Status"')).toBe(true);
   expect(tries.text).toContain('"Fixed r1","Fixed r2","Fixed r3","Fixed r4"');
   expect(tries.text).toContain('"\'-Minus Kid","","1","finished"');
   expect(tries.text).toContain('"1","","","0"\r\n');
@@ -474,7 +474,7 @@ test('another teacher cannot see any of these results', async ({ page, browser }
 test.describe('with the quiz server', () => {
   async function studentTry(page: Page, quizId: string, nickname: string, right: boolean): Promise<void> {
     await page.goto(`./?quiz=${encodeURIComponent(quizId)}`);
-    await page.getByLabel('Logiscool username').fill('user.7');
+    await page.getByLabel('Logiscool username').fill(`${nickname.split(' ')[0]!.toLowerCase()}.user`);
     await page.getByLabel('Nickname').fill(nickname);
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible({ timeout: 30_000 });
@@ -506,15 +506,16 @@ test.describe('with the quiz server', () => {
     await expect(stat(page, 'Finished tries')).toHaveText('2');
     await expect(stat(page, 'Average best score')).toHaveText('50%');
     await openTab(page, 'Students');
-    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student · Username: user.7', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
-    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student · Username: user.7', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
+    expect((await cells(nickRow(page, 'Ann Student'))).slice(0, 7)).toEqual(['Ann Student\n· Username: ann.user', '1', '1', '0', '0', '2 / 2 · 100%', '2 / 2 · 100%']);
+    expect((await cells(nickRow(page, 'Ben Student'))).slice(0, 7)).toEqual(['Ben Student\n· Username: ben.user', '1', '1', '0', '0', '0 / 2 · 0%', '0 / 2 · 0%']);
     await nickRow(page, 'Ann Student').getByRole('button', { name: 'Show tries: Ann Student' }).click();
     await expect(details(page, 'Ann Student')).toBeVisible();
     const row = details(page, 'Ann Student').getByRole('row').nth(1);
-    expect((await cells(row)).slice(0, 3)).toEqual(['1', 'Finished', '2 / 2']);
+    // The try's Logiscool username has its own column after Try.
+    expect((await cells(row)).slice(0, 4)).toEqual(['1', 'ann.user', 'Finished', '2 / 2']);
     // One section column (both questions are in section 1): Finished by, then Stars.
-    await expect(row.getByRole('cell').nth(6)).toHaveText('Student');
-    await expect(row.getByRole('cell').nth(7)).toHaveText(/^[0-3]$/);
+    await expect(row.getByRole('cell').nth(7)).toHaveText('Student');
+    await expect(row.getByRole('cell').nth(8)).toHaveText(/^[0-3]$/);
   });
 });
 

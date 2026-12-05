@@ -123,7 +123,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
       <div class="row between">
         <h2 id={`${u}-title`} tabIndex={-1} ref={headRef}>
           Tries of <bdi dir="auto">{group.nickname}</bdi>
-          {hasIds && <> · {sids.length === 1 ? 'ID' : 'IDs'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</>}
+          {hasIds && <> · {sids.length === 1 ? 'Username' : 'Usernames'}: {sids.map((v, i) => <Fragment key={v}>{i > 0 && '; '}<bdi dir="auto">{v}</bdi></Fragment>)}</>}
         </h2>
         <button type="button" class="btn alt small-btn" onClick={onClose}>Close</button>
       </div>
