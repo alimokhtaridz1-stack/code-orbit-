@@ -1,0 +1,152 @@
+/* Only the trainer's review page uses these styles. */
+.trainer-note,
+.check-note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 2px solid var(--warn);
+  border-radius: 16px;
+  background: var(--warn-bg);
+}
+.trainer-note .icon,
+.check-note .icon {
+  color: var(--warn);
+}
+.review-columns {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.review-sections {
+  gap: 44px;
+}
+.review-sections > section {
+  scroll-margin-top: 12px;
+}
+.section-nav {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 4px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  font-size: 0.875rem;
+}
+.section-nav ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-nav a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  color: var(--soft);
+  text-decoration: none;
+}
+.section-nav a:hover {
+  background: var(--raised);
+  color: var(--heading);
+}
+.section-nav a[aria-current='true'] {
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 600;
+}
+.section-nav li:nth-child(4n + 2) .order-number {
+  background: #ffe1ef;
+  color: var(--pink-text);
+}
+.section-nav li:nth-child(4n + 3) .order-number {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.section-nav li:nth-child(4n) .order-number {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px 24px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--deep);
+  font-size: 0.875rem;
+}
+.details dt {
+  color: var(--heading);
+  font-weight: 600;
+}
+.details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.try-buttons {
+  padding-top: 4px;
+}
+.answer-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  border-inline-start: 5px solid var(--good);
+  border-radius: 12px;
+  background: var(--good-bg);
+}
+
+@media (max-width: 900px) {
+  .review-columns {
+    display: block;
+  }
+  .review-sections {
+    margin-top: 28px;
+  }
+  /* One sideways row of chips that stays at the top, instead of a tall list before the questions. */
+  .section-nav {
+    position: sticky;
+    z-index: 20;
+    top: 8px;
+    display: flex;
+    gap: var(--space-2);
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    scrollbar-width: thin;
+  }
+  .section-nav ol {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .section-nav li {
+    flex: none;
+  }
+  .section-nav a {
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: var(--panel);
+    white-space: nowrap;
+  }
+  .section-nav a[aria-current='true'] {
+    border-color: var(--blue);
+    background: var(--raised);
+  }
+  /* Jumps land below the sticky chip row, so the heading stays in sight. */
+  .review-sections > section {
+    scroll-margin-top: 84px;
+  }
+}

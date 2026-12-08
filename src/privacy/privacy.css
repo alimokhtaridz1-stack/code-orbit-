@@ -1,0 +1,62 @@
+/* The privacy page only. The shared plain-page prose measure (70ch) is in layout.css. */
+
+/* Lists sit inside the panels' own spacing, without the browser's extra list margins. */
+.content ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* Headings reached from the Contents links stop clear of the top of the screen. */
+.content section h2 {
+  scroll-margin-top: 20px;
+}
+
+/* The Contents links: one row of chips that wraps on narrow screens. */
+.privacy-contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.privacy-contents a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--chip-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.privacy-contents a:hover {
+  border-color: var(--edge);
+  background: var(--deep);
+  color: var(--heading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The two most-read parts stand out from the other panels, with a bright edge in the site colours. */
+.panel.privacy-standout {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--deep), var(--deep)) padding-box,
+    linear-gradient(90deg, var(--pink), var(--sun), var(--green), var(--blue)) border-box;
+}
+
+/* Section headings are numbered, matching the Contents order. */
+.content {
+  counter-reset: privacy-section;
+}
+.content section h2[id^='privacy-'] {
+  counter-increment: privacy-section;
+}
+.content section h2[id^='privacy-']::before {
+  content: counter(privacy-section) '. ';
+  color: var(--sky);
+}
+
+/* The privacy page's message box, in the same style as the student pages. */

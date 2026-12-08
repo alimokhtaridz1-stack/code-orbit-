@@ -1,0 +1,1140 @@
+/* Teacher pages. Uses the shared look in src/ui (theme.css); only adds the parts these pages need. */
+.stack.tight {
+  gap: 6px;
+}
+.grow {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.stats dd.stat-sub {
+  color: var(--soft);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.clickable-row {
+  cursor: pointer;
+}
+.clickable-row:hover {
+  background: var(--deep);
+}
+.next-weakest summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--sky);
+}
+.try-questions summary,
+.pick-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--heading);
+}
+.try-questions .item-list {
+  margin-top: 8px;
+}
+.teacher-quizzes summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--heading);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.teacher-quizzes .item-list {
+  margin-top: 6px;
+}
+.danger-row {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+}
+.sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 10px 0 max(4px, env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 18px #2a3c8a1f;
+}
+.counter {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.option-item.correct-row {
+  padding: 10px;
+  border: 1px solid var(--good);
+  border-radius: 12px;
+  background: var(--good-bg);
+}
+.user-id {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--deep);
+  direction: ltr;
+  unicode-bidi: isolate;
+  user-select: all;
+}
+.small-title {
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+/* Number tiles: one tile look for Home and Results. .stats fits as many as the row allows;
+   .snapshot-grid (below) is the fixed four-across version. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.stats div,
+.snapshot-grid div {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--deep);
+}
+.stats dt,
+.snapshot-grid dt {
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+.stats dd,
+.snapshot-grid dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stats dd {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+/* Settings as quiet definition rows, not number tiles. */
+.def-rows {
+  display: grid;
+  margin: 0;
+}
+.def-rows div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.def-rows div:last-child {
+  border-bottom: 0;
+}
+.def-rows dt {
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+.def-rows dd {
+  margin: 0;
+  color: var(--heading);
+  font-weight: 600;
+  text-align: end;
+}
+
+/* The big Show link view: made to be read from the back of a classroom. */
+.show-link {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.quick-link .show-link {
+  flex: 1 1 100%;
+}
+.show-link h3 {
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.show-link-open,
+.show-link-closed {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.show-link-open {
+  color: var(--good);
+}
+.show-link-closed {
+  color: var(--bad);
+}
+.show-link-url {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--deep);
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.show-link-code {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data-table th,
+.data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+.data-table th {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.data-table .num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.hardest + .hardest {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.answer-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  border-inline-start: 4px solid var(--good);
+  border-radius: 12px;
+  background: var(--deep);
+}
+.preview {
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--deep);
+}
+
+/* Lists of people, quizzes and courses */
+.card-list,
+.item-list,
+.plain-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-list > li {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--deep);
+}
+.item-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.card-list .chip {
+  justify-self: start;
+}
+.course-sections {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+
+/* Course form */
+.course-form {
+  border: 1px solid var(--edge);
+}
+.card-list .course-form {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.course-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.course-form legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.section-edit {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-edit .row {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+@media (max-width: 560px) {
+  .section-edit .row {
+    flex-wrap: wrap;
+  }
+  .section-edit .row input {
+    flex: 1 1 100%;
+  }
+}
+.section-edit input {
+  min-width: 0;
+}
+.check {
+  min-height: 44px;
+  padding-block: var(--space-2);
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.field-error {
+  color: var(--bad);
+  font-weight: 600;
+}
+.field-error::before {
+  content: '! ';
+}
+input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+/* Status and alert messages: two fixed live regions that stay in the page; an empty one has no height. */
+.live-messages {
+  display: grid;
+  gap: 8px;
+  border-radius: 10px;
+}
+.live-messages .empty {
+  margin: 0;
+}
+/* The wrapper takes focus after a change, so its focus must be easy to see. */
+.live-messages:focus,
+.live-messages:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.not-final {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* Question form */
+.card-list .question-form,
+.question-form .preview {
+  box-shadow: none;
+}
+.question-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+}
+.question-form fieldset fieldset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.question-form legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.question-form textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.question-form select:disabled,
+.question-form input:disabled {
+  opacity: 0.8;
+}
+.form-grid,
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-4);
+}
+@media (max-width: 768px) {
+  .bank .form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bank .form-grid > div:first-child {
+    grid-column: 1 / -1;
+  }
+}
+.option-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.option-row {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.option-row input[type='text'] {
+  min-width: 0;
+}
+.picture-check .picture {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+
+/* Question bank: course (h3), section (h4) and question (h5) headings */
+.bank h4,
+.bank h5 {
+  margin: 0;
+}
+.bank h5 {
+  color: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+input[readonly] {
+  background: var(--deep);
+}
+fieldset.lock,
+fieldset.picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset.lock:disabled {
+  opacity: 0.75;
+}
+.picker legend,
+.inline-form legend {
+  margin-bottom: 6px;
+  color: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.pick-total {
+  margin: 0;
+  font-weight: 600;
+}
+.pick-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pick-section h3 {
+  margin: 0;
+}
+.pick-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--deep);
+}
+.pick-row.unsupported {
+  border-style: dashed;
+}
+.pick {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  font-weight: 600;
+  color: var(--heading);
+}
+.pick input {
+  margin-top: 2px;
+}
+.pick-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pick-foot {
+  gap: 8px 12px;
+  padding-inline-start: 30px;
+}
+.pick-meta {
+  flex: 1 1 220px;
+  gap: 4px 12px;
+}
+.pick-buttons {
+  gap: 8px;
+}
+.warn,
+.kept-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+}
+.warn .icon {
+  color: var(--bad);
+}
+.kept-note .icon {
+  color: var(--gold);
+}
+.pick-row .preview {
+  background: var(--panel);
+}
+
+/* Quiz links */
+.quiz-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.link-line {
+  margin: 0;
+}
+.link-text,
+.link-input {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.link-text {
+  color: var(--soft);
+}
+.action-row {
+  gap: 8px;
+}
+.inline-form {
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.inline-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.inline-form .plain-list {
+  gap: 2px;
+}
+.inline-form select {
+  max-width: 320px;
+}
+
+/* Student results */
+.data-table .wrap {
+  min-width: 12ch;
+  white-space: normal;
+}
+.late-note {
+  min-width: 20ch;
+  max-width: 28ch;
+  color: var(--warn-text);
+  white-space: normal;
+}
+.merge-row select {
+  width: auto;
+  max-width: 100%;
+}
+/* The nickname stays in view while a wide table scrolls sideways. */
+.sticky-first th:first-child,
+.sticky-first td:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+
+/* A button that reads like a link, for switching between the email forms */
+.text-btn {
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--sky);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-btn:hover {
+  color: var(--heading);
+}
+
+/* Teacher pages keep the theme background (dots and glows), like the student pages. */
+
+/* Teacher sign-in: one narrow card at the top of the page */
+.content:has(> .signin) {
+  justify-items: center;
+  gap: 12px;
+}
+.content:has(> .signin) > h1 {
+  text-align: center;
+}
+.signin {
+  width: 100%;
+  max-width: 420px;
+  gap: 14px;
+  text-align: center;
+}
+.signin-card {
+  gap: 14px;
+  padding: 20px;
+  text-align: start;
+}
+.signin-card .stack {
+  gap: 12px;
+}
+.signin-card .stack.tight {
+  gap: 6px;
+}
+.signin-card [role='status']:empty {
+  position: absolute; /* an empty live region takes no row */
+}
+.signin-card .form-title {
+  font-size: 1.15rem;
+}
+.signin-card .google-btn {
+  width: 100%;
+}
+.btn.wide {
+  width: 100%;
+}
+.or {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.label-row .text-btn {
+  min-height: 44px;
+  margin-block: -12px; /* a full-size touch target that does not push the field down */
+}
+.password-field {
+  position: relative;
+}
+.password-field input {
+  padding-inline-end: 52px;
+}
+.eye-btn {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--soft);
+}
+.eye-btn:hover {
+  color: var(--heading);
+}
+
+/* Waiting for approval / ask for access: a short card; the user ID is a small line under it */
+.access-panel,
+.code-panel {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.code-panel .password-field {
+  max-width: 378px;
+}
+.access-foot {
+  gap: 4px 14px;
+}
+
+/* Picker sections fold with <details>; the summary keeps the section name and chosen count. */
+.pick-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 1.05rem;
+}
+details.pick-section > .stack {
+  padding-bottom: 6px;
+}
+
+@media (max-width: 560px) {
+  /* Choice rows stack: the text field takes the full width, controls wrap under it. */
+  .option-row {
+    flex-wrap: wrap;
+  }
+  .option-row input[type='text'] {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Wide tables become cards: each row is a card and each cell carries its column name,
+     so nothing needs sideways scrolling and actions stay in reach. */
+  .data-table.card-rows,
+  .data-table.card-rows tbody,
+  .data-table.card-rows tr,
+  .data-table.card-rows td {
+    display: block;
+    width: 100%;
+  }
+  .data-table.card-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .data-table.card-rows tr {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--deep);
+  }
+  .data-table.card-rows td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    white-space: normal;
+  }
+  .data-table.card-rows td:last-child {
+    border-bottom: 0;
+  }
+  .data-table.card-rows td::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    color: var(--soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .data-table.card-rows.sticky-first td:first-child {
+    position: static;
+    background: transparent;
+  }
+  .data-table.card-rows .btn {
+    width: 100%;
+  }
+}
+
+/* Class snapshot: four big numbers, 2 x 2 on phones. */
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+}
+.snapshot-grid dd.stat-sub {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+@media (max-width: 700px) {
+  .snapshot-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Home overview: the same four-number grid, with the needing-help list under it. */
+.overview-grid dd.stat-sub {
+  line-height: 1.35;
+}
+.snapshot-grid dd.stat-text {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+.help-list > li {
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--deep);
+}
+/* Quick actions on phones: Create link full width, the other two side by side. */
+@media (max-width: 560px) {
+  .quick-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .quick-actions .btn:first-child {
+    grid-column: 1 / -1;
+  }
+  .quick-actions .btn {
+    width: 100%;
+  }
+}
+
+/* Teach next: the three weakest concepts as big tappable rows. */
+.teach-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.teach-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.teach-row.band-again {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.teach-row.band-practice {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.teach-rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 700;
+}
+.teach-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.teach-name {
+  color: var(--heading);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.teach-sub {
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.teach-score {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  text-align: end;
+}
+@media (max-width: 560px) {
+  .teach-row {
+    align-items: flex-start;
+  }
+  .teach-percent {
+    font-size: 1.25rem;
+  }
+  .teach-band {
+    font-size: var(--text-small);
+  }
+}
+.teach-percent {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.teach-band {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.band-good .teach-band { color: var(--good); }
+.band-practice .teach-band { color: var(--warn-text); }
+.band-again .teach-band { color: var(--bad); }
+
+/* Results tabs: Concepts | Students | Hardest questions. */
+/* Results view switcher: a segmented pill, distinct from the page tabs in the header. */
+.seg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--deep);
+}
+.seg-tab {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg-tab:hover {
+  color: var(--heading);
+}
+.seg-tab.selected {
+  background: var(--panel);
+  box-shadow: 0 1px 4px #1b214226;
+  color: var(--heading);
+}
+
+/* Concept heatmap: number + icon in every cell, colour only reinforces. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.legend .icon {
+  vertical-align: -3px;
+}
+.scroll-hint {
+  display: none;
+}
+@media (max-width: 720px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+.heat-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+.heatmap th,
+.heatmap td {
+  /* The screen-reader text in each cell is positioned against its cell, so the wide table
+     cannot push the page sideways on phones. */
+  position: relative;
+  min-width: 92px;
+}
+.heatmap {
+  --heat-head-h: 44px;
+}
+.heatmap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--heat-head-h);
+  background: var(--panel);
+}
+.heatmap .class-row th,
+.heatmap .class-row td {
+  position: sticky;
+  top: var(--heat-head-h);
+  z-index: 2;
+  border-bottom: 2px solid var(--line-strong);
+  font-weight: 700;
+}
+.heatmap .class-row th {
+  z-index: 4;
+  background: var(--panel);
+}
+.heatmap td.band-good { background: var(--good-bg); }
+.heatmap td.band-practice { background: var(--warn-bg); }
+.heatmap td.band-again { background: var(--bad-bg); }
+.heatmap .class-row td.band-good { background: var(--good-bg); }
+.heatmap .highlight-col {
+  box-shadow: inset 0 0 0 3px var(--blue);
+}
+.heatmap thead th.highlight-col {
+  background: var(--raised);
+  color: var(--heading);
+}
+.heat-cell {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.heat-td.band-good .heat-cell { color: var(--good); }
+.heat-td.band-practice .heat-cell { color: var(--warn-text); }
+.heat-td.band-again .heat-cell { color: var(--bad); }
+.heat-name {
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--sky);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Sortable table headers on the Students tab. */
+.th-sort {
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+th[aria-sort='ascending'] .th-sort,
+th[aria-sort='descending'] .th-sort {
+  color: var(--heading);
+}
+th[aria-sort='ascending'] .th-sort::after {
+  content: ' ▲' / '';
+  font-size: 0.75em;
+}
+th[aria-sort='descending'] .th-sort::after {
+  content: ' ▼' / '';
+  font-size: 0.75em;
+}
+th[aria-sort='none'] .th-sort::after {
+  content: ' ⇅' / '';
+  color: var(--soft);
+  font-size: 0.75em;
+}
+/* The student ID sits on its own line under the nickname, in a mono chip. */
+.id-chip {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+/* Results toolbar: downloads and print on one row; two columns on phones. */
+@media (max-width: 560px) {
+  .results-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .toolbar-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .toolbar-actions .btn {
+    width: 100%;
+  }
+}
+
+/* Hardest questions tab. */
+.hardest-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hardest-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--deep);
+}
+.hardest-row.plain {
+  background: none;
+  border: 1px solid var(--line);
+}
+.hardest-rank {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 700;
+}
+.hardest-main {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.hardest-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hardest-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Home link cards: one per open link, side by side when there is room. */
+.link-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+.link-cards .show-link {
+  margin-top: 4px;
+}

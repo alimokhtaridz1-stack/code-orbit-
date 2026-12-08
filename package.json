@@ -1,0 +1,38 @@
+{
+  "name": "code-orbit",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || >=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit && tsc -p functions/tsconfig.json",
+    "test": "vitest run",
+    "test:rules": "firebase emulators:exec --project demo-code-orbit --only firestore \"vitest run --dir tests/rules firestore.rules\"",
+    "test:data": "firebase emulators:exec --project demo-code-orbit --only auth,firestore \"vitest run --dir tests/rules data.test\"",
+    "test:functions": "npm --prefix functions run build && firebase emulators:exec --project demo-code-orbit --only functions,firestore,auth \"vitest run --dir tests/functions --no-file-parallelism\"",
+    "test:ui": "playwright test tests/e2e/review.spec.ts",
+    "test:e2e": "node scripts/test-e2e.mjs",
+    "build": "vite build",
+    "build:functions": "npm --prefix functions run build",
+    "check:images": "node scripts/check-images.mjs",
+    "check:build": "node scripts/check-build.mjs",
+    "check": "npm run typecheck && npm test && npm run test:rules && npm run test:data && npm run test:functions && npm run test:e2e -- --trace off && npm run check:images && npm run build && npm run check:build",
+    "check:hosting": "node scripts/hosting.mjs"
+  },
+  "dependencies": {
+    "firebase": "13.4.0",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@playwright/test": "1.65.1",
+    "@preact/preset-vite": "2.10.6",
+    "firebase-tools": "15.37.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

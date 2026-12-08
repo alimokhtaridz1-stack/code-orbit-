@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "firebase": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "firebase-tools@15.37.0",
+        "mcp",
+        "--dir",
+        ".",
+        "--tools",
+        "firestore_query_collection,auth_get_users,firebase_get_security_rules,firebase_validate_security_rules,firebase_get_environment,firebase_get_project"
+      ]
+    },
+    "context7": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/context7-mcp@4.7.3"
+      ]
+    }
+  }
+}

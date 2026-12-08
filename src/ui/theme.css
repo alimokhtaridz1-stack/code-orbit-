@@ -1,0 +1,678 @@
+/* The shared look. Layout.tsx loads this file, so every page gets it. */
+@import './fonts.css';
+@import './layout.css';
+@import './question.css';
+@import './code.css';
+
+/* A light, bright theme: white cards on a pale page, with vivid accents.
+   Text colours are at least 4.5:1 on --panel, --page and --deep. On --raised,
+   --warn is 4.14:1 and --good is 4.46:1, so on --raised use --warn-text (5.60:1)
+   or a darker colour for text. Colours marked "fill" are for shapes and
+   decoration only, never for text. */
+:root {
+  color-scheme: light;
+  /* surfaces */
+  --page: #f4f7ff;
+  --panel: #ffffff;
+  --deep: #eef3ff; /* boxes inside a card */
+  --raised: #e1e9ff; /* chips, chosen and current things */
+  --line: #d9e1f5; /* thin dividers, decoration only */
+  --line-strong: #c3d1f5; /* stronger dividers, chip borders and button edges */
+  --edge: #6b7bb0; /* borders of things you can use: at least 3:1 on every surface */
+  /* text */
+  --text: #1b2142;
+  --soft: #4a5373;
+  --heading: #1c3fae;
+  --sky: #1f56d0; /* links and active text */
+  --chip-text: #1d3f9e;
+  /* bright accents. --pink, --sun, --orange, --cyan and --green are for fills and borders only, never text:
+     they are too light on the page background. Use --pink-text and the meaning colours for text. */
+  --blue: #2563eb;
+  --blue-top: #2456c8; /* white button text on this is 6.48:1 */
+  --blue-low: #1a45ad; /* the pressed edge under blue buttons */
+  --disabled-fill: #55639a; /* flat fill for buttons that are off: white text on it is 5.77:1 */
+  --pink: #e6247f; /* fill */
+  --pink-text: #b3125f;
+  --sun: #ffc21a; /* fill */
+  --orange: #ff7a1a; /* fill */
+  --cyan: #10b4e0; /* fill */
+  --green: #1fb867; /* fill */
+  --violet: #6d28d9;
+  /* meaning */
+  --good: #0f7a3f;
+  --good-bg: #e6f7ee;
+  --bad: #b4182c; /* white text on this is 6.76:1 */
+  --bad-hover: #9c1426;
+  --bad-low: #7d0f1e; /* the pressed edge under danger buttons */
+  --bad-bg: #ffe8eb;
+  --warn: #b45309;
+  --warn-text: #8a4b00;
+  --warn-bg: #fff4dc;
+  --gold: var(--warn); /* older name for warning borders and icons */
+  --focus: var(--violet);
+  /* the dark panel behind block code */
+  --ink: #1a2150;
+  --ink-text: #f1f5ff;
+  --rainbow: linear-gradient(90deg, var(--cyan), var(--blue) 22%, var(--violet) 40%, var(--pink) 58%, var(--orange) 78%, var(--sun));
+  /* spacing and corner sizes, so pages share one scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 20px;
+  --radius-pill: 99px;
+  /* functional small text never goes below this */
+  --text-small: 0.875rem;
+  --radius: var(--radius-l);
+  --shadow: 0 1px 2px #1b214214, 0 8px 24px #2a3c8a17;
+  /* Poppins has no Arabic letters, so Arabic uses the fonts after it. */
+  --font: 'Poppins', 'Segoe UI', 'Geeza Pro', 'Noto Sans Arabic', Tahoma, system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--page);
+  scroll-padding-top: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+body {
+  margin: 0;
+  border-top: 6px solid var(--blue);
+  border-image: var(--rainbow) 1;
+  color: var(--text);
+  background-color: var(--page);
+  background-image:
+    radial-gradient(circle at 6% 0, #d6f1ff 0, #d6f1ff00 360px),
+    radial-gradient(circle at 100% 10%, #ffe1ef 0, #ffe1ef00 380px),
+    radial-gradient(circle at 40% 100%, #fff0c2 0, #fff0c200 440px),
+    radial-gradient(#2563eb14 1.2px, transparent 1.7px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+  font: 400 1rem/1.6 var(--font);
+}
+/* Long user text (nicknames, links, IDs, teacher-written questions) may break anywhere;
+   page text wraps normally. */
+.profile-name,
+.ranking-name,
+.link-text,
+.show-link-url,
+td .nickname-cell,
+.prompt,
+.choice-label,
+.order-item,
+.result-question,
+.teach-name {
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  color: var(--heading);
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  font-size: 1.4rem;
+}
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+a {
+  color: var(--sky);
+  text-underline-offset: 3px;
+}
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.icon {
+  width: 1.45em;
+  height: 1.45em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.panel {
+  min-width: 0;
+  padding: clamp(var(--space-4), 2.6vw, var(--space-5));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.between {
+  justify-content: space-between;
+}
+.soft {
+  color: var(--soft);
+}
+.small {
+  font-size: 0.875rem;
+}
+.chip {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--chip-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+/* Chip meanings, shared by every page. Colour is never the only signal: chips carry words or icons too. */
+.chip.good,
+.chip.open {
+  border-color: var(--good);
+  background: var(--good-bg);
+  color: var(--good);
+}
+.chip.bad {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.chip.warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.chip.closed {
+  border-color: var(--edge);
+  background: var(--deep);
+  color: var(--soft);
+}
+.chip .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+
+/* Sign in with Google: one button look on the landing page and the sign-in page. */
+.google-btn {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 1px solid #747775;
+  border-radius: var(--radius-s);
+  background: #fff;
+  color: #1f1f1f;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.google-btn:hover:not(:disabled) {
+  background: #f2f5fb;
+}
+.google-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.google-logo {
+  flex: none;
+}
+
+/* Concept rows: one look for the student's concept list and the teacher's concept bars. */
+.concept-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.concept-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-3);
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-inline-start: 5px solid var(--blue);
+  border-radius: var(--radius-s);
+  background: var(--deep);
+}
+.concept-row.weak {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.concept-name {
+  flex: 1 1 8em;
+  min-width: 0;
+  color: var(--heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.concept-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.concept-percent {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.concept-weak {
+  padding: 2px 10px;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--warn-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.concept-bar {
+  flex: 1 1 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+}
+.concept-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--blue), var(--violet));
+  width: var(--fill, 0%);
+}
+.concept-row.weak .concept-bar span {
+  background: var(--warn);
+}
+/* Bars fill up to their percent when the results show. Reduced motion gets the filled bar at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .concept-bar span,
+  .score-meter span {
+    animation: fill-up 0.9s ease-out;
+  }
+}
+@keyframes fill-up {
+  from {
+    width: 0;
+  }
+  to {
+    width: var(--fill, 0%);
+  }
+}
+
+/* One message box for every page: a warning by default, .error for problems, .success for good news. */
+.message {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 5px solid var(--warn);
+  border-radius: var(--radius-s);
+  background: var(--warn-bg);
+}
+.message.error {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+.message.success {
+  border-color: var(--good);
+  background: var(--good-bg);
+}
+.message .icon {
+  margin-top: 2px;
+  color: var(--warn);
+}
+.message.error .icon {
+  color: var(--bad);
+}
+.message.success .icon {
+  color: var(--good);
+}
+/* Empty states: one quiet pattern - a line that says what is missing, then the next step. */
+.empty-state {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-5);
+  border: 2px dashed var(--edge);
+  border-radius: var(--radius-m);
+  background: var(--deep);
+}
+.empty-state .icon {
+  width: 28px;
+  height: 28px;
+  color: var(--soft);
+}
+/* Loading skeletons: quiet bars where content will land. The status text stays for screen readers. */
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+.skeleton-line {
+  display: block;
+  height: 16px;
+  border-radius: var(--radius-s);
+  background: var(--raised);
+}
+.skeleton-line-title {
+  width: min(320px, 70%);
+  height: 26px;
+}
+.skeleton-line-short {
+  width: 55%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.table-scroll {
+  overflow-x: auto;
+  /* A soft shadow at each edge hints that the table scrolls sideways. */
+  background:
+    linear-gradient(to right, var(--panel) 30%, transparent) left center / 32px 100% no-repeat,
+    linear-gradient(to left, var(--panel) 30%, transparent) right center / 32px 100% no-repeat,
+    radial-gradient(farthest-side at 0 50%, #1b21421f, transparent) left center / 14px 100% no-repeat,
+    radial-gradient(farthest-side at 100% 50%, #1b21421f, transparent) right center / 14px 100% no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+/* Buttons sit on a darker edge, like a key you can press. */
+.btn {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 22px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--blue) linear-gradient(var(--blue-top), var(--sky)) border-box;
+  box-shadow: 0 4px 0 var(--blue-low), 0 8px 18px #2563eb38;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (forced-colors: active) {
+  .btn {
+    border-color: ButtonText;
+  }
+}
+.btn:hover {
+  background: var(--sky);
+  box-shadow: 0 4px 0 var(--blue-low), 0 10px 24px #2563eb55;
+}
+.btn.alt {
+  border-color: var(--blue);
+  background: var(--panel);
+  box-shadow: 0 3px 0 var(--line-strong);
+  color: var(--sky);
+}
+.btn.alt:hover {
+  background: var(--deep);
+  color: var(--heading);
+}
+.btn.danger {
+  background: var(--bad);
+  box-shadow: 0 4px 0 var(--bad-low), 0 8px 18px #b4182c38;
+}
+.btn.danger:hover {
+  background: var(--bad-hover);
+  box-shadow: 0 4px 0 var(--bad-low), 0 10px 24px #b4182c55;
+}
+/* Reversible danger (close a link, remove a row): outlined, so solid red keeps meaning "this deletes". */
+.btn.danger-alt {
+  border-color: var(--bad);
+  background: var(--panel);
+  box-shadow: 0 3px 0 var(--line-strong);
+  color: var(--bad);
+}
+.btn.danger-alt:hover {
+  background: var(--bad-bg);
+  color: var(--bad-hover);
+}
+/* Buttons that are off use flat colours, not see-through ones, so their words stay easy to read. */
+.btn:disabled,
+.btn:disabled:hover {
+  background: var(--disabled-fill);
+  box-shadow: none;
+  color: #fff;
+  cursor: not-allowed;
+}
+.btn.alt:disabled,
+.btn.alt:disabled:hover {
+  border-color: var(--edge);
+  background: var(--deep);
+  box-shadow: none;
+  color: var(--soft);
+}
+/* Smaller buttons, shared by every page. */
+.small-btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+/* A small waiting wheel. It only turns when motion is welcome; otherwise it sits still. */
+.spinner {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  border: 3px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.2em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spinner-turn 0.8s linear infinite;
+  }
+}
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'],
+select,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+}
+input[type='text']:focus-visible,
+input[type='email']:focus-visible,
+input[type='password']:focus-visible,
+input[type='number']:focus-visible,
+input[type='search']:focus-visible,
+input[type='date']:focus-visible,
+input[type='time']:focus-visible,
+input[type='datetime-local']:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--blue);
+}
+input[type='radio'],
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: 0;
+  border-top: 6px solid transparent;
+  border-radius: var(--radius-l);
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--panel) var(--rainbow) border-box;
+  box-shadow: 0 20px 60px #1b21424d;
+  color: var(--text);
+}
+.dialog::backdrop {
+  background: #1b2142a6;
+}
+.dialog .row {
+  justify-content: flex-end;
+}
+@media (max-width: 400px) {
+  /* On narrow phones the dialog buttons stack, full width, in their usual order. */
+  .dialog .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dialog .row .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .choice,
+  .side-link,
+  .tab,
+  .question-link,
+  .order-buttons button {
+    transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s, transform 0.1s;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--blue-low);
+  }
+  .btn.alt:active:not(:disabled) {
+    box-shadow: 0 0 0 var(--line-strong);
+  }
+  .btn.danger:active:not(:disabled) {
+    box-shadow: 0 1px 0 var(--bad-low);
+  }
+  /* Rows that make room during a drag glide; the dragged row itself follows the pointer at once. */
+  .order-item:not(.dragging) {
+    transition: transform 0.15s ease;
+  }
+}
+
+/* Printing: plain black on white, with nothing cut off. */
+@media print {
+  body {
+    border-top: 0;
+    border-image: none;
+    background: #fff;
+    color: #000;
+  }
+  h1,
+  h2,
+  h3 {
+    color: #000;
+  }
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+  }
+  .panel,
+  .choice,
+  .order-item {
+    border-color: #999;
+  }
+  .code,
+  .table-scroll,
+  .dialog {
+    overflow: visible;
+  }
+  .code-visual {
+    width: auto;
+  }
+  .lego-script,
+  .lego-loop-body {
+    flex-wrap: wrap;
+  }
+  .code.can-scroll::before,
+  .code.can-scroll::after,
+  .code.scrolled::before {
+    content: none;
+  }
+  .skip-link {
+    display: none;
+  }
+}

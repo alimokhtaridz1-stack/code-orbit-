@@ -1,0 +1,361 @@
+/* Page frames: side menu (student, teacher) and plain. On phones the menu is at the top. */
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--sun);
+  color: #2a1d00;
+  font-weight: 600;
+}
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+.skip-link:focus-visible {
+  clip-path: none;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 4px 16px #1b214240;
+}
+.brand {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+  color: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+}
+.brand:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.back-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.brand svg {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.layout {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.with-menu {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: 22px 16px;
+  border-inline-end: 1px solid var(--line);
+  background: var(--panel);
+}
+.profile {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  text-align: center;
+}
+.profile svg {
+  width: 92px;
+  height: 92px;
+  margin-bottom: 10px;
+  border-radius: 24px;
+  box-shadow: 0 0 0 4px var(--panel), 0 0 0 6px var(--raised);
+}
+.profile-name {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.profile-detail {
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+.side nav {
+  display: grid;
+  gap: 6px;
+}
+.side-link,
+.tab {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+}
+.side-link {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-inline-start: 4px solid transparent;
+  border-radius: 14px;
+}
+.side-link .icon {
+  color: var(--sky);
+}
+.side-link:nth-child(4n + 2) .icon {
+  color: var(--pink-text);
+}
+.side-link:nth-child(4n + 3) .icon {
+  color: var(--good);
+}
+.side-link:nth-child(4n) .icon {
+  color: var(--warn);
+}
+.side-link:hover:not(:disabled) {
+  background: var(--deep);
+}
+.side-link[aria-current] {
+  border-color: var(--blue);
+  background: var(--raised);
+  color: var(--heading);
+  font-weight: 600;
+}
+.side-link:disabled,
+.tab:disabled {
+  color: var(--soft);
+  cursor: not-allowed;
+}
+.side-link:disabled .icon {
+  color: var(--soft);
+}
+.side-link .lock {
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-start: auto;
+}
+/* A turned-off menu item with its reason under it (Layout renders the hint). Shared by every menu. */
+.nav-entry-wrap {
+  display: grid;
+}
+.menu-hint {
+  padding-block: 0 var(--space-2);
+  padding-inline: 52px var(--space-3);
+  color: var(--soft);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+.side-link[aria-disabled='true'] {
+  color: var(--soft);
+  cursor: not-allowed;
+}
+.side-link[aria-disabled='true'] .icon {
+  color: var(--soft);
+}
+.side-link[aria-disabled='true']:hover {
+  background: none;
+}
+.page-head {
+  padding: var(--space-4) clamp(16px, 3vw, 40px) 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.page-title {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding-bottom: var(--space-4);
+}
+.page-title h1 {
+  font-size: 1.5rem;
+}
+.page-title .icon {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--sky);
+}
+.page-head .chip {
+  margin-bottom: var(--space-4);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tab {
+  min-height: 46px;
+  padding: 10px 12px;
+  border-bottom: 4px solid transparent;
+  border-radius: 4px 4px 0 0;
+}
+.tab {
+  color: var(--soft);
+}
+.tab:hover:not(:disabled) {
+  color: var(--heading);
+}
+.tab[aria-current] {
+  border-color: var(--pink);
+  color: var(--heading);
+  font-weight: 600;
+}
+.plain-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px clamp(16px, 4vw, 40px);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 2px 10px #2a3c8a0d;
+}
+.content {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-content: start;
+  width: 100%;
+  max-width: 1240px;
+  padding: clamp(var(--space-4), 3vw, var(--space-6)) clamp(16px, 3vw, 40px);
+}
+.content:focus {
+  outline: none;
+}
+.plain .content {
+  margin-inline: auto;
+}
+.plain .content > h1 {
+  font-size: clamp(1.6rem, 2.8vw, 2.1rem);
+}
+/* Long reading text keeps a comfortable line length on plain pages. */
+.plain .content p,
+.plain .content li {
+  max-width: 70ch;
+}
+.notice {
+  padding: 18px 16px 22px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .with-menu {
+    display: block;
+  }
+  .page {
+    min-height: 0;
+  }
+  .side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: center;
+    padding: 14px 16px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .profile {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    text-align: start;
+  }
+  .profile svg {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    margin: 0;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .profile-name {
+    font-size: 0.9375rem;
+  }
+  .profile-detail {
+    display: none;
+  }
+  .side nav {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+  }
+  .side-link {
+    width: auto;
+    gap: 10px;
+  }
+  .menu-hint {
+    padding-block: 0 6px;
+    padding-inline: 44px var(--space-3);
+  }
+}
+
+@media (max-width: 768px) {
+  /* Pages on phones: a shorter header, so the page itself starts sooner. Nothing is hidden. */
+  .layout.teacher .side,.layout.student .side {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .layout.teacher .brand,.layout.student .brand {
+    font-size: 1.05rem;
+  }
+  .layout.teacher .brand svg, .layout.student .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  .layout.teacher .profile svg, .layout.student .profile svg {
+    width: 30px;
+    height: 30px;
+  }
+  .layout.teacher .side nav, .layout.student .side nav {
+    gap: 4px;
+  }
+  .layout.teacher .side-link,.layout.student .side-link {
+    min-height: 44px;
+    padding: 6px 10px;
+    gap: 8px;
+    font-size: 0.9375rem;
+  }
+  .layout.teacher .page-head,.layout.student .page-head {
+    padding: 10px 12px 0;
+  }
+  .layout.teacher .page-title,.layout.student .page-title {
+    padding-bottom: 8px;
+  }
+  .layout.teacher .page-title h1, .layout.student .page-title h1 {
+    font-size: 1.3rem;
+  }
+  .layout.teacher .page-title .icon,.layout.student .page-title .icon {
+    width: 34px;
+    height: 34px;
+    padding: 6px;
+  }
+  .layout.teacher .tab,.layout.student .tab {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  .layout.teacher .content,.layout.student .content {
+    padding: 16px 12px;
+  }
+}

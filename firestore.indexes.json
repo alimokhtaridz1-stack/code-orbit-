@@ -1,0 +1,65 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "quizSummaries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "teacherId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "attempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "nicknameKey", "order": "ASCENDING" },
+        { "fieldPath": "startedAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "attempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "finishedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "attempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "nicknameKey", "order": "ASCENDING" },
+        { "fieldPath": "startedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "attemptIdentities",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "studentId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "questions", "fieldPath": "contentJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "contentJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "attemptJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "checksJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "finalAnswersJson", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "questionIndexes", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "questionIds", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "templateIds", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "entries", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "questionIndexes", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "questionResults", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "sectionCounts", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "sectionScores", "indexes": [] },
+    { "collectionGroup": "attempts", "fieldPath": "expireAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
+    { "collectionGroup": "private", "fieldPath": "expireAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
+    { "collectionGroup": "attemptIdentities", "fieldPath": "expireAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
+    { "collectionGroup": "attemptIdentities", "fieldPath": "studentId", "indexes": [] },
+    { "collectionGroup": "codeTries", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "startLimits", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+  ]
+}
