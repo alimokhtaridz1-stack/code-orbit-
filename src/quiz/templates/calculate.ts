@@ -111,6 +111,45 @@ const t3C: TemplateDef = {
   },
 };
 
+// The same idea with smaller loops and numbers.
+
+const rules3D = { A: rule(2, 3, 1, 'Outer rounds A'), B: rule(2, 3, 1, 'Inner rounds B') };
+const rules3E = { A: rule(2, 3, 1, 'Outer rounds A'), B: rule(2, 2, 1, 'Inner rounds B'), C: rule(0, 10, 5, 'Start value C'), Q: rule(1, 3, 1, 'Inner increase Q') };
+const rules3F = { A: rule(2, 2, 1, 'Outer rounds A'), B: rule(2, 3, 1, 'Inner rounds B'), P: rule(1, 3, 1, 'Outer increase P'), Q: rule(1, 2, 1, 'Inner increase Q') };
+
+const t3D: TemplateDef = {
+  id: '3D', version: 1, title: 'Nested loops: count by 1', answerType: 'single',
+  courseIds: COURSES, ranges: rules3D, usesWords: false,
+  fields: (p) => numberFields(rules3D, p),
+  isValid: (v) => num(v, 'A') >= 1 && num(v, 'B') >= 1,
+  build: (v) => {
+    const [A, B] = [num(v, 'A'), num(v, 'B')];
+    return nestedQuestion(A, 0, [innerAdd(B, 1)], () => [A + B, A, B]);
+  },
+};
+
+const t3E: TemplateDef = {
+  id: '3E', version: 1, title: 'Nested loops: add a number', answerType: 'single',
+  courseIds: COURSES, ranges: rules3E, usesWords: false,
+  fields: (p) => numberFields(rules3E, p),
+  isValid: (v) => nestedValid(v) && num(v, 'Q') >= 1,
+  build: (v) => {
+    const [A, B, C, Q] = [num(v, 'A'), num(v, 'B'), num(v, 'C'), num(v, 'Q')];
+    return nestedQuestion(A, C, [innerAdd(B, Q)], () => [C + A * Q, C + B * Q, A * B * Q]);
+  },
+};
+
+const t3F: TemplateDef = {
+  id: '3F', version: 1, title: 'Nested loops: add before the inner loop', answerType: 'single',
+  courseIds: COURSES, ranges: rules3F, usesWords: false,
+  fields: (p) => numberFields(rules3F, p),
+  isValid: (v) => num(v, 'A') >= 1 && num(v, 'B') >= 1 && num(v, 'P') >= 1 && num(v, 'Q') >= 1,
+  build: (v) => {
+    const [A, B, P, Q] = [num(v, 'A'), num(v, 'B'), num(v, 'P'), num(v, 'Q')];
+    return nestedQuestion(A, 0, [{ add: P }, innerAdd(B, Q)], () => [A * (P + Q), P + A * B * Q, P + B * Q]);
+  },
+};
+
 // ---------- Section 4: clones and coordinates ----------
 
 const STAGE_X = 320;
@@ -249,6 +288,38 @@ const t4C: TemplateDef = {
   build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4C(v), 'x'),
 };
 
+// The same idea with fewer clones and round numbers.
+
+const rulesFew = { N: rule(2, 3, 1, 'Clones N'), K: rule(2, 3, 1, 'Clone number K') };
+const rulesRoundStart = { X: rule(-100, 0, 50, 'Start X'), Y: rule(-50, 0, 50, 'Start Y') };
+const rules4D = { ...rulesFew, ...rulesRoundStart, DY: rule(10, 30, 10, 'Change of Y (DY)') };
+const rules4E = { ...rulesFew, ...rulesRoundStart, DX: rule(10, 30, 10, 'Change of X (DX)') };
+const rules4F = { ...rulesFew, ...rulesRoundStart, DX: rule(10, 20, 10, 'Change of X (DX)'), DY: rule(10, 20, 10, 'Change of Y (DY)') };
+
+const t4D: TemplateDef = {
+  id: '4D', version: 1, title: 'Clones in a column', answerType: 'single',
+  courseIds: COURSES, ranges: rules4D, usesWords: false,
+  fields: (p) => numberFields(rules4D, p),
+  isValid: (v) => cloneValid(v, actions4A(v)),
+  build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4A(v), 'y'),
+};
+
+const t4E: TemplateDef = {
+  id: '4E', version: 1, title: 'Clones in a row', answerType: 'single',
+  courseIds: COURSES, ranges: rules4E, usesWords: false,
+  fields: (p) => numberFields(rules4E, p),
+  isValid: (v) => cloneValid(v, actions4B(v)),
+  build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4B(v), 'x'),
+};
+
+const t4F: TemplateDef = {
+  id: '4F', version: 1, title: 'Clones going up and right', answerType: 'single',
+  courseIds: COURSES, ranges: rules4F, usesWords: false,
+  fields: (p) => numberFields(rules4F, p),
+  isValid: (v) => cloneValid(v, actions4C(v)),
+  build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4C(v), 'x'),
+};
+
 // ---------- Section 8: loops and clones (Scratch-style) ----------
 
 const MIN_CLONES = 2;
@@ -344,4 +415,36 @@ const t8C: TemplateDef = {
   build: (v) => counterQuestion(num(v, 'S'), '>', num(v, 'E'), num(v, 'D'), num(v, 'E')),
 };
 
-export const calculateTemplates: TemplateDef[] = [t3A, t3B, t3C, t4A, t4B, t4C, t8A, t8B, t8C];
+// The same idea with fewer clones.
+
+const rules8D = { S: rule(3, 5, 1, 'Start value S'), E: rule(1, 2, 1, 'Stop value E') };
+const rules8E = { S: rule(0, 1, 1, 'Start value S'), E: rule(2, 4, 1, 'Stop value E') };
+const rules8F = { S: rule(4, 8, 2, 'Start value S'), E: rule(1, 1, 1, 'Stop value E') };
+
+const t8D: TemplateDef = {
+  id: '8D', version: 1, title: 'Count down from a small number', answerType: 'single',
+  courseIds: COURSES, ranges: rules8D, usesWords: false,
+  fields: (p) => ({ ...numberFields(rules8D, p), D: [1] }),
+  isValid: (v) => num(v, 'D') === 1 && clonesInRange(v, '<', -1),
+  build: (v) => counterQuestion(num(v, 'S'), '<', num(v, 'E'), -1, num(v, 'S') + 1),
+};
+
+const t8E: TemplateDef = {
+  id: '8E', version: 1, title: 'Count up by 1', answerType: 'single',
+  courseIds: COURSES, ranges: rules8E, usesWords: false,
+  fields: (p) => ({ ...numberFields(rules8E, p), D: [1] }),
+  isValid: (v) => num(v, 'D') === 1 && clonesInRange(v, '>', 1),
+  build: (v) => counterQuestion(num(v, 'S'), '>', num(v, 'E'), 1, num(v, 'E')),
+};
+
+const t8F: TemplateDef = {
+  id: '8F', version: 1, title: 'Count down by 2', answerType: 'single',
+  courseIds: COURSES, ranges: rules8F, usesWords: false,
+  fields: (p) => ({ ...numberFields(rules8F, p), D: [2] }),
+  isValid: (v) => num(v, 'D') === 2 && clonesInRange(v, '<', -1),
+  build: (v) => counterQuestion(num(v, 'S'), '<', num(v, 'E'), -2, num(v, 'S')),
+};
+
+export const calculateTemplates: TemplateDef[] = [
+  t3A, t3B, t3C, t4A, t4B, t4C, t8A, t8B, t8C, t3D, t3E, t3F, t4D, t4E, t4F, t8D, t8E, t8F,
+];

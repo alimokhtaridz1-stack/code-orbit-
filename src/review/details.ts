@@ -11,10 +11,15 @@ const LESSONS: Record<string, string> = {
   7: '221 L2-3; 212 L2-3 (signals only)',
   8: '221 L4-5; 212 L2-4 (clones only)',
   9: '221 L9 and L14-15; 212 L9-14',
+  10: 'Exam concept: Start (no lesson link yet)',
+  11: 'Exam concept: Signals and cloning (no lesson link yet)',
 };
 
+/** The group number of a type: 3 for 3A, 10 for 10A. */
+const groupOf = (id: string): string => String(Number.parseInt(id, 10));
+
 export const lessonsFor = (t: Template): string =>
-  t.id === '9D' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[t.id.slice(0, 1)] ?? 'None';
+  t.id === '9D' || t.id === '9H' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[groupOf(t.id)] ?? 'None';
 
 export function rangeText({ label, min, max, step }: RangeRule): string {
   return `${label}: ${min} to ${max}${step === 1 ? '' : `, in steps of ${step}`}`;
@@ -24,6 +29,10 @@ export function rangeText({ label, min, max, step }: RangeRule): string {
 const UNSEEN_WORDING = [
   { pattern: /^increment X position by:/, shown: 'increment X position by: ...' },
   { pattern: /^if -?\d+ < value of \w+ then$/, shown: 'if 3 < value of number then' },
+  { pattern: /^When key \w+ pressed$/, shown: 'When key space pressed' },
+  { pattern: /^send signal \w+$/, shown: 'send signal go' },
+  { pattern: /^When I receive signal \w+$/, shown: 'When I receive signal go' },
+  { pattern: /^add -?\d+ to myList as last$/, shown: 'add 5 to myList as last' },
 ];
 
 const texts = (nodes: CodeNode[]): string[] =>

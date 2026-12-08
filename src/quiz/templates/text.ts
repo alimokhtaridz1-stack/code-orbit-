@@ -203,4 +203,64 @@ const t9D: TemplateDef = {
   build: (v) => question9D(num(v, 'N')),
 };
 
-export const textTemplates: TemplateDef[] = [t9A, t9B, t9C, t9D];
+// ---------- The same ideas with fewer steps and smaller numbers ----------
+
+const rulesEarlyLetter = { I: rule(2, 3, 1, 'Letter number I') };
+
+const t9E: TemplateDef = {
+  id: '9E', version: 1, title: 'Find a letter near the start', answerType: 'single',
+  courseIds: COURSES, ranges: rulesEarlyLetter, usesWords: true,
+  fields: (p) => fieldsWithWords(rulesEarlyLetter, p),
+  isValid: validLetter,
+  build: (v) => question9A(wordOf(v), num(v, 'I')),
+};
+
+function question9F(word: string): QuestionBody {
+  const length = word.length;
+  const { choices, correctId } = numberChoices(length, [length - 1, length + 1, length + 2], (n) => n >= 1);
+  return {
+    prompt: 'What is the value of size when the steps have finished?',
+    notes: [],
+    code: { style: 'steps', scripts: [[step(`Set word to ${quote(word)}`), step('Set size to the length of word')]] },
+    choices,
+    key: { type: 'single', choiceId: correctId },
+    explanation: [
+      `Step 1: word is ${quote(word)}.`,
+      `Step 2: ${quote(word)} has ${length} letters, so size is ${length}.`,
+      `So the answer is ${length}.`,
+    ],
+  };
+}
+
+const t9F: TemplateDef = {
+  id: '9F', version: 1, title: 'Length of a word', answerType: 'single',
+  courseIds: COURSES, ranges: {}, usesWords: true,
+  fields: (p) => fieldsWithWords({}, p),
+  isValid: (v) => typeof v.word === 'string' && v.word.length >= 1,
+  build: (v) => question9F(wordOf(v)),
+};
+
+const rulesWholePoints = { M: rule(1, 2, 1, 'Points per letter M'), S: rule(1, 2, 1, 'Seconds S') };
+
+const t9G: TemplateDef = {
+  id: '9G', version: 1, title: 'Word points in whole numbers', answerType: 'single',
+  courseIds: COURSES, ranges: rulesWholePoints, usesWords: true,
+  fields: (p) => fieldsWithWords(rulesWholePoints, p),
+  isValid: (v) => {
+    const [M, S] = [num(v, 'M'), num(v, 'S')];
+    return typeof v.word === 'string' && Number.isInteger(M) && M >= 1 && Number.isInteger(S) && S >= 1 && v.word.length * M - S >= 0;
+  },
+  build: (v) => question9C(wordOf(v), num(v, 'M'), num(v, 'S')),
+};
+
+const rulesShortBuild = { N: rule(1, 3, 1, 'Hashes N') };
+
+const t9H: TemplateDef = {
+  id: '9H', version: 1, title: 'Build a short text', answerType: 'single',
+  courseIds: COURSES, ranges: rulesShortBuild, usesWords: false,
+  fields: (p) => numberFields(rulesShortBuild, p),
+  isValid: (v) => Number.isInteger(num(v, 'N')) && num(v, 'N') >= 1,
+  build: (v) => question9D(num(v, 'N')),
+};
+
+export const textTemplates: TemplateDef[] = [t9A, t9B, t9C, t9D, t9E, t9F, t9G, t9H];

@@ -129,8 +129,10 @@ function readShownCounter(q: QuestionBody): { clones: number; start: number; lim
 // ---------- Tests ----------
 
 describe('calculateTemplates', () => {
-  it('has the 9 templates, in order, for both courses', () => {
-    expect(calculateTemplates.map((t) => t.id)).toEqual(['3A', '3B', '3C', '4A', '4B', '4C', '8A', '8B', '8C']);
+  it('has the 18 templates, in order, for both courses', () => {
+    expect(calculateTemplates.map((t) => t.id)).toEqual([
+      '3A', '3B', '3C', '4A', '4B', '4C', '8A', '8B', '8C', '3D', '3E', '3F', '4D', '4E', '4F', '8D', '8E', '8F',
+    ]);
     for (const t of calculateTemplates) {
       expect(t.version).toBe(1);
       expect(t.answerType).toBe('single');

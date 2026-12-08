@@ -60,8 +60,7 @@ describe('groupBank', () => {
   it('groups by course in course order, then by section in course order, with built-in questions after', () => {
     const g = groupBank([C221, FUT, OLD], bank);
     expect(g.map((c) => c.id)).toEqual(['221', 'fut', 'old', 'gone']);
-    // Start (s1) and Signals and cloning (s7) have no built-in questions and no saved ones here, so they are left out.
-    expect(g[0]!.sections.map((s) => s.id)).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9', 'zz']);
+    expect(g[0]!.sections.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 'zz']);
     expect(g[1]!.sections.map((s) => [s.id, s.title])).toEqual([['fb', 'B'], ['fa', 'A']]);
     // Unknown courses keep their ID as the name, after the known ones. Unknown sections never show their ID.
     expect([g[3]!.name, g[3]!.sections[0]!.title, g[0]!.sections.at(-1)!.title]).toEqual(['gone', UNKNOWN_SECTION, UNKNOWN_SECTION]);

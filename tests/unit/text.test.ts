@@ -30,7 +30,7 @@ const lines = (q: QuestionBody, prefix: string): string[] => q.explanation.filte
 
 describe('text templates', () => {
   it('has 4 templates for both courses, with the same course list for every one', () => {
-    expect(textTemplates.map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D']);
+    expect(textTemplates.map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H']);
     for (const t of textTemplates) {
       expect(t.version).toBe(1);
       expect(t.answerType).toBe('single');

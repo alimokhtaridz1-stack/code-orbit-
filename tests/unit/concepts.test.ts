@@ -38,22 +38,24 @@ describe('CONCEPTS', () => {
     ]);
   });
 
-  it('maps all 28 built-in question types to a concept', () => {
+  it('maps all 64 built-in question types to a concept', () => {
     const ids = new Set(CONCEPTS.map((c) => c.id));
-    expect(TEMPLATES).toHaveLength(28);
+    expect(TEMPLATES).toHaveLength(64);
     for (const t of TEMPLATES) expect(ids.has(TEMPLATE_CONCEPT[t.id]), t.id).toBe(true);
     expect(Object.keys(TEMPLATE_CONCEPT).sort()).toEqual(TEMPLATES.map((t) => t.id).sort());
   });
 
   it('uses the agreed mapping', () => {
     const by = (c: string) => Object.entries(TEMPLATE_CONCEPT).filter(([, v]) => v === c).map(([k]) => k).sort();
-    expect(by('loops')).toEqual(['1A', '1B', '1C', '2A', '2B', '2C']);
-    expect(by('nested-loops')).toEqual(['3A', '3B', '3C']);
-    expect(by('coordinates')).toEqual(['4A', '4B', '4C']);
-    expect(by('lists')).toEqual(['5A', '5B', '5C', '6A', '6B', '6C']);
-    expect(by('signals')).toEqual(['7A', '7B', '7C']);
-    expect(by('cloning')).toEqual(['8A', '8B', '8C']);
-    expect(by('mix')).toEqual(['9A', '9B', '9C', '9D']);
+    expect(by('start')).toEqual(['10A', '10B', '10C', '10D']);
+    expect(by('loops')).toEqual(['1A', '1B', '1C', '1D', '1E', '1F', '2A', '2B', '2C', '2D', '2E', '2F']);
+    expect(by('nested-loops')).toEqual(['3A', '3B', '3C', '3D', '3E', '3F']);
+    expect(by('coordinates')).toEqual(['4A', '4B', '4C', '4D', '4E', '4F']);
+    expect(by('lists')).toEqual(['5A', '5B', '5C', '5D', '5E', '5F', '6A', '6B', '6C', '6D', '6E', '6F']);
+    expect(by('signals')).toEqual(['7A', '7B', '7C', '7D', '7E', '7F']);
+    expect(by('cloning')).toEqual(['8A', '8B', '8C', '8D', '8E', '8F']);
+    expect(by('signals-cloning')).toEqual(['11A', '11B', '11C', '11D']);
+    expect(by('mix')).toEqual(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H']);
   });
 });
 

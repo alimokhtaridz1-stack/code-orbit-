@@ -59,8 +59,8 @@ const expectedBody = (id: string, v: Values): CodeNode[] => {
 };
 
 describe('section 7: signals and timing', () => {
-  it('has the 3 templates for both courses with typed answers', () => {
-    expect(signalTemplates.map((t) => t.id)).toEqual(['7A', '7B', '7C']);
+  it('has the 6 templates for both courses with typed answers', () => {
+    expect(signalTemplates.map((t) => t.id)).toEqual(['7A', '7B', '7C', '7D', '7E', '7F']);
     for (const t of signalTemplates) {
       expect(t.version).toBe(1);
       expect(t.answerType).toBe('text');

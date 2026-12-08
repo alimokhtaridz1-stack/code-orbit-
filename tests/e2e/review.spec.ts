@@ -1,9 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const IDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
-  .flatMap((n) => ['A', 'B', 'C'].map((l) => n + l))
-  .concat('9D');
+const IDS = ['1', '2', '3', '4', '5', '6', '7', '8']
+  .flatMap((n) => ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => n + l))
+  .concat(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H'])
+  .concat(['10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D']);
+/** The types of one group: 1 gives 1A-1F, not 10A-11D. */
+const ofGroup = (n: string): string[] => IDS.filter((id) => new RegExp(`^${n}[A-Z]$`).test(id));
 const PAGES = [
   '/review.html', '/', '/teacher.html', '/privacy.html',
   '/review.html?layout=student', '/review.html?layout=teacher',
@@ -60,11 +63,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('review page', () => {
-  test('shows all 28 types in section order, with the details the trainer needs', async ({ page }) => {
-    await expect(page.locator('.type-card')).toHaveCount(28);
+  test('shows all 64 types in section order, with the details the trainer needs', async ({ page }) => {
+    await expect(page.locator('.type-card')).toHaveCount(64);
     const ids = await page.locator('.type-card').evaluateAll((els) => els.map((e) => e.id.replace('type-', '')));
-    // Grouped by section, in exam concept order: Coordinates, Loops, Nested loops, Signals, Cloning, Lists, Mix.
-    expect(ids).toEqual(['4', '1', '2', '3', '7', '8', '5', '6', '9'].flatMap((n) => IDS.filter((id) => id.startsWith(n))));
+    // Grouped by section, in exam concept order: Start, Coordinates, Loops, Nested loops, Signals, Cloning,
+    // Signals and cloning, Lists, Mix.
+    expect(ids).toEqual(['10', '4', '1', '2', '3', '7', '8', '11', '5', '6', '9'].flatMap(ofGroup));
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByText('only for the teacher').first()).toBeVisible();
     await expect(page.getByText('not part of the published site').first()).toBeVisible();
@@ -84,20 +88,25 @@ test.describe('review page', () => {
     const noted = await page
       .locator('.type-card', { hasText: 'Please check in SchoolCode' })
       .evaluateAll((els) => els.map((e) => e.id));
-    expect(noted).toEqual(['type-4B', 'type-4C', 'type-5C']);
+    expect(noted).toEqual([
+      'type-10A', 'type-10C', 'type-4B', 'type-4C', 'type-4E', 'type-4F',
+      'type-11A', 'type-11B', 'type-11C', 'type-11D', 'type-5C', 'type-5E',
+    ]);
   });
 
   test('can jump to a section', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Sections' });
-    // Only sections with built-in types are listed: Start and Signals and cloning have none yet.
-    await expect(nav.getByRole('listitem')).toHaveText(['1Coordinates', '2Loops', '3Nested loops', '4Signals', '5Cloning', '6Lists', '7Mix']);
-    await nav.getByRole('link', { name: /Signals/ }).click();
+    await expect(nav.getByRole('listitem')).toHaveText([
+      '1Start', '2Coordinates', '3Loops', '4Nested loops', '5Signals', '6Cloning', '7Signals and cloning', '8Lists', '9Mix',
+    ]);
+    const signals = nav.getByRole('link', { name: /^5\s*Signals$/ });
+    await signals.click();
     await expect(page.locator('#section-s5 h2')).toBeInViewport();
     // The link for the part on screen is marked current.
-    await expect(nav.getByRole('link', { name: /Signals/ })).toHaveAttribute('aria-current', 'true');
+    await expect(signals).toHaveAttribute('aria-current', 'true');
   });
 
-  test('the shown answer is correct for all 28 types, using only the keyboard', async ({ page }) => {
+  test('the shown answer is correct for all 64 types, using only the keyboard', async ({ page }) => {
     test.slow();
     for (const id of IDS) {
       await test.step(id, async () => {

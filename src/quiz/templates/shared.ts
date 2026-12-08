@@ -2,7 +2,7 @@ import { makeChoices } from '../choices';
 import type { CodeNode, Parameters, RangeRule, Values } from '../types';
 import { steps } from '../values';
 
-/** Every built-in template is marked for both courses, except 9C and 9D. */
+/** Every built-in template is marked for both courses. */
 export const COURSES = ['221', '212'];
 
 export const rule = (min: number, max: number, step: number, label: string): RangeRule => ({ min, max, step, label });

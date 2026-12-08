@@ -4,17 +4,29 @@ import type { Parameters, Template } from '../types';
 import { calculateTemplates } from './calculate';
 import { listTemplates } from './lists';
 import { penTemplates } from './pen';
+import { signalCloneTemplates } from './signalClones';
 import { signalTemplates } from './signals';
+import { startTemplates } from './start';
 import { textTemplates } from './text';
 
-/** All 28 built-in templates, in order from 1A to 9D. Each is in the starter section of its concept. */
+/** The number, then the letter: 1A, 1B ... 9H, 10A ... 11D. */
+const idOrder = (id: string): [number, string] => [Number.parseInt(id, 10), id.replace(/^\d+/, '')];
+const byId = (a: { id: string }, b: { id: string }): number => {
+  const [na, la] = idOrder(a.id);
+  const [nb, lb] = idOrder(b.id);
+  return na - nb || (la < lb ? -1 : la > lb ? 1 : 0);
+};
+
+/** All 64 built-in templates, in order from 1A to 11D. Each is in the starter section of its concept. */
 export const TEMPLATES: readonly Template[] = [
   ...penTemplates,
   ...calculateTemplates,
   ...listTemplates,
   ...signalTemplates,
   ...textTemplates,
-].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  ...startTemplates,
+  ...signalCloneTemplates,
+].sort(byId)
   .map((t) => ({ ...t, sectionId: starterSectionOf(TEMPLATE_CONCEPT[t.id]) }));
 
 export function getTemplate(id: string, version: number): Template | undefined {

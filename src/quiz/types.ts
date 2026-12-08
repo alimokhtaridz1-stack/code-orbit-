@@ -8,7 +8,11 @@ export type AnswerType = 'single' | 'multiple' | 'text' | 'order';
 export type TemplateId =
   | '1A' | '1B' | '1C' | '2A' | '2B' | '2C' | '3A' | '3B' | '3C'
   | '4A' | '4B' | '4C' | '5A' | '5B' | '5C' | '6A' | '6B' | '6C'
-  | '7A' | '7B' | '7C' | '8A' | '8B' | '8C' | '9A' | '9B' | '9C' | '9D';
+  | '7A' | '7B' | '7C' | '8A' | '8B' | '8C' | '9A' | '9B' | '9C' | '9D'
+  | '1D' | '1E' | '1F' | '2D' | '2E' | '2F' | '3D' | '3E' | '3F'
+  | '4D' | '4E' | '4F' | '5D' | '5E' | '5F' | '6D' | '6E' | '6F'
+  | '7D' | '7E' | '7F' | '8D' | '8E' | '8F' | '9E' | '9F' | '9G' | '9H'
+  | '10A' | '10B' | '10C' | '10D' | '11A' | '11B' | '11C' | '11D';
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
 export type PenCommand = { op: 'down' | 'up' } | { op: 'move' | 'right' | 'left'; amount: number };
 export type CodeNode =
@@ -47,7 +51,7 @@ export interface Template {
   usesWords: boolean;
   fields(p: Parameters): Record<string, readonly Scalar[]>;
   isValid(v: Values): boolean;
-  expand?(v: Values, rng: Rng): Values; // only 6A-6C: adds random lists, positions and increases
+  expand?(v: Values, rng: Rng): Values; // only 6A-6F: adds random lists, positions and increases
   build(v: Values, rng: Rng): QuestionBody; // rng chooses only section 5 statements
 }
 /** A template as written in its file: the registry adds the section. */

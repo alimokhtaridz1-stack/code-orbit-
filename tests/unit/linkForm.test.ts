@@ -28,10 +28,10 @@ describe('quizLink', () => {
 });
 
 describe('defaultPick', () => {
-  it('selects the 28 built-in questions for 221 and 212, none for other courses', () => {
+  it('selects the 64 built-in questions for 221 and 212, none for other courses', () => {
     expect([...defaultPick('221')]).toEqual(builtInQuestions('221').map((q) => q.id));
     expect([...defaultPick('212')]).toEqual([...defaultPick('221')]);
-    expect(defaultPick('221').size).toBe(28);
+    expect(defaultPick('221').size).toBe(64);
     expect(defaultPick('own').size).toBe(0);
   });
 });
@@ -101,8 +101,7 @@ describe('pickerSections', () => {
   const none = new Map<string, QuestionDef>();
   it('lists the course sections in order with the bank questions, built-ins after, and leaves out empty sections', () => {
     const s = pickerSections(C221, [saved(fixed('mine', 's9'), '221'), saved(fixed('other', 's1'), '212')], [], none);
-    // Start (s1) and Signals and cloning (s7) have no questions yet, so the picker does not offer them.
-    expect(s.map((x) => x.id)).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9']);
+    expect(s.map((x) => x.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
     expect(s.every((x) => x.entries.length > 0)).toBe(true);
     const s9 = s.find((x) => x.id === 's9')!;
     expect(s9.entries.map((e) => e.id)).toEqual(['mine', ...builtInQuestions('221').filter((q) => q.sectionId === 's9').map((q) => q.id)]);

@@ -31,6 +31,15 @@ export const TEMPLATE_CONCEPT: Record<TemplateId, ConceptId> = {
   '7A': 'signals', '7B': 'signals', '7C': 'signals',
   '8A': 'cloning', '8B': 'cloning', '8C': 'cloning',
   '9A': 'mix', '9B': 'mix', '9C': 'mix', '9D': 'mix',
+  '1D': 'loops', '1E': 'loops', '1F': 'loops', '2D': 'loops', '2E': 'loops', '2F': 'loops',
+  '3D': 'nested-loops', '3E': 'nested-loops', '3F': 'nested-loops',
+  '4D': 'coordinates', '4E': 'coordinates', '4F': 'coordinates',
+  '5D': 'lists', '5E': 'lists', '5F': 'lists', '6D': 'lists', '6E': 'lists', '6F': 'lists',
+  '7D': 'signals', '7E': 'signals', '7F': 'signals',
+  '8D': 'cloning', '8E': 'cloning', '8F': 'cloning',
+  '9E': 'mix', '9F': 'mix', '9G': 'mix', '9H': 'mix',
+  '10A': 'start', '10B': 'start', '10C': 'start', '10D': 'start',
+  '11A': 'signals-cloning', '11B': 'signals-cloning', '11C': 'signals-cloning', '11D': 'signals-cloning',
 };
 
 /** A question of a try as far as concepts go: built-in questions carry their template ID, which is not secret. */

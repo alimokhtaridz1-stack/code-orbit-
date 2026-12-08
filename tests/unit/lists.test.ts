@@ -139,7 +139,7 @@ function checkSection5(id: string, v: Values, rng: Rng): QuestionBody {
 
 describe('section 5: lists and random numbers', () => {
   it('has three templates for both courses, answered by choosing all correct statements', () => {
-    expect(listTemplates.map((t) => t.id)).toEqual(['5A', '5B', '5C', '6A', '6B', '6C']);
+    expect(listTemplates.map((t) => t.id)).toEqual(['5A', '5B', '5C', '6A', '6B', '6C', '5D', '5E', '5F', '6D', '6E', '6F']);
     for (const id of ['5A', '5B', '5C']) {
       const t = byId(id);
       expect(t.version).toBe(1);

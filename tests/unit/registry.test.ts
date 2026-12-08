@@ -9,24 +9,26 @@ import { hasTwoValueSets, pickValues } from '../../src/quiz/values';
 import { WORDS } from '../../src/quiz/words';
 
 const ORDER = [
-  '1A', '1B', '1C', '2A', '2B', '2C', '3A', '3B', '3C', '4A', '4B', '4C', '5A', '5B', '5C',
-  '6A', '6B', '6C', '7A', '7B', '7C', '8A', '8B', '8C', '9A', '9B', '9C', '9D',
+  '1A', '1B', '1C', '1D', '1E', '1F', '2A', '2B', '2C', '2D', '2E', '2F', '3A', '3B', '3C', '3D', '3E', '3F',
+  '4A', '4B', '4C', '4D', '4E', '4F', '5A', '5B', '5C', '5D', '5E', '5F', '6A', '6B', '6C', '6D', '6E', '6F',
+  '7A', '7B', '7C', '7D', '7E', '7F', '8A', '8B', '8C', '8D', '8E', '8F', '9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H',
+  '10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D',
 ];
 
 describe('registry', () => {
-  it('lists the 28 different templates in order from 1A to 9D', () => {
+  it('lists the 64 different templates in order from 1A to 11D', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual(ORDER);
-    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(28);
+    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(64);
     for (const t of TEMPLATES) expect(t.version).toBe(1);
   });
 
-  it('gives courses 221 and 212 the same 28 questions, in the sections of their concepts', () => {
+  it('gives courses 221 and 212 the same 64 questions, in the sections of their concepts', () => {
     for (const course of ['221', '212']) {
       const own = TEMPLATES.filter((t) => t.courseIds.includes(course));
       expect(own.map((t) => t.id)).toEqual(ORDER);
       const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => own.filter((t) => t.sectionId === `s${s}`).length);
-      expect(counts).toEqual([0, 3, 6, 3, 3, 3, 0, 6, 4]);
-      expect(own.filter((t) => t.sectionId === 's9').map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D']);
+      expect(counts).toEqual([4, 6, 12, 6, 6, 6, 4, 12, 8]);
+      expect(own.filter((t) => t.sectionId === 's9').map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H']);
     }
     for (const t of TEMPLATES) {
       expect(t.courseIds).toEqual(['221', '212']);
@@ -38,7 +40,8 @@ describe('registry', () => {
     expect(getTemplate('9D', 1)?.id).toBe('9D');
     expect(getTemplate('6B', 2)).toBeUndefined();
     expect(getTemplate('6B', 0)).toBeUndefined();
-    expect(getTemplate('10A', 1)).toBeUndefined();
+    expect(getTemplate('10A', 1)?.id).toBe('10A');
+    expect(getTemplate('12A', 1)).toBeUndefined();
     expect(getTemplate('', 1)).toBeUndefined();
   });
 
@@ -88,17 +91,17 @@ describe('starter courses', () => {
     expect(STARTER_SECTIONS.map((s) => s.title)).toEqual(CONCEPTS.map((c) => c.title));
   });
 
-  it('puts each built-in question in the section of its concept, so Start and Signals and cloning start empty', () => {
+  it('puts each built-in question in the section of its concept, so every section has questions', () => {
     for (const t of TEMPLATES) {
       expect(t.sectionId, t.id).toBe(starterSectionOf(TEMPLATE_CONCEPT[t.id]));
       expect(STARTER_SECTIONS.find((s) => s.id === t.sectionId)!.title, t.id).toBe(CONCEPTS.find((c) => c.id === TEMPLATE_CONCEPT[t.id])!.title);
     }
     const count = (title: string) => TEMPLATES.filter((t) => STARTER_SECTIONS.find((s) => s.id === t.sectionId)!.title === title).length;
-    expect(count('Start')).toBe(0);
-    expect(count('Signals and cloning')).toBe(0);
-    expect(count('Loops')).toBe(6);
-    expect(count('Lists')).toBe(6);
-    expect(count('Mix')).toBe(4);
+    expect(count('Start')).toBe(4);
+    expect(count('Signals and cloning')).toBe(4);
+    expect(count('Loops')).toBe(12);
+    expect(count('Lists')).toBe(12);
+    expect(count('Mix')).toBe(8);
   });
 
   it('knows the old starter titles, to update a course saved before', () => {

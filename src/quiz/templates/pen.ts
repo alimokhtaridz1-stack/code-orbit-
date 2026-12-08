@@ -238,4 +238,119 @@ const t2C: TemplateDef = {
   },
 };
 
-export const penTemplates: TemplateDef[] = [t1A, t1B, t1C, t2A, t2B, t2C];
+// ---------- The same ideas with fewer commands and fewer rounds ----------
+
+const shapeRules = { L: rule(30, 60, 10, 'Side length L') };
+
+const t1D: TemplateDef = {
+  id: '1D', version: 1, title: 'Square', answerType: 'order', courseIds: COURSES,
+  ranges: shapeRules, usesWords: false,
+  fields: (p) => numberFields(shapeRules, p),
+  isValid: (v) => num(v, 'L') > 0,
+  build: (v) =>
+    orderQuestion(4, [
+      { id: 'down', command: down },
+      { id: 'move-l', command: move(num(v, 'L')) },
+      { id: 'turn', command: right(90) },
+    ]),
+};
+
+const t1E: TemplateDef = {
+  id: '1E', version: 1, title: 'Triangle', answerType: 'order', courseIds: COURSES,
+  ranges: shapeRules, usesWords: false,
+  fields: (p) => ({ ...numberFields(shapeRules, p), turn: TURNS }),
+  isValid: (v) => num(v, 'L') > 0 && isTurn(v.turn),
+  build: (v) =>
+    orderQuestion(3, [
+      { id: 'down', command: down },
+      { id: 'move-l', command: move(num(v, 'L')) },
+      { id: 'turn', command: turn(turnOf(v, 'turn'), 120) },
+    ]),
+};
+
+const dashRules = {
+  N: rule(2, 3, 1, 'Loop rounds N'),
+  L: rule(20, 40, 10, 'Line length L'),
+  G: rule(10, 20, 10, 'Gap length G'),
+};
+
+const t1F: TemplateDef = {
+  id: '1F', version: 1, title: 'Dashes', answerType: 'order', courseIds: COURSES,
+  ranges: dashRules, usesWords: false,
+  fields: (p) => numberFields(dashRules, p),
+  isValid: (v) => num(v, 'N') >= 1 && num(v, 'L') > 0 && num(v, 'G') > 0 && num(v, 'L') !== num(v, 'G'),
+  build: (v) =>
+    orderQuestion(num(v, 'N'), [
+      { id: 'down', command: down },
+      { id: 'move-l', command: move(num(v, 'L')) },
+      { id: 'up', command: up },
+      { id: 'move-g', command: move(num(v, 'G')) },
+    ]),
+};
+
+const rules2D = { N: rule(2, 3, 1, 'Loop rounds N'), S: rule(20, 40, 10, 'Step length S') };
+
+/** Up, then sideways: each round draws one step. */
+function stepProgram(N: number, S: number, side: Turn): Program {
+  return { before: [down], rounds: N, body: [move(S), turn(side, 90), move(S), turn(other(side), 90)] };
+}
+
+const t2D: TemplateDef = {
+  id: '2D', version: 1, title: 'Steps', answerType: 'single', courseIds: COURSES,
+  ranges: rules2D, usesWords: false,
+  fields: (p) => ({ ...numberFields(rules2D, p), side: TURNS }),
+  isValid: (v) => num(v, 'N') >= 2 && num(v, 'S') > 0 && isTurn(v.side),
+  build: (v) => {
+    const N = num(v, 'N');
+    const S = num(v, 'S');
+    const side = turnOf(v, 'side');
+    return drawingQuestion(
+      stepProgram(N, S, side),
+      [stepProgram(N, S, other(side)), stepProgram(N - 1, S, side), stepProgram(N + 1, S, side)],
+      `${N} steps going up and to the ${side}`,
+    );
+  },
+};
+
+const rules2E = { S: rule(30, 60, 10, 'Side length S') };
+
+const t2E: TemplateDef = {
+  id: '2E', version: 1, title: 'Square drawing', answerType: 'single', courseIds: COURSES,
+  ranges: rules2E, usesWords: false,
+  fields: (p) => ({ ...numberFields(rules2E, p), turn: TURNS }),
+  isValid: (v) => num(v, 'S') > 0 && isTurn(v.turn),
+  build: (v) => {
+    const S = num(v, 'S');
+    const t = turnOf(v, 'turn');
+    return drawingQuestion(
+      squarePathProgram(4, S, t, 90),
+      [squarePathProgram(4, S, other(t), 90), squarePathProgram(3, S, t, 90), squarePathProgram(3, S, t, 120)],
+      `a square that turns ${t} at every corner`,
+    );
+  },
+};
+
+const rules2F = {
+  N: rule(2, 3, 1, 'Loop rounds N'),
+  S: rule(20, 30, 10, 'Line length S'),
+  G: rule(10, 20, 10, 'Gap length G'),
+};
+
+const t2F: TemplateDef = {
+  id: '2F', version: 1, title: 'Dashes drawing', answerType: 'single', courseIds: COURSES,
+  ranges: rules2F, usesWords: false,
+  fields: (p) => numberFields(rules2F, p),
+  isValid: (v) => num(v, 'N') >= 2 && num(v, 'S') > 0 && num(v, 'G') > 0,
+  build: (v) => {
+    const N = num(v, 'N');
+    const S = num(v, 'S');
+    const G = num(v, 'G');
+    return drawingQuestion(
+      dashedProgram(N, S, G, true),
+      [dashedProgram(N, S, G, false), dashedProgram(N - 1, S, G, true), dashedProgram(N + 1, S, G, true)],
+      `a dashed line with ${N} dashes`,
+    );
+  },
+};
+
+export const penTemplates: TemplateDef[] = [t1A, t1B, t1C, t2A, t2B, t2C, t1D, t1E, t1F, t2D, t2E, t2F];

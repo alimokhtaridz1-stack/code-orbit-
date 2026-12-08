@@ -24,7 +24,7 @@ export function linkParts(id: string): { label: string; code: string } {
   return { label: id.slice(0, at), code: id.slice(at + 1) };
 }
 
-/** The questions a new link starts with: the 28 built-in questions for 221 and 212, none for other courses. */
+/** The questions a new link starts with: the 64 built-in questions for 221 and 212, none for other courses. */
 export const defaultPick = (courseId: string): Set<string> => new Set(builtInQuestions(courseId).map((q) => q.id));
 
 /**

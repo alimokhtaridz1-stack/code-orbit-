@@ -24,7 +24,7 @@ export const UNSUPPORTED_MESSAGE = 'This quiz has a type of question this site c
 export const isVersionError = (e: InvalidContentError): boolean =>
   e.errors.some((x) => x.path === 'version' || x.path.endsWith('templateVersion') || x.path.endsWith('templateId'));
 
-/** The 28 built-in questions. Courses 221 and 212 have them. Other courses have none. */
+/** The 64 built-in questions. Courses 221 and 212 have them. Other courses have none. */
 export function builtInQuestions(courseId: string): QuestionDef[] {
   if (courseId !== '221' && courseId !== '212') return [];
   return TEMPLATES.map((t) => ({

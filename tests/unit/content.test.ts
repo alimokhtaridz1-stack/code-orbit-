@@ -315,13 +315,13 @@ describe('validateCourse', () => {
 });
 
 describe('builtInQuestions', () => {
-  it.each(['221', '212'])('gives 28 questions for %s, in the sections of their concepts (none in s1 Start or s7 Signals and cloning)', (id) => {
+  it.each(['221', '212'])('gives 64 questions for %s, in the sections of their concepts, every section filled', (id) => {
     const qs = builtInQuestions(id);
-    expect(qs).toHaveLength(28);
+    expect(qs).toHaveLength(64);
     expect(qs.map((q) => q.id)).toEqual(TEMPLATES.map((t) => `builtin-${t.id}-v1`));
     const counts: Record<string, number> = {};
     for (const q of qs) counts[q.sectionId] = (counts[q.sectionId] ?? 0) + 1;
-    expect(counts).toEqual({ s2: 3, s3: 6, s4: 3, s5: 3, s6: 3, s8: 6, s9: 4 });
+    expect(counts).toEqual({ s1: 4, s2: 6, s3: 12, s4: 6, s5: 6, s6: 6, s7: 4, s8: 12, s9: 8 });
   });
   it('uses each template section, title, version and default parameters', () => {
     for (const q of builtInQuestions('221')) {
@@ -344,12 +344,11 @@ describe('builtInQuestions', () => {
 });
 
 describe('buildContent and contentSummary', () => {
-  it('summarises the default 28 questions', () => {
+  it('summarises the default 64 questions', () => {
     const content = buildContent(course221, builtInQuestions('221'));
-    expect(contentSummary(content).questionCount).toBe(28);
-    // The empty sections (Start, Signals and cloning) are left out of the copy.
-    expect(contentSummary(content).sectionIds).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9']);
-    expect(contentSummary(content).sectionCounts).toEqual({ s2: 3, s3: 6, s4: 3, s5: 3, s6: 3, s8: 6, s9: 4 });
+    expect(contentSummary(content).questionCount).toBe(64);
+    expect(contentSummary(content).sectionIds).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
+    expect(contentSummary(content).sectionCounts).toEqual({ s1: 4, s2: 6, s3: 12, s4: 6, s5: 6, s6: 6, s7: 4, s8: 12, s9: 8 });
     expect(content.version).toBe(1);
     expect(content.courseId).toBe('221');
     expect(content.courseName).toBe(course221.name);

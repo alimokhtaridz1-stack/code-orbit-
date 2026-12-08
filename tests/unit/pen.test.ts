@@ -96,8 +96,8 @@ describe('makeChoices', () => {
 });
 
 describe('pen templates: common rules', () => {
-  it('has the 6 templates for both courses', () => {
-    expect(penTemplates.map((t) => t.id)).toEqual(['1A', '1B', '1C', '2A', '2B', '2C']);
+  it('has the 12 templates for both courses', () => {
+    expect(penTemplates.map((t) => t.id)).toEqual(['1A', '1B', '1C', '2A', '2B', '2C', '1D', '1E', '1F', '2D', '2E', '2F']);
     for (const t of penTemplates) {
       expect(t.courseIds).toEqual(['221', '212']);
       expect(t.answerType).toBe(t.id.startsWith('1') ? 'order' : 'single');

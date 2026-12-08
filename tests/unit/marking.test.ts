@@ -97,8 +97,8 @@ describe('pen ordering', () => {
   it('built-in pen questions: the key order is correct and uses the shown ids', () => {
     const content = buildContent(STARTER_COURSES[0]!, builtInQuestions('221'));
     for (let seed = 0; seed < 20; seed++) {
-      const pen = createAttempt(content, seeded(seed)).questions.filter((x) => x.questionId.startsWith('builtin-1'));
-      expect(pen).toHaveLength(3);
+      const pen = createAttempt(content, seeded(seed)).questions.filter((x) => /^builtin-1[A-Z]-/.test(x.questionId));
+      expect(pen).toHaveLength(6);
       for (const q of pen) {
         if (q.key.type !== 'order' || !q.key.pen) throw new Error('expected a pen question');
         expect(isCorrect(q, { type: 'order', itemIds: q.key.itemIds })).toBe(true);
@@ -122,16 +122,16 @@ describe('scoreAttempt', () => {
   it('blank answers score 0 with an entry for every section', () => {
     const s = scoreAttempt(attempt, {});
     expect(s.total).toBe(0);
-    expect(Object.keys(s.bySection).sort()).toEqual(['s2', 's3', 's4', 's5', 's6', 's8', 's9']); // Start and Signals and cloning are empty
+    expect(Object.keys(s.bySection).sort()).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
     expect(Object.values(s.bySection).every((n) => n === 0)).toBe(true);
-    expect(Object.keys(s.correct)).toHaveLength(28);
+    expect(Object.keys(s.correct)).toHaveLength(64);
     expect(Object.values(s.correct).every((b) => !b)).toBe(true);
   });
-  it('all right scores 28 with the right count in each section', () => {
+  it('all right scores 64 with the right count in each section', () => {
     const answers = Object.fromEntries(attempt.questions.map((q) => [q.questionId, right(q)]));
     const s = scoreAttempt(attempt, answers);
-    expect(s.total).toBe(28);
-    expect(s.bySection).toEqual({ s2: 3, s3: 6, s4: 3, s5: 3, s6: 3, s8: 6, s9: 4 });
+    expect(s.total).toBe(64);
+    expect(s.bySection).toEqual({ s1: 4, s2: 6, s3: 12, s4: 6, s5: 6, s6: 6, s7: 4, s8: 12, s9: 8 });
   });
   it('counts only the right ones and ignores answers for unknown questions', () => {
     const [q1, q2, q3] = attempt.questions;

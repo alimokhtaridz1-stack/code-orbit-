@@ -19,7 +19,8 @@ const small = (questions: QuestionDef[]): QuizContent => ({
   version: 1, courseId: '221', courseName: 'C', sections: [{ id: 's1', title: 'S1', questions }],
 });
 /** The built-in questions of one template group, like 1 for 1A-1C (their sections follow the concepts). */
-const group = (n: string) => (q: { questionId: string }) => q.questionId.startsWith(`builtin-${n}`);
+/** The built-in questions of one template group, such as 1 for 1A-1F (not 10A-10D). */
+const group = (n: string) => (q: { questionId: string }) => new RegExp(`^builtin-${n}[A-Z]-`).test(q.questionId);
 const ids = (a: Attempt, sectionId: string) => a.questions.filter((q) => q.sectionId === sectionId).map((q) => q.questionId);
 const allIds = (c: QuizContent) => c.sections.flatMap((s) => s.questions.map((q) => q.id));
 const objectsIn = (v: unknown, into = new Set<object>()): Set<object> => {
@@ -38,7 +39,7 @@ describe('createAttempt on both built-in courses', () => {
       for (let n = 0; n < 200; n++) {
         const prevSnapshot = prev ? JSON.stringify(prev) : '';
         const a = createAttempt(content, rng, prev);
-        expect(a.questions).toHaveLength(28);
+        expect(a.questions).toHaveLength(64);
         const order = a.questions.map((q) => q.sectionId);
         expect([...new Set(order)]).toEqual(sectionIds);
         expect(order).toEqual([...order].sort((x, y) => sectionIds.indexOf(x) - sectionIds.indexOf(y)));
@@ -147,10 +148,10 @@ describe('createAttempt details', () => {
     expect(seenOrders.size).toBeGreaterThan(5);
   });
 
-  it('1A-1C keys use the new ids, and 2A-2C drawings get fresh ids', () => {
+  it('1A-1F keys use the new ids, and 2A-2F drawings get fresh ids', () => {
     const a = createAttempt(contentFor('221'), seeded(3));
     const pen = a.questions.filter(group('1'));
-    expect(pen).toHaveLength(3);
+    expect(pen).toHaveLength(6);
     for (const q of pen) {
       if (q.key.type !== 'order') throw new Error('expected order');
       expect(Object.keys(q.key.pen!.commands).sort()).toEqual(q.choices.map((c) => c.id).sort());

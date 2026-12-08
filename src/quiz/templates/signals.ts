@@ -1,5 +1,5 @@
 import type { CodeNode, QuestionBody, TemplateDef, Values } from '../types';
-import { block, COURSES, loopNode, num, numberFields, rule, timesText } from './shared';
+import { block, counted, COURSES, loopNode, num, numberFields, rule, timesText } from './shared';
 
 // ---------- Section 7: signals and timing (LEGO-style) ----------
 
@@ -16,7 +16,7 @@ const rules7C = {
 const stepNode = (s: Step): CodeNode =>
   'signal' in s ? block('signal', 'sign') : block('wait', `${s.wait} s`);
 
-const stepText = (s: Step): string => ('signal' in s ? 'sends the signal' : `waits ${s.wait} seconds`);
+const stepText = (s: Step): string => ('signal' in s ? 'sends the signal' : `waits ${counted(s.wait, 'second')}`);
 
 function question7(N: number, K: number, steps: Step[]): QuestionBody {
   // Runs the loop. The motor turns at the moment the signal is sent.
@@ -32,8 +32,8 @@ function question7(N: number, K: number, steps: Step[]): QuestionBody {
     }
     if (round === K) answer = turnAt;
     lines.push(
-      `Turn ${round}: the round starts at ${start} seconds. It ${steps.map(stepText).join(', then ')}. ` +
-        `The motor turns at ${turnAt} seconds.`,
+      `Turn ${round}: the round starts at ${counted(start, 'second')}. It ${steps.map(stepText).join(', then ')}. ` +
+        `The motor turns at ${counted(turnAt, 'second')}.`,
     );
   }
   return {
@@ -53,7 +53,7 @@ function question7(N: number, K: number, steps: Step[]): QuestionBody {
     explanation: [
       `Pressing A runs the loop ${timesText(N)}. Each signal makes the motor turn once.`,
       ...lines,
-      `So turn ${K} happens ${answer} seconds after A is pressed.`,
+      `So turn ${K} happens ${counted(answer, 'second')} after A is pressed.`,
     ],
   };
 }
@@ -91,4 +91,36 @@ const t7C: TemplateDef = {
     question7(num(v, 'N'), num(v, 'K'), [{ wait: num(v, 'W1') }, { signal: true }, { wait: num(v, 'W2') }]),
 };
 
-export const signalTemplates: TemplateDef[] = [t7A, t7B, t7C];
+// The same idea with fewer rounds and short waits.
+
+const rulesShort = { N: rule(2, 3, 1, 'Loop rounds N'), K: rule(2, 3, 1, 'Turn number K') };
+const rules7DE = { ...rulesShort, W: rule(1, 3, 1, 'Wait W (seconds)') };
+const rules7F = { ...rulesShort, W1: rule(1, 2, 1, 'First wait W1 (seconds)'), W2: rule(1, 3, 1, 'Second wait W2 (seconds)') };
+
+const t7D: TemplateDef = {
+  id: '7D', version: 1, title: 'Signal, then a short wait', answerType: 'text',
+  courseIds: COURSES, ranges: rules7DE, usesWords: false,
+  fields: (p) => numberFields(rules7DE, p),
+  isValid: (v) => validTurn(v) && validWait(num(v, 'W')),
+  build: (v) => question7(num(v, 'N'), num(v, 'K'), [{ signal: true }, { wait: num(v, 'W') }]),
+};
+
+const t7E: TemplateDef = {
+  id: '7E', version: 1, title: 'A short wait, then signal', answerType: 'text',
+  courseIds: COURSES, ranges: rules7DE, usesWords: false,
+  fields: (p) => numberFields(rules7DE, p),
+  isValid: (v) => validTurn(v) && validWait(num(v, 'W')),
+  build: (v) => question7(num(v, 'N'), num(v, 'K'), [{ wait: num(v, 'W') }, { signal: true }]),
+};
+
+const t7F: TemplateDef = {
+  id: '7F', version: 1, title: 'Two short waits', answerType: 'text',
+  courseIds: COURSES, ranges: rules7F, usesWords: false,
+  fields: (p) => numberFields(rules7F, p),
+  isValid: (v) =>
+    validTurn(v) && validWait(num(v, 'W1')) && validWait(num(v, 'W2')) && num(v, 'W1') !== num(v, 'W2'),
+  build: (v) =>
+    question7(num(v, 'N'), num(v, 'K'), [{ wait: num(v, 'W1') }, { signal: true }, { wait: num(v, 'W2') }]),
+};
+
+export const signalTemplates: TemplateDef[] = [t7A, t7B, t7C, t7D, t7E, t7F];
