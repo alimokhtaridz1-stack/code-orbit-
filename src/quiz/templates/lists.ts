@@ -27,12 +27,12 @@ function statements5(kind: Kind5, N: number, LO: number, HI: number, T: number):
   const no = (text: string, why: string): Statement => ({ text, correct: false, why });
   if (kind === 'A') {
     return [
-      yes(`Every item in myList is ${T}.`, `Only the number ${T} is ever added.`),
+      yes(`myList never contains a number other than ${T}.`, `Only the number ${T} is ever added.`),
       yes('myList can be empty.', `The random number may never be ${T}.`),
       yes(`myList has at most ${N} items.`, `There are ${N} rounds, and a round adds at most one item.`),
       no(`myList always has ${N} items.`, `A round adds nothing when the number is not ${T}.`),
       no(`myList always contains ${T}.`, `The random number may never be ${T}.`),
-      no(`myList can contain a number other than ${T}.`, `Only the number ${T} is ever added.`),
+      no(`myList can contain ${T === LO ? T + 1 : T - 1}.`, `Only the number ${T} is ever added.`),
     ];
   }
   if (kind === 'B') {
@@ -46,7 +46,7 @@ function statements5(kind: Kind5, N: number, LO: number, HI: number, T: number):
     ];
   }
   return [
-    yes(`Every item in myList is greater than ${T}.`, `Only a number greater than ${T} is added.`),
+    yes(`myList never contains a number of ${T} or less.`, `Only a number greater than ${T} is added.`),
     yes('myList can be empty.', `Every random number may be ${T} or less.`),
     yes(`myList has at most ${N} items.`, `There are ${N} rounds, and a round adds at most one item.`),
     no(`myList always has ${N} items.`, `A round adds nothing when the number is ${T} or less.`),
@@ -86,7 +86,7 @@ function question5(kind: Kind5, v: Values, rng: Rng): QuestionBody {
     prompt:
       `The list myList starts empty. The code picks a random whole number from ${LO} to ${HI} in each round. ` +
       'Which statements are definitely true when the code has finished? Choose all of them.',
-    notes: ['"Can" means it is possible when the program runs.', '"Every item" is also true for an empty list.'],
+    notes: ['"Can" means it is possible when the program runs.'],
     code: {
       style: 'blox',
       scripts: [[block('event', 'When Started'), block('list', 'set myList to array of'), loopNode(`repeat ${timesText(N)}`, body)]],
@@ -196,14 +196,14 @@ function question6AB(kind: 'count' | 'sum', v: Values): QuestionBody {
       kind === 'count'
         ? 'Count how many times total increases when the code has finished.'
         : 'What is the final value of total when the code has finished?',
-    notes: [`The list goals is: ${list.join(', ')}. Item 1 is the first item.`],
+    notes: [`The list points is: ${list.join(', ')}. Item 1 is the first item.`],
     code: {
       style: 'blox',
       scripts: [[
         block('event', 'When Started'),
         block('variable', 'set total to 0'),
         ...positions.map((pos, i) =>
-          ifNode(`if item ${pos} of goals variable < ${T} then`, [block('variable', `increment total by: ${increases[i]}`)]),
+          ifNode(`if item ${pos} of points < ${T} then`, [block('variable', `increment total by: ${increases[i]}`)]),
         ),
       ]],
     },

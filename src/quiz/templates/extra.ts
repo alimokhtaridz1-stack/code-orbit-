@@ -233,7 +233,7 @@ const t12E: TemplateDef = {
 const rules12F = { N: rule(2, 6, 1, 'Clones N') };
 
 const t12F: TemplateDef = {
-  id: '12F', version: 1, title: 'What clone # says', answerType: 'single',
+  id: '12F', version: 1, title: 'What clone id says', answerType: 'single',
   courseIds: COURSES, ranges: rules12F, usesWords: false,
   fields: (p) => ({ ...numberFields(rules12F, p), who: ['original', 'last'] }),
   isValid: (v) => isWhole(num(v, 'N')) && num(v, 'N') >= 2 && (v.who === 'original' || v.who === 'last'),
@@ -250,18 +250,18 @@ const t12F: TemplateDef = {
         scripts: [
           [
             block('event', 'When Started'),
-            block('wait', 'say clone #'),
+            block('wait', 'say clone id'),
             loopNode(`repeat ${timesText(N)}`, [block('clone', 'create clone of: self')]),
           ],
-          [block('event', 'When I Start as a Clone'), block('wait', 'say clone #')],
+          [block('event', 'When I Start as a Clone'), block('wait', 'say clone id')],
         ],
       },
       choices,
       key: { type: 'single', choiceId: correctId },
       explanation: [
-        'clone # is 0 for the original actor. The clones get 1, 2, 3 ... in the order they are made.',
+        'clone id is 0 for the original actor. The clones get 1, 2, 3 ... in the order they are made.',
         original
-          ? 'The original actor runs When Started, so it says its own clone #, which is 0.'
+          ? 'The original actor runs When Started, so it says its own clone id, which is 0.'
           : `The loop makes ${counted(N, 'clone')}, so the last clone is clone ${N}. It runs When I Start as a Clone and says ${N}.`,
         `So the answer is ${answer}.`,
       ],

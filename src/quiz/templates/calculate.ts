@@ -320,7 +320,7 @@ const t4F: TemplateDef = {
   build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4C(v), 'x'),
 };
 
-// ---------- Section 8: loops and clones (Scratch-style) ----------
+// ---------- Section 8: loops and clones ----------
 
 const MIN_CLONES = 2;
 const MAX_CLONES = 10;
@@ -351,16 +351,16 @@ function counterQuestion(S: number, compare: '<' | '>', E: number, change: numbe
   const positive = (n: number): boolean => n > 0;
   const { choices, correctId } = numberChoices(clones, [clones - 1, clones + 1, extra], positive, `${S},${E},${change}`);
   return {
-    prompt: 'How many clones are created when the flag is clicked?',
+    prompt: 'How many clones are created when the program starts?',
     notes: ['Only the original actor runs this code. Repeat until checks first and runs while the condition is false.'],
     code: {
-      style: 'scratch',
+      style: 'blox',
       scripts: [[
-        block('event', 'when flag clicked'),
+        block('event', 'When Started'),
         block('variable', `set counter to ${S}`),
         loopNode(`repeat until counter ${compare} ${E}`, [
-          block('clone', 'create clone of myself'),
-          block('variable', `change counter by ${change}`),
+          block('clone', 'create clone of: self'),
+          block('variable', change < 0 ? `decrement counter by: ${-change}` : `increment counter by: ${change}`),
         ]),
       ]],
     },

@@ -71,12 +71,12 @@ function finalStates(p: Program, cacheKey: string): number[][] {
 
 const hasDuplicate = (s: number[]): boolean => new Set(s).size < s.length;
 const predicates: [RegExp, (s: number[][], m: RegExpExecArray) => boolean][] = [
-  [/^Every item in myList is (\d+)\.$/, (s, m) => s.every((l) => l.every((x) => x === Number(m[1])))],
+  [/^myList never contains a number other than (\d+)\.$/, (s, m) => s.every((l) => l.every((x) => x === Number(m[1])))],
   [/^myList can be empty\.$/, (s) => s.some((l) => l.length === 0)],
   [/^myList has at most (\d+) items\.$/, (s, m) => s.every((l) => l.length <= Number(m[1]))],
   [/^myList always has (\d+) items\.$/, (s, m) => s.every((l) => l.length === Number(m[1]))],
   [/^myList always contains (\d+)\.$/, (s, m) => s.every((l) => l.includes(Number(m[1])))],
-  [/^myList can contain a number other than (\d+)\.$/, (s, m) => s.some((l) => l.some((x) => x !== Number(m[1])))],
+  [/^myList can contain (\d+)\.$/, (s, m) => s.some((l) => l.includes(Number(m[1])))],
   [
     /^Every item in myList is from (\d+) to (\d+)\.$/,
     (s, m) => s.every((l) => l.every((x) => x >= Number(m[1]) && x <= Number(m[2]))),
@@ -90,8 +90,7 @@ const predicates: [RegExp, (s: number[][], m: RegExpExecArray) => boolean][] = [
     }),
   ],
   [/^No number can be in myList twice\.$/, (s) => s.every((l) => !hasDuplicate(l))],
-  [/^Every item in myList is greater than (\d+)\.$/, (s, m) => s.every((l) => l.every((x) => x > Number(m[1])))],
-  [/^myList can contain (\d+)\.$/, (s, m) => s.some((l) => l.includes(Number(m[1])))],
+  [/^myList never contains a number of (\d+) or less\.$/, (s, m) => s.every((l) => l.every((x) => x > Number(m[1])))],
 ];
 
 function isDefinitelyTrue(text: string, states: number[][]): boolean {
@@ -121,12 +120,9 @@ function checkSection5(id: string, v: Values, rng: Rng): QuestionBody {
   });
   expect(new Set(q.choices.map((c) => c.id)).size).toBe(4);
   for (const c of q.choices) expect(c.id).toMatch(/^c[1-4]$/);
-  // The question says the list starts empty and explains both words.
+  // The question says the list starts empty and explains "can".
   expect(q.prompt).toContain('starts empty');
-  expect(q.notes).toEqual([
-    '"Can" means it is possible when the program runs.',
-    '"Every item" is also true for an empty list.',
-  ]);
+  expect(q.notes).toEqual(['"Can" means it is possible when the program runs.']);
   // Every shown statement is explained, with the right verdict.
   q.choices.forEach((c, i) => {
     const lines = q.explanation.filter((l) => l.startsWith(`"${c.text}" is `));
@@ -257,12 +253,12 @@ describe('section 5: lists and random numbers', () => {
   it('gives a worked example: 5A with T = 2', () => {
     const q = byId('5A').build({ N: 5, LO: 1, SPAN: 2, T: 2 }, seeded(7));
     for (const t of correctTexts(q)) {
-      expect(['Every item in myList is 2.', 'myList can be empty.', 'myList has at most 5 items.']).toContain(t);
+      expect(['myList never contains a number other than 2.', 'myList can be empty.', 'myList has at most 5 items.']).toContain(t);
     }
     for (const c of q.choices) {
       expect([
-        'Every item in myList is 2.', 'myList can be empty.', 'myList has at most 5 items.',
-        'myList always has 5 items.', 'myList always contains 2.', 'myList can contain a number other than 2.',
+        'myList never contains a number other than 2.', 'myList can be empty.', 'myList has at most 5 items.',
+        'myList always has 5 items.', 'myList always contains 2.', 'myList can contain 1.',
       ]).toContain(c.text);
     }
   });
@@ -277,7 +273,7 @@ const readNotesList = (q: QuestionBody, name: string): number[] => {
 
 /** Runs the shown 6A/6B code on the shown list. */
 function runChecks(q: QuestionBody): { increases: number; total: number; lines: { pos: number; T: number; inc: number }[] } {
-  const list = readNotesList(q, 'goals');
+  const list = readNotesList(q, 'points');
   const [script] = q.code!.scripts;
   expect(q.code!.style).toBe('blox');
   expect(textOf(script![0]!)).toBe('When Started');
@@ -288,7 +284,7 @@ function runChecks(q: QuestionBody): { increases: number; total: number; lines: 
   const lines: { pos: number; T: number; inc: number }[] = [];
   for (const n of script!.slice(2)) {
     if (n.kind !== 'if') throw new Error('expected if');
-    const m = /^if item (\d+) of goals variable < (\d+) then$/.exec(n.text)!;
+    const m = /^if item (\d+) of points < (\d+) then$/.exec(n.text)!;
     expect(n.body.length).toBe(1);
     const inc = Number(/^increment total by: (\d+)$/.exec(textOf(n.body[0]!))![1]);
     lines.push({ pos: Number(m[1]), T: Number(m[2]), inc });
@@ -320,7 +316,7 @@ function checkChoices(q: QuestionBody, mistakes: string[]): void {
 
 function checkSection6AB(id: '6A' | '6B', v: Values, rng: Rng): void {
   const q = byId(id).build(v, rng);
-  const list = readNotesList(q, 'goals');
+  const list = readNotesList(q, 'points');
   const positions = v.positions as number[];
   const increases = v.increases as number[];
   expect(list).toEqual(v.list);
@@ -499,7 +495,7 @@ describe('section 6: list items and conditions', () => {
     const a = byId('6A').build(v, seeded(1));
     const b = byId('6B').build(v, seeded(1));
     expect(a.code).toEqual(b.code);
-    expect(a.notes).toEqual(['The list goals is: 10, 60, 20, 70, 30, 80, 40, 90, 55. Item 1 is the first item.']);
+    expect(a.notes).toEqual(['The list points is: 10, 60, 20, 70, 30, 80, 40, 90, 55. Item 1 is the first item.']);
     expect(singleAnswer(a)).toBe('2'); // items 1 and 3 are below 50; items 4 and 8 are not
     expect(singleAnswer(b)).toBe('11'); // 4 + 7
     expect(a.explanation.at(-1)).toBe('So total increases 2 times.');
@@ -507,10 +503,10 @@ describe('section 6: list items and conditions', () => {
     expect(a.code!.scripts[0]!.map(textOf)).toEqual([
       'When Started',
       'set total to 0',
-      'if item 1 of goals variable < 50 then',
-      'if item 3 of goals variable < 50 then',
-      'if item 4 of goals variable < 50 then',
-      'if item 8 of goals variable < 50 then',
+      'if item 1 of points < 50 then',
+      'if item 3 of points < 50 then',
+      'if item 4 of points < 50 then',
+      'if item 8 of points < 50 then',
     ]);
   });
 

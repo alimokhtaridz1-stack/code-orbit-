@@ -30,7 +30,7 @@ export function rangeText({ label, min, max, step }: RangeRule): string {
 const UNSEEN_WORDING = [
   { pattern: /^if -?\d+ < value of \w+ then$/, shown: 'if 3 < value of number then' },
   { pattern: / mod /, shown: 'if 12 mod 3 = 0 then' },
-  { pattern: /clone #/, shown: 'say clone #' },
+  { pattern: /^repeat until /, shown: 'repeat until counter < 2' },
 ];
 
 const texts = (nodes: CodeNode[]): string[] =>

@@ -97,7 +97,7 @@ test.describe('review page', () => {
       .locator('.type-card', { hasText: 'Please check in SchoolCode' })
       .evaluateAll((els) => els.map((e) => e.id));
     // Broadcast, When I Receive, key pressed, add to list and increment X position were seen in the lesson quizzes.
-    expect(noted).toEqual(['type-12F', 'type-5C', 'type-12I']);
+    expect(noted).toEqual(['type-8A', 'type-8B', 'type-8C', 'type-8D', 'type-8E', 'type-8F', 'type-5C', 'type-12I']);
   });
 
   test('can jump to a section', async ({ page }) => {
@@ -311,7 +311,7 @@ test.describe('code and drawings', () => {
       /^Script 1: When the A key is pressed Repeat \d times: Send the signal sign Wait \d+ seconds End repeat Script 2: When the signal sign is received Turn the motor$/,
     );
     expect((await codeText(card(page, '8A'))).join(' ')).toMatch(
-      /Repeat until counter is less than \d: Create clone of myself Change counter by minus 1 End repeat$/,
+      /Repeat until counter is less than \d: Create clone of: self Decrement counter by: 1 End repeat$/,
     );
     const steps = await codeText(card(page, '6C'));
     expect(steps).toContainEqual(expect.stringMatching(/^Step 3: Repeat while index is less than \d:$/));
@@ -338,7 +338,7 @@ test.describe('code and drawings', () => {
     const add = card(page, '5B').locator('.blk', { hasText: 'as last' });
     expect(await add.textContent()).toBe('add value of number to myList as last');
     expect(await add.locator('.slot').allTextContents()).toEqual(['number', 'myList']);
-    expect(await card(page, '8A').locator('.blk').first().textContent()).toBe('when flag clicked');
+    expect(await card(page, '8A').locator('.blk').first().textContent()).toBe('When Started');
   });
 
   test('block text wraps inside the code panel, so nothing is cut off (5A, 5C and every block style)', async ({ page }) => {

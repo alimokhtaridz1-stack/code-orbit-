@@ -115,7 +115,8 @@ function readShownCounter(q: QuestionBody): { clones: number; start: number; lim
   const start = Number(/^set counter to (-?\d+)$/.exec((script![1] as { text: string }).text)![1]);
   const until = script![2] as { kind: string; text: string; body: CodeNode[] };
   const m = /^repeat until counter ([<>]) (-?\d+)$/.exec(until.text)!;
-  const change = Number(/^change counter by (-?\d+)$/.exec((until.body[1] as { text: string }).text)![1]);
+  const step = /^(increment|decrement) counter by: (\d+)$/.exec((until.body[1] as { text: string }).text)!;
+  const change = step[1] === 'decrement' ? -Number(step[2]) : Number(step[2]);
   // Runs the shown loop with the shown numbers.
   let counter = start;
   let clones = 0;
@@ -404,7 +405,7 @@ describe('section 4: clones and coordinates', () => {
   });
 });
 
-describe('section 8: loops and clones (Scratch-style)', () => {
+describe('section 8: loops and clones', () => {
   const NOTE = 'Only the original actor runs this code. Repeat until checks first and runs while the condition is false.';
   for (const id of ['8A', '8B', '8C']) {
     const t = byId(id);
@@ -424,7 +425,7 @@ describe('section 8: loops and clones (Scratch-style)', () => {
         expect(shown.limit).toBe(num(v, 'E'));
         expect(Math.abs(shown.change)).toBe(num(v, 'D'));
         expect(shown.change < 0).toBe(id !== '8C');
-        expect(q.code!.style).toBe('scratch');
+        expect(q.code!.style).toBe('blox');
         expect(q.notes).toEqual([NOTE]);
         const texts = q.choices.map((c) => c.text!);
         expect(new Set(texts).size).toBe(4);
@@ -442,26 +443,26 @@ describe('section 8: loops and clones (Scratch-style)', () => {
     });
   }
 
-  it('shows the Scratch-style programs', () => {
+  it('shows the programs in Blox wording', () => {
     expect(build('8A', { S: 7, E: 1, D: 1 }).code).toEqual({
-      style: 'scratch',
+      style: 'blox',
       scripts: [[
-        blk('event', 'when flag clicked'),
+        blk('event', 'When Started'),
         blk('variable', 'set counter to 7'),
         loop('repeat until counter < 1', [
-          blk('clone', 'create clone of myself'),
-          blk('variable', 'change counter by -1'),
+          blk('clone', 'create clone of: self'),
+          blk('variable', 'decrement counter by: 1'),
         ]),
       ]],
     });
     expect(build('8C', { S: 2, E: 9, D: 3 }).code).toEqual({
-      style: 'scratch',
+      style: 'blox',
       scripts: [[
-        blk('event', 'when flag clicked'),
+        blk('event', 'When Started'),
         blk('variable', 'set counter to 2'),
         loop('repeat until counter > 9', [
-          blk('clone', 'create clone of myself'),
-          blk('variable', 'change counter by 3'),
+          blk('clone', 'create clone of: self'),
+          blk('variable', 'increment counter by: 3'),
         ]),
       ]],
     });
