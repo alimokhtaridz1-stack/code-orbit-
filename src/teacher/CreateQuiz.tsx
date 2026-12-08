@@ -244,6 +244,11 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   };
 
   const duplicate = (quiz: Quiz) => {
+    // The quiz list can show before the courses and question bank have loaded. Fill the form once they have.
+    if (load.kind === 'loading') {
+      handedOver = quiz;
+      return;
+    }
     const c = active.find((x) => x.id === quiz.content.courseId);
     if (!c) {
       setNote({ text: 'The course of this quiz is not available for new links. Ask the site owner to show the course again.', error: true });
