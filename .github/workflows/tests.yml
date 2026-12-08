@@ -1,0 +1,117 @@
+# Runs every automated check on each push to the build branch and on pull requests.
+# The tests never contact a real Firebase project (all emulator runs use the made-up project demo-code-orbit).
+# After a push to build/quiz-app whose tests all passed, the last job calls deploy.yml, which publishes the site.
+name: Tests
+
+on:
+  push:
+    branches: [build/quiz-app, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  # A newer push stops an older run, except on build/quiz-app: there a run may be publishing, which must finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/build/quiz-app' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+      - name: Made-up teacher code for the emulator
+        # The Functions emulator reads secrets from functions/.secret.local (git-ignored). This is a test-only value,
+        # never the real code, which lives only in Secret Manager. The tests read it from the same file.
+        run: printf 'TEACHER_INVITE_CODE=%s\n' 'ci-test-only-teacher-code-2027' > functions/.secret.local
+      - name: Type checks
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Database rules
+        run: npm run test:rules
+      - name: Data layer
+        env:
+          # Release values a real build sets (.env.production.local). The emulator tests must ignore them: a region other
+          # than the emulated server's default proves the quiz server calls still reach it.
+          VITE_FUNCTIONS_REGION: us-central1
+          VITE_PRIVACY_CONTACT: Ask your teacher.
+          VITE_DATA_LOCATION: Made-up place
+          VITE_RETENTION_PERIOD: Until the end of the course.
+        run: npm run test:data
+      - name: Quiz server
+        env:
+          # Release values a real build sets (.env.production.local). The emulator tests must ignore them: a region other
+          # than the emulated server's default proves the quiz server calls still reach it.
+          VITE_FUNCTIONS_REGION: us-central1
+          VITE_PRIVACY_CONTACT: Ask your teacher.
+          VITE_DATA_LOCATION: Made-up place
+          VITE_RETENTION_PERIOD: Until the end of the course.
+        run: npm run test:functions
+      - name: Browser tests
+        run: npm run test:e2e -- --trace off
+      - name: Pictures
+        run: npm run check:images
+      - name: Production build and build checks, with made-up public settings
+        env:
+          VITE_FIREBASE_API_KEY: made-up-key
+          VITE_FIREBASE_AUTH_DOMAIN: example.invalid
+          VITE_FIREBASE_PROJECT_ID: made-up-project
+          VITE_FIREBASE_APP_ID: made-up-app
+          VITE_FUNCTIONS_REGION: us-central1
+          VITE_PRIVACY_CONTACT: Ask your teacher.
+          VITE_DATA_LOCATION: Made-up place
+          VITE_RETENTION_PERIOD: Until the end of the course.
+        run: |
+          npm run build
+          npm run check:build
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+      - name: Screenshots
+        if: success()
+        run: SHOTS=1 npm run test:e2e -- screenshots --trace off
+      - name: Keep the screenshots
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 7
+
+  deploy:
+    # Publishes only after a push to build/quiz-app in this repository, and only when every test above passed.
+    # Never for pull requests or forks. See deploy.yml.
+    needs: tests
+    if: >-
+      success() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/build/quiz-app' &&
+      github.repository == 'alimokhtaridz1-stack/code-orbit-'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

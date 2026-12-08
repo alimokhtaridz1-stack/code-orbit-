@@ -6,3 +6,11 @@ playwright-report/
 *-debug.log
 .superpowers/
 docs/superpowers/
+functions/lib/
+shots/
+
+# Emulator-only secret values (a made-up test teacher code). Never commit; never a real code.
+.secret.local
+
+# Screenshot evidence lives outside the repo (goal files), never committed.
+agent2-shots/
