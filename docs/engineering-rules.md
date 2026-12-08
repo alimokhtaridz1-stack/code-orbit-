@@ -142,7 +142,7 @@ Budgets (current size plus headroom):
 
 | Page | First-load budget raw | First-load budget gz | Total budget raw | Total budget gz |
 |---|---|---|---|---|
-| `index.html` | 72,000 B | 24,000 B | 730,000 B | 225,000 B |
+| `index.html` | 74,000 B | 24,000 B | 730,000 B | 225,000 B |
 | `teacher.html` | 220,000 B | 68,000 B | 1,100,000 B | 330,000 B |
 | `privacy.html` | 80,000 B | 30,000 B | 90,000 B | 35,000 B |
 
@@ -155,6 +155,11 @@ question engine at all (it read the public quiz through `quizDoc.ts`; that parse
 total fell to about 685,000 B raw / 212,000 B gz and its total budget was tightened to 730,000 B / 225,000 B. The
 teacher page needs every question type (bank, preview, review), so its total grew to about 1,047,000 B raw /
 312,000 B gz and its total budget went to 1,100,000 B / 330,000 B.
+
+When course 312 was published, the `index.html` first-load raw budget went from 72,000 B to 74,000 B. The shared
+stylesheet gained the Python code box (first load 70,682 B -> 71,861 B with CI's made-up settings). The real
+production settings are about 260 B longer than CI's, so the production build measured 72,125 B and the publish
+stopped before changing the site. CI checks the made-up build, so keep about 1,000 B of room above it.
 
 Headroom reasoning: budgets exist to catch accidental bloat — a heavy
 new dependency, a duplicated chunk, a lost code-split — not to block

@@ -41,7 +41,10 @@ export const BUDGETS = {
   // Later 2026-12-08 (course 312): the student page stopped loading the question engine (publicQuiz.ts), so its
   // total fell to ~685,000 raw / ~212,000 gz and was tightened. The teacher page holds all 188 types now:
   // ~1,047,000 raw / ~312,000 gz, so its total was raised. See docs/engineering-rules.md.
-  'index.html': { firstLoad: { raw: 72_000, gzip: 24_000 }, total: { raw: 730_000, gzip: 225_000 } },
+  // Raised 2026-12-08 (course 312 publish): index first load raw 72,000 -> 74,000. The shared stylesheet gained the
+  // Python code box (~1,200 B: 70,682 -> 71,861 with CI's made-up settings), and the real production settings are
+  // ~260 B longer than those, so the production build measured 72,125 and the publish stopped.
+  'index.html': { firstLoad: { raw: 74_000, gzip: 24_000 }, total: { raw: 730_000, gzip: 225_000 } },
   'teacher.html': { firstLoad: { raw: 220_000, gzip: 68_000 }, total: { raw: 1_100_000, gzip: 330_000 } },
   'privacy.html': { firstLoad: { raw: 80_000, gzip: 30_000 }, total: { raw: 90_000, gzip: 35_000 } },
 };
