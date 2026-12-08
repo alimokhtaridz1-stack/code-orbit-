@@ -347,7 +347,9 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   keyState.current = { index, questions };
   const goRef = useRef(go);
   goRef.current = go;
-  useEffect(() => {
+  // A layout effect, so the listener is there before the question is painted: a key pressed as soon as the
+  // question shows is never lost.
+  useLayoutEffect(() => {
     const controller = new AbortController();
     const onKey = (e: KeyboardEvent) => {
       const { index: at, questions: all } = keyState.current;
