@@ -1,6 +1,6 @@
 // Student results and retry against the emulator build (npm run test:e2e -- student-results).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { CONCEPTS, OTHER } from '../../src/quiz/concepts';
+import { ALL_CONCEPTS, OTHER } from '../../src/quiz/concepts';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { builtInQuestions } from '../../src/quiz/content';
 import { builtIn, closeQuiz, deleteQuizAll, deleteTryAll, finishQuizNow, fixedQuestion, readTries, seedQuiz } from './helpers';
@@ -70,7 +70,7 @@ async function expectNoSectionTitles(page: Page) {
   // The starter section titles are the concept titles now, so a title may show only as the heading of a concept
   // group that has questions in this try; never as a line of its own anywhere else.
   const headings = await page.locator('.result-section h3').allInnerTexts();
-  const known = new Set<string>([...CONCEPTS.map((c) => c.title), OTHER.title]);
+  const known = new Set<string>([...ALL_CONCEPTS.map((c) => c.title), OTHER.title]);
   for (const h of headings) expect(known.has(h.trim()), h).toBe(true);
   const lines = (await page.locator('main').innerText()).split('\n').map((l) => l.trim());
   for (const title of new Set(STARTER_COURSES.flatMap((c) => c.sections.map((s) => s.title)))) {
@@ -205,17 +205,18 @@ test.describe('retry', () => {
       test.setTimeout(120_000);
       const id = await seedQuiz({ course, questions: builtInQuestions(course.id) });
       const order = course.sections.map((s) => s.id);
-      await startQuiz(page, id, 'Three Tries', 74);
+      const total = builtInQuestions(course.id).length;
+      await startQuiz(page, id, 'Three Tries', total);
       const tries: Shown[][] = [];
       for (let i = 0; i < 3; i++) {
         if (i > 0) {
           await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
-          await expect(page.getByRole('heading', { name: 'Question 1 of 74' })).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
         }
         await finishQuiz(page);
         await expect(saveState(page)).toHaveText(SAVED, { timeout: 30_000 });
         const shown = await shownQuestions(page);
-        expect(shown).toHaveLength(74);
+        expect(shown).toHaveLength(total);
         tries.push(shown);
       }
       for (const shown of tries) {

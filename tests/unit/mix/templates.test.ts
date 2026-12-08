@@ -84,6 +84,19 @@ describe('Mix (312) question types', () => {
       }
       expect(seen.size, `${t.id} should change between tries`).toBeGreaterThan(1);
     });
+
+    it(`${t.id}: each try looks different from the try before it on the results page`, () => {
+      // The results page shows the prompt, the code, the correct answer and the explanation (not the other choices).
+      const shown = (q: QuestionBody) => {
+        const k = q.key;
+        const answer = k.type === 'single' ? q.choices.find((c) => c.id === k.choiceId)!.text
+          : k.type === 'multiple' ? q.choices.filter((c) => k.choiceIds.includes(c.id)).map((c) => c.text).join('|')
+          : k.type === 'text' ? k.accepted[0] : JSON.stringify(k);
+        return JSON.stringify([q.prompt, q.code, answer, q.explanation]);
+      };
+      const list = tries(t, 40).map(shown);
+      for (let i = 1; i < list.length; i++) expect(list[i], `${t.id}, try ${i + 1}`).not.toBe(list[i - 1]);
+    });
   }
 
   for (const t of MIX_TEMPLATES.filter((x) => SAYS_ANSWER.has(x.id))) {
