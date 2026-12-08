@@ -1,6 +1,7 @@
 import { builtInQuestions } from '../quiz/content';
 import type { AnswerType, Template } from '../quiz/types';
 import { WORDS } from '../quiz/words';
+import { LEVELS, TEMPLATE_LEVEL } from '../quiz/levels';
 import { Icon } from '../ui/icons';
 import { lessonsFor, rangeText, wordingToCheck } from './details';
 import { TryQuestion } from './TryQuestion';
@@ -21,6 +22,7 @@ export function TypeCard({ template: t, seed }: { template: Template; seed: numb
       <dl class="details">
         <div><dt>Courses</dt><dd>{t.courseIds.join(' and ')}</dd></div>
         <div><dt>Related lessons</dt><dd>{lessonsFor(t)}</dd></div>
+        <div><dt>Level (teachers only)</dt><dd>{LEVELS.find((l) => l.id === TEMPLATE_LEVEL[t.id])!.title}</dd></div>
         <div><dt>Answer type</dt><dd>{ANSWER_TYPES[t.answerType]}</dd></div>
         <div>
           <dt>Number ranges</dt>

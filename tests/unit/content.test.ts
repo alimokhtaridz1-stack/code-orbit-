@@ -315,13 +315,13 @@ describe('validateCourse', () => {
 });
 
 describe('builtInQuestions', () => {
-  it.each(['221', '212'])('gives 64 questions for %s, in the sections of their concepts, every section filled', (id) => {
+  it.each(['221', '212'])('gives 74 questions for %s, in the sections of their concepts, every section filled', (id) => {
     const qs = builtInQuestions(id);
-    expect(qs).toHaveLength(64);
+    expect(qs).toHaveLength(74);
     expect(qs.map((q) => q.id)).toEqual(TEMPLATES.map((t) => `builtin-${t.id}-v1`));
     const counts: Record<string, number> = {};
     for (const q of qs) counts[q.sectionId] = (counts[q.sectionId] ?? 0) + 1;
-    expect(counts).toEqual({ s1: 4, s2: 6, s3: 12, s4: 6, s5: 6, s6: 6, s7: 4, s8: 12, s9: 8 });
+    expect(counts).toEqual({ s1: 5, s2: 8, s3: 12, s4: 6, s5: 7, s6: 8, s7: 4, s8: 14, s9: 10 });
   });
   it('uses each template section, title, version and default parameters', () => {
     for (const q of builtInQuestions('221')) {
@@ -344,11 +344,11 @@ describe('builtInQuestions', () => {
 });
 
 describe('buildContent and contentSummary', () => {
-  it('summarises the default 64 questions', () => {
+  it('summarises the default 74 questions', () => {
     const content = buildContent(course221, builtInQuestions('221'));
-    expect(contentSummary(content).questionCount).toBe(64);
+    expect(contentSummary(content).questionCount).toBe(74);
     expect(contentSummary(content).sectionIds).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
-    expect(contentSummary(content).sectionCounts).toEqual({ s1: 4, s2: 6, s3: 12, s4: 6, s5: 6, s6: 6, s7: 4, s8: 12, s9: 8 });
+    expect(contentSummary(content).sectionCounts).toEqual({ s1: 5, s2: 8, s3: 12, s4: 6, s5: 7, s6: 8, s7: 4, s8: 14, s9: 10 });
     expect(content.version).toBe(1);
     expect(content.courseId).toBe('221');
     expect(content.courseName).toBe(course221.name);
@@ -410,11 +410,12 @@ describe('validateContent', () => {
   const q = (i: number, section = 's1') => fixedQ({}, { id: `q${i}`, sectionId: section }) as QuestionDef;
   const content = (sections: QuizContent['sections']): QuizContent => ({ version: 1, courseId: 'c', courseName: 'C', sections });
   it('accepts good content', () => expect(validateContent(good())).toEqual([]));
-  it('limits questions to 1-60', () => {
+  it('limits questions to 1-100', () => {
     const many = (n: number) => content([{ id: 's1', title: 'S', questions: Array.from({ length: n }, (_, i) => q(i)) }]);
+    expect(LIMITS.contentQuestions).toEqual({ min: 1, max: 100 });
     expect(validateContent(many(1))).toEqual([]);
-    expect(validateContent(many(60))).toEqual([]);
-    expect(paths(validateContent(many(61)))).toContain('sections');
+    expect(validateContent(many(100))).toEqual([]);
+    expect(paths(validateContent(many(101)))).toContain('sections');
     expect(paths(validateContent(content([])))).toContain('sections');
   });
   it('limits sections to 1-20', () => {

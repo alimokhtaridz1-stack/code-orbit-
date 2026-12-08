@@ -105,7 +105,8 @@ describe('parseAttempt', () => {
   });
   it('leaves out indexes that are not whole numbers 0-59', () => {
     expect(parseAttempt('x', { ...base, questionIndexes: [1, 'a'] }).questionIndexes).toBeUndefined();
-    expect(parseAttempt('x', { ...base, questionIndexes: [1, 60] }).questionIndexes).toBeUndefined();
+    expect(parseAttempt('x', { ...base, questionIndexes: [1, 99] }).questionIndexes).toEqual([1, 99]);
+    expect(parseAttempt('x', { ...base, questionIndexes: [1, 100] }).questionIndexes).toBeUndefined();
     expect(parseAttempt('x', { ...base }).questionIndexes).toBeUndefined();
   });
 });

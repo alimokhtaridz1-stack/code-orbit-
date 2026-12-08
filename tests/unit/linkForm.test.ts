@@ -28,10 +28,10 @@ describe('quizLink', () => {
 });
 
 describe('defaultPick', () => {
-  it('selects the 64 built-in questions for 221 and 212, none for other courses', () => {
+  it('selects the 74 built-in questions for 221 and 212, none for other courses', () => {
     expect([...defaultPick('221')]).toEqual(builtInQuestions('221').map((q) => q.id));
     expect([...defaultPick('212')]).toEqual([...defaultPick('221')]);
-    expect(defaultPick('221').size).toBe(64);
+    expect(defaultPick('221').size).toBe(74);
     expect(defaultPick('own').size).toBe(0);
   });
 });

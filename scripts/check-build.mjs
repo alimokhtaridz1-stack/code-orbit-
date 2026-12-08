@@ -36,7 +36,9 @@ export const BUDGETS = {
   // sign-in now render before any Firebase code loads, so first loads measure ~65,000 raw /
   // ~21,000 gz (index) and ~199,000 / ~62,000 (teacher). Totals tightened to match, leaving
   // room for the student-identity merge. Re-measure after that merge.
-  'index.html': { firstLoad: { raw: 72_000, gzip: 24_000 }, total: { raw: 750_000, gzip: 235_000 } },
+  // Raised 2026-12-08: index total raw 750,000 -> 800,000 for the 46 new built-in question types (about 755,000 raw).
+  // They load in a lazy chunk, so the first load does not change.
+  'index.html': { firstLoad: { raw: 72_000, gzip: 24_000 }, total: { raw: 800_000, gzip: 235_000 } },
   'teacher.html': { firstLoad: { raw: 220_000, gzip: 68_000 }, total: { raw: 1_000_000, gzip: 305_000 } },
   'privacy.html': { firstLoad: { raw: 80_000, gzip: 30_000 }, total: { raw: 90_000, gzip: 35_000 } },
 };

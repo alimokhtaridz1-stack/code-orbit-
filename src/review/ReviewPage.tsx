@@ -37,7 +37,7 @@ function useCurrentSection(): string {
   return current;
 }
 
-/** All 64 built-in question types, then examples of teacher-written questions and shared parts. */
+/** All 74 built-in question types, then examples of teacher-written questions and shared parts. */
 export function ReviewPage() {
   const current = useCurrentSection();
   const nav = useRef<HTMLElement>(null);

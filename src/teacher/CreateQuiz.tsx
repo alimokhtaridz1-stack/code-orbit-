@@ -12,6 +12,7 @@ import { defaultQuestionsPerTry, TRY_LIMITS, validateSettings, type QuizSettings
 import { timeLimitMinutes } from '../quiz/timer';
 import { LIMITS, textLength } from '../quiz/validate';
 import { Icon } from '../ui/icons';
+import { LevelChip } from '../ui/LevelChip';
 import { useErrorCheck, when, type TeacherPageProps } from './access';
 import { useReportDirty } from './dirty';
 import { chosenQuestions, createOnce, defaultPick, filterPickSections, pickerSections, quizLink, type PickEntry } from './linkForm';
@@ -336,6 +337,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <div class="row between pick-foot">
           <div class="row pick-meta">
             <span class="small soft">{questionKind(q)}</span>
+            <LevelChip question={q} />
             {author ? <AddedBy author={author} /> : <span class="small soft">From the old link</span>}
           </div>
           <div class="row pick-buttons">

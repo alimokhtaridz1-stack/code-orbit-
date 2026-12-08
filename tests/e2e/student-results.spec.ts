@@ -205,17 +205,17 @@ test.describe('retry', () => {
       test.setTimeout(120_000);
       const id = await seedQuiz({ course, questions: builtInQuestions(course.id) });
       const order = course.sections.map((s) => s.id);
-      await startQuiz(page, id, 'Three Tries', 28);
+      await startQuiz(page, id, 'Three Tries', 74);
       const tries: Shown[][] = [];
       for (let i = 0; i < 3; i++) {
         if (i > 0) {
           await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
-          await expect(page.getByRole('heading', { name: 'Question 1 of 28' })).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByRole('heading', { name: 'Question 1 of 74' })).toBeVisible({ timeout: 30_000 });
         }
         await finishQuiz(page);
         await expect(saveState(page)).toHaveText(SAVED, { timeout: 30_000 });
         const shown = await shownQuestions(page);
-        expect(shown).toHaveLength(28);
+        expect(shown).toHaveLength(74);
         tries.push(shown);
       }
       for (const shown of tries) {

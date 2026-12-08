@@ -538,9 +538,8 @@ describe('teacher questions and quizzes', () => {
     const pub = (await rawDoc(`quizzes/${id}`))!;
     expect(pub).not.toHaveProperty('contentJson');
     expect(pub).toMatchObject({
-      questionCount: 28, questionsPerTry: 20, practiceMode: false, ranking: true, contentVersion: 1, courseName: COURSE.name,
-      // Start and Signals and cloning have no built-in questions, so the quiz leaves them out.
-      sectionTitles: COURSE.sections.map((s) => s.title).filter((t) => t !== 'Start' && t !== 'Signals and cloning'),
+      questionCount: 74, questionsPerTry: 20, practiceMode: false, ranking: true, contentVersion: 1, courseName: COURSE.name,
+      sectionTitles: COURSE.sections.map((s) => s.title),
     });
     const priv = (await rawDoc(`quizzes/${id}/private/content`))!;
     expect(Object.keys(priv).sort()).toEqual(['contentJson', 'contentVersion']);
@@ -561,7 +560,7 @@ describe('teacher questions and quizzes', () => {
     const settingsOnly = await getPublicQuiz(chosen);
     expect(settingsOnly).toMatchObject({ id: chosen, name: 'Chosen', questionsPerTry: 7, practiceMode: true, ranking: false, status: 'open' });
     expect('content' in settingsOnly).toBe(false);
-    for (const n of [0, 29, 2.5]) {
+    for (const n of [0, 75, 2.5]) {
       await expectKind(createQuiz(newQuizId('alice-bad'), alice.uid, 'Bad', 'alice-bad', COURSE, BUILT_IN, settings({ questionsPerTry: n })), 'invalid');
     }
 

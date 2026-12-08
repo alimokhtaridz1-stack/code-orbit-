@@ -39,7 +39,7 @@ describe('createAttempt on both built-in courses', () => {
       for (let n = 0; n < 200; n++) {
         const prevSnapshot = prev ? JSON.stringify(prev) : '';
         const a = createAttempt(content, rng, prev);
-        expect(a.questions).toHaveLength(64);
+        expect(a.questions).toHaveLength(74);
         const order = a.questions.map((q) => q.sectionId);
         expect([...new Set(order)]).toEqual(sectionIds);
         expect(order).toEqual([...order].sort((x, y) => sectionIds.indexOf(x) - sectionIds.indexOf(y)));

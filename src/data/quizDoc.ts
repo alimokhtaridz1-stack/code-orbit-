@@ -1,6 +1,7 @@
 import { Timestamp, type DocumentData } from 'firebase/firestore';
 import { contentSummary, decodeContent, InvalidContentError, isVersionError, UNSUPPORTED_MESSAGE, type QuizContent } from '../quiz/content';
 import { QUIZ_ID_PATTERN } from '../quiz/quizId';
+import { LIMITS } from '../quiz/validate';
 import { TRY_LIMITS, type QuizSettings } from '../quiz/settings';
 import { AppError } from './errors';
 import type { AttemptRecord, QuizStatus } from './schema';
@@ -174,7 +175,7 @@ export function parseAttempt(id: string, d: DocumentData): AttemptRecord {
     sectionCounts: counts(d.sectionCounts),
   };
   const indexes: unknown = d.questionIndexes;
-  if (Array.isArray(indexes) && indexes.every((x) => Number.isInteger(x) && x >= 0 && x < 60)) r.questionIndexes = [...indexes];
+  if (Array.isArray(indexes) && indexes.every((x) => Number.isInteger(x) && x >= 0 && x < LIMITS.contentQuestions.max)) r.questionIndexes = [...indexes];
   if (r.status === 'finished') {
     const finishedAt = toDate(d.finishedAt);
     if (finishedAt) r.finishedAt = finishedAt;

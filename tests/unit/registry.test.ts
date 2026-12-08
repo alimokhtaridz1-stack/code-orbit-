@@ -13,22 +13,23 @@ const ORDER = [
   '4A', '4B', '4C', '4D', '4E', '4F', '5A', '5B', '5C', '5D', '5E', '5F', '6A', '6B', '6C', '6D', '6E', '6F',
   '7A', '7B', '7C', '7D', '7E', '7F', '8A', '8B', '8C', '8D', '8E', '8F', '9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H',
   '10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D',
+  '12A', '12B', '12C', '12D', '12E', '12F', '12G', '12H', '12I', '12J',
 ];
 
 describe('registry', () => {
-  it('lists the 64 different templates in order from 1A to 11D', () => {
+  it('lists the 74 different templates in order from 1A to 12J', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual(ORDER);
-    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(64);
+    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(74);
     for (const t of TEMPLATES) expect(t.version).toBe(1);
   });
 
-  it('gives courses 221 and 212 the same 64 questions, in the sections of their concepts', () => {
+  it('gives courses 221 and 212 the same 74 questions, in the sections of their concepts', () => {
     for (const course of ['221', '212']) {
       const own = TEMPLATES.filter((t) => t.courseIds.includes(course));
       expect(own.map((t) => t.id)).toEqual(ORDER);
       const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => own.filter((t) => t.sectionId === `s${s}`).length);
-      expect(counts).toEqual([4, 6, 12, 6, 6, 6, 4, 12, 8]);
-      expect(own.filter((t) => t.sectionId === 's9').map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H']);
+      expect(counts).toEqual([5, 8, 12, 6, 7, 8, 4, 14, 10]);
+      expect(own.filter((t) => t.sectionId === 's9').map((t) => t.id)).toEqual(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H', '12I', '12J']);
     }
     for (const t of TEMPLATES) {
       expect(t.courseIds).toEqual(['221', '212']);
@@ -41,7 +42,7 @@ describe('registry', () => {
     expect(getTemplate('6B', 2)).toBeUndefined();
     expect(getTemplate('6B', 0)).toBeUndefined();
     expect(getTemplate('10A', 1)?.id).toBe('10A');
-    expect(getTemplate('12A', 1)).toBeUndefined();
+    expect(getTemplate('13A', 1)).toBeUndefined();
     expect(getTemplate('', 1)).toBeUndefined();
   });
 
@@ -97,11 +98,11 @@ describe('starter courses', () => {
       expect(STARTER_SECTIONS.find((s) => s.id === t.sectionId)!.title, t.id).toBe(CONCEPTS.find((c) => c.id === TEMPLATE_CONCEPT[t.id])!.title);
     }
     const count = (title: string) => TEMPLATES.filter((t) => STARTER_SECTIONS.find((s) => s.id === t.sectionId)!.title === title).length;
-    expect(count('Start')).toBe(4);
+    expect(count('Start')).toBe(5);
     expect(count('Signals and cloning')).toBe(4);
     expect(count('Loops')).toBe(12);
-    expect(count('Lists')).toBe(12);
-    expect(count('Mix')).toBe(8);
+    expect(count('Lists')).toBe(14);
+    expect(count('Mix')).toBe(10);
   });
 
   it('knows the old starter titles, to update a course saved before', () => {

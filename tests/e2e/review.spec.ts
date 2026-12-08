@@ -4,7 +4,8 @@ const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const IDS = ['1', '2', '3', '4', '5', '6', '7', '8']
   .flatMap((n) => ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => n + l))
   .concat(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H'])
-  .concat(['10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D']);
+  .concat(['10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D'])
+  .concat(['12A', '12B', '12C', '12D', '12E', '12F', '12G', '12H', '12I', '12J']);
 /** The types of one group: 1 gives 1A-1F, not 10A-11D. */
 const ofGroup = (n: string): string[] => IDS.filter((id) => new RegExp(`^${n}[A-Z]$`).test(id));
 const PAGES = [
@@ -63,12 +64,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('review page', () => {
-  test('shows all 64 types in section order, with the details the trainer needs', async ({ page }) => {
-    await expect(page.locator('.type-card')).toHaveCount(64);
+  test('shows all 74 types in section order, with the details the trainer needs', async ({ page }) => {
+    await expect(page.locator('.type-card')).toHaveCount(74);
     const ids = await page.locator('.type-card').evaluateAll((els) => els.map((e) => e.id.replace('type-', '')));
     // Grouped by section, in exam concept order: Start, Coordinates, Loops, Nested loops, Signals, Cloning,
     // Signals and cloning, Lists, Mix.
-    expect(ids).toEqual(['10', '4', '1', '2', '3', '7', '8', '11', '5', '6', '9'].flatMap(ofGroup));
+    const g = (n: string) => ofGroup(n);
+    expect(ids).toEqual([
+      ...g('10'), '12G', ...g('4'), '12A', '12B', ...g('1'), ...g('2'), ...g('3'), ...g('7'), '12H',
+      ...g('8'), '12E', '12F', ...g('11'), ...g('5'), ...g('6'), '12C', '12D', ...g('9'), '12I', '12J',
+    ]);
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByText('only for the teacher').first()).toBeVisible();
     await expect(page.getByText('not part of the published site').first()).toBeVisible();
@@ -78,6 +83,9 @@ test.describe('review page', () => {
       await expect(c.getByText(text).first()).toBeVisible();
     }
     await expect(card(page, '9D').getByText('212 L14 builds text in a loop')).toBeVisible();
+    // The level is for teachers: it is on the review card.
+    await expect(card(page, '1D').locator('dd', { hasText: /^Easy$/ })).toBeVisible();
+    await expect(card(page, '1C').locator('dd', { hasText: /^Hard$/ })).toBeVisible();
     for (const id of IDS) {
       expect((await shownKey(card(page, id))).length, id).toBeGreaterThan(0);
       expect(await keyOf(card(page, id)).locator('.explanation p').count(), id).toBeGreaterThan(0);
@@ -88,10 +96,8 @@ test.describe('review page', () => {
     const noted = await page
       .locator('.type-card', { hasText: 'Please check in SchoolCode' })
       .evaluateAll((els) => els.map((e) => e.id));
-    expect(noted).toEqual([
-      'type-10A', 'type-10C', 'type-4B', 'type-4C', 'type-4E', 'type-4F',
-      'type-11A', 'type-11B', 'type-11C', 'type-11D', 'type-5C', 'type-5E',
-    ]);
+    // Broadcast, When I Receive, key pressed, add to list and increment X position were seen in the lesson quizzes.
+    expect(noted).toEqual(['type-5C', 'type-12I']);
   });
 
   test('can jump to a section', async ({ page }) => {
@@ -106,7 +112,7 @@ test.describe('review page', () => {
     await expect(signals).toHaveAttribute('aria-current', 'true');
   });
 
-  test('the shown answer is correct for all 64 types, using only the keyboard', async ({ page }) => {
+  test('the shown answer is correct for all 74 types, using only the keyboard', async ({ page }) => {
     test.slow();
     for (const id of IDS) {
       await test.step(id, async () => {

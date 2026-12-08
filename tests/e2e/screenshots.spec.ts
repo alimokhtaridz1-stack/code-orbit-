@@ -76,7 +76,7 @@ test('teacher: create link, quiz list, settings, link created, question bank', a
   const form = page.getByRole('region', { name: 'New quiz link' });
   await form.getByLabel('Quiz name').fill('Week 4 exam style');
   await form.getByLabel('Course', { exact: true }).selectOption('221');
-  await expect(form.getByText('28 questions selected')).toBeVisible();
+  await expect(form.getByText('74 questions selected')).toBeVisible();
   await form.locator('.pick-row').filter({ hasText: 'Reverse a word' }).getByRole('checkbox').check();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, 'teacher-create-link-top');

@@ -53,8 +53,8 @@ function allQuestions(): { q: QuestionInstance; templateId?: string }[] {
 describe('toStudentQuestion', () => {
   const questions = allQuestions();
 
-  it('covers all 64 built-in types and the 4 fixed types', () => {
-    expect(new Set(questions.flatMap((x) => (x.templateId ? [x.templateId] : []))).size).toBe(64);
+  it('covers all 74 built-in types and the 4 fixed types', () => {
+    expect(new Set(questions.flatMap((x) => (x.templateId ? [x.templateId] : []))).size).toBe(74);
     expect(new Set(questions.filter((x) => !x.templateId).map((x) => x.q.key.type))).toEqual(new Set(['single', 'multiple', 'text', 'order']));
   });
 

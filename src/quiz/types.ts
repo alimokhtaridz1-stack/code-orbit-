@@ -12,7 +12,8 @@ export type TemplateId =
   | '1D' | '1E' | '1F' | '2D' | '2E' | '2F' | '3D' | '3E' | '3F'
   | '4D' | '4E' | '4F' | '5D' | '5E' | '5F' | '6D' | '6E' | '6F'
   | '7D' | '7E' | '7F' | '8D' | '8E' | '8F' | '9E' | '9F' | '9G' | '9H'
-  | '10A' | '10B' | '10C' | '10D' | '11A' | '11B' | '11C' | '11D';
+  | '10A' | '10B' | '10C' | '10D' | '11A' | '11B' | '11C' | '11D'
+  | '12A' | '12B' | '12C' | '12D' | '12E' | '12F' | '12G' | '12H' | '12I' | '12J';
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
 export type PenCommand = { op: 'down' | 'up' } | { op: 'move' | 'right' | 'left'; amount: number };
 export type CodeNode =

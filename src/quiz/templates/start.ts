@@ -51,7 +51,7 @@ function question10A(X: number, Y: number, A: number, B: number, K: number): Que
           block('motion', `increment X position by: ${A}`),
           block('motion', `increment Y position by: ${B}`),
         ],
-        [block('event', 'When key space pressed'), block('motion', `increment X position by: ${K}`)],
+        [block('event', 'When space Key Pressed'), block('motion', `increment X position by: ${K}`)],
       ],
     },
     choices,

@@ -40,6 +40,8 @@ export const TEMPLATE_CONCEPT: Record<TemplateId, ConceptId> = {
   '9E': 'mix', '9F': 'mix', '9G': 'mix', '9H': 'mix',
   '10A': 'start', '10B': 'start', '10C': 'start', '10D': 'start',
   '11A': 'signals-cloning', '11B': 'signals-cloning', '11C': 'signals-cloning', '11D': 'signals-cloning',
+  '12A': 'coordinates', '12B': 'coordinates', '12C': 'lists', '12D': 'lists', '12E': 'cloning',
+  '12F': 'cloning', '12G': 'start', '12H': 'signals', '12I': 'mix', '12J': 'mix',
 };
 
 /** A question of a try as far as concepts go: built-in questions carry their template ID, which is not secret. */

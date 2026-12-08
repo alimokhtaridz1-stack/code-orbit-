@@ -7,6 +7,7 @@ import type { Course } from '../quiz/courses';
 import { TEMPLATES } from '../quiz/templates/registry';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
+import { LevelChip } from '../ui/LevelChip';
 import { useErrorCheck, type TeacherPageProps } from './access';
 import { LiveMessages, type Note } from './LiveMessages';
 import { bankCount, dedupeBuiltIns, filterBankByTitle } from './questionSearch';
@@ -206,6 +207,7 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
       <li key={k} class="stack tight">
         <h5 dir="auto">{q.title}</h5>
         <span class="chip">{questionKind(q)}</span>
+        <LevelChip question={q} />
         <AddedBy author={author} />
         {inCourses && inCourses.length > 1 && (
           <span class="chip" aria-label={`In courses ${inCourses.join(' and ')}`}>{inCourses.join(' + ')}</span>

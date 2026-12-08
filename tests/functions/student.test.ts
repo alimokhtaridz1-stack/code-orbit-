@@ -77,7 +77,7 @@ describe('student data module with the quiz server', () => {
   it('loadQuiz reads only the public part of the quiz', async () => {
     const id = await seedQuiz({ questions: builtInQuestions(COURSE.id), questionsPerTry: 20 });
     const quiz = await loadQuiz(id);
-    expect(quiz).toMatchObject({ id, questionCount: 28, questionsPerTry: 20, courseName: COURSE.name });
+    expect(quiz).toMatchObject({ id, questionCount: 74, questionsPerTry: 20, courseName: COURSE.name });
     expect('content' in quiz).toBe(false);
   });
 

@@ -13,6 +13,7 @@ const LESSONS: Record<string, string> = {
   9: '221 L9 and L14-15; 212 L9-14',
   10: 'Exam concept: Start (no lesson link yet)',
   11: 'Exam concept: Signals and cloning (no lesson link yet)',
+  12: 'Inspired by the 221 lesson quizzes (L4, L8, L12, L16) and 212 L4',
 };
 
 /** The group number of a type: 3 for 3A, 10 for 10A. */
@@ -25,14 +26,10 @@ export function rangeText({ label, min, max, step }: RangeRule): string {
   return `${label}: ${min} to ${max}${step === 1 ? '' : `, in steps of ${step}`}`;
 }
 
-/** Wording that was not seen in official material. See the block wording notes. */
+/** Wording that was not seen in official material. Broadcast, When I Receive, key pressed, add to list and increment X position were seen in the lesson quizzes. */
 const UNSEEN_WORDING = [
-  { pattern: /^increment X position by:/, shown: 'increment X position by: ...' },
   { pattern: /^if -?\d+ < value of \w+ then$/, shown: 'if 3 < value of number then' },
-  { pattern: /^When key \w+ pressed$/, shown: 'When key space pressed' },
-  { pattern: /^send signal \w+$/, shown: 'send signal go' },
-  { pattern: /^When I receive signal \w+$/, shown: 'When I receive signal go' },
-  { pattern: /^add -?\d+ to myList as last$/, shown: 'add 5 to myList as last' },
+  { pattern: / mod /, shown: 'if 12 mod 3 = 0 then' },
 ];
 
 const texts = (nodes: CodeNode[]): string[] =>

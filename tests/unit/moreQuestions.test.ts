@@ -53,11 +53,11 @@ function allText(value: unknown): string[] {
 }
 
 describe('the new built-in questions', () => {
-  it('exist for 221 and 212, 64 in all, and every ID is new and unique', () => {
+  it('exist for 221 and 212, 74 in all, and every ID is new and unique', () => {
     for (const id of NEW_IDS) expect(getTemplate(id, 1), id).toBeDefined();
-    expect(TEMPLATES).toHaveLength(64);
-    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(64);
-    for (const c of ['221', '212']) expect(builtInQuestions(c)).toHaveLength(64);
+    expect(TEMPLATES).toHaveLength(74);
+    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(74);
+    for (const c of ['221', '212']) expect(builtInQuestions(c)).toHaveLength(74);
   });
 
   it('every one builds for every valid value set, with 4 different choices where it has choices', () => {
@@ -95,7 +95,7 @@ describe('sections', () => {
   it('fills every one of the 9 concept sections, Start and Signals and cloning included', () => {
     const per = CONCEPTS.map((c) => TEMPLATES.filter((t) => TEMPLATE_CONCEPT[t.id] === c.id).length);
     // start, coordinates, loops, nested loops, signals, cloning, signals and cloning, lists, mix
-    expect(per).toEqual([4, 6, 12, 6, 6, 6, 4, 12, 8]);
+    expect(per).toEqual([5, 8, 12, 6, 7, 8, 4, 14, 10]);
     for (const t of TEMPLATES) expect(t.sectionId, t.id).toBe(`s${CONCEPTS.findIndex((c) => c.id === TEMPLATE_CONCEPT[t.id]) + 1}`);
   });
 
@@ -110,10 +110,11 @@ describe('sections', () => {
     for (const [a, b] of pairs) expect(TEMPLATE_CONCEPT[b as keyof typeof TEMPLATE_CONCEPT], b).toBe(TEMPLATE_CONCEPT[a as keyof typeof TEMPLATE_CONCEPT]);
   });
 
-  it('lists the templates in number order: 1A ... 9H, then 10A ... 11D', () => {
+  it('lists the templates in number order: 1A ... 9H, then 10A ... 12J', () => {
     const ids = TEMPLATES.map((t) => t.id);
     expect(ids.slice(0, 4)).toEqual(['1A', '1B', '1C', '1D']);
-    expect(ids.slice(-8)).toEqual(['10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D']);
+    expect(ids.slice(-18, -10)).toEqual(['10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D']);
+    expect(ids.slice(-10)).toEqual(['12A', '12B', '12C', '12D', '12E', '12F', '12G', '12H', '12I', '12J']);
   });
 });
 
@@ -363,5 +364,112 @@ describe('answers (worked out here a second way)', () => {
         }
       }
     }
+  });
+});
+
+// ---------- Questions inspired by the lesson quizzes (one step each) ----------
+
+describe('lesson-quiz style questions 12A-12J', () => {
+  const IDS12 = ['12A', '12B', '12C', '12D', '12E', '12F', '12G', '12H', '12I', '12J'];
+
+  it('exist, build for every value set with 4 different choices, and sit in their concepts', () => {
+    expect(TEMPLATES).toHaveLength(74);
+    const concept: Record<string, string> = {
+      '12A': 'coordinates', '12B': 'coordinates', '12C': 'lists', '12D': 'lists', '12E': 'cloning',
+      '12F': 'cloning', '12G': 'start', '12H': 'signals', '12I': 'mix', '12J': 'mix',
+    };
+    for (const id of IDS12) {
+      const t = tpl(id);
+      expect(TEMPLATE_CONCEPT[t.id], id).toBe(concept[id]);
+      const sets = valueSets(t);
+      expect(sets.length, id).toBeGreaterThanOrEqual(2);
+      for (const [i, v] of sets.entries()) {
+        const q = t.build(v, seeded(i + 1));
+        expect(q.choices, id).toHaveLength(4);
+        expect(new Set(q.choices.map((c) => c.text)).size, id).toBe(4);
+      }
+    }
+  });
+
+  it('use the block words of the lessons', () => {
+    const words = (id: string): string => allText(tpl(id).build(valueSets(tpl(id))[0]!, seeded(1)).code).join(' | ');
+    expect(words('12B')).toContain('When This Actor Clicked');
+    expect(words('12C')).toContain('add ');
+    expect(words('12C')).toContain('to myList as last');
+    expect(words('12E')).toContain('create clone of: self');
+    expect(words('12H')).toMatch(/broadcast go/);
+    expect(words('12H')).toContain('When I Receive go');
+    expect(words('12I')).toContain(' mod ');
+  });
+
+  it('12A: the corner follows the signs of x and y', () => {
+    for (const v of valueSets(tpl('12A'))) {
+      const side = `${num(v, 'Y') > 0 ? 'top' : 'bottom'} ${num(v, 'X') > 0 ? 'right' : 'left'}`;
+      expect(correctText(tpl('12A').build(v, seeded(1)))).toBe(`Near the ${side} corner`);
+    }
+  });
+
+  it('12B: x doubles and y goes up on every click', () => {
+    for (const v of valueSets(tpl('12B'))) {
+      let x = num(v, 'X');
+      let y = num(v, 'Y');
+      for (let i = 0; i < num(v, 'N'); i++) {
+        x *= 2;
+        y += num(v, 'D');
+      }
+      expect(correctText(tpl('12B').build(v, seeded(1)))).toBe(position(x, y));
+    }
+  });
+
+  it('12C: item K, counting from 1', () => {
+    for (const v of valueSets(tpl('12C'))) {
+      expect(correctText(tpl('12C').build(v, seeded(1)))).toBe(String((v.list as number[])[num(v, 'K') - 1]));
+    }
+  });
+
+  it('12D: after deleting an earlier item, a value moves one place forward', () => {
+    for (const v of valueSets(tpl('12D'))) {
+      const list = [...(v.list as number[])];
+      const wanted = list[num(v, 'P') - 1]!;
+      list.splice(num(v, 'D') - 1, 1);
+      expect(correctText(tpl('12D').build(v, seeded(1)))).toBe(String(list.indexOf(wanted) + 1));
+    }
+  });
+
+  it('12E: clones made in two loops', () => {
+    for (const v of valueSets(tpl('12E'))) expect(correctText(tpl('12E').build(v, seeded(1)))).toBe(String(num(v, 'A') * num(v, 'B')));
+  });
+
+  it('12F: the original says 0 and clone K says K', () => {
+    for (const v of valueSets(tpl('12F'))) {
+      expect(correctText(tpl('12F').build(v, seeded(1)))).toBe(String(v.who === 'original' ? 0 : num(v, 'K')));
+    }
+  });
+
+  it('12G: only the original runs When Started; every clone runs When I start as a clone', () => {
+    for (const v of valueSets(tpl('12G'))) {
+      expect(correctText(tpl('12G').build(v, seeded(1)))).toBe(String(v.ask === 'started' ? 1 : num(v, 'N')));
+    }
+  });
+
+  it('12H: "and wait" waits for the signal code to finish', () => {
+    for (const v of valueSets(tpl('12H'))) {
+      expect(correctText(tpl('12H').build(v, seeded(1)))).toBe(String(v.wait === true ? num(v, 'W') : 0));
+    }
+  });
+
+  it('12I and 12J: the if picks the right message', () => {
+    for (const v of valueSets(tpl('12I'))) {
+      const say = num(v, 'A') % num(v, 'B') === 0 ? 'No remainder' : 'Remainder';
+      expect(correctText(tpl('12I').build(v, seeded(1)))).toBe(`It says "${say}"`);
+    }
+    for (const v of valueSets(tpl('12J'))) {
+      const say = num(v, 'A') + num(v, 'B') === num(v, 'C') ? 'Yes' : 'No';
+      expect(correctText(tpl('12J').build(v, seeded(1)))).toBe(`It says "${say}"`);
+    }
+    // Both messages happen with the default numbers.
+    const says = (id: string) => new Set(valueSets(tpl(id)).map((v) => correctText(tpl(id).build(v, seeded(1)))));
+    expect(says('12I').size).toBe(2);
+    expect(says('12J').size).toBe(2);
   });
 });

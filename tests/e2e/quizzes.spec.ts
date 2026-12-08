@@ -13,7 +13,7 @@ const PER_TRY_HINT = 'Students get this many of the selected questions in each t
 const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
 const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const COUNT_RANGE = 'Choose 1-60 questions.';
+const COUNT_RANGE = 'Choose 1-100 questions.';
 const LINK = /^http:\/\/127\.0\.0\.1:4173\/\?quiz=[a-z0-9-]+-[2-9a-hjkmnp-z]{16}$/;
 const WRITE = '**/google.firestore.v1.Firestore/Write/channel**';
 const COUNT = '**/*:runAggregationQuery*';
@@ -94,7 +94,7 @@ async function startAsStudent(page: Page, link: string, nickname: string, total:
 }
 
 test.describe('the new link form', () => {
-  test('221 and 212 start with the same 28 built-in questions in section order, 20 per try and 40 minutes; other courses start empty', async ({ page }, info) => {
+  test('221 and 212 start with the same 74 built-in questions in section order, 20 per try and 40 minutes; other courses start empty', async ({ page }, info) => {
     const own = ownCourse(info, 'Future course');
     await signInTeacher(page, info, [own]);
     const form = newLink(page);
@@ -111,13 +111,13 @@ test.describe('the new link form', () => {
 
     // The built-in questions in course section order.
     const inOrder = STARTER_COURSES[0]!.sections.flatMap((s) => builtInQuestions('221').filter((q) => q.sectionId === s.id).map((q) => q.title));
-    expect(inOrder).toHaveLength(28);
+    expect(inOrder).toHaveLength(74);
     for (const course of ['221 - Blox Advanced fast', '212 - Blox Advanced normal 2']) {
       await chooseCourse(page, course);
-      await expect(selected(page)).toHaveCount(28);
+      await expect(selected(page)).toHaveCount(74);
       const names = await selected(page).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).labels?.[0]?.querySelector('.pick-title')?.textContent ?? ''));
       expect(names).toEqual(inOrder);
-      await expect(form.getByText('28 questions selected', { exact: true })).toBeVisible();
+      await expect(form.getByText('74 questions selected', { exact: true })).toBeVisible();
       await expect(form.getByLabel('Questions per try')).toHaveValue('20');
       await expect(form.getByLabel('Time limit (minutes)')).toHaveValue('40');
     }
@@ -133,24 +133,24 @@ test.describe('the new link form', () => {
     await expect(form.getByText('There are no questions for this course yet. Add some in the question bank.')).toBeVisible();
   });
 
-  test('selections and totals update, questions can be previewed, and 0 or 61 questions cannot be used', async ({ page }, info) => {
+  test('selections and totals update, questions can be previewed, and 0 or 101 questions cannot be used', async ({ page }, info) => {
     const own = ownCourse(info, 'Big course');
     const t = await signInTeacher(page, info, [own]);
     const mine = titled(`mine${tag(info)}`, 's9', `My text question ${tag(info)}`, 'My own prompt about text');
     await seedBankQuestion(t, '221', mine);
-    const many = Array.from({ length: 61 }, (_, i) => fixedQuestion(`big${tag(info)}x${i}`, i < 31 ? 'sa' : 'sb'));
+    const many = Array.from({ length: 101 }, (_, i) => fixedQuestion(`big${tag(info)}x${i}`, i < 51 ? 'sa' : 'sb'));
     for (const q of many) await seedBankQuestion(t, own.id, q);
     await page.reload();
     const form = newLink(page);
     await form.getByLabel('Quiz name').fill('Totals');
     await chooseCourse(page, '221 - Blox Advanced fast');
-    await expect(selected(page)).toHaveCount(28);
+    await expect(selected(page)).toHaveCount(74);
 
     // My question is listed with "Added by you", unselected; choosing it updates the totals.
     const row = picker(page).getByRole('listitem').filter({ hasText: mine.title });
     await expect(row.getByText('Added by you')).toBeVisible();
     await row.getByRole('checkbox').check();
-    await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('75 questions selected', { exact: true })).toBeVisible();
     await row.getByRole('button', { name: `Preview: ${mine.title}` }).click();
     await expect(row.getByText('My own prompt about text')).toBeVisible();
 
@@ -158,7 +158,7 @@ test.describe('the new link form', () => {
     await form.getByLabel('Search questions').fill(mine.title);
     await expect(picker(page).getByRole('checkbox')).toHaveCount(1);
     await expect(picker(page).getByRole('listitem').filter({ hasText: mine.title }).first()).toBeVisible();
-    await expect(form.getByText('29 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('75 questions selected', { exact: true })).toBeVisible();
     await form.getByLabel('Search questions').fill('');
     await expect(form.getByText('Suggested — edit if needed')).toBeVisible();
     await expect(form.getByText(/your name is not in the link/)).toBeVisible();
@@ -173,10 +173,13 @@ test.describe('the new link form', () => {
     const first = builtInQuestions('221')[0]!;
     const builtRow = picker(page).getByRole('listitem').filter({ hasText: first.title }).filter({ hasText: 'Built-in' });
     await expect(builtRow.getByText('Built-in')).toBeVisible();
+    // Teachers see the level of a built-in question; their own questions have none.
+    await expect(builtRow.getByLabel(/^Level: (Easy|Medium|Hard)$/)).toBeVisible();
+    await expect(row.getByLabel(/^Level: /)).toHaveCount(0);
     await builtRow.getByRole('button', { name: `Preview: ${first.title}` }).click();
     await expect(builtRow.getByRole('region', { name: 'Answer' })).toBeVisible();
     await builtRow.getByRole('checkbox').uncheck();
-    await expect(form.getByText('28 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('74 questions selected', { exact: true })).toBeVisible();
 
     // None selected: nothing is saved.
     await form.getByRole('button', { name: 'Clear all' }).click();
@@ -184,20 +187,20 @@ test.describe('the new link form', () => {
     await create(page).click();
     await expect(form.getByText(COUNT_RANGE)).toBeVisible();
 
-    // 61 selected: too many.
+    // 101 selected: too many.
     await chooseCourse(page, own.name);
     await form.getByRole('button', { name: 'Select all: Section A' }).click();
     await form.getByRole('button', { name: 'Select all: Section B' }).click();
-    await expect(form.getByText('61 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('101 questions selected', { exact: true })).toBeVisible();
     await create(page).click();
     await expect(form.getByText(COUNT_RANGE)).toBeVisible();
     await form.getByRole('button', { name: 'Clear: Section B' }).click();
-    await expect(form.getByText('31 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('51 questions selected', { exact: true })).toBeVisible();
 
     // Questions per try must be 1 to the selected count.
-    await form.getByLabel('Questions per try').fill('32');
+    await form.getByLabel('Questions per try').fill('52');
     await create(page).click();
-    await expect(form.getByText('Questions per try must be a whole number from 1 to 31.')).toBeVisible();
+    await expect(form.getByText('Questions per try must be a whole number from 1 to 51.')).toBeVisible();
     await page.waitForTimeout(500);
     expect((await savedQuizzes(t.uid)).quizzes).toHaveLength(0);
   });

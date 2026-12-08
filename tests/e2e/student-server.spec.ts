@@ -6,7 +6,7 @@ import { builtInQuestions } from '../../src/quiz/content';
 import { builtQuestions, finishQuizNow, fixedQuestion, openQuestionNav, readTries, seedQuiz } from './helpers';
 
 const COURSE = STARTER_COURSES[0]!;
-const builtIn28 = () => builtInQuestions(COURSE.id);
+const builtInAll = () => builtInQuestions(COURSE.id);
 const SAVED = 'Saved';
 const NOT_SAVED = 'Not saved. Keep this page open.';
 const CALLABLE = /\/(startTry|resumeTry|checkAnswer|finishTry)$/;
@@ -49,13 +49,13 @@ test.describe('what reaches the browser', () => {
   test('no reply has an answer key, explanation or accepted text before the results reply', async ({ page }) => {
     test.setTimeout(120_000);
     const replies = watchReplies(page);
-    const id = await seedQuiz({ questions: [...builtIn28(), fixedQuestion('f1', 's9')], questionsPerTry: 29, showAnswers: true });
-    await startQuiz(page, id, 'Net Ned', 29);
+    const id = await seedQuiz({ questions: [...builtInAll(), fixedQuestion('f1', 's9')], questionsPerTry: 75, showAnswers: true });
+    await startQuiz(page, id, 'Net Ned', 75);
     await page.getByRole('button', { name: 'Next' }).click();
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
     await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
-    await expect(page.getByRole('heading', { name: 'Question 1 of 29' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Question 1 of 75' })).toBeVisible({ timeout: 30_000 });
 
     const all = await replies();
     expect(all.map((r) => r.name)).toEqual(['startTry', 'finishTry', 'startTry']);
@@ -74,7 +74,7 @@ test.describe('what reaches the browser', () => {
 
   test('with answers turned off, not even the results reply has them', async ({ page }) => {
     const replies = watchReplies(page);
-    const id = await seedQuiz({ questions: [...builtIn28(), fixedQuestion('f1', 's9')], questionsPerTry: 10, showAnswers: false });
+    const id = await seedQuiz({ questions: [...builtInAll(), fixedQuestion('f1', 's9')], questionsPerTry: 10, showAnswers: false });
     await startQuiz(page, id, 'Off Olga', 10);
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
@@ -87,15 +87,18 @@ test.describe('what reaches the browser', () => {
 });
 
 test.describe('a bank of questions', () => {
-  test('a 28-question quiz with 20 per try shows 20, and Start says so', async ({ page }) => {
-    const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
+  test('a 74-question quiz with 20 per try shows 20, and Start says so', async ({ page }) => {
+    const id = await seedQuiz({ questions: builtInAll(), questionsPerTry: 20 });
     await open(page, id);
-    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 28');
+    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 74');
     await page.getByLabel('Nickname').fill('Bank Bo');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
     await openQuestionNav(page);
     await expect(page.getByRole('navigation', { name: 'Questions' }).getByRole('button')).toHaveCount(20);
+    // Students never see a level.
+    await expect(page.getByLabel(/^Level: /)).toHaveCount(0);
+    await expect(page.locator('.chip.level')).toHaveCount(0);
     const [row] = await readTries(id);
     expect(row).toMatchObject({ questionCount: 20, status: 'started' });
     expect(row!.questionIndexes).toHaveLength(20);
@@ -103,7 +106,7 @@ test.describe('a bank of questions', () => {
 
   test('a retry draws a different set: the questions the last try did not have come first', async ({ page }) => {
     test.setTimeout(90_000);
-    const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
+    const id = await seedQuiz({ questions: builtInAll(), questionsPerTry: 20 });
     await startQuiz(page, id, 'Two Sets', 20);
     await finishQuiz(page);
     await expect(page.locator('.save-state')).toHaveText(SAVED, { timeout: 30_000 });
@@ -116,13 +119,14 @@ test.describe('a bank of questions', () => {
     const second = await resultIds(page);
     expect(second).toHaveLength(20);
     expect([...second].sort()).not.toEqual([...first].sort());
-    const unseen = builtIn28().map((q) => q.id).filter((q) => !first.includes(q));
-    expect(unseen).toHaveLength(8);
-    for (const q of unseen) expect(second, q).toContain(q);
+    // 54 questions were not in the first try, so the second try uses only those.
+    const unseen = builtInAll().map((q) => q.id).filter((q) => !first.includes(q));
+    expect(unseen).toHaveLength(54);
+    for (const q of second) expect(unseen, q).toContain(q);
   });
 
   test('a resume keeps the same set, in the same order', async ({ page }) => {
-    const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
+    const id = await seedQuiz({ questions: builtInAll(), questionsPerTry: 20 });
     await startQuiz(page, id, 'Same Set', 20);
     const [row] = await readTries(id);
     const built = (await builtQuestions(id, row!.id)).map((q) => q.questionId);
@@ -168,7 +172,7 @@ test.describe('a bank of questions', () => {
   });
 
   test('a new nickname on the same device never sends the last nickname\'s try as its previous try', async ({ page }) => {
-    const id = await seedQuiz({ questions: builtIn28(), questionsPerTry: 20 });
+    const id = await seedQuiz({ questions: builtInAll(), questionsPerTry: 20 });
     const sentPrevious: (string | undefined)[] = [];
     page.on('request', (r) => {
       if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/startTry')) {

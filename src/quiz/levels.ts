@@ -1,0 +1,39 @@
+import type { QuestionDef } from './content';
+import type { TemplateId } from './types';
+
+/**
+ * How hard each built-in question type is, for teachers only (the owner's decision, 2026-12-08).
+ * Shown on the teacher question bank, the link form and the review page. Never sent to students:
+ * the student view does not include it, and question text never names a level.
+ */
+export const LEVELS = [
+  { id: 'easy', title: 'Easy' },
+  { id: 'medium', title: 'Medium' },
+  { id: 'hard', title: 'Hard' },
+] as const;
+
+export type LevelId = (typeof LEVELS)[number]['id'];
+export type Level = (typeof LEVELS)[number];
+
+export const TEMPLATE_LEVEL: Record<TemplateId, LevelId> = {
+  '1A': 'medium', '1B': 'medium', '1C': 'hard', '1D': 'easy', '1E': 'easy', '1F': 'medium',
+  '2A': 'medium', '2B': 'medium', '2C': 'hard', '2D': 'easy', '2E': 'easy', '2F': 'medium',
+  '3A': 'medium', '3B': 'hard', '3C': 'hard', '3D': 'easy', '3E': 'medium', '3F': 'medium',
+  '4A': 'medium', '4B': 'medium', '4C': 'hard', '4D': 'easy', '4E': 'easy', '4F': 'medium',
+  '5A': 'hard', '5B': 'medium', '5C': 'hard', '5D': 'easy', '5E': 'easy', '5F': 'medium',
+  '6A': 'hard', '6B': 'hard', '6C': 'hard', '6D': 'medium', '6E': 'medium', '6F': 'easy',
+  '7A': 'medium', '7B': 'medium', '7C': 'hard', '7D': 'easy', '7E': 'easy', '7F': 'medium',
+  '8A': 'medium', '8B': 'hard', '8C': 'medium', '8D': 'easy', '8E': 'easy', '8F': 'easy',
+  '9A': 'medium', '9B': 'hard', '9C': 'hard', '9D': 'hard', '9E': 'easy', '9F': 'easy', '9G': 'medium', '9H': 'medium',
+  '10A': 'medium', '10B': 'easy', '10C': 'easy', '10D': 'easy',
+  '11A': 'medium', '11B': 'hard', '11C': 'easy', '11D': 'medium',
+  '12A': 'easy', '12B': 'medium', '12C': 'easy', '12D': 'medium', '12E': 'medium',
+  '12F': 'medium', '12G': 'easy', '12H': 'medium', '12I': 'medium', '12J': 'easy',
+};
+
+/** The level of a built-in question. Teacher-written questions have none. */
+export function levelOf(q: QuestionDef): Level | undefined {
+  if (q.kind !== 'generated') return undefined;
+  const id = TEMPLATE_LEVEL[q.templateId];
+  return LEVELS.find((l) => l.id === id);
+}

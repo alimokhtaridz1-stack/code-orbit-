@@ -243,7 +243,7 @@ service cloud.firestore {
     // The section IDs are unique, 1-64 letters, numbers, _ or - (a bad ID makes the total impossible),
     // and match the count map exactly. The counts add up to the question count, and the total is a whole
     // number, so doubles such as 2.0 and text are refused.
-    // Ruling (G1, server marking): each count is NOT checked to be 1-60 here. That check (a 60-value list)
+    // Ruling (G1, server marking): each count is NOT checked to be 1-100 here. That check (a 60-value list, when the limit was 60)
     // cost 66 expressions and left only about 10 of the 1,000 for quiz create at 20 sections. A teacher can
     // therefore save their own quiz with a zero or negative count that still adds up; the app refuses such a
     // quiz when it loads it, and the quiz server draws from the private copy. Tested in firestore.rules.test.ts.
@@ -281,7 +281,7 @@ service cloud.firestore {
         && d.createdAt == request.time
         && d.contentVersion is int && d.contentVersion == 1
         && validText(d.courseName, 1, 80)
-        && d.questionCount is int && d.questionCount >= 1 && d.questionCount <= 60
+        && d.questionCount is int && d.questionCount >= 1 && d.questionCount <= 100
         && d.questionsPerTry is int && d.questionsPerTry >= 1 && d.questionsPerTry <= d.questionCount
         && validSections(d)
         && d.sectionTitles is list && d.sectionTitles.size() == d.sectionIds.size()

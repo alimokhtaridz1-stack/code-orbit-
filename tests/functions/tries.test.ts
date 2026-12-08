@@ -204,7 +204,7 @@ describe('startTry', () => {
   });
 
   it('the previous try of the same nickname gives unseen questions and new values', async () => {
-    const quizId = await seedQuiz({ questions: builtInQuestions(COURSE.id).filter((q) => q.sectionId === 's9'), questionsPerTry: 2 });
+    const quizId = await seedQuiz({ questions: builtInQuestions(COURSE.id).filter((q) => /^builtin-9[A-D]-/.test(q.id)), questionsPerTry: 2 });
     const first = await start(quizId);
     const second = await start(quizId, 'Star 7', first.tryId);
     const ids1 = first.questions.map((q) => q.questionId);

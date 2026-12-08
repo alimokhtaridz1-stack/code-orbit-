@@ -90,14 +90,14 @@ describe('drawQuestions', () => {
     }
   });
 
-  it('draws every one of the 64 built-in questions, and the questions of one section about equally often', () => {
+  it('draws every one of the 74 built-in questions, and the questions of one section about equally often', () => {
     const c = buildContent(STARTER_COURSES[0]!, builtInQuestions(STARTER_COURSES[0]!.id));
-    const counts = new Array<number>(64).fill(0);
+    const counts = new Array<number>(74).fill(0);
     const rng = seeded(9);
     for (let n = 0; n < 1000; n++) for (const i of drawQuestions(c, 20, rng)) counts[i]!++;
     // 20 questions spread over 9 sections: about 2 from each section per try, so even the biggest section
-    // (12 questions) shows each of its questions in about 1 try in 6.
-    for (const n of counts) expect(n).toBeGreaterThan(120);
+    // (14 questions) shows each of its questions in about 1 try in 7.
+    for (const n of counts) expect(n).toBeGreaterThan(100);
     let at = 0;
     for (const s of c.sections) {
       const mine = counts.slice(at, at + s.questions.length);

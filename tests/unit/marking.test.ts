@@ -124,14 +124,14 @@ describe('scoreAttempt', () => {
     expect(s.total).toBe(0);
     expect(Object.keys(s.bySection).sort()).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
     expect(Object.values(s.bySection).every((n) => n === 0)).toBe(true);
-    expect(Object.keys(s.correct)).toHaveLength(64);
+    expect(Object.keys(s.correct)).toHaveLength(74);
     expect(Object.values(s.correct).every((b) => !b)).toBe(true);
   });
-  it('all right scores 64 with the right count in each section', () => {
+  it('all right scores 74 with the right count in each section', () => {
     const answers = Object.fromEntries(attempt.questions.map((q) => [q.questionId, right(q)]));
     const s = scoreAttempt(attempt, answers);
-    expect(s.total).toBe(64);
-    expect(s.bySection).toEqual({ s1: 4, s2: 6, s3: 12, s4: 6, s5: 6, s6: 6, s7: 4, s8: 12, s9: 8 });
+    expect(s.total).toBe(74);
+    expect(s.bySection).toEqual({ s1: 5, s2: 8, s3: 12, s4: 6, s5: 7, s6: 8, s7: 4, s8: 14, s9: 10 });
   });
   it('counts only the right ones and ignores answers for unknown questions', () => {
     const [q1, q2, q3] = attempt.questions;

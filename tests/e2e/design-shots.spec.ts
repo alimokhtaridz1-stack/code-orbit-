@@ -213,7 +213,7 @@ test('teacher: home, create link, settings, link created, show link', async ({ b
     const form = page.getByRole('region', { name: 'New quiz link' });
     await form.getByLabel('Quiz name').fill('Week 4 exam style');
     await form.getByLabel('Course', { exact: true }).selectOption('221');
-    await expect(form.getByText('28 questions selected')).toBeVisible();
+    await expect(form.getByText('74 questions selected')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, `teacher-create-${w.name}`);
     const list = page.getByRole('region', { name: 'Your quiz links' });

@@ -42,7 +42,7 @@ export const LIMITS = {
   wordLetters: { min: 4, max: 8 },
   courseSections: { min: 1, max: 20 },
   contentSections: { min: 1, max: 20 },
-  contentQuestions: { min: 1, max: 60 },
+  contentQuestions: { min: 1, max: 100 }, // the owner raised it from 60 on 2026-12-08 for the 74 built-in questions
   maxBytes: 900_000, // a saved copy must be smaller than this many UTF-8 bytes
 } as const;
 
