@@ -1,13 +1,13 @@
 # Publishes the site, the database rules and indexes, and the quiz server to the real Firebase project.
 #
 # When it runs:
-# - after every push to build/quiz-app whose "Tests" run passed (tests.yml calls this file as its last job), or
-# - by hand: GitHub > Actions > Deploy > Run workflow, on the branch build/quiz-app.
+# - after every push to main whose "Tests" run passed (tests.yml calls this file as its last job), or
+# - by hand: GitHub > Actions > Deploy > Run workflow, on the branch main.
 # It never runs for pull requests, forks or other branches.
 #
 # How it signs in: GitHub gives this job a short-lived token, and Google swaps it for a short-lived token of the service
 # account github-deploy (keyless: no key file, no GitHub secret). Google only accepts tokens from this repository's
-# build/quiz-app branch and this workflow file. The site owner sets that up once with scripts/setup-github-deploy.sh.
+# main branch and this workflow file. The site owner sets that up once with scripts/setup-github-deploy.sh.
 # Until then the "Sign in to Google Cloud" step fails and nothing is published.
 #
 # The production settings (.env.production.local) come from Secret Manager (CODE_ORBIT_ENV_PRODUCTION) and are never
@@ -24,10 +24,10 @@ permissions:
 
 jobs:
   deploy:
-    # Only this repository, only the branch build/quiz-app, only after a push (through Tests) or a manual run.
+    # Only this repository, only the branch main, only after a push (through Tests) or a manual run.
     if: >-
       github.repository == 'alimokhtaridz1-stack/code-orbit-' &&
-      github.ref == 'refs/heads/build/quiz-app' &&
+      github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The exact commit the tests passed on (for a manual run: the tip of build/quiz-app).
+          # The exact commit the tests passed on (for a manual run: the tip of main).
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

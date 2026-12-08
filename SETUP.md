@@ -241,7 +241,7 @@ list: it does no harm.
 
 Do this from **your own computer**, signed in to your own Google account.
 GitHub never holds a key for this. (After the one-time setup in section 9.2,
-a push to `build/quiz-app` also publishes everything, without a key.)
+a push to `main` also publishes everything, without a key.)
 
 1. Create `functions/.env.your-project` (use your project ID in the name; Git
    ignores it) with the region from section 4:
@@ -407,7 +407,7 @@ until they match.
 
 ### 9.2 Auto-publish from GitHub
 
-After a one-time setup, every push to `build/quiz-app` publishes the site, the
+After a one-time setup, every push to `main` publishes the site, the
 database rules and indexes, and the quiz server, but only after every test in
 the **Tests** workflow has passed. Pull requests, forks and other branches
 never publish.
@@ -416,7 +416,7 @@ How it works (`.github/workflows/deploy.yml`):
 
 - **No key.** GitHub gives the run a short-lived token. Google swaps it for a
   short-lived sign-in as the service account `github-deploy`, but only for this
-  repository, the branch `build/quiz-app`, the workflow `deploy.yml` and a push
+  repository, the branch `main`, the workflow `deploy.yml` and a push
   or a manual run (Workload Identity Federation). There is no key file and no GitHub secret.
 - **Your settings stay private.** The run reads `.env.production.local` from
   Secret Manager (secret `CODE_ORBIT_ENV_PRODUCTION`) and never prints it.
@@ -437,7 +437,7 @@ How it works (`.github/workflows/deploy.yml`):
 in Cloud Shell, in the folder that has your `.env.production.local`:
 
 ```bash
-cd ~/code-orbit- && git pull && bash scripts/setup-github-deploy.sh
+cd ~/code-orbit- && git checkout main && git pull && bash scripts/setup-github-deploy.sh
 ```
 
 It is safe to run again. It turns on the Google Cloud services, creates the
@@ -447,10 +447,9 @@ Cloud**, nothing is published, and the whole **Tests** run shows red even when
 every test passed.
 
 - **See a publish:** GitHub > **Actions** > **Tests** > the latest run on
-  `build/quiz-app` > the job **deploy**. Green means the new version is live.
-- **Publish by hand:** not available yet (a **Run workflow** button only
-  appears once `deploy.yml` is also on the `main` branch). Push again, or use
-  **Re-run jobs** on the latest Tests run.
+  `main` > the job **deploy**. Green means the new version is live.
+- **Publish by hand:** GitHub > **Actions** > **Deploy** > **Run workflow**,
+  on the branch `main`. Or use **Re-run jobs** on the latest Tests run.
 - **Change the privacy contact or another build value:** edit
   `.env.production.local` in Cloud Shell, run the setup script again, then
   push or re-run the latest Tests run.

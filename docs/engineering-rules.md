@@ -258,7 +258,7 @@ Checklist for every page and component:
 ## Commits and process
 
 - Small commits, one feature or fix each, with clear messages. Branch
-  per round of work; never push to `build/quiz-app` or `main` from a
+  per round of work; never push to `main` from a
   round branch; never deploy (the owner deploys from Google Cloud
   Shell).
 - Typecheck and unit tests before every commit; targeted browser tests

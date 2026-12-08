@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# One-time setup so that a push to build/quiz-app publishes the site after the tests pass (.github/workflows/deploy.yml).
+# One-time setup so that a push to main publishes the site after the tests pass (.github/workflows/deploy.yml).
 #
 # Run it once in Google Cloud Shell, in the project folder that has .env.production.local:
-#   cd ~/code-orbit- && git pull && bash scripts/setup-github-deploy.sh
+#   cd ~/code-orbit- && git checkout main && git pull && bash scripts/setup-github-deploy.sh
 # It is safe to run again: it skips what exists and fixes what changed. Run it again after you change
 # .env.production.local, so GitHub publishes with the new settings.
 #
 # It sets up keyless sign-in (Workload Identity Federation): Google accepts short-lived GitHub tokens, but only from
-# the repository alimokhtaridz1-stack/code-orbit-, the branch build/quiz-app, the workflow deploy.yml and a push or a
+# the repository alimokhtaridz1-stack/code-orbit-, the branch main, the workflow deploy.yml and a push or a
 # manual run. No key file, no GitHub secret. It never prints the settings file. It never reads or changes the teacher code.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ PROJECT_ID=code-orbit-8545e
 PROJECT_NUMBER=175922670367
 REPO=alimokhtaridz1-stack/code-orbit-
 OWNER=alimokhtaridz1-stack
-BRANCH_REF=refs/heads/build/quiz-app
+BRANCH_REF=refs/heads/main
 SA_NAME=github-deploy
 SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 POOL=github
@@ -146,4 +146,4 @@ gcloud secrets add-iam-policy-binding "$ENV_SECRET" --project "$PROJECT_ID" \
   --member="serviceAccount:${SA_EMAIL}" --role=roles/secretmanager.secretAccessor --quiet >/dev/null
 say "    $SA_NAME may read this one secret"
 
-say "Done. Push to build/quiz-app, and the site updates after the tests pass."
+say "Done. Push to main, and the site updates after the tests pass."

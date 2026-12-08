@@ -5,7 +5,7 @@ This repo is PUBLIC. Keep it free of secrets and personal data.
 - Answers are never sent to the browser. Marking happens in Cloud Functions.
 - The owner's email and any personal data never go in this repo. The privacy contact lives only in the local `.env.production.local`.
 - Tests use the fake project `demo-code-orbit` and the emulators only. Never touch the real Firebase project.
-- Only the main build thread pushes `build/quiz-app`.
+- A push to `main` publishes the site after the tests pass. Only the main build thread pushes `main`.
 - `npm run check` runs everything. `npm run check:hosting` checks the hosting config.
 - Deploys are done by the site owner from Google Cloud Shell, never by Claude. Hooks in `.claude/hooks` block `firebase deploy`, `firebase hosting:channel:deploy`, `functions:secrets:set` and edits to `.env*` and `.secret.local`.
 - Never loosen `firestore.rules` without the owner's decision.

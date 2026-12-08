@@ -120,8 +120,8 @@ Pages while developing:
 ## Test it
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs every check on each
-push to `build/quiz-app` and `main`, and on pull requests. It never publishes
-the site. These are the suites:
+push to `main` and on pull requests. After a push to `main` whose tests all
+passed, it publishes the site (SETUP.md section 9.2). These are the suites:
 
 ```bash
 npm test             # unit tests (quiz engine, scoring, stars, CSV, settings, device storage...)

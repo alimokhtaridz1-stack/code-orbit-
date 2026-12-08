@@ -45,10 +45,10 @@ describe('the Deploy workflow', () => {
     expect(block(d, 'on', 0).split('\n').slice(1).map((l) => l.trim()).filter(Boolean)).toEqual(['workflow_call:', 'workflow_dispatch:']);
   });
 
-  it('runs only for this repository, the branch build/quiz-app, and a push or a manual run', () => {
+  it('runs only for this repository, the branch main, and a push or a manual run', () => {
     const guard = /\n {4}if: >-\n((?: {6}.*\n)+)/.exec(job)?.[1]?.replace(/\s+/g, ' ').trim();
     expect(guard).toBe(
-      "github.repository == 'alimokhtaridz1-stack/code-orbit-' && github.ref == 'refs/heads/build/quiz-app' && " +
+      "github.repository == 'alimokhtaridz1-stack/code-orbit-' && github.ref == 'refs/heads/main' && " +
         "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     );
   });
@@ -107,19 +107,19 @@ describe('the Tests workflow', () => {
   const t = code(tests);
   const job = block(t, 'deploy', 2);
 
-  it('calls Deploy only after every test passed on a push to build/quiz-app in this repository', () => {
+  it('calls Deploy only after every test passed on a push to main in this repository', () => {
     expect(job).toMatch(/\n {4}needs: tests\n/);
     expect(job).toMatch(/\n {4}uses: \.\/\.github\/workflows\/deploy\.yml\s*$/);
     const guard = /\n {4}if: >-\n((?: {6}.*\n)+)/.exec(job)?.[1]?.replace(/\s+/g, ' ').trim();
     expect(guard).toBe(
-      "success() && github.event_name == 'push' && github.ref == 'refs/heads/build/quiz-app' && github.repository == 'alimokhtaridz1-stack/code-orbit-'",
+      "success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alimokhtaridz1-stack/code-orbit-'",
     );
     expect(permissionLines(block(job, 'permissions', 4))).toEqual(['contents: read', 'id-token: write']);
   });
 
-  it('keeps only reading rights for the tests, and never cancels a run on build/quiz-app', () => {
+  it('keeps only reading rights for the tests, and never cancels a run on main', () => {
     expect(permissionLines(block(t, 'permissions', 0))).toEqual(['contents: read']);
-    expect(block(t, 'concurrency', 0)).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/build/quiz-app' }}");
+    expect(block(t, 'concurrency', 0)).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
   });
 
   it('pins every action to a full commit and uses no secrets', () => {
@@ -138,14 +138,14 @@ describe('the one-time setup script', () => {
     expect(r.status).toBe(0);
   });
 
-  it('only trusts GitHub tokens from this repository, its owner, build/quiz-app, deploy.yml and a push or manual run', () => {
+  it('only trusts GitHub tokens from this repository, its owner, main, deploy.yml and a push or manual run', () => {
     expect(setup).toContain(CONDITION);
     expect(setup).toContain("assertion.job_workflow_ref == '${REPO}/.github/workflows/deploy.yml@${BRANCH_REF}'");
     expect(setup).toContain("assertion.event_name in ['push', 'workflow_dispatch']");
     expect(setup).not.toContain('startsWith');
     expect(setup).toContain('REPO=alimokhtaridz1-stack/code-orbit-\n');
     expect(setup).toContain('OWNER=alimokhtaridz1-stack\n');
-    expect(setup).toContain('BRANCH_REF=refs/heads/build/quiz-app\n');
+    expect(setup).toContain('BRANCH_REF=refs/heads/main\n');
     expect(setup).toContain('--issuer-uri="https://token.actions.githubusercontent.com"');
     expect(setup).toContain('google.subject=assertion.sub,attribute.repository=assertion.repository');
     expect(setup).toContain('principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/attribute.repository/${REPO}');
@@ -181,7 +181,7 @@ describe('the one-time setup script', () => {
   });
 
   it('ends with the plain next step', () => {
-    expect(setup.trimEnd().endsWith('say "Done. Push to build/quiz-app, and the site updates after the tests pass."')).toBe(true);
+    expect(setup.trimEnd().endsWith('say "Done. Push to main, and the site updates after the tests pass."')).toBe(true);
   });
 });
 
