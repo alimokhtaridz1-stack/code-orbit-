@@ -97,7 +97,7 @@ test.describe('review page', () => {
       .locator('.type-card', { hasText: 'Please check in SchoolCode' })
       .evaluateAll((els) => els.map((e) => e.id));
     // Broadcast, When I Receive, key pressed, add to list and increment X position were seen in the lesson quizzes.
-    expect(noted).toEqual(['type-5C', 'type-12I']);
+    expect(noted).toEqual(['type-12F', 'type-5C', 'type-12I']);
   });
 
   test('can jump to a section', async ({ page }) => {
@@ -306,7 +306,7 @@ test.describe('code and drawings', () => {
     expect(blox.filter((l) => l === 'End repeat')).toHaveLength(2);
     expect(await codeText(card(page, '5C')))
       .toContainEqual(expect.stringMatching(/^If \d+ is less than value of number then:$/));
-    expect((await codeText(card(page, '3C'))).join(' ')).toMatch(/Increment total by: minus \d/);
+    expect((await codeText(card(page, '3C'))).join(' ')).toMatch(/Decrement total by: \d/);
     expect((await codeText(card(page, '7A'))).join(' ')).toMatch(
       /^Script 1: When the A key is pressed Repeat \d times: Send the signal sign Wait \d+ seconds End repeat Script 2: When the signal sign is received Turn the motor$/,
     );

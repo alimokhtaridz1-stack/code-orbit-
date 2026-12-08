@@ -27,7 +27,7 @@ function countQuestion(N: number, K: number, mistakes: number[]): QuestionBody {
         [
           block('event', 'When Started'),
           block('variable', 'set total to 0'),
-          loopNode(`repeat ${timesText(N)}`, [block('clone', 'create clone of self')]),
+          loopNode(`repeat ${timesText(N)}`, [block('clone', 'create clone of: self')]),
           block('signal', 'broadcast go'),
         ],
         [block('event', 'When I Receive go'), block('variable', `increment total by: ${K}`)],
@@ -79,11 +79,14 @@ function rowClones(X: number, Y: number, N: number, D: number, U: number): Spot[
 function positionQuestion(X: number, Y: number, N: number, D: number, U: number, K: number): QuestionBody {
   const clones = rowClones(X, Y, N, D, U);
   const answer = clones[K - 1]!;
+  // Mistakes: forgetting the signal, or counting one clone too many or too few. x and y each repeat as often
+  // in the wrong choices as in the right one, so "the choice most like the others" is not a way to guess.
   const mistakes: Spot[] = [
     { x: answer.x, y: Y },
     { x: answer.x + D, y: answer.y },
+    { x: answer.x - D, y: answer.y },
+    { x: answer.x + D, y: Y },
     { x: answer.x, y: answer.y + U },
-    { x: X + N * D, y: answer.y },
   ];
   const nearby = nearbyNumbers(answer.y, () => true).map((y): Spot => ({ x: answer.x, y }));
   const text = (s: Spot): string => at(s.x, s.y);
@@ -93,8 +96,8 @@ function positionQuestion(X: number, Y: number, N: number, D: number, U: number,
     nearby.filter((s) => onStage(s.x, s.y)).map(text),
   );
   const loopBody = D === 0
-    ? [block('clone', 'create clone of self')]
-    : [block('clone', 'create clone of self'), block('motion', `increment X position by: ${D}`)];
+    ? [block('clone', 'create clone of: self')]
+    : [block('clone', 'create clone of: self'), block('motion', `increment X position by: ${D}`)];
   const made = D === 0
     ? [`The clone is made at ${at(X, Y)}.`]
     : clones.map((c, i) => `Clone ${i + 1} is made at ${at(c.x, Y)}.`);

@@ -22,7 +22,9 @@ function checkFour(q: QuestionBody, mistakes: string[]): string[] {
   const texts = q.choices.map((c) => c.text!);
   expect(new Set(texts).size).toBe(4);
   expect(new Set(q.choices.map((c) => c.id)).size).toBe(4);
-  for (const m of new Set(mistakes)) if (m !== answer(q)) expect(texts).toContain(m);
+  // The first mistake is always a choice; the others change so the answer's place is not always the same.
+  const first = mistakes.find((m) => m !== answer(q));
+  if (first !== undefined) expect(texts).toContain(first);
   return texts;
 }
 
@@ -53,7 +55,8 @@ describe('text templates', () => {
     expect(byId('9C').fields(NO_LIMITS).M).toEqual([1.5, 2, 2.5]);
     expect(byId('9A').fields(NO_LIMITS).word).toEqual([...WORDS]);
     expect(byId('9A').fields({ ranges: {}, words: ['orbit'] }).word).toEqual(['orbit']);
-    expect(Object.keys(byId('9D').fields(NO_LIMITS))).toEqual(['N']);
+    expect(Object.keys(byId('9D').fields(NO_LIMITS))).toEqual(['N', 'mark']);
+    expect(byId('9D').fields(NO_LIMITS).mark).toEqual(['#', '*', '+']);
   });
 
   it('checks I against the second-last letter', () => {
@@ -69,8 +72,9 @@ describe('text templates', () => {
     }
     expect(byId('9C').isValid({ word: 'cats', M: 1.5, S: 4 })).toBe(true);
     expect(byId('9C').isValid({ word: 'cats', M: 1.5, S: 7 })).toBe(false); // would go below 0
-    expect(byId('9D').isValid({ N: 3 })).toBe(true);
-    expect(byId('9D').isValid({ N: 0 })).toBe(false);
+    expect(byId('9D').isValid({ N: 3, mark: '#' })).toBe(true);
+    expect(byId('9D').isValid({ N: 0, mark: '#' })).toBe(false);
+    expect(byId('9D').isValid({ N: 3, mark: 'x' })).toBe(false);
   });
 
   it('9A: finds the letter, with the shown steps, for every word and value', () => {
@@ -189,32 +193,40 @@ describe('text templates', () => {
     expect(answer(byId('9C').build({ word: 'orbit', M: 2, S: 2 }, rng))).toBe('8');
   });
 
-  it('9D: builds the text, for every N', () => {
+  it('9D: builds the text, for every N and sign', () => {
+    const places = new Set<number>();
     for (const v of listValueSets(byId('9D'), NO_LIMITS)) {
       const N = num(v, 'N');
-      const q = byId('9D').build(v, rng);
-      expect(q.code!.style).toBe('steps');
-      const [script] = q.code!.scripts;
-      expect(script!.map(textOf)).toEqual(['Set text to "-"', `Repeat ${N} times`, 'Add "-" to the end of text']);
-      const loop = script![1]!;
-      if (loop.kind !== 'loop') throw new Error('no loop');
-      expect(loop.body.map(textOf)).toEqual(['Add "#" to the end of text']);
-      // Reads and runs the shown steps.
-      let text = '-';
-      for (let i = 0; i < Number(/^Repeat (\d+) times$/.exec(loop.text)![1]); i++) text += '#';
-      text += '-';
-      expect(answer(q)).toBe(text);
-      const texts = checkFour(q, ['-' + '#'.repeat(N - 1) + '-', '-' + '#'.repeat(N + 1) + '-', '-' + '#'.repeat(N)].filter((t) => t !== '--'));
-      for (const t of texts) expect(t).toMatch(/^-#{1,9}-?$/);
-      expect(lines(q, 'Round ').length).toBe(N);
-      expect(q.explanation.at(-1)).toBe(`So the final text is ${text}.`);
+      const mark = String(v.mark);
+      for (let seed = 1; seed <= 20; seed++) {
+        const q = byId('9D').build(v, seeded(seed));
+        expect(q.code!.style).toBe('steps');
+        const [script] = q.code!.scripts;
+        expect(script!.map(textOf)).toEqual(['Set text to "-"', `Repeat ${N} times`, 'Add "-" to the end of text']);
+        const loop = script![1]!;
+        if (loop.kind !== 'loop') throw new Error('no loop');
+        expect(loop.body.map(textOf)).toEqual([`Add "${mark}" to the end of text`]);
+        // Reads and runs the shown steps.
+        let text = '-';
+        for (let i = 0; i < Number(/^Repeat (\d+) times$/.exec(loop.text)![1]); i++) text += mark;
+        text += '-';
+        expect(answer(q)).toBe(text);
+        const texts = q.choices.map((c) => c.text!);
+        expect(new Set(texts).size).toBe(4);
+        for (const t of texts) expect(t.replaceAll(mark, '#')).toMatch(/^-?#{1,9}-?$/);
+        places.add(texts.filter((t) => t.length < text.length).length);
+        expect(lines(q, 'Round ').length).toBe(N);
+        expect(q.explanation.at(-1)).toBe(`So the final text is ${text}.`);
+      }
     }
-    expect(answer(byId('9D').build({ N: 3 }, rng))).toBe('-###-');
+    // The right answer is not always the middle length.
+    expect(places.size).toBeGreaterThanOrEqual(3);
+    expect(answer(byId('9D').build({ N: 3, mark: '#' }, rng))).toBe('-###-');
   });
 
   it('9D: works when N is 1', () => {
-    const q = byId('9D').build({ N: 1 }, rng);
-    expect(answer(q)).toBe('-#-');
+    const q = byId('9D').build({ N: 1, mark: '*' }, rng);
+    expect(answer(q)).toBe('-*-');
     expect(new Set(q.choices.map((c) => c.text)).size).toBe(4);
   });
 });

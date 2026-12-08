@@ -3,7 +3,7 @@ import type { Choice } from './types';
 const CHOICE_COUNT = 4;
 
 /** FNV-1a (32 bit) with a final avalanche step, so nearby texts get unrelated hashes. */
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

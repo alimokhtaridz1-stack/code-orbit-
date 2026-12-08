@@ -208,3 +208,19 @@ describe('IDs that are also object property names', () => {
     expect(summarizeResults([sparse], summary.sectionIds, 10, new Date(5000)).groups[0]!.needsPractice).toBe('toString');
   });
 });
+
+describe('typed whole numbers may have a unit of seconds', () => {
+  const q = { questionId: 'q', sectionId: 's', prompt: 'p', notes: [], choices: [], explanation: [], key: { type: 'text', accepted: ['6'] } } as never;
+  const word = { questionId: 'w', sectionId: 's', prompt: 'p', notes: [], choices: [], explanation: [], key: { type: 'text', accepted: ['cat'] } } as never;
+  it('accepts 6, 6 s, 6s, 6 sec, 6 seconds, in any case', async () => {
+    const { isCorrect } = await import('../../src/quiz/marking');
+    for (const typed of ['6', ' 6 ', '6 s', '6s', '6 sec', '6 secs', '6 second', '6 seconds', '6 Seconds', '6 s.']) {
+      expect(isCorrect(q, { type: 'text', value: typed }), typed).toBe(true);
+    }
+  });
+  it('refuses other numbers, other units and units on words', async () => {
+    const { isCorrect } = await import('../../src/quiz/marking');
+    for (const typed of ['7 s', '6 m', '6 minutes', '66', 's', '6 s s']) expect(isCorrect(q, { type: 'text', value: typed }), typed).toBe(false);
+    expect(isCorrect(word, { type: 'text', value: 'cat s' })).toBe(false);
+  });
+});

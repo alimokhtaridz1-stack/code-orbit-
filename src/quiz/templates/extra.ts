@@ -15,7 +15,7 @@ const STAGE_NOTE = 'The stage is 640 wide and 360 high: x goes from -320 to 320 
 
 // 12A: which corner the actor is near
 
-const rules12A = { X: rule(-250, 250, 50, 'Position X'), Y: rule(-150, 150, 30, 'Position Y') };
+const rules12A = { X: rule(-300, 300, 50, 'Position X'), Y: rule(-150, 150, 30, 'Position Y') };
 const CORNERS = ['top right', 'top left', 'bottom right', 'bottom left'] as const;
 const cornerText = (c: string): string => `Near the ${c} corner`;
 
@@ -23,7 +23,8 @@ const t12A: TemplateDef = {
   id: '12A', version: 1, title: 'Which corner is the actor near', answerType: 'single',
   courseIds: COURSES, ranges: rules12A, usesWords: false,
   fields: (p) => numberFields(rules12A, p),
-  isValid: (v) => Math.abs(num(v, 'X')) >= 100 && Math.abs(num(v, 'X')) <= 320 && Math.abs(num(v, 'Y')) >= 60 && Math.abs(num(v, 'Y')) <= 180,
+  // Clearly in a corner: at least 200 from the middle sideways and 120 up or down.
+  isValid: (v) => Math.abs(num(v, 'X')) >= 200 && Math.abs(num(v, 'X')) <= 320 && Math.abs(num(v, 'Y')) >= 120 && Math.abs(num(v, 'Y')) <= 180,
   build: (v) => {
     const [X, Y] = [num(v, 'X'), num(v, 'Y')];
     const corner = `${Y > 0 ? 'top' : 'bottom'} ${X > 0 ? 'right' : 'left'}`;
@@ -60,7 +61,9 @@ const t12B: TemplateDef = {
   id: '12B', version: 1, title: 'Click the actor', answerType: 'single',
   courseIds: COURSES, ranges: rules12B, usesWords: false,
   fields: (p) => numberFields(rules12B, p),
-  isValid: (v) => num(v, 'X') !== 0 && isWhole(num(v, 'N')) && num(v, 'N') >= 1 && num(v, 'D') > 0,
+  // The actor stays on the stage after every click.
+  isValid: (v) => num(v, 'X') !== 0 && isWhole(num(v, 'N')) && num(v, 'N') >= 1 && num(v, 'D') > 0
+    && Math.abs(num(v, 'X') * 2 ** num(v, 'N')) <= 320 && Math.abs(num(v, 'Y') + num(v, 'N') * num(v, 'D')) <= 180,
   build: (v) => {
     const [X, Y, N, D] = [num(v, 'X'), num(v, 'Y'), num(v, 'N'), num(v, 'D')];
     const answer = clicked(X, Y, D, N);
@@ -74,9 +77,8 @@ const t12B: TemplateDef = {
       [clicked(X, Y, D, N - 1), clicked(X, Y, D, N + 1), { x: X + 2 * N, y: Y + N * D }, { x: answer.x, y: Y + D }].map(text),
       nearbyNumbers(answer.y, () => true).map((y) => at(answer.x, y)),
     );
-    const off = Math.abs(answer.x) > 320 || Math.abs(answer.y) > 180;
     return {
-      prompt: `The program is started, then the actor is clicked ${counted(N, 'time')}. Where is the actor then?`,
+      prompt: `The program is started, then the actor is clicked ${N === 1 ? 'once' : counted(N, 'time')}. Where is the actor then?`,
       notes: [STAGE_NOTE],
       code: {
         style: 'blox',
@@ -94,7 +96,7 @@ const t12B: TemplateDef = {
       explanation: [
         `The actor starts at ${at(X, Y)}.`,
         ...lines,
-        `So the actor is at ${text(answer)}${off ? ', which is outside the stage' : ''}.`,
+        `So the actor is at ${text(answer)}.`,
       ],
     };
   },
@@ -228,24 +230,21 @@ const t12E: TemplateDef = {
 
 // 12F: what number a clone says
 
-const rules12F = { N: rule(2, 5, 1, 'Clones N'), K: rule(1, 5, 1, 'Clone number K') };
+const rules12F = { N: rule(2, 6, 1, 'Clones N') };
 
 const t12F: TemplateDef = {
   id: '12F', version: 1, title: 'What clone # says', answerType: 'single',
   courseIds: COURSES, ranges: rules12F, usesWords: false,
-  fields: (p) => ({ ...numberFields(rules12F, p), who: ['original', 'clone'] }),
-  isValid: (v) => {
-    const [N, K] = [num(v, 'N'), num(v, 'K')];
-    return isWhole(N) && isWhole(K) && K >= 1 && K <= N && (v.who === 'original' || v.who === 'clone');
-  },
+  fields: (p) => ({ ...numberFields(rules12F, p), who: ['original', 'last'] }),
+  isValid: (v) => isWhole(num(v, 'N')) && num(v, 'N') >= 2 && (v.who === 'original' || v.who === 'last'),
   build: (v) => {
-    const [N, K] = [num(v, 'N'), num(v, 'K')];
+    const N = num(v, 'N');
     const original = v.who === 'original';
-    const answer = original ? 0 : K;
-    const { choices, correctId } = numberChoices(answer, original ? [1, N, N + 1] : [K - 1, K + 1, 0], (n) => n >= 0);
+    const answer = original ? 0 : N;
+    const { choices, correctId } = numberChoices(answer, original ? [1, N, N + 1] : [N - 1, N + 1, 0], (n) => n >= 0, JSON.stringify(v));
     return {
-      prompt: original ? 'What number does the original actor say?' : `What number does clone ${K} say?`,
-      notes: ['Clone 1 is the first clone that is made.'],
+      prompt: original ? 'What number does the original actor say?' : 'What number does the last clone say?',
+      notes: ['The last clone is the one made last.'],
       code: {
         style: 'blox',
         scripts: [
@@ -254,7 +253,7 @@ const t12F: TemplateDef = {
             block('wait', 'say clone #'),
             loopNode(`repeat ${timesText(N)}`, [block('clone', 'create clone of: self')]),
           ],
-          [block('event', 'When I start as a clone'), block('wait', 'say clone #')],
+          [block('event', 'When I Start as a Clone'), block('wait', 'say clone #')],
         ],
       },
       choices,
@@ -263,7 +262,7 @@ const t12F: TemplateDef = {
         'clone # is 0 for the original actor. The clones get 1, 2, 3 ... in the order they are made.',
         original
           ? 'The original actor runs When Started, so it says its own clone #, which is 0.'
-          : `Clone ${K} runs When I start as a clone and says its clone #, which is ${K}.`,
+          : `The loop makes ${counted(N, 'clone')}, so the last clone is clone ${N}. It runs When I Start as a Clone and says ${N}.`,
         `So the answer is ${answer}.`,
       ],
     };
@@ -295,14 +294,14 @@ const t12G: TemplateDef = {
             block('wait', 'say Hello'),
             loopNode(`repeat ${timesText(N)}`, [block('clone', 'create clone of: self')]),
           ],
-          [block('event', 'When I start as a clone'), block('wait', 'say Hi')],
+          [block('event', 'When I Start as a Clone'), block('wait', 'say Hi')],
         ],
       },
       choices,
       key: { type: 'single', choiceId: correctId },
       explanation: [
         'Only the original actor runs When Started. A clone never runs it.',
-        `The loop makes ${counted(N, 'clone')}, and each clone runs When I start as a clone.`,
+        `The loop makes ${counted(N, 'clone')}, and each clone runs When I Start as a Clone.`,
         started ? 'So only 1 actor says "Hello".' : `So ${N} actors say "Hi".`,
       ],
     };
@@ -322,15 +321,15 @@ const t12H: TemplateDef = {
     const W = num(v, 'W');
     const andWait = v.wait === true;
     const answer = andWait ? W : 0;
-    const { choices, correctId } = numberChoices(answer, andWait ? [0, W + 1, 1] : [W, 1, W + 1], (n) => n >= 0);
+    const { choices, correctId } = numberChoices(answer, andWait ? [0, W + 1, 1] : [W, 1, W + 1], (n) => n >= 0, JSON.stringify(v));
     return {
       prompt: 'How many seconds after the start does the cat say "Done"?',
-      notes: ['The cat and the dog are two actors. Saying something takes no time.'],
+      notes: ['The first script is the cat\'s. The second script is the dog\'s. Saying something takes no time.'],
       code: {
         style: 'blox',
         scripts: [
-          [block('event', 'When Started (cat)'), block('signal', andWait ? 'broadcast go and wait' : 'broadcast go'), block('wait', 'say Done')],
-          [block('event', 'When I Receive go (dog)'), block('wait', `wait ${counted(W, 'second')}`), block('wait', 'say Ready')],
+          [block('event', 'When Started'), block('signal', andWait ? 'broadcast go and wait' : 'broadcast go'), block('wait', 'say Done')],
+          [block('event', 'When I Receive go'), block('wait', `wait ${counted(W, 'second')}`), block('wait', 'say Ready')],
         ],
       },
       choices,
@@ -352,44 +351,58 @@ const t12H: TemplateDef = {
 
 // 12I and 12J: an if with two messages
 
-const MESSAGE_CHOICES = (yes: string, no: string): string[] => [
-  `It says "${yes}"`, `It says "${no}"`, 'It says nothing', 'It says both, one after the other',
-];
+/**
+ * Three shapes, so that each of the 4 choices can be right:
+ * - else: if ... then say A, else say B;
+ * - after: if ... then say A, and say B after the if (it always runs);
+ * - only: if ... then say A, and nothing else.
+ */
+const SHAPES = ['else', 'after', 'only'] as const;
+type Shape = (typeof SHAPES)[number];
 
-function ifQuestion(condition: string, holds: boolean, yes: string, no: string, before: CodeNode[], why: string): QuestionBody {
-  const all = MESSAGE_CHOICES(yes, no);
-  const correct = holds ? all[0]! : all[1]!;
+function ifQuestion(
+  condition: string, holds: boolean, yes: string, no: string, before: CodeNode[], why: string, shape: Shape,
+): QuestionBody {
+  const says = (m: string): string => `It says "${m}"`;
+  const both = `It says "${yes}", then "${no}"`;
+  const nothing = 'It says nothing';
+  const correct = shape === 'else' ? says(holds ? yes : no)
+    : shape === 'after' ? (holds ? both : says(no))
+      : (holds ? says(yes) : nothing);
+  const all = [says(yes), says(no), nothing, both];
   const { choices, correctId } = makeChoices(correct, all.filter((c) => c !== correct), []);
+  const ifNodes = shape === 'else'
+    ? ifElse(`if ${condition} then`, [block('wait', `say ${yes}`)], [block('wait', `say ${no}`)])
+    : [{ kind: 'if' as const, text: `if ${condition} then`, body: [block('wait', `say ${yes}`)] }, ...(shape === 'after' ? [block('wait', `say ${no}`)] : [])];
+  const runs = shape === 'else'
+    ? `The condition is ${holds}, so only the ${holds ? 'first' : '"else"'} part runs.`
+    : `The condition is ${holds}, so the inside of the if ${holds ? 'runs' : 'does not run'}.`
+      + (shape === 'after' ? ` "say ${no}" is after the if, so it always runs.` : '');
   return {
     prompt: 'What does the actor say?',
     notes: [],
-    code: {
-      style: 'blox',
-      scripts: [[block('event', 'When Started'), ...before, ...ifElse(`if ${condition} then`, [block('wait', `say ${yes}`)], [block('wait', `say ${no}`)])]],
-    },
+    code: { style: 'blox', scripts: [[block('event', 'When Started'), ...before, ...ifNodes]] },
     choices,
     key: { type: 'single', choiceId: correctId },
-    explanation: [
-      why,
-      `The condition is ${holds}, so only the ${holds ? 'first' : '"else"'} part runs.`,
-      `So the actor says "${holds ? yes : no}".`,
-    ],
+    explanation: [why, runs, `So the answer is: ${correct}.`],
   };
 }
+
+const validShape = (v: Values): boolean => SHAPES.includes(v.shape as Shape);
 
 const rules12I = { A: rule(10, 30, 1, 'Number A'), B: rule(2, 5, 1, 'Divide by B') };
 
 const t12I: TemplateDef = {
   id: '12I', version: 1, title: 'Remainder with mod', answerType: 'single',
   courseIds: COURSES, ranges: rules12I, usesWords: false,
-  fields: (p) => numberFields(rules12I, p),
-  isValid: (v) => isWhole(num(v, 'A')) && isWhole(num(v, 'B')) && num(v, 'B') >= 2,
+  fields: (p) => ({ ...numberFields(rules12I, p), shape: [...SHAPES] }),
+  isValid: (v) => isWhole(num(v, 'A')) && isWhole(num(v, 'B')) && num(v, 'B') >= 2 && validShape(v),
   build: (v) => {
     const [A, B] = [num(v, 'A'), num(v, 'B')];
     const r = A % B;
     return ifQuestion(
       `${A} mod ${B} = 0`, r === 0, 'No remainder', 'Remainder', [],
-      `${A} mod ${B} is what is left after dividing ${A} by ${B}, which is ${r}.`,
+      `${A} mod ${B} is what is left after dividing ${A} by ${B}, which is ${r}.`, v.shape as Shape,
     );
   },
 };
@@ -399,14 +412,15 @@ const rules12J = { A: rule(1, 9, 1, 'Value of a'), B: rule(1, 9, 1, 'Value of b'
 const t12J: TemplateDef = {
   id: '12J', version: 1, title: 'Add two values in an if', answerType: 'single',
   courseIds: COURSES, ranges: rules12J, usesWords: false,
-  fields: (p) => numberFields(rules12J, p),
-  isValid: (v) => ['A', 'B', 'C'].every((n) => isWhole(num(v, n))) && Math.abs(num(v, 'A') + num(v, 'B') - num(v, 'C')) <= 2,
+  fields: (p) => ({ ...numberFields(rules12J, p), shape: [...SHAPES] }),
+  // a + b is c, one more or one less: about 1 in 3 is true.
+  isValid: (v) => ['A', 'B', 'C'].every((n) => isWhole(num(v, n))) && Math.abs(num(v, 'A') + num(v, 'B') - num(v, 'C')) <= 1 && validShape(v),
   build: (v) => {
     const [A, B, C] = [num(v, 'A'), num(v, 'B'), num(v, 'C')];
     return ifQuestion(
       'value of a + value of b = value of c', A + B === C, 'Yes', 'No',
       [block('variable', `set a to ${A}`), block('variable', `set b to ${B}`), block('variable', `set c to ${C}`)],
-      `a + b is ${A} + ${B}, which is ${A + B}, and c is ${C}.`,
+      `a + b is ${A} + ${B}, which is ${A + B}, and c is ${C}.`, v.shape as Shape,
     );
   },
 };

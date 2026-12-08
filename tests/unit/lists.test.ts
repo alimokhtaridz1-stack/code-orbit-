@@ -312,8 +312,10 @@ function checkChoices(q: QuestionBody, mistakes: string[]): void {
   const texts = q.choices.map((c) => c.text!);
   expect(new Set(texts).size).toBe(4);
   for (const t of texts) expect(t).toMatch(/^\d+$/);
-  const distinctMistakes = new Set(mistakes.filter((m) => m !== answer && Number(m) >= 0));
-  for (const m of distinctMistakes) expect(texts).toContain(m);
+  // The first mistake is always a choice. The others are picked so the answer's place among the sorted numbers
+  // changes from question to question (see numberChoices).
+  const first = mistakes.find((m) => m !== answer && Number(m) >= 0);
+  if (first !== undefined) expect(texts).toContain(first);
 }
 
 function checkSection6AB(id: '6A' | '6B', v: Values, rng: Rng): void {

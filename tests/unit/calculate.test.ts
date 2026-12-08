@@ -83,9 +83,11 @@ function readShownTotal(q: QuestionBody): number {
   let total = NaN;
   walk(q.code!.scripts[0]!.slice(1), (text) => {
     const set = /^set total to (-?\d+)$/.exec(text);
-    const inc = /^increment total by: (-?\d+)$/.exec(text);
+    const inc = /^increment total by: (\d+)$/.exec(text);
+    const dec = /^decrement total by: (\d+)$/.exec(text);
     if (set) total = Number(set[1]);
     else if (inc) total += Number(inc[1]);
+    else if (dec) total -= Number(dec[1]);
     else throw new Error(`unknown block: ${text}`);
   });
   return total;
@@ -102,7 +104,7 @@ function readShownClones(q: QuestionBody): { x: number; y: number }[] {
     if (go) [x, y] = [Number(go[1]), Number(go[2])];
     else if (ix) x += Number(ix[1]);
     else if (iy) y += Number(iy[1]);
-    else if (text === 'create clone of self') clones.push({ x, y });
+    else if (text === 'create clone of: self') clones.push({ x, y });
     else throw new Error(`unknown block: ${text}`);
   });
   return clones;
@@ -268,20 +270,23 @@ describe('section 3: variables and nested loops', () => {
         blk('variable', 'set total to 0'),
         loop('repeat 4 times', [
           loop('repeat 2 times', [blk('variable', 'increment total by: 5')]),
-          blk('variable', 'increment total by: -3'),
+          blk('variable', 'decrement total by: 3'),
         ]),
       ]],
     });
   });
 
-  it('puts the mistakes from the brief among the choices when they are different', () => {
+  it('keeps the first mistake from the brief among the choices, with 4 different numbers', () => {
     const texts = (id: string, v: Values) => build(id, v).choices.map((c) => c.text);
-    // 3A: C+A*B, C+B*B, C+A*B*(B-1)  with A=2, B=3, C=5: 11, 14, 17 (and the answer 23)
-    expect(texts('3A', { A: 2, B: 3, C: 5 }).sort()).toEqual(['11', '14', '17', '23']);
-    // 3B: C+A*(P+Q) = 12+... with A=2,B=3,C=5,P=1,Q=2: answer 5+2*(1+6)=19; mistakes 11, 5+1+12=18, 5+1*(1+6)=12
-    expect(texts('3B', { A: 2, B: 3, C: 5, P: 1, Q: 2 }).sort()).toEqual(['11', '12', '18', '19']);
-    // 3C: A=2,B=3,C=5,P=1,Q=2: answer 5+2*(6-1)=15; mistakes 5+2*(2-1)=7, 5+12-1=16, 5+12=17
-    expect(texts('3C', { A: 2, B: 3, C: 5, P: 1, Q: 2 }).sort()).toEqual(['15', '16', '17', '7']);
+    // 3A with A=2, B=3, C=5: answer 23, first mistake C+A*B = 11.
+    expect(texts('3A', { A: 2, B: 3, C: 5 })).toEqual(expect.arrayContaining(['23', '11']));
+    // 3B with A=2, B=3, C=5, P=1, Q=2: answer 19, first mistake 11.
+    expect(texts('3B', { A: 2, B: 3, C: 5, P: 1, Q: 2 })).toEqual(expect.arrayContaining(['19', '11']));
+    // 3C with A=2, B=3, C=5, P=1, Q=2: answer 15, first mistake 7.
+    expect(texts('3C', { A: 2, B: 3, C: 5, P: 1, Q: 2 })).toEqual(expect.arrayContaining(['15', '7']));
+    for (const [id, v] of [['3A', { A: 2, B: 3, C: 5 }], ['3B', { A: 2, B: 3, C: 5, P: 1, Q: 2 }]] as const) {
+      expect(new Set(texts(id, v)).size).toBe(4);
+    }
   });
 
   it('never offers a number below 0 in 3C', () => {
@@ -343,7 +348,7 @@ describe('section 4: clones and coordinates', () => {
       scripts: [[
         blk('event', 'When Started'),
         blk('motion', 'go to X: -120 Y: -40'),
-        loop('repeat 4 times', [blk('clone', 'create clone of self'), blk('motion', 'increment Y position by: 30')]),
+        loop('repeat 4 times', [blk('clone', 'create clone of: self'), blk('motion', 'increment Y position by: 30')]),
       ]],
     });
     expect(build('4B', { N: 5, K: 2, X: -60, Y: 0, DX: 20 }).code).toEqual({
@@ -351,7 +356,7 @@ describe('section 4: clones and coordinates', () => {
       scripts: [[
         blk('event', 'When Started'),
         blk('motion', 'go to X: -60 Y: 0'),
-        loop('repeat 5 times', [blk('motion', 'increment X position by: 20'), blk('clone', 'create clone of self')]),
+        loop('repeat 5 times', [blk('motion', 'increment X position by: 20'), blk('clone', 'create clone of: self')]),
       ]],
     });
     expect(build('4C', { N: 3, K: 3, X: -150, Y: -60, DX: 40, DY: 20 }).code).toEqual({
@@ -360,7 +365,7 @@ describe('section 4: clones and coordinates', () => {
         blk('event', 'When Started'),
         blk('motion', 'go to X: -150 Y: -60'),
         loop('repeat 3 times', [
-          blk('clone', 'create clone of self'),
+          blk('clone', 'create clone of: self'),
           blk('motion', 'increment X position by: 40'),
           blk('motion', 'increment Y position by: 20'),
         ]),
@@ -462,12 +467,12 @@ describe('section 8: loops and clones (Scratch-style)', () => {
     });
   });
 
-  it('puts the mistakes from the brief among the choices', () => {
-    const texts = (id: string, v: Values) => build(id, v).choices.map((c) => c.text).sort();
-    // 7 clones: one fewer is 6, one more is 8, S is 7 again, so the next nearby value is 9.
-    expect(texts('8A', { S: 7, E: 1, D: 1 })).toEqual(['6', '7', '8', '9']);
-    // 8C, S=0, E=6, D=2: counter 0, 2, 4, 6 run, so 4 clones. One fewer is 3, one more is 5, then E is 6.
-    expect(texts('8C', { S: 0, E: 6, D: 2 })).toEqual(['3', '4', '5', '6']);
+  it('keeps the first mistake from the brief among the choices', () => {
+    const texts = (id: string, v: Values) => build(id, v).choices.map((c) => c.text);
+    // 8A, 7 clones: the first mistake is one fewer, 6.
+    expect(texts('8A', { S: 7, E: 1, D: 1 })).toEqual(expect.arrayContaining(['7', '6']));
+    // 8C, S=0, E=6, D=2: 4 clones; the first mistake is one fewer, 3.
+    expect(texts('8C', { S: 0, E: 6, D: 2 })).toEqual(expect.arrayContaining(['4', '3']));
   });
 
   it('only offers positive clone counts', () => {

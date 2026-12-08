@@ -132,7 +132,7 @@ const SHORT: ListShape = { size: 5, checks: 3, maxItem: 20, maxIncrease: 5 };
 const rules6AB = { T: rule(30, 70, 1, 'Limit T') };
 const rules6C = { L: rule(5, 7, 1, 'List length L') };
 const rules6DE = { T: rule(5, 15, 1, 'Limit T') };
-const rules6F = { L: rule(3, 4, 1, 'List length L') };
+const rules6F = { L: rule(4, 5, 1, 'List length L') };
 
 function valid6AB(v: Values, shape: ListShape = LONG): boolean {
   const T = v.T;
@@ -189,7 +189,7 @@ function question6AB(kind: 'count' | 'sum', v: Values): QuestionBody {
   const { choices, correctId } =
     kind === 'count'
       ? makeChoices(String(times), [], positions.length >= 4 ? ['1', '2', '3', '4'] : ['0', '1', '2', '3'])
-      : numberChoices(total, [times, increases.reduce((s, n) => s + n, 0), total - lastTrue], (n) => n >= 0);
+      : numberChoices(total, [times, increases.reduce((s, n) => s + n, 0), total - lastTrue], (n) => n >= 0, JSON.stringify(v));
 
   return {
     prompt:
@@ -268,7 +268,7 @@ function question6C(v: Values): QuestionBody {
     } else lines.push(`${head}, so score stays ${score}.`);
   }
   const falseChecks = L - 1 - score;
-  const { choices, correctId } = numberChoices(score, [falseChecks, L - 1, L], (n) => n >= 0);
+  const { choices, correctId } = numberChoices(score, [falseChecks, L - 1, L], (n) => n >= 0, JSON.stringify(v));
   return {
     prompt: 'What is the value of score when the steps have finished?',
     notes: [`The list numbers is: ${list.join(', ')}. Item 1 is the first item.`],
@@ -326,7 +326,8 @@ function question5D(N: number, S: number, D: number): QuestionBody {
   const plus = (k: number) => Array.from({ length: k }, (_, i) => S + i * D);
   const { choices, correctId } = makeChoices(
     listText(items),
-    [listText(plus(N - 1)), listText(plus(N + 1)), listText(items.map((n) => n + D)), listText(items.map(() => S))],
+    // One list one item too short or too long, not both: else the right answer is always the middle length.
+    [listText(plus((N + S) % 2 === 0 ? N - 1 : N + 1)), listText(items.map((n) => n + D)), listText(items.map(() => S))],
     [listText(items.map((n) => n + 1)), listText(items.map((n) => n - 1))],
   );
   return {
@@ -364,7 +365,7 @@ const t5D: TemplateDef = {
 
 function question5E(N: number, V: number): QuestionBody {
   const answer = N + 1;
-  const { choices, correctId } = numberChoices(answer, [N, N + 2, 1], (n) => n >= 0);
+  const { choices, correctId } = numberChoices(answer, [N, N + 2, 1], (n) => n >= 0, `${N},${V}`);
   return {
     prompt: 'How many items are in myList when the code has finished?',
     notes: [],

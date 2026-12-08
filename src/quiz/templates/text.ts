@@ -1,5 +1,5 @@
 import { makeChoices } from '../choices';
-import type { CodeNode, QuestionBody, TemplateDef, Values } from '../types';
+import type { CodeNode, QuestionBody, Rng, TemplateDef, Values } from '../types';
 import { WORDS } from '../words';
 import { block, COURSES, loopNode, num, numberChoices, numberFields, rule, timesText } from './shared';
 
@@ -159,20 +159,23 @@ const t9C: TemplateDef = {
 // 9D: build text
 
 const MAX_HASHES = 9;
-const dashes = (hashes: number): string => `-${'#'.repeat(hashes)}-`;
+/** The sign added in the loop. It changes with the values, so a student cannot learn one answer by heart. */
+const MARKS = ['#', '*', '+'];
 
-function question9D(N: number): QuestionBody {
+function question9D(N: number, mark: string, rng: Rng): QuestionBody {
+  const dashes = (hashes: number): string => `-${mark.repeat(hashes)}-`;
   const answer = dashes(N);
   const lines: string[] = [];
   for (let round = 1; round <= N; round++) {
-    lines.push(`Round ${round}: add "#". text is "-${'#'.repeat(round)}".`);
+    lines.push(`Round ${round}: add "${mark}". text is "-${mark.repeat(round)}".`);
   }
-  const mistakes = [N - 1 >= 1 ? dashes(N - 1) : '', dashes(N + 1), `-${'#'.repeat(N)}`].filter((m) => m !== '');
-  const nearby: string[] = [];
-  for (let d = 1; d < MAX_HASHES; d++) {
-    for (const h of [N + d, N - d]) if (h >= 1 && h <= MAX_HASHES) nearby.push(dashes(h));
-  }
-  const { choices, correctId } = makeChoices(answer, mistakes, nearby);
+  // Wrong answers with fewer or more signs. Which ones changes from question to question, so the right
+  // answer is not always the middle length.
+  const fewer = [N - 1, N - 2, N - 3].filter((h) => h >= 1);
+  const more = [N + 1, N + 2, N + 3].filter((h) => h <= MAX_HASHES);
+  const below = Math.min(fewer.length, Math.floor(rng() * 4));
+  const wrong = [...fewer.slice(0, below), ...more, ...fewer.slice(below)].slice(0, 3).map(dashes);
+  const { choices, correctId } = makeChoices(answer, wrong, [`-${mark.repeat(N)}`, `${mark.repeat(N)}-`]);
   return {
     prompt: 'What is text when the steps have finished?',
     notes: [],
@@ -180,7 +183,7 @@ function question9D(N: number): QuestionBody {
       style: 'steps',
       scripts: [[
         step('Set text to "-"'),
-        loopNode(`Repeat ${timesText(N)}`, [step('Add "#" to the end of text')]),
+        loopNode(`Repeat ${timesText(N)}`, [step(`Add "${mark}" to the end of text`)]),
         step('Add "-" to the end of text'),
       ]],
     },
@@ -198,9 +201,9 @@ function question9D(N: number): QuestionBody {
 const t9D: TemplateDef = {
   id: '9D', version: 1, title: 'Build text', answerType: 'single',
   courseIds: COURSES, ranges: rulesBuild, usesWords: false,
-  fields: (p) => numberFields(rulesBuild, p),
-  isValid: (v) => Number.isInteger(num(v, 'N')) && num(v, 'N') >= 1,
-  build: (v) => question9D(num(v, 'N')),
+  fields: (p) => ({ ...numberFields(rulesBuild, p), mark: MARKS }),
+  isValid: (v) => Number.isInteger(num(v, 'N')) && num(v, 'N') >= 1 && MARKS.includes(String(v.mark)),
+  build: (v, rng) => question9D(num(v, 'N'), String(v.mark), rng),
 };
 
 // ---------- The same ideas with fewer steps and smaller numbers ----------
@@ -217,7 +220,7 @@ const t9E: TemplateDef = {
 
 function question9F(word: string): QuestionBody {
   const length = word.length;
-  const { choices, correctId } = numberChoices(length, [length - 1, length + 1, length + 2], (n) => n >= 1);
+  const { choices, correctId } = numberChoices(length, [length - 1, length + 1, length + 2], (n) => n >= 1, word);
   return {
     prompt: 'What is the value of size when the steps have finished?',
     notes: [],
@@ -258,9 +261,9 @@ const rulesShortBuild = { N: rule(1, 3, 1, 'Hashes N') };
 const t9H: TemplateDef = {
   id: '9H', version: 1, title: 'Build a short text', answerType: 'single',
   courseIds: COURSES, ranges: rulesShortBuild, usesWords: false,
-  fields: (p) => numberFields(rulesShortBuild, p),
-  isValid: (v) => Number.isInteger(num(v, 'N')) && num(v, 'N') >= 1,
-  build: (v) => question9D(num(v, 'N')),
+  fields: (p) => ({ ...numberFields(rulesShortBuild, p), mark: MARKS }),
+  isValid: (v) => Number.isInteger(num(v, 'N')) && num(v, 'N') >= 1 && MARKS.includes(String(v.mark)),
+  build: (v, rng) => question9D(num(v, 'N'), String(v.mark), rng),
 };
 
 export const textTemplates: TemplateDef[] = [t9A, t9B, t9C, t9D, t9E, t9F, t9G, t9H];
