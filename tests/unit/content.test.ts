@@ -410,12 +410,12 @@ describe('validateContent', () => {
   const q = (i: number, section = 's1') => fixedQ({}, { id: `q${i}`, sectionId: section }) as QuestionDef;
   const content = (sections: QuizContent['sections']): QuizContent => ({ version: 1, courseId: 'c', courseName: 'C', sections });
   it('accepts good content', () => expect(validateContent(good())).toEqual([]));
-  it('limits questions to 1-100', () => {
+  it('limits questions to 1-120', () => {
     const many = (n: number) => content([{ id: 's1', title: 'S', questions: Array.from({ length: n }, (_, i) => q(i)) }]);
-    expect(LIMITS.contentQuestions).toEqual({ min: 1, max: 100 });
+    expect(LIMITS.contentQuestions).toEqual({ min: 1, max: 120 });
     expect(validateContent(many(1))).toEqual([]);
-    expect(validateContent(many(100))).toEqual([]);
-    expect(paths(validateContent(many(101)))).toContain('sections');
+    expect(validateContent(many(120))).toEqual([]);
+    expect(paths(validateContent(many(121)))).toContain('sections');
     expect(paths(validateContent(content([])))).toContain('sections');
   });
   it('limits sections to 1-20', () => {

@@ -462,3 +462,34 @@
 .explanation p {
   white-space: pre-wrap;
 }
+
+/* Code in a choice or a shown answer (Mix questions): a code font, line breaks and spaces kept. */
+.choice-code {
+  font-family: ui-monospace, 'Cascadia Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 0.92rem;
+  /* Long lines wrap instead of scrolling; the spaces at the start of a line still show the indent. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+/* A step table in an explanation: how the values change, line by line. */
+.trace-wrap {
+  margin-block: 6px;
+}
+.trace {
+  border-collapse: collapse;
+  font-family: ui-monospace, 'Cascadia Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 0.9rem;
+}
+.trace th,
+.trace td {
+  padding: 4px 10px;
+  border: 1px solid var(--line, #d5d9e6);
+  text-align: center;
+}
+.trace th {
+  background: var(--soft-bg, #f1f3fa);
+  font-weight: 600;
+}

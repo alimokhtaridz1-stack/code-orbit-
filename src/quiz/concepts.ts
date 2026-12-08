@@ -1,4 +1,4 @@
-import type { TemplateId } from './types';
+import type { BloxTemplateId, MixTemplateId, TemplateId } from './types';
 
 /** The exam's concepts, in exam order. Students see these titles on the results screen. */
 export const CONCEPTS = [
@@ -13,7 +13,28 @@ export const CONCEPTS = [
   { id: 'mix', title: 'Mix' },
 ] as const satisfies readonly { id: string; title: string }[];
 
-export type ConceptId = (typeof CONCEPTS)[number]['id'];
+/**
+ * The concepts of course 312 (Mix Advanced), in the order of its 9 sections (the owner approved them, 2026-12-08).
+ * Their IDs start with "mix-", so they never clash with the Blox concepts above.
+ */
+export const MIX_CONCEPTS = [
+  { id: 'mix-code', title: 'Blocks and code' },
+  { id: 'mix-conditions-loops', title: 'Conditions and loops' },
+  { id: 'mix-lists', title: 'Lists' },
+  { id: 'mix-functions', title: 'Functions' },
+  { id: 'mix-sum-count', title: 'Sum, count and conditional sum' },
+  { id: 'mix-min-max-average', title: 'Minimum, maximum and average' },
+  { id: 'mix-linear-search', title: 'Linear search' },
+  { id: 'mix-sorting', title: 'Sorting and swap' },
+  { id: 'mix-mix', title: 'Mix' },
+] as const satisfies readonly { id: string; title: string }[];
+
+export type BloxConceptId = (typeof CONCEPTS)[number]['id'];
+export type MixConceptId = (typeof MIX_CONCEPTS)[number]['id'];
+export type ConceptId = BloxConceptId | MixConceptId;
+
+/** Every concept: the Blox ones in exam order, then the Mix ones in section order. A try has only one course's. */
+export const ALL_CONCEPTS: readonly { id: ConceptId; title: string }[] = [...CONCEPTS, ...MIX_CONCEPTS];
 
 /** Teacher-written questions have no concept; they are counted here, shown last. */
 export const OTHER = { id: 'other', title: 'Other questions' } as const;
@@ -23,7 +44,7 @@ export type GroupId = ConceptId | typeof OTHER.id;
 export const WEAK_BELOW = 70;
 
 /** The concept of each built-in question type. Change the mapping here only. */
-export const TEMPLATE_CONCEPT: Record<TemplateId, ConceptId> = {
+export const TEMPLATE_CONCEPT: Record<BloxTemplateId, BloxConceptId> = {
   '1A': 'loops', '1B': 'loops', '1C': 'loops', '2A': 'loops', '2B': 'loops', '2C': 'loops',
   '3A': 'nested-loops', '3B': 'nested-loops', '3C': 'nested-loops',
   '4A': 'coordinates', '4B': 'coordinates', '4C': 'coordinates',
@@ -44,16 +65,25 @@ export const TEMPLATE_CONCEPT: Record<TemplateId, ConceptId> = {
   '12F': 'cloning', '12G': 'start', '12H': 'signals', '12I': 'mix', '12J': 'mix',
 };
 
+/** A Mix type's concept is its section: M3B is in section 3, Lists. */
+export function mixConceptOf(id: MixTemplateId): MixConceptId {
+  return MIX_CONCEPTS[Number(id[1]) - 1]!.id;
+}
+
+const isMixId = (id: string): id is MixTemplateId => /^M[1-9][A-R]$/.test(id);
+
 /** A question of a try as far as concepts go: built-in questions carry their template ID, which is not secret. */
 export type ConceptQuestion = { questionId: string; templateId?: TemplateId };
 export type ConceptGroup<Q extends ConceptQuestion = ConceptQuestion> = { id: GroupId; title: string; questions: Q[] };
 export type ConceptScore = { id: GroupId; title: string; right: number; total: number; percent: number };
 
-const ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, OTHER];
+const ORDER: readonly { id: GroupId; title: string }[] = [...ALL_CONCEPTS, OTHER];
 
 /** The concept of a question: its template's concept, or Other questions for teacher-written ones. */
 export function conceptOf(templateId: TemplateId | undefined): GroupId {
-  return (templateId !== undefined && Object.hasOwn(TEMPLATE_CONCEPT, templateId) ? TEMPLATE_CONCEPT[templateId] : undefined) ?? OTHER.id;
+  if (templateId === undefined) return OTHER.id;
+  if (isMixId(templateId)) return mixConceptOf(templateId);
+  return (Object.hasOwn(TEMPLATE_CONCEPT, templateId) ? TEMPLATE_CONCEPT[templateId as BloxTemplateId] : undefined) ?? OTHER.id;
 }
 
 /**

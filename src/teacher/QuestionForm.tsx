@@ -3,8 +3,8 @@ import { useContext, useId, useLayoutEffect, useRef, useState } from 'preact/hoo
 import { newQuestionId, saveQuestion } from '../data/teacher';
 import type { QuestionDef } from '../quiz/content';
 import type { Course } from '../quiz/courses';
-import { defaultParameters, TEMPLATES } from '../quiz/templates/registry';
-import type { AnswerType, Parameters, TemplateId } from '../quiz/types';
+import { defaultParameters, findTemplate, templatesForCourse } from '../quiz/templates/registry';
+import type { AnswerType, Parameters, Template, TemplateId } from '../quiz/types';
 import { compareKey, LIMITS, PICTURE_FILE, textLength, validateQuestion, type FieldError } from '../quiz/validate';
 import { Icon } from '../ui/icons';
 import { QuestionPicture } from '../ui/QuestionPicture';
@@ -65,6 +65,12 @@ export const ANSWER_TYPES: { id: AnswerType; label: string }[] = [
 export const SAVED = 'The question was saved.';
 export const MAX_PICTURE_BYTES = 2 * 1024 * 1024;
 
+/** The types a teacher can choose for a course (Mix for 312, Blox for the others), plus the one already chosen. */
+const typeChoices = (courseId: string, chosen: Template | undefined): readonly Template[] => {
+  const list = templatesForCourse(courseId);
+  return chosen && !list.includes(chosen) ? [chosen, ...list] : list;
+};
+
 const firstSection = (courses: Course[], courseId: string): string =>
   courses.find((c) => c.id === courseId)?.sections[0]?.id ?? '';
 const blankRows = (prefix: string, n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i + 1}`, text: '' }));
@@ -107,7 +113,7 @@ export function questionSession(q: QuestionDef, courseId: string | undefined, co
   form.sectionId = sections.some((s) => s.id === q.sectionId) ? q.sectionId : firstSection(courses, course);
   form.title = mode === 'duplicate' ? cut(`Copy of ${q.title}`, LIMITS.titleLength) : q.title;
   if (q.kind === 'generated') {
-    const t = TEMPLATES.find((x) => x.id === q.templateId);
+    const t = findTemplate(q.templateId);
     form.kind = 'generated';
     form.templateId = q.templateId;
     form.ranges = rangeText({ ...(t ? defaultParameters(t).ranges : {}), ...q.parameters.ranges });
@@ -151,7 +157,7 @@ export function checkForm(f: FormState, courses: Course[]): { def: QuestionDef |
   const head = { id: f.id, sectionId: f.sectionId, title: f.title };
   let def: QuestionDef;
   if (f.kind === 'generated') {
-    const t = TEMPLATES.find((x) => x.id === f.templateId);
+    const t = findTemplate(f.templateId);
     if (!t) {
       errors.push(...validateQuestion({ ...head, kind: 'fixed', fixed: undefined }).filter((e) => e.path === 'title'));
       errors.push({ path: 'templateId', message: 'Choose a question type.' });
@@ -304,7 +310,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
   const checkError = useErrorCheck();
   const f = s.form;
   const readOnly = locked || busy;
-  const template = TEMPLATES.find((t) => t.id === f.templateId);
+  const template = findTemplate(f.templateId);
 
   // Errors and messages are kept by App, so they can reach the page in a later render than this form's own state.
   // Focus moves after they are shown and the form is no longer busy (busy turns off checkboxes, which cannot take focus).
@@ -478,8 +484,8 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
     setMoveNote(`Item ${i + by + 1} of ${f.options.length}`);
   };
   const chooseTemplate = (id: string) => set((old) => {
-    const t = TEMPLATES.find((x) => x.id === id);
-    const oldTitle = TEMPLATES.find((x) => x.id === old.templateId)?.title;
+    const t = findTemplate(id);
+    const oldTitle = findTemplate(old.templateId)?.title;
     return {
       templateId: (t?.id ?? '') as FormState['templateId'],
       ranges: t ? rangeText(defaultParameters(t).ranges) : {},
@@ -731,7 +737,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
             <label for={`${u}-template`}>Question type</label>
             <select id={`${u}-template`} value={f.templateId} disabled={readOnly} {...a11y(['templateId'])} onChange={(e) => chooseTemplate(e.currentTarget.value)}>
               <option value="">Choose a type</option>
-              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.title} ({t.id})</option>)}
+              {typeChoices(f.courseId, template).map((t) => <option key={t.id} value={t.id}>{t.title} ({t.id})</option>)}
             </select>
             {errorText('templateId')}
           </div>

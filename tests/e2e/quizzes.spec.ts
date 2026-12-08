@@ -13,7 +13,7 @@ const PER_TRY_HINT = 'Students get this many of the selected questions in each t
 const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
 const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
-const COUNT_RANGE = 'Choose 1-100 questions.';
+const COUNT_RANGE = 'Choose 1-120 questions.';
 const LINK = /^http:\/\/127\.0\.0\.1:4173\/\?quiz=[a-z0-9-]+-[2-9a-hjkmnp-z]{16}$/;
 const WRITE = '**/google.firestore.v1.Firestore/Write/channel**';
 const COUNT = '**/*:runAggregationQuery*';
@@ -133,12 +133,12 @@ test.describe('the new link form', () => {
     await expect(form.getByText('There are no questions for this course yet. Add some in the question bank.')).toBeVisible();
   });
 
-  test('selections and totals update, questions can be previewed, and 0 or 101 questions cannot be used', async ({ page }, info) => {
+  test('selections and totals update, questions can be previewed, and 0 or 121 questions cannot be used', async ({ page }, info) => {
     const own = ownCourse(info, 'Big course');
     const t = await signInTeacher(page, info, [own]);
     const mine = titled(`mine${tag(info)}`, 's9', `My text question ${tag(info)}`, 'My own prompt about text');
     await seedBankQuestion(t, '221', mine);
-    const many = Array.from({ length: 101 }, (_, i) => fixedQuestion(`big${tag(info)}x${i}`, i < 51 ? 'sa' : 'sb'));
+    const many = Array.from({ length: 121 }, (_, i) => fixedQuestion(`big${tag(info)}x${i}`, i < 61 ? 'sa' : 'sb'));
     for (const q of many) await seedBankQuestion(t, own.id, q);
     await page.reload();
     const form = newLink(page);
@@ -187,20 +187,20 @@ test.describe('the new link form', () => {
     await create(page).click();
     await expect(form.getByText(COUNT_RANGE)).toBeVisible();
 
-    // 101 selected: too many.
+    // 121 selected: too many.
     await chooseCourse(page, own.name);
     await form.getByRole('button', { name: 'Select all: Section A' }).click();
     await form.getByRole('button', { name: 'Select all: Section B' }).click();
-    await expect(form.getByText('101 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('121 questions selected', { exact: true })).toBeVisible();
     await create(page).click();
     await expect(form.getByText(COUNT_RANGE)).toBeVisible();
     await form.getByRole('button', { name: 'Clear: Section B' }).click();
-    await expect(form.getByText('51 questions selected', { exact: true })).toBeVisible();
+    await expect(form.getByText('61 questions selected', { exact: true })).toBeVisible();
 
     // Questions per try must be 1 to the selected count.
-    await form.getByLabel('Questions per try').fill('52');
+    await form.getByLabel('Questions per try').fill('62');
     await create(page).click();
-    await expect(form.getByText('Questions per try must be a whole number from 1 to 51.')).toBeVisible();
+    await expect(form.getByText('Questions per try must be a whole number from 1 to 61.')).toBeVisible();
     await page.waitForTimeout(500);
     expect((await savedQuizzes(t.uid)).quizzes).toHaveLength(0);
   });

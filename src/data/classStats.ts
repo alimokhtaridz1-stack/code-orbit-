@@ -1,4 +1,4 @@
-import { CONCEPTS, conceptOf, OTHER, WEAK_BELOW, type GroupId } from '../quiz/concepts';
+import { ALL_CONCEPTS, conceptOf, OTHER, WEAK_BELOW, type GroupId } from '../quiz/concepts';
 import type { TemplateId } from '../quiz/types';
 import { conceptStats, resultFor } from './results';
 import type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
@@ -8,7 +8,7 @@ export type ContentQuestion = { title: string; section: string; templateId?: Tem
 
 const conceptIdOf = (q: ContentQuestion): GroupId => q.concept ?? conceptOf(q.templateId);
 
-const EXAM_ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, OTHER];
+const EXAM_ORDER: readonly { id: GroupId; title: string }[] = [...ALL_CONCEPTS, OTHER];
 const orderOf = (id: GroupId): number => EXAM_ORDER.findIndex((c) => c.id === id);
 const titleOf = (id: GroupId): string => EXAM_ORDER.find((c) => c.id === id)?.title ?? OTHER.title;
 const percentOf = (right: number, total: number): number => Math.round((right / total) * 100);

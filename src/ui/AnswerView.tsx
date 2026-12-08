@@ -11,7 +11,9 @@ export function AnswerView({ answer, viewBox }: { answer: ShownAnswer; viewBox: 
     <List class={`shown-answer ${answer.values.length === 1 ? 'one' : ''}`}>
       {answer.values.map((value, i) => (
         <li key={i}>
-          <span class="shown-value" dir="auto">{plainText(value.text)}</span>
+          {value.mono
+            ? <code class="shown-value choice-code" dir="ltr">{value.text}</code>
+            : <span class="shown-value" dir="auto">{plainText(value.text)}</span>}
           {value.drawing && (
             <Drawing segments={value.drawing} viewBox={viewBox} label={describeDrawing(value.drawing)} />
           )}

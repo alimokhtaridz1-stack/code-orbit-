@@ -40,8 +40,10 @@ describe('dedupeBuiltIns', () => {
   it('shows each built-in once, in the first course, and lists both courses for it', () => {
     const { groups: out, coursesById } = dedupeBuiltIns(groups);
     const shown = out.flatMap((c) => c.sections.flatMap((s) => s.questions));
-    expect(shown.filter((q) => q.builtIn)).toHaveLength(builtIns.length);
-    expect(new Set(shown.filter((q) => q.builtIn).map((q) => q.id)).size).toBe(builtIns.length);
+    // The 74 Blox ones once, plus the Mix ones of 312 (their own course).
+    const all = builtIns.length + builtInQuestions('312').length;
+    expect(shown.filter((q) => q.builtIn)).toHaveLength(all);
+    expect(new Set(shown.filter((q) => q.builtIn).map((q) => q.id)).size).toBe(all);
     for (const q of builtIns) expect(coursesById.get(q.id)).toEqual(['221', '212']);
     // The kept copy sits in course 221, the first course with it.
     expect(out[0]!.id).toBe('221');

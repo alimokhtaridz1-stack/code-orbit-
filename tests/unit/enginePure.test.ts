@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import path, { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The quiz server (functions/) bundles the engine in src/quiz, so the engine must not load Firebase or the
@@ -11,10 +11,11 @@ function files(dir: string): string[] {
 /** Forward slashes on every platform: Windows gives `src\quiz\templates\pen.ts`. */
 const posix = (file: string): string => file.replaceAll('\\', '/');
 
-/** True when `spec`, imported by `file` in src/quiz, points outside src/quiz. */
+/** True when `spec`, imported by `file` in src/quiz, points outside src/quiz. Folders inside src/quiz (templates/mix) count. */
 function outsideEngine(file: string, spec: string): boolean {
-  const inTemplates = posix(file).includes('/quiz/templates/');
-  return !spec.startsWith('.') || (spec.startsWith('../') && !inTemplates) || spec.startsWith('../../');
+  if (!spec.startsWith('.')) return true;
+  const target = path.posix.normalize(path.posix.join(path.posix.dirname(posix(file)), spec));
+  return !target.startsWith('src/quiz/');
 }
 
 describe('outsideEngine', () => {

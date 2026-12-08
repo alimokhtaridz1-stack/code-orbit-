@@ -1,7 +1,7 @@
 import { builtInQuestions } from '../quiz/content';
 import type { AnswerType, Template } from '../quiz/types';
 import { WORDS } from '../quiz/words';
-import { LEVELS, TEMPLATE_LEVEL } from '../quiz/levels';
+import { levelIdOf, LEVELS } from '../quiz/levels';
 import { Icon } from '../ui/icons';
 import { lessonsFor, rangeText, wordingToCheck } from './details';
 import { TryQuestion } from './TryQuestion';
@@ -15,14 +15,14 @@ export const ANSWER_TYPES: Record<AnswerType, string> = {
 
 /** Everything the trainer needs to check one built-in question type. */
 export function TypeCard({ template: t, seed }: { template: Template; seed: number }) {
-  const def = builtInQuestions('221').find((q) => q.kind === 'generated' && q.templateId === t.id)!;
+  const def = builtInQuestions(t.courseIds[0]!).find((q) => q.kind === 'generated' && q.templateId === t.id)!;
   return (
     <article class="panel stack type-card" id={`type-${t.id}`} aria-labelledby={`title-${t.id}`}>
       <h3 class="row" id={`title-${t.id}`}><span class="chip">{t.id}</span> {t.title}</h3>
       <dl class="details">
         <div><dt>Courses</dt><dd>{t.courseIds.join(' and ')}</dd></div>
         <div><dt>Related lessons</dt><dd>{lessonsFor(t)}</dd></div>
-        <div><dt>Level (teachers only)</dt><dd>{LEVELS.find((l) => l.id === TEMPLATE_LEVEL[t.id])!.title}</dd></div>
+        <div><dt>Level (teachers only)</dt><dd>{LEVELS.find((l) => l.id === levelIdOf(t.id))?.title ?? ''}</dd></div>
         <div><dt>Answer type</dt><dd>{ANSWER_TYPES[t.answerType]}</dd></div>
         <div>
           <dt>Number ranges</dt>

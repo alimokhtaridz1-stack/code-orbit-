@@ -380,7 +380,7 @@ describe('lesson-quiz style questions 12A-12J', () => {
     };
     for (const id of IDS12) {
       const t = tpl(id);
-      expect(TEMPLATE_CONCEPT[t.id], id).toBe(concept[id]);
+      expect(TEMPLATE_CONCEPT[t.id as keyof typeof TEMPLATE_CONCEPT], id).toBe(concept[id]);
       const sets = valueSets(t);
       expect(sets.length, id).toBeGreaterThanOrEqual(2);
       for (const [i, v] of sets.entries()) {

@@ -5,7 +5,7 @@ import { HISTORY_PER_QUIZ, loadNicknameHistory, loadStudentIdHistory, type Nickn
 import type { AttemptRecord, NicknameGroup } from '../data/schema';
 // Student IDs (round 3): the teacher-only IDs of this nickname's tries.
 import { alsoUnder, groupStudentIds, sharedStudentIds, type StudentIds } from '../data/studentIds';
-import { CONCEPTS, conceptOf, OTHER } from '../quiz/concepts';
+import { ALL_CONCEPTS, conceptOf, OTHER } from '../quiz/concepts';
 import { STAR_RULE } from '../quiz/stars';
 import type { TemplateId } from '../quiz/types';
 import { Icon } from '../ui/icons';
@@ -31,7 +31,7 @@ function sectionScore(r: AttemptRecord, id: string): string {
 
 const conceptTitle = (templateId: TemplateId | undefined): string => {
   const id = conceptOf(templateId);
-  return CONCEPTS.find((c) => c.id === id)?.title ?? OTHER.title;
+  return ALL_CONCEPTS.find((c) => c.id === id)?.title ?? OTHER.title;
 };
 
 type Props = {

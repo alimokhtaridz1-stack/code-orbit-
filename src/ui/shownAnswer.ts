@@ -3,7 +3,7 @@ import type { Choice } from '../quiz/types';
 
 /** An answer in a form that can be shown. No values means there is no answer. */
 export type ShownAnswer = { ordered: boolean; values: ShownValue[] };
-export type ShownValue = { text: string; drawing?: Choice['drawing'] };
+export type ShownValue = { text: string; drawing?: Choice['drawing']; mono?: boolean };
 
 /** The name people see for a choice. Drawings have neutral names. */
 export function choiceName(choice: Choice, index: number): string {
@@ -13,7 +13,7 @@ export function choiceName(choice: Choice, index: number): string {
 function valuesFor(q: QuestionInstance, ids: readonly string[], ordered: boolean): ShownAnswer {
   const values: ShownValue[] = [];
   const add = (choice: Choice | undefined) => {
-    if (choice) values.push({ text: choiceName(choice, q.choices.indexOf(choice)), drawing: choice.drawing });
+    if (choice) values.push({ text: choiceName(choice, q.choices.indexOf(choice)), drawing: choice.drawing, ...(choice.mono ? { mono: true } : {}) });
   };
   if (ordered) ids.forEach((id) => add(q.choices.find((c) => c.id === id)));
   else q.choices.filter((c) => ids.includes(c.id)).forEach(add);

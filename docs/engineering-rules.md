@@ -142,13 +142,19 @@ Budgets (current size plus headroom):
 
 | Page | First-load budget raw | First-load budget gz | Total budget raw | Total budget gz |
 |---|---|---|---|---|
-| `index.html` | 72,000 B | 24,000 B | 800,000 B | 235,000 B |
-| `teacher.html` | 220,000 B | 68,000 B | 1,000,000 B | 305,000 B |
+| `index.html` | 72,000 B | 24,000 B | 730,000 B | 225,000 B |
+| `teacher.html` | 220,000 B | 68,000 B | 1,100,000 B | 330,000 B |
 | `privacy.html` | 80,000 B | 30,000 B | 90,000 B | 35,000 B |
 
 On 2026-12-08 the `index.html` total raw budget went from 750,000 B to
 800,000 B: the 46 new built-in question types brought the total to about
 755,000 B. They are in a lazy chunk, so the student first load is unchanged.
+
+Later on 2026-12-08 the 114 Mix question types of course 312 were added. The student page no longer loads the
+question engine at all (it read the public quiz through `quizDoc.ts`; that parser is now `publicQuiz.ts`), so its
+total fell to about 685,000 B raw / 212,000 B gz and its total budget was tightened to 730,000 B / 225,000 B. The
+teacher page needs every question type (bank, preview, review), so its total grew to about 1,047,000 B raw /
+312,000 B gz and its total budget went to 1,100,000 B / 330,000 B.
 
 Headroom reasoning: budgets exist to catch accidental bloat — a heavy
 new dependency, a duplicated chunk, a lost code-split — not to block
