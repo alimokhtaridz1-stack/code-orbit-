@@ -96,7 +96,7 @@ function clean(x: unknown, depth = 0): boolean {
 const isSegment = (x: unknown): boolean =>
   isObj(x) && isNum(x.x1) && isNum(x.y1) && isNum(x.x2) && isNum(x.y2);
 const isChoice = (x: unknown): boolean =>
-  isObj(x) && isStr(x.id) && (x.text === undefined || isStr(x.text)) &&
+  isObj(x) && isStr(x.id) && (x.text === undefined || isStr(x.text)) && (x.mono === undefined || x.mono === true) &&
   (x.drawing === undefined || isArrOf(x.drawing, isSegment as (e: unknown) => e is unknown));
 const ROLES = ['event', 'motion', 'pen', 'variable', 'clone', 'list', 'signal', 'wait', 'motor', 'step'];
 function isNode(x: unknown, depth = 0): boolean {
@@ -132,7 +132,7 @@ function isQuestion(x: unknown): boolean {
   if (x.picture !== undefined && !(isObj(x.picture) && isStr(x.picture.file) && isStr(x.picture.alt))) return false;
   if (x.code !== undefined) {
     const c = x.code;
-    if (!isObj(c) || !['blox', 'lego', 'scratch', 'steps'].includes(c.style as string)) return false;
+    if (!isObj(c) || !['blox', 'lego', 'scratch', 'steps', 'python'].includes(c.style as string)) return false;
     if (!Array.isArray(c.scripts) || !c.scripts.every((sc) => Array.isArray(sc) && sc.every((n) => isNode(n)))) return false;
   }
   return true;

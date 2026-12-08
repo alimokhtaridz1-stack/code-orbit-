@@ -6,6 +6,9 @@ const IDS = ['1', '2', '3', '4', '5', '6', '7', '8']
   .concat(['9A', '9B', '9C', '9D', '9E', '9F', '9G', '9H'])
   .concat(['10A', '10B', '10C', '10D', '11A', '11B', '11C', '11D'])
   .concat(['12A', '12B', '12C', '12D', '12E', '12F', '12G', '12H', '12I', '12J']);
+/** The Mix types of 312, M1A ... M9I, as many per section as the catalogue has. */
+const MIX_COUNTS = [18, 17, 15, 13, 12, 12, 8, 10, 9];
+const MIX_IDS = MIX_COUNTS.flatMap((count, i) => Array.from({ length: count }, (_, k) => `M${i + 1}${String.fromCharCode(65 + k)}`));
 /** The types of one group: 1 gives 1A-1F, not 10A-11D. */
 const ofGroup = (n: string): string[] => IDS.filter((id) => new RegExp(`^${n}[A-Z]$`).test(id));
 const PAGES = [
@@ -64,15 +67,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('review page', () => {
-  test('shows all 74 types in section order, with the details the trainer needs', async ({ page }) => {
-    await expect(page.locator('.type-card')).toHaveCount(74);
+  test('shows all 188 types in section order (74 Blox, then 114 Mix), with the details the trainer needs', async ({ page }) => {
+    await expect(page.locator('.type-card')).toHaveCount(188);
     const ids = await page.locator('.type-card').evaluateAll((els) => els.map((e) => e.id.replace('type-', '')));
     // Grouped by section, in exam concept order: Start, Coordinates, Loops, Nested loops, Signals, Cloning,
     // Signals and cloning, Lists, Mix.
     const g = (n: string) => ofGroup(n);
     expect(ids).toEqual([
       ...g('10'), '12G', ...g('4'), '12A', '12B', ...g('1'), ...g('2'), ...g('3'), ...g('7'), '12H',
-      ...g('8'), '12E', '12F', ...g('11'), ...g('5'), ...g('6'), '12C', '12D', ...g('9'), '12I', '12J',
+      ...g('8'), '12E', '12F', ...g('11'), ...g('5'), ...g('6'), '12C', '12D', ...g('9'), '12I', '12J', ...MIX_IDS,
     ]);
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByText('only for the teacher').first()).toBeVisible();
@@ -86,7 +89,13 @@ test.describe('review page', () => {
     // The level is for teachers: it is on the review card.
     await expect(card(page, '1D').locator('dd', { hasText: /^Easy$/ })).toBeVisible();
     await expect(card(page, '1C').locator('dd', { hasText: /^Hard$/ })).toBeVisible();
-    for (const id of IDS) {
+    // Mix types: course 312, a Python code box with line numbers, and the level for teachers.
+    const m = card(page, 'M2F');
+    await expect(m.locator('dd', { hasText: /^312$/ })).toBeVisible();
+    await expect(m.locator('dd', { hasText: /^Hard$/ })).toBeVisible();
+    await expect(m.locator('.code-python .py-number').first()).toHaveText('1');
+    await expect(m.locator('.code-python .py-keyword').first()).toHaveText('when');
+    for (const id of [...IDS, ...MIX_IDS]) {
       expect((await shownKey(card(page, id))).length, id).toBeGreaterThan(0);
       expect(await keyOf(card(page, id)).locator('.explanation p').count(), id).toBeGreaterThan(0);
     }
@@ -97,13 +106,15 @@ test.describe('review page', () => {
       .locator('.type-card', { hasText: 'Please check in SchoolCode' })
       .evaluateAll((els) => els.map((e) => e.id));
     // Broadcast, When I Receive, key pressed, add to list and increment X position were seen in the lesson quizzes.
-    expect(noted).toEqual(['type-5C', 'type-12I']);
+    expect(noted).toEqual(['type-5C', 'type-12I', 'type-M1E']);
   });
 
   test('can jump to a section', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Sections' });
     await expect(nav.getByRole('listitem')).toHaveText([
       '1Start', '2Coordinates', '3Loops', '4Nested loops', '5Signals', '6Cloning', '7Signals and cloning', '8Lists', '9Mix',
+      '10312: Blocks and code', '11312: Conditions and loops', '12312: Lists', '13312: Functions', '14312: Sum, count and conditional sum',
+      '15312: Minimum, maximum and average', '16312: Linear search', '17312: Sorting and swap', '18312: Mix',
     ]);
     const signals = nav.getByRole('link', { name: /^5\s*Signals$/ });
     await signals.click();
@@ -112,9 +123,9 @@ test.describe('review page', () => {
     await expect(signals).toHaveAttribute('aria-current', 'true');
   });
 
-  test('the shown answer is correct for all 74 types, using only the keyboard', async ({ page }) => {
-    test.slow();
-    for (const id of IDS) {
+  test('the shown answer is correct for all 188 types, using only the keyboard', async ({ page }) => {
+    test.setTimeout(600_000);
+    for (const id of [...IDS, ...MIX_IDS]) {
       await test.step(id, async () => {
         await answerCorrectly(page, card(page, id));
         await check(card(page, id), 'Right');
@@ -156,7 +167,8 @@ test.describe('review page', () => {
   });
 
   test('New values changes every type', async ({ page }) => {
-    for (const id of IDS) {
+    test.setTimeout(300_000);
+    for (const id of [...IDS, ...MIX_IDS]) {
       const q = card(page, id).locator('.question');
       const before = await q.innerHTML();
       await button(card(page, id), /^New values/).click();

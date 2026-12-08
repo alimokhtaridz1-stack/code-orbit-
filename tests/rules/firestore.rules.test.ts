@@ -521,11 +521,15 @@ describe('quiz links', () => {
     await assertSucceeds(createQuiz(a, NEW2, quizData(NEW2, 'alice', { sectionIds: [id64], sectionCounts: { [id64]: 4 }, questionCount: 4 })));
     const NEW3 = 'alice-new-three-mnpqrstuvwxyz234';
     await assertSucceeds(createQuiz(a, NEW3, quizData(NEW3, 'alice', { ...sectionSet(20, 3), questionsPerTry: 60, practiceMode: true })));
-    // Up to 100 questions per link (raised from 60 on 2026-12-08, for the 74 built-in questions).
+    // Up to 120 questions per link (raised from 60 to 100, then to 120 on 2026-12-08, for the 114 Mix questions of 312).
     const NEW4 = 'alice-new-four-mnpqrstuvwxyz234';
     await assertSucceeds(createQuiz(a, NEW4, quizData(NEW4, 'alice', { ...sectionSet(9, 8), questionsPerTry: 20 })));
     const NEW5 = 'alice-new-five-mnpqrstuvwxyz234';
     await assertSucceeds(createQuiz(a, NEW5, quizData(NEW5, 'alice', { ...sectionSet(20, 5), questionsPerTry: 100 })));
+    const NEW6 = 'alice-new-six-mnpqrstuvwxyz234';
+    await assertSucceeds(createQuiz(a, NEW6, quizData(NEW6, 'alice', { ...sectionSet(20, 6), questionsPerTry: 120 })));
+    const NEW7 = 'alice-new-seven-mnpqrstuvwxyz234';
+    await assertFails(createQuiz(a, NEW7, quizData(NEW7, 'alice', { ...sectionSet(11, 11), questionsPerTry: 20 })));
     await assertSucceeds(getDoc(doc(a, 'quizzes', NEW)));
     await assertSucceeds(getDoc(doc(a, 'quizSummaries', NEW)));
     await assertSucceeds(getDoc(copyRef(a, NEW)));

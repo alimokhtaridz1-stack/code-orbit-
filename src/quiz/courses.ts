@@ -1,4 +1,4 @@
-import { CONCEPTS, type ConceptId } from './concepts';
+import { CONCEPTS, MIX_CONCEPTS, type ConceptId } from './concepts';
 
 export type Course = { id: string; name: string; active: boolean; sections: { id: string; title: string }[] };
 
@@ -8,8 +8,13 @@ export type Course = { id: string; name: string; active: boolean; sections: { id
  */
 export const STARTER_SECTIONS: readonly { id: string; title: string }[] = CONCEPTS.map((c, i) => ({ id: `s${i + 1}`, title: c.title }));
 
+/** The 9 sections of the Mix course 312, in its concept order. IDs m1 to m9, so they never clash with s1 to s9. */
+export const MIX_SECTIONS: readonly { id: string; title: string }[] = MIX_CONCEPTS.map((c, i) => ({ id: `m${i + 1}`, title: c.title }));
+
 /** The starter section of a concept. Built-in questions go to the section of their concept (TEMPLATE_CONCEPT). */
 export function starterSectionOf(concept: ConceptId): string {
+  const mix = MIX_CONCEPTS.findIndex((c) => c.id === concept);
+  if (mix >= 0) return `m${mix + 1}`;
   return `s${CONCEPTS.findIndex((c) => c.id === concept) + 1}`;
 }
 
@@ -55,8 +60,9 @@ export function starterNote(r: StarterReport): string {
 
 const sections = (): Course['sections'] => STARTER_SECTIONS.map((s) => ({ ...s }));
 
-/** Both courses have the same 9 sections and the same questions. */
+/** 221 and 212 have the same 9 sections and the same Blox questions. 312 has its own 9 sections and Mix questions. */
 export const STARTER_COURSES: readonly Course[] = [
   { id: '221', name: '221 - Blox Advanced fast', active: true, sections: sections() },
   { id: '212', name: '212 - Blox Advanced normal 2', active: true, sections: sections() },
+  { id: '312', name: '312 - Mix Advanced', active: true, sections: MIX_SECTIONS.map((s) => ({ ...s })) },
 ];

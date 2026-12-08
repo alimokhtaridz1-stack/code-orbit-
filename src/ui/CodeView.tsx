@@ -3,6 +3,7 @@ import type { CodeDisplay } from '../quiz/types';
 import { BlockScript } from './BlockScript';
 import { codeLines } from './codeText';
 import { LegoScript } from './LegoScript';
+import { PythonView } from './PythonView';
 import { StepList } from './StepList';
 
 export type CodeViewProps = { code: CodeDisplay };
@@ -56,6 +57,7 @@ export function CodeView({ code }: CodeViewProps) {
         {scripts.map((script, i) => {
           if (style === 'lego') return <LegoScript key={i} nodes={script} index={i} />;
           if (style === 'steps') return <StepList key={i} nodes={script} />;
+          if (style === 'python') return <PythonView key={i} nodes={script} />;
           return <BlockScript key={i} nodes={script} style={style} />;
         })}
       </div>

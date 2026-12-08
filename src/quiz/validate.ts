@@ -1,4 +1,4 @@
-import { defaultParameters, getTemplate, TEMPLATES } from './templates/registry';
+import { ALL_TEMPLATES, defaultParameters, getTemplate } from './templates/registry';
 import type { AnswerType, Parameters, Picture, Template, TemplateId } from './types';
 import { hasTwoValueSets } from './values';
 
@@ -42,7 +42,7 @@ export const LIMITS = {
   wordLetters: { min: 4, max: 8 },
   courseSections: { min: 1, max: 20 },
   contentSections: { min: 1, max: 20 },
-  contentQuestions: { min: 1, max: 100 }, // the owner raised it from 60 on 2026-12-08 for the 74 built-in questions
+  contentQuestions: { min: 1, max: 120 }, // the owner raised it from 60 to 100, then to 120 on 2026-12-08, so one 312 link holds all 114 Mix questions
   maxBytes: 900_000, // a saved copy must be smaller than this many UTF-8 bytes
 } as const;
 
@@ -294,7 +294,7 @@ function checkGenerated(errs: FieldError[], prefix: string, q: Obj): void {
   let t: Template | undefined;
   if (!isStr(q.templateId)) {
     errs.push({ path: p('templateId'), message: 'Choose a question type.' });
-  } else if (!TEMPLATES.some((x) => x.id === q.templateId)) {
+  } else if (!ALL_TEMPLATES.some((x) => x.id === q.templateId)) {
     errs.push({ path: p('templateId'), message: 'This question type does not exist.' });
   } else if (typeof q.templateVersion !== 'number' || !Number.isInteger(q.templateVersion)) {
     errs.push({ path: p('templateVersion'), message: 'The question type version must be a whole number.' });

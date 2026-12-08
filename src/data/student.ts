@@ -17,10 +17,10 @@ import type { CheckReply, FinishReply, ResumeReply, StartReply } from '../quiz/s
 import type { BoardRow } from '../quiz/stars';
 import { AppError, toAppError, unavailable } from './errors';
 import { EMULATORS, firebaseApp, firestore, splitHost } from './firebase';
-import { parsePublicQuiz, type PublicQuiz } from './quizDoc';
+import { parsePublicQuiz, type PublicQuiz } from './publicQuiz';
 import type { Answer } from './schema';
 
-export type { PublicQuiz } from './quizDoc';
+export type { PublicQuiz } from './publicQuiz';
 export type { CheckReply, FinishReply, ResumeReply, StartReply, StudentQuestion } from '../quiz/studentView';
 /**
  * A student's nickname for a start. `studentId` is the optional class name / student ID (only the

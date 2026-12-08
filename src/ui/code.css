@@ -346,3 +346,45 @@
     row-gap: 6px;
   }
 }
+
+/* Mix (Python) code: line numbers, a code font, Scoolcode-like colours. Long lines scroll sideways. */
+.code-python {
+  padding: 14px 16px 14px 0;
+  background: #1e2235;
+}
+.code-python.can-scroll::after {
+  background: linear-gradient(90deg, transparent, #1e2235);
+}
+.code-python.scrolled::before {
+  background: linear-gradient(270deg, transparent, #1e2235);
+}
+.py-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: ui-monospace, 'Cascadia Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.py-line {
+  display: flex;
+  gap: 14px;
+}
+.py-number {
+  flex: none;
+  width: 2.6em;
+  padding-right: 8px;
+  border-right: 1px solid #3a3f5c;
+  color: #8b90ad;
+  text-align: right;
+  user-select: none;
+}
+.py-text {
+  white-space: pre;
+  color: #f1f2f8;
+  font: inherit;
+}
+.py-keyword { color: #c792ea; font-weight: 600; }
+.py-num { color: #f8b26a; }
+.py-string { color: #a5e07a; }
+.py-call { color: #7cc4ff; }

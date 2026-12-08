@@ -5,7 +5,8 @@ export type Parameters = { ranges: Record<string, Range>; words?: string[] };
 export type Scalar = number | string | boolean;
 export type Values = Record<string, Scalar | number[] | string[]>;
 export type AnswerType = 'single' | 'multiple' | 'text' | 'order';
-export type TemplateId =
+/** The 74 Blox question types of courses 221 and 212. */
+export type BloxTemplateId =
   | '1A' | '1B' | '1C' | '2A' | '2B' | '2C' | '3A' | '3B' | '3C'
   | '4A' | '4B' | '4C' | '5A' | '5B' | '5C' | '6A' | '6B' | '6C'
   | '7A' | '7B' | '7C' | '8A' | '8B' | '8C' | '9A' | '9B' | '9C' | '9D'
@@ -14,6 +15,10 @@ export type TemplateId =
   | '7D' | '7E' | '7F' | '8D' | '8E' | '8F' | '9E' | '9F' | '9G' | '9H'
   | '10A' | '10B' | '10C' | '10D' | '11A' | '11B' | '11C' | '11D'
   | '12A' | '12B' | '12C' | '12D' | '12E' | '12F' | '12G' | '12H' | '12I' | '12J';
+type MixLetter = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R';
+/** The Mix (Python) question types of course 312: M, the section 1-9, then a letter. The registry says which exist. */
+export type MixTemplateId = `M${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${MixLetter}`;
+export type TemplateId = BloxTemplateId | MixTemplateId;
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
 export type PenCommand = { op: 'down' | 'up' } | { op: 'move' | 'right' | 'left'; amount: number };
 export type CodeNode =
@@ -23,8 +28,12 @@ export type CodeNode =
       text: string;
     }
   | { kind: 'loop' | 'if'; text: string; body: CodeNode[] };
-export type CodeDisplay = { style: 'blox' | 'lego' | 'scratch' | 'steps'; scripts: CodeNode[][] };
-export type Choice = { id: string; text?: string; drawing?: Segment[] };
+/**
+ * 'python' is Mix code (course 312): one script, one 'step' block per line, the line's text with its leading spaces.
+ */
+export type CodeDisplay = { style: 'blox' | 'lego' | 'scratch' | 'steps' | 'python'; scripts: CodeNode[][] };
+/** `mono`: the text is code, shown in a code font with its line breaks and spaces. */
+export type Choice = { id: string; text?: string; drawing?: Segment[]; mono?: boolean };
 export type AnswerKey =
   | { type: 'single'; choiceId: string }
   | { type: 'multiple'; choiceIds: string[] }

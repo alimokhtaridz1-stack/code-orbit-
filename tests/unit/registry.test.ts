@@ -76,10 +76,10 @@ describe('registry', () => {
 });
 
 describe('starter courses', () => {
-  it('has courses 221 and 212 with their own names and the same 9 sections, in exam concept order', () => {
-    expect(STARTER_COURSES.map((c) => c.id)).toEqual(['221', '212']);
-    expect(STARTER_COURSES.map((c) => c.name)).toEqual(['221 - Blox Advanced fast', '212 - Blox Advanced normal 2']);
-    for (const c of STARTER_COURSES) {
+  it('has courses 221 and 212 with their own names and the same 9 sections, in exam concept order (312 has its own)', () => {
+    expect(STARTER_COURSES.map((c) => c.id)).toEqual(['221', '212', '312']);
+    expect(STARTER_COURSES.map((c) => c.name)).toEqual(['221 - Blox Advanced fast', '212 - Blox Advanced normal 2', '312 - Mix Advanced']);
+    for (const c of STARTER_COURSES.filter((x) => x.id !== '312')) {
       expect(c.active).toBe(true);
       // The IDs stay s1-s9: saved courses, questions and quiz links already use them.
       expect(c.sections.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);

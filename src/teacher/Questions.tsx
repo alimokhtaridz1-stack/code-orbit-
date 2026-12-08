@@ -4,7 +4,7 @@ import { bankAuthor, groupBank, type BankQuestion } from '../data/bank';
 import { deleteQuestion, listBank, listCourses, type SavedQuestion } from '../data/teacher';
 import type { QuestionDef } from '../quiz/content';
 import type { Course } from '../quiz/courses';
-import { TEMPLATES } from '../quiz/templates/registry';
+import { findTemplate } from '../quiz/templates/registry';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { LevelChip } from '../ui/LevelChip';
@@ -23,7 +23,7 @@ export const SHARING = 'All teachers can see and use every question. Only the te
 /** What kind of question this is, in words. Question type codes are never shown. */
 export function questionKind(q: QuestionDef): string {
   if (q.kind === 'generated') {
-    const t = TEMPLATES.find((x) => x.id === q.templateId);
+    const t = findTemplate(q.templateId);
     return t ? `Changing values · ${t.title}` : 'Changing values';
   }
   return `Fixed · ${ANSWER_TYPES.find((t) => t.id === q.fixed.answerType)?.label ?? ''}`;

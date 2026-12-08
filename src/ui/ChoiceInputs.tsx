@@ -23,7 +23,7 @@ export type ChoiceInputsProps = {
 /** Real radio buttons or checkboxes that look like cards. The first four carry their keyboard number. */
 export function ChoiceInputs({ kind, choices, selected, onSelect, labelledBy, viewBox, disabled, review }: ChoiceInputsProps) {
   const name = useId();
-  const compact = choices.every((c) => c.drawing || (c.text ?? '').length <= SHORT_TEXT);
+  const compact = choices.every((c) => c.drawing || ((c.text ?? '').length <= SHORT_TEXT && !(c.text ?? '').includes('\n')));
   const change = (id: string, on: boolean) => {
     if (kind === 'radio') onSelect([id]);
     else onSelect(choices.map((c) => c.id).filter((other) => (other === id ? on : selected.includes(other))));
@@ -44,7 +44,9 @@ export function ChoiceInputs({ kind, choices, selected, onSelect, labelledBy, vi
               disabled={disabled}
               onChange={(e) => change(choice.id, e.currentTarget.checked)}
             />
-            <span class="choice-label" dir="auto">{plainText(choiceName(choice, i))}</span>
+            {choice.mono
+              ? <code class="choice-label choice-code" dir="ltr">{choiceName(choice, i)}</code>
+              : <span class="choice-label" dir="auto">{plainText(choiceName(choice, i))}</span>}
             {on && <Icon name="check" class="choice-tick" />}
             {mark === 'correct' && <span class="review-tag">Correct answer</span>}
             {mark === 'wrong' && <span class="review-tag">Your answer</span>}

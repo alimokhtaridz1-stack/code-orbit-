@@ -1,4 +1,4 @@
-import { CONCEPTS, conceptOf, OTHER, type ConceptScore, type GroupId } from '../quiz/concepts';
+import { ALL_CONCEPTS, conceptOf, OTHER, type ConceptScore, type GroupId } from '../quiz/concepts';
 import type { TemplateId } from '../quiz/types';
 import type { AttemptRecord, NicknameGroup, ResultsSummary } from './schema';
 
@@ -155,7 +155,7 @@ export function questionStats(records: AttemptRecord[], questionCount: number): 
   return out;
 }
 
-const CONCEPT_ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, OTHER];
+const CONCEPT_ORDER: readonly { id: GroupId; title: string }[] = [...ALL_CONCEPTS, OTHER];
 
 /**
  * The class score per concept, weakest first: right and seen pooled over the finished tries, the same

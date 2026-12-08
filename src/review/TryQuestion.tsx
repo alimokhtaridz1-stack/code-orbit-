@@ -25,7 +25,7 @@ export type TryQuestionProps = {
 export function TryQuestion({ def, seed, name, children }: TryQuestionProps) {
   const rng = useRef(seeded(seed));
   const make = (previous?: Attempt) =>
-    createAttempt(buildContent(STARTER_COURSES[0]!, [def]), rng.current, previous);
+    createAttempt(buildContent(STARTER_COURSES.find((c) => c.sections.some((s) => s.id === def.sectionId)) ?? STARTER_COURSES[0]!, [def]), rng.current, previous);
   const [attempt, setAttempt] = useState(() => make());
   const [answer, setAnswer] = useState<Answer>();
   const [checked, setChecked] = useState<boolean>();

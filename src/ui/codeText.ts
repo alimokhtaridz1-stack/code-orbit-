@@ -65,6 +65,13 @@ function speakLego(node: BlockNode, script: number): string {
 
 /** The code as lines of text, with "End repeat" and "End if" to show the nesting. */
 export function codeLines(code: CodeDisplay): string[] {
+  // Python: each line read with its number and how far it is moved in, since the spaces carry the meaning.
+  if (code.style === 'python') {
+    return code.scripts.flat().map((node, i) => {
+      const level = Math.floor((node.text.length - node.text.trimStart().length) / 4);
+      return `Line ${i + 1}${level > 0 ? `, moved in ${level}` : ''}: ${node.text.trim()}`;
+    });
+  }
   const lines: string[] = [];
   const add = (nodes: CodeNode[], script: number, numbers: string) => {
     nodes.forEach((node, i) => {

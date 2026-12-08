@@ -19,8 +19,23 @@ const LESSONS: Record<string, string> = {
 /** The group number of a type: 3 for 3A, 10 for 10A. */
 const groupOf = (id: string): string => String(Number.parseInt(id, 10));
 
-export const lessonsFor = (t: Template): string =>
-  t.id === '9D' || t.id === '9H' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[groupOf(t.id)] ?? 'None';
+/** The sources of the Mix types of 312, by section (M1 ... M9), from the 312 question catalogue. */
+const MIX_SOURCES: Record<string, string> = {
+  1: 'Mix practice exam Q1; 312 quizzes; 311 quizzes 1/4-2/4',
+  2: 'Mix practice exam Q2 and Q5; 312 quiz 1/4; 311 quizzes',
+  3: 'Mix practice exam Q10; 312 quizzes 1/4-4/4; 312 L1 and L9',
+  4: 'Mix practice exam Q8; 312 quizzes; 311 quiz 3/4',
+  5: 'Mix practice exam Q3; 312 L3 and L6; 312 quizzes 1/4-2/4',
+  6: 'Mix practice exam Q4; 312 L4-5; 312 quizzes 1/4-2/4',
+  7: '312 L10 (linear search); 312 quizzes 3/4-4/4',
+  8: 'Mix practice exam Q7 and Q9; 312 L12-14; 312 quizzes 3/4-4/4',
+  9: '312 L2 (physics); 312 quizzes 1/4-4/4; 311 quizzes 3/4-4/4',
+};
+
+export const lessonsFor = (t: Template): string => {
+  if (t.id.startsWith('M')) return MIX_SOURCES[t.id[1]!] ?? 'None';
+  return t.id === '9D' || t.id === '9H' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[groupOf(t.id)] ?? 'None';
+};
 
 export function rangeText({ label, min, max, step }: RangeRule): string {
   return `${label}: ${min} to ${max}${step === 1 ? '' : `, in steps of ${step}`}`;
@@ -30,6 +45,8 @@ export function rangeText({ label, min, max, step }: RangeRule): string {
 const UNSEEN_WORDING = [
   { pattern: /^if -?\d+ < value of \w+ then$/, shown: 'if 3 < value of number then' },
   { pattern: / mod /, shown: 'if 12 mod 3 = 0 then' },
+  // The 312 quiz showed "define list variable with array of 4 6 min -2"; the list's own name in that slot is not seen.
+  { pattern: /^define list (?!variable )\w+ with array of/, shown: 'define list list1 with array of 4 7 9' },
 ];
 
 const texts = (nodes: CodeNode[]): string[] =>

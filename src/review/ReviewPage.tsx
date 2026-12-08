@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { STARTER_COURSES } from '../quiz/courses';
-import { TEMPLATES } from '../quiz/templates/registry';
+import { ALL_TEMPLATES, TEMPLATES } from '../quiz/templates/registry';
 import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { DialogExample } from './DialogExample';
@@ -8,8 +8,12 @@ import { SAMPLES } from './samples';
 import { TryQuestion } from './TryQuestion';
 import { ANSWER_TYPES, TypeCard } from './TypeCard';
 
-/** The starter sections that have built-in types (Start and Signals and cloning have none yet). */
-const SECTIONS = STARTER_COURSES[0]!.sections.filter((s) => TEMPLATES.some((t) => t.sectionId === s.id));
+/** The starter sections with built-in types: the Blox ones of 221/212, then the Mix ones of 312 (marked 312). */
+const MIX_COURSE = STARTER_COURSES.find((c) => c.id === '312')!;
+const SECTIONS = [
+  ...STARTER_COURSES[0]!.sections.filter((s) => TEMPLATES.some((t) => t.sectionId === s.id)),
+  ...MIX_COURSE.sections.map((s) => ({ id: s.id, title: `312: ${s.title}` })),
+];
 
 /** Every part the section links jump to, in page order. */
 const NAV_IDS = [...SECTIONS.map((s) => `section-${s.id}`), 'samples', 'parts'];
@@ -37,7 +41,7 @@ function useCurrentSection(): string {
   return current;
 }
 
-/** All 74 built-in question types, then examples of teacher-written questions and shared parts. */
+/** All built-in question types (Blox, then Mix), then examples of teacher-written questions and shared parts. */
 export function ReviewPage() {
   const current = useCurrentSection();
   const nav = useRef<HTMLElement>(null);
@@ -59,7 +63,7 @@ export function ReviewPage() {
         <Icon name="alert" />
         <span>
           This page is <strong>only for the teacher</strong>. It is <strong>not part of the published site</strong>.
-          Please check all {TEMPLATES.length} question types. Press New values to make a new version of the question, like a student's next try.
+          Please check all {ALL_TEMPLATES.length} question types. Press New values to make a new version of the question, like a student's next try.
         </span>
       </p>
       <div class="review-columns">
@@ -80,8 +84,8 @@ export function ReviewPage() {
           {SECTIONS.map((section, i) => (
             <section key={section.id} class="stack" id={`section-${section.id}`} aria-labelledby={`heading-${section.id}`}>
               <h2 id={`heading-${section.id}`}>{i + 1}. {section.title}</h2>
-              {TEMPLATES.filter((t) => t.sectionId === section.id).map((t) => (
-                <TypeCard key={t.id} template={t} seed={TEMPLATES.indexOf(t) + 1} />
+              {ALL_TEMPLATES.filter((t) => t.sectionId === section.id).map((t) => (
+                <TypeCard key={t.id} template={t} seed={ALL_TEMPLATES.indexOf(t) + 1} />
               ))}
             </section>
           ))}

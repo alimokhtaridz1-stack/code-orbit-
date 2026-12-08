@@ -1,5 +1,5 @@
 import type { QuestionDef } from './content';
-import type { TemplateId } from './types';
+import type { BloxTemplateId, MixTemplateId, TemplateId } from './types';
 
 /**
  * How hard each built-in question type is, for teachers only (the owner's decision, 2026-12-08).
@@ -15,7 +15,7 @@ export const LEVELS = [
 export type LevelId = (typeof LEVELS)[number]['id'];
 export type Level = (typeof LEVELS)[number];
 
-export const TEMPLATE_LEVEL: Record<TemplateId, LevelId> = {
+export const TEMPLATE_LEVEL: Record<BloxTemplateId, LevelId> = {
   '1A': 'medium', '1B': 'medium', '1C': 'hard', '1D': 'easy', '1E': 'easy', '1F': 'medium',
   '2A': 'medium', '2B': 'medium', '2C': 'hard', '2D': 'easy', '2E': 'easy', '2F': 'medium',
   '3A': 'medium', '3B': 'hard', '3C': 'hard', '3D': 'easy', '3E': 'medium', '3F': 'medium',
@@ -31,9 +31,31 @@ export const TEMPLATE_LEVEL: Record<TemplateId, LevelId> = {
   '12F': 'medium', '12G': 'easy', '12H': 'medium', '12I': 'medium', '12J': 'easy',
 };
 
+/**
+ * The levels of the Mix types of course 312, from the approved catalogue: mostly Easy, few Hard, because most
+ * students are young (the owner's decision, 2026-12-08). Teachers only, like TEMPLATE_LEVEL.
+ */
+export const MIX_LEVEL: Partial<Record<MixTemplateId, LevelId>> = {
+  M1A: 'easy', M1B: 'easy', M1C: 'easy', M1D: 'easy', M1E: 'easy', M1F: 'easy', M1G: 'easy', M1H: 'medium', M1I: 'medium', M1J: 'easy', M1K: 'medium', M1L: 'medium', M1M: 'easy', M1N: 'easy', M1O: 'easy', M1P: 'easy', M1Q: 'easy', M1R: 'medium',
+  M2A: 'easy', M2B: 'easy', M2C: 'easy', M2D: 'easy', M2E: 'easy', M2F: 'hard', M2G: 'medium', M2H: 'medium', M2I: 'easy', M2J: 'medium', M2K: 'medium', M2L: 'medium', M2M: 'medium', M2N: 'hard', M2O: 'easy', M2P: 'medium', M2Q: 'easy',
+  M3A: 'easy', M3B: 'easy', M3C: 'easy', M3D: 'easy', M3E: 'easy', M3F: 'easy', M3G: 'medium', M3H: 'easy', M3I: 'easy', M3J: 'easy', M3K: 'easy', M3L: 'medium', M3M: 'medium', M3N: 'hard', M3O: 'easy',
+  M4A: 'easy', M4B: 'easy', M4C: 'hard', M4D: 'medium', M4E: 'easy', M4F: 'medium', M4G: 'medium', M4H: 'medium', M4I: 'easy', M4J: 'medium', M4K: 'easy', M4L: 'easy', M4M: 'medium',
+  M5A: 'easy', M5B: 'easy', M5C: 'easy', M5D: 'medium', M5E: 'medium', M5F: 'medium', M5G: 'medium', M5H: 'easy', M5I: 'easy', M5J: 'medium', M5K: 'hard', M5L: 'easy',
+  M6A: 'easy', M6B: 'easy', M6C: 'easy', M6D: 'medium', M6E: 'easy', M6F: 'medium', M6G: 'easy', M6H: 'medium', M6I: 'medium', M6J: 'hard', M6K: 'medium', M6L: 'medium',
+  M7A: 'easy', M7B: 'easy', M7C: 'medium', M7D: 'medium', M7E: 'medium', M7F: 'hard', M7G: 'medium', M7H: 'easy',
+  M8A: 'easy', M8B: 'easy', M8C: 'easy', M8D: 'hard', M8E: 'hard', M8F: 'medium', M8G: 'easy', M8H: 'medium', M8I: 'medium', M8J: 'medium',
+  M9A: 'easy', M9B: 'easy', M9C: 'easy', M9D: 'easy', M9E: 'easy', M9F: 'medium', M9G: 'medium', M9H: 'medium', M9I: 'easy',
+};
+
+/** The level ID of a built-in type, Blox or Mix. Undefined for an ID that is not a built-in type. */
+export function levelIdOf(id: TemplateId): LevelId | undefined {
+  if (Object.hasOwn(MIX_LEVEL, id)) return MIX_LEVEL[id as MixTemplateId];
+  return Object.hasOwn(TEMPLATE_LEVEL, id) ? TEMPLATE_LEVEL[id as BloxTemplateId] : undefined;
+}
+
 /** The level of a built-in question. Teacher-written questions have none. */
 export function levelOf(q: QuestionDef): Level | undefined {
   if (q.kind !== 'generated') return undefined;
-  const id = TEMPLATE_LEVEL[q.templateId];
+  const id = levelIdOf(q.templateId);
   return LEVELS.find((l) => l.id === id);
 }

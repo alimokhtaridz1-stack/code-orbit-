@@ -90,7 +90,7 @@ describe('payload validation', () => {
       { q: { type: 'multiple', choiceIds: [1] } }, { q: { type: 'order', itemIds: [null] } }, { q: { type: 'text', value: 1 } },
       { q: { type: 'essay', value: 'x' } }, { '__q__': { type: 'text', value: 'x' } }, { 'a b': { type: 'text', value: 'x' } },
       { q: { type: 'multiple', choiceIds: Array.from({ length: 21 }, (_, i) => `c${i}`) } },
-      Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`q${i}`, { type: 'text', value: 'x' }])),
+      Object.fromEntries(Array.from({ length: 121 }, (_, i) => [`q${i}`, { type: 'text', value: 'x' }])),
     ]) refused(() => finish(bad));
   });
 

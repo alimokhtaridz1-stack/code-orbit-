@@ -4,7 +4,7 @@
 // read back is shape-checked here and anything damaged is dropped, never repaired into a score. The
 // storage is bounded: at most 20 tries per nickname, at most 20 nickname histories (the most recently
 // updated), and nothing older than 30 days, mirroring how long the quiz server keeps tries.
-import { CONCEPTS, OTHER, type GroupId } from '../quiz/concepts';
+import { ALL_CONCEPTS, OTHER, type GroupId } from '../quiz/concepts';
 
 /** One concept's share of one try: right answers out of the questions asked. */
 export type ConceptShare = { id: GroupId; right: number; total: number };
@@ -25,8 +25,8 @@ export const PROGRESS_NICKNAMES_CAP = 20;
 /** Progress entries older than this are dropped, mirroring the 30 days the quiz server keeps tries. */
 export const PROGRESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-const GROUP_IDS = new Set<string>([...CONCEPTS.map((c) => c.id), OTHER.id]);
-const ORDER: readonly { id: GroupId; title: string }[] = [...CONCEPTS, OTHER];
+const GROUP_IDS = new Set<string>([...ALL_CONCEPTS.map((c) => c.id), OTHER.id]);
+const ORDER: readonly { id: GroupId; title: string }[] = [...ALL_CONCEPTS, OTHER];
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0;
