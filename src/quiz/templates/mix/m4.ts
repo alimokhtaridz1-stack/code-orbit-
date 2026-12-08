@@ -165,7 +165,7 @@ const tM4L = factTemplate('M4L', 'Parameter, return value, local variable', [ter
 // M4M: touching(Edge.any) (311 quiz 3/4)
 const edgeForm = (act: string, does: string, others: string[]) => ({
   prompt: 'What does the actor do when it reaches the edge of the stage?',
-  code: ['def atEdge():', ind(1, 'return touching(Edge.any)'), 'when stage.started:', ind(1, 'for i in range(50):'), ind(2, 'move(10)'), ind(2, 'if atEdge():'), ind(3, act)],
+  code: ['def atEdge():', ind(1, 'if (touching(Edge.any)):'), ind(2, 'return True'), ind(1, 'else:'), ind(2, 'return False'), 'when stage.started:', ind(1, 'for i in range(50):'), ind(2, 'move(10)'), ind(2, 'if atEdge():'), ind(3, act)],
   correct: does, wrong: others,
   explanation: ['atEdge() returns True when the actor touches any edge of the stage.', `Then the if runs ${act}.`],
 });

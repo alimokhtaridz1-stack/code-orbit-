@@ -5,7 +5,7 @@ import {
 
 // ---------- Section 3: Lists ----------
 
-const listValues = (rng: () => number, min = 3, max = 6) => distinct(rng, int(rng, min, max), 1, 30);
+const listValues = (rng: () => number, min = 3, max = 6) => distinct(rng, int(rng, min, max), 1, 19);
 
 // M3A: list1[0]
 const tM3A: TemplateDef = drawnTemplate('M3A', 'The first item of a list', 'single', (rng) => (
@@ -31,7 +31,7 @@ const tM3B: TemplateDef = drawnTemplate('M3B', 'An item by its index', 'single',
     prompt: 'What does the actor say?', notes: [],
     code: py(['when started:', ind(1, `${L} = ${pyList(xs)}`), ind(1, `say(${L}[${i}])`)]),
     ...single(String(xs[i]), [String(xs[i + 1]), String(xs[i - 1]), String(other)]),
-    explanation: [`Lists count from 0: ${L}[0] is ${xs[0]}, ${L}[1] is ${xs[1]}${i > 1 ? ' ...' : ''}. So ${L}[${i}] is ${xs[i]}, item number ${i + 1}.`],
+    explanation: [`Lists count from 0: ${L}[0] is ${xs[0]} and ${L}[1] is ${xs[1]}. So ${L}[${i}] is ${xs[i]}, item number ${i + 1}.`],
   };
 });
 
@@ -45,7 +45,7 @@ const tM3C = factTemplate('M3C', 'The last item of a list', [lastForm('list'), l
 
 // M3D: len
 const tM3D: TemplateDef = drawnTemplate('M3D', 'The length of a list', 'single', (rng) => (
-  { values: { L: pick(rng, LIST_NAMES), xs: listValues(rng, 3, 7) } }
+  { values: { L: pick(rng, LIST_NAMES), xs: listValues(rng, 3, 6) } }
 ), (v) => {
   const [L, xs] = [s(v, 'L'), nums(v, 'xs')];
   return {
@@ -59,7 +59,7 @@ const tM3D: TemplateDef = drawnTemplate('M3D', 'The length of a list', 'single',
 // M3E: append
 const tM3E: TemplateDef = drawnTemplate('M3E', 'A list after append', 'single', (rng) => {
   const xs = listValues(rng, 3, 4);
-  const x = int(rng, 1, 30);
+  const x = int(rng, 1, 19);
   return xs.includes(x) ? null : { values: { L: pick(rng, LIST_NAMES), xs, x } };
 }, (v) => {
   const [L, xs, x] = [s(v, 'L'), nums(v, 'xs'), n(v, 'x')];
@@ -130,9 +130,9 @@ const tM3J = factTemplate('M3J', 'What a stack is', [
 // M3K: remove (quiz 3/4 Q9)
 const tM3K = factTemplate('M3K', 'Delete an item from a list', [
   { prompt: 'Which command can we use to delete an item from a list?', correct: 'Remove', wrong: ['Get', 'Add', 'Delete'],
-    explanation: ['Remove takes an item out of a list. Add puts an item in, and Get reads one.'] },
+    explanation: ['In Scoolcode, the list block that takes an item out is called Remove. Add puts an item in, and Get reads one.'] },
   { prompt: 'We want to take an item out of a list. Which command do we use?', correct: 'Remove', wrong: ['Add', 'Join', 'Length'],
-    explanation: ['Remove deletes an item from a list.'] },
+    explanation: ['In Scoolcode, the list block that takes an item out is called Remove.'] },
 ]);
 
 // M3L: list1[i] = v
@@ -157,7 +157,7 @@ const tM3M: TemplateDef = drawnTemplate('M3M', 'Blox item number as a Python ind
 ), (v) => {
   const [L, K] = [s(v, 'L'), n(v, 'K')];
   return {
-    prompt: `In Blox, the items of a list count from 1. Which code gets item ${K} of ${L}, the same item as in Blox?`, notes: [],
+    prompt: `In Blox, list items count from 1. Which Python code gets item ${K} of ${L}?`, notes: [],
     ...single(`${L}[${K - 1}]`, [`${L}[${K}]`, `${L}[${K + 1}]`, `${L}(${K})`], [], true),
     explanation: [`Python lists count from 0, so item ${K} in Blox is ${L}[${K - 1}] in Python.`],
   };

@@ -53,7 +53,7 @@ const tM1B: TemplateDef = drawnTemplate('M1B', 'Increment block as code', 'singl
     ...single(`${V} += ${N}`, [`${V} =+ ${N}`, `${V}++ ${N}`, `${V} + ${N}`], [], true),
     explanation: [
       `"${V} += ${N}" adds ${N} to ${V}. It is the same as "${V} = ${V} + ${N}".`,
-      `"${V} =+ ${N}" sets ${V} to ${N}. "${V} + ${N}" works out a number but does not keep it.`,
+      `"${V} =+ ${N}" sets ${V} to ${N}. "++" is not Python. "${V} + ${N}" works out a number but does not keep it.`,
     ],
   };
 });
@@ -70,7 +70,7 @@ const tM1C: TemplateDef = drawnTemplate('M1C', 'Decrement block as code', 'singl
     ...single(`${V} -= ${N}`, [`${V} --= ${N}`, `--${V}`, `${V} =- ${N}`], [], true),
     explanation: [
       `"${V} -= ${N}" takes ${N} away from ${V}. It is the same as "${V} = ${V} - ${N}".`,
-      `"${V} =- ${N}" sets ${V} to -${N}. "--${V}" and "--=" do not take anything away.`,
+      `"${V} =- ${N}" sets ${V} to -${N}. "--=" is not Python, and "--${V}" does not change ${V}.`,
     ],
   };
 });
@@ -177,12 +177,12 @@ const tM1I: TemplateDef = drawnTemplate('M1I', 'If-else block as code', 'single'
 const PASS_WRONG = ['skip', 'empty', 'stop'];
 const tM1J = factTemplate('M1J', 'The word for an empty block', [
   {
-    prompt: 'This loop has nothing to do yet. Which word must we write inside it?', code: ['when started:', ind(1, 'for i in range(2, 10):'), ind(2, '...')],
+    prompt: 'This loop has nothing to do yet. Which word must we write inside it?', code: ['when started:', ind(1, 'for i in range(2, 10):'), ind(2, '# nothing here yet')],
     correct: 'pass', wrong: PASS_WRONG, mono: true,
     explanation: ['A loop cannot be empty in Python. "pass" means "do nothing", so the code can run.'],
   },
   {
-    prompt: 'This if has nothing to do yet. Which word must we write inside it?', code: ['when started:', ind(1, 'if 3 > 2:'), ind(2, '...')],
+    prompt: 'This if has nothing to do yet. Which word must we write inside it?', code: ['when started:', ind(1, 'if 3 > 2:'), ind(2, '# nothing here yet')],
     correct: 'pass', wrong: PASS_WRONG, mono: true,
     explanation: ['An if cannot be empty in Python. "pass" means "do nothing", so the code can run.'],
   },
@@ -259,7 +259,7 @@ const errorForm = (what: string, syntax: boolean) => ({
   wrong: ERROR_KINDS.filter((k) => k !== (syntax ? 'Syntax error' : 'Semantic error')),
   explanation: [
     'A syntax error is a mistake in how the code is written, so the program cannot run.',
-    'A semantic error means the code runs, but it does something else than we wanted.',
+    'A semantic error means the code runs, but it does something different from what we wanted.',
   ],
 });
 const tM1O = factTemplate('M1O', 'Syntax error or semantic error', [

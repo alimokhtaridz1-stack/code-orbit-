@@ -4,44 +4,50 @@ import { distinct, drawnTemplate, factTemplate, ind, int, n, nums, py, pyList, r
 // ---------- Section 8: Sorting and swap ----------
 
 const SWAP_DEF = ['def Swap(a, b):', ind(1, 'temp = list1[a]'), ind(1, 'list1[a] = list1[b]'), ind(1, 'list1[b] = temp')];
+/** For code that calls Swap without showing it. */
+const SWAP_NOTE = 'Swap(a, b) swaps the items at index a and b.';
 const swapped = (xs: readonly number[], a: number, b: number) => { const ys = [...xs]; [ys[a], ys[b]] = [ys[b]!, ys[a]!]; return ys; };
 const up = (xs: readonly number[]) => [...xs].sort((a, b) => a - b);
 const down = (xs: readonly number[]) => [...xs].sort((a, b) => b - a);
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Bubble sort as the practice exam writes it: the swaps it makes and the list after each pass. */
-function bubble(xs: readonly number[]): { swaps: number; passes: number[][] } {
+function bubble(xs: readonly number[]): { swaps: number; passes: number[][]; perPass: number[] } {
   const ys = [...xs];
   let swaps = 0;
   const passes: number[][] = [];
+  const perPass: number[] = [];
   for (let i = 0; i < ys.length - 1; i++) {
+    let now = 0;
     for (let j = 0; j < ys.length - i - 1; j++) {
-      if (ys[j]! > ys[j + 1]!) { [ys[j], ys[j + 1]] = [ys[j + 1]!, ys[j]!]; swaps++; }
+      if (ys[j]! > ys[j + 1]!) { [ys[j], ys[j + 1]] = [ys[j + 1]!, ys[j]!]; swaps++; now++; }
     }
     passes.push([...ys]);
+    perPass.push(now);
   }
-  return { swaps, passes };
+  return { swaps, passes, perPass };
 }
 
 // M8A: is this a correct swap (quiz 3/4 Q5)
 const SWAP_CHOICES = ['Yes', 'No, one of the values is lost', 'No, a function cannot change a list', 'No, it needs a return'];
-const swapForm = (lines: string[], good: boolean) => ({
+const swapForm = (lines: string[], good: boolean, why: string) => ({
   prompt: 'Is this a correct swap function? It should swap the items at index a and b.', code: lines,
   correct: good ? SWAP_CHOICES[0]! : SWAP_CHOICES[1]!, wrong: SWAP_CHOICES.filter((c) => c !== (good ? SWAP_CHOICES[0] : SWAP_CHOICES[1])),
-  explanation: good
-    ? ['Yes. temp keeps the first value, so it is not lost when list1[a] gets the value of list1[b].']
-    : ['No. The first line puts list1[b] into list1[a], so the old value of list1[a] is lost before it can be moved. A temp variable is needed.'],
+  explanation: [why],
 });
 const tM8A = factTemplate('M8A', 'Is this swap correct', [
-  swapForm(SWAP_DEF, true),
-  swapForm(['def Swap(a, b):', ind(1, 'list1[a] = list1[b]'), ind(1, 'list1[b] = list1[a]')], false),
-  swapForm(['def Swap(a, b):', ind(1, 'temp = list1[b]'), ind(1, 'list1[b] = list1[a]'), ind(1, 'list1[a] = temp')], true),
-  swapForm(['def Swap(a, b):', ind(1, 'temp = list1[a]'), ind(1, 'list1[b] = list1[a]'), ind(1, 'list1[a] = temp')], false),
+  swapForm(SWAP_DEF, true, 'Yes. temp keeps the value of list1[a], so it is not lost when list1[a] gets the value of list1[b].'),
+  swapForm(['def Swap(a, b):', ind(1, 'list1[a] = list1[b]'), ind(1, 'list1[b] = list1[a]')], false,
+    'No. The first line puts list1[b] into list1[a], so the old value of list1[a] is lost. A temp variable is needed.'),
+  swapForm(['def Swap(a, b):', ind(1, 'temp = list1[b]'), ind(1, 'list1[b] = list1[a]'), ind(1, 'list1[a] = temp')], true,
+    'Yes. temp keeps the value of list1[b], so it is not lost when list1[b] gets the value of list1[a].'),
+  swapForm(['def Swap(a, b):', ind(1, 'temp = list1[a]'), ind(1, 'list1[b] = list1[a]'), ind(1, 'list1[a] = temp')], false,
+    'No. temp keeps list1[a], but the old value of list1[b] is never kept, so it is lost. Both items end up as the old list1[a].'),
 ]);
 
 // M8B: the list after Swap(i, j)
 const tM8B: TemplateDef = drawnTemplate('M8B', 'The list after a swap', 'single', (rng) => {
-  const xs = distinct(rng, int(rng, 4, 5), 1, 30);
+  const xs = distinct(rng, int(rng, 4, 5), 1, 19);
   const [a, b] = distinct(rng, 2, 0, xs.length - 1).sort((p, q) => p - q) as [number, number];
   return b - a >= 1 && b + 1 < xs.length + 1 && a >= 0 && !(a === 0 && b === 1) ? { values: { xs, a, b } } : null;
 }, (v) => {
@@ -58,7 +64,7 @@ const tM8B: TemplateDef = drawnTemplate('M8B', 'The list after a swap', 'single'
 
 // M8C: sorted from small to big
 const tM8C: TemplateDef = drawnTemplate('M8C', 'A list sorted from small to big', 'single', (rng) => {
-  const xs = distinct(rng, int(rng, 4, 5), 1, 30);
+  const xs = distinct(rng, int(rng, 4, 5), 1, 19);
   return same(xs, up(xs)) || same(xs, down(xs)) ? null : { values: { xs } };
 }, (v) => {
   const xs = nums(v, 'xs');
@@ -90,9 +96,9 @@ const tM8D: TemplateDef = drawnTemplate('M8D', 'Count the swaps of bubble sort',
     ...typed(b.swaps),
     explanation: [
       'Each pass compares the items next to each other and swaps them when the left one is bigger.',
-      row('After pass', 'list1'),
-      ...b.passes.map((p, k) => row(k + 1, shownList(p))),
-      `Counting every swap gives ${b.swaps}.`,
+      row('Pass', 'swaps in this pass', 'list1 after'),
+      ...b.passes.map((p, k) => row(k + 1, b.perPass[k]!, shownList(p))),
+      `${b.perPass.join(' + ')} = ${b.swaps} swaps.`,
     ],
   };
 });
@@ -146,29 +152,30 @@ const tM8F: TemplateDef = drawnTemplate('M8F', 'The first pass of bubble sort', 
 const tM8G = factTemplate('M8G', 'The sorting algorithm we learned', [
   { prompt: 'What sorting algorithm did we learn about?', correct: 'Bubble sort', wrong: ['Quick sort', 'Merge sort', 'Heap sort'],
     explanation: ['We learned bubble sort: it compares items next to each other and swaps them when they are in the wrong order.'] },
-  { prompt: 'Which sorting algorithm compares the items next to each other and swaps them?', correct: 'Bubble sort', wrong: ['Linear search', 'Minimum selection', 'Sum'],
-    explanation: ['Bubble sort compares neighbours and swaps them. The others are not sorting algorithms.'] },
+  { prompt: 'Which algorithm compares the items next to each other and swaps them?', correct: 'Bubble sort', wrong: ['Linear search', 'Minimum selection', 'Sum'],
+    explanation: ['Bubble sort compares items next to each other and swaps them. The others do not sort a list.'] },
 ]);
 
 // M8H: from small-to-big to big-to-small
-const reverseForm = (line: number, code: string[]) => ({
+const reverseForm = (code: string[]) => ({
   prompt: 'This code sorts from small to big. What do we change so it sorts from big to small?', code,
-  correct: `Change > to < in the if line (line ${line})`,
+  notes: [SWAP_NOTE],
+  correct: 'Change > to < in the if line',
   wrong: ['Make the outer loop run one more time', 'Write Swap(j + 1, j) instead of Swap(j, j + 1)', 'Change j + 1 to j - 1'],
   explanation: ['The if decides when two items are in the wrong order. With list1[j] < list1[j + 1], the bigger items move to the front. Swap(j + 1, j) swaps the same two items, so it changes nothing.'],
 });
 const tM8H = factTemplate('M8H', 'Sort from big to small', [
-  reverseForm(3, ['for i in range(len(list1) - 1):', ind(1, 'for j in range(len(list1) - i - 1):'), ind(2, 'if list1[j] > list1[j + 1]:'), ind(3, 'Swap(j, j + 1)')]),
-  reverseForm(4, ['n = len(list1)', 'for i in range(n - 1):', ind(1, 'for j in range(n - i - 1):'), ind(2, 'if list1[j] > list1[j + 1]:'), ind(3, 'Swap(j, j + 1)')]),
+  reverseForm(['for i in range(len(list1) - 1):', ind(1, 'for j in range(len(list1) - i - 1):'), ind(2, 'if list1[j] > list1[j + 1]:'), ind(3, 'Swap(j, j + 1)')]),
+  reverseForm(['n = len(list1)', 'for i in range(n - 1):', ind(1, 'for j in range(n - i - 1):'), ind(2, 'if list1[j] > list1[j + 1]:'), ind(3, 'Swap(j, j + 1)')]),
 ]);
 
 // M8I: comparisons in the first pass
 const tM8I: TemplateDef = drawnTemplate('M8I', 'Comparisons in one pass', 'text', (rng) => (
-  { values: { xs: distinct(rng, int(rng, 4, 7), 1, 30) } }
+  { values: { xs: distinct(rng, int(rng, 4, 6), 1, 30) } }
 ), (v) => {
   const xs = nums(v, 'xs');
   return {
-    prompt: 'How many times does the if compare two items in this first pass of bubble sort? Type a number.', notes: [],
+    prompt: 'How many times does the if compare two items in this first pass of bubble sort? Type a number.', notes: [SWAP_NOTE],
     code: py([`list1 = ${pyList(xs)}`, 'when started:', ind(1, 'for j in range(len(list1) - 1):'), ind(2, 'if list1[j] > list1[j + 1]:'), ind(3, 'Swap(j, j + 1)')]),
     ...typed(xs.length - 1),
     explanation: [`The list has ${xs.length} items, so there are ${xs.length - 1} pairs next to each other: j goes from 0 to ${xs.length - 2}.`],

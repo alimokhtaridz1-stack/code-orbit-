@@ -9,7 +9,7 @@ const total = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
 // M6A: minimum, with negative numbers
 const tM6A: TemplateDef = drawnTemplate('M6A', 'The minimum of a list', 'single', (rng) => {
-  const xs = distinct(rng, int(rng, 4, 6), -9, 20);
+  const xs = distinct(rng, int(rng, 4, 6), -9, 19);
   const pos = xs.filter((x) => x > 0);
   return xs.some((x) => x < 0) && pos.length >= 2 && xs[0] !== Math.min(...xs) ? { values: { xs } } : null;
 }, (v) => {
@@ -18,14 +18,14 @@ const tM6A: TemplateDef = drawnTemplate('M6A', 'The minimum of a list', 'single'
   return {
     prompt: 'What is the minimum of this list?', notes: [],
     code: py([`list1 = ${pyList(xs)}`]),
-    ...numberSingle(min, [Math.max(...xs), Math.min(...xs.filter((x) => x > 0)), xs[0]!]),
+    ...single(String(min), [Math.max(...xs), Math.min(...xs.filter((x) => x > 0)), xs[0]!, ...xs].filter((x) => x !== min).map(String)),
     explanation: [`The minimum is the smallest item. Negative numbers are smaller than 0, so the minimum is ${min}.`],
   };
 });
 
 // M6B: maximum
 const tM6B: TemplateDef = drawnTemplate('M6B', 'The maximum of a list', 'single', (rng) => {
-  const xs = distinct(rng, int(rng, 4, 6), 1, 30);
+  const xs = distinct(rng, int(rng, 4, 6), 1, 19);
   return xs[xs.length - 1] !== Math.max(...xs) ? { values: { xs } } : null;
 }, (v) => {
   const xs = nums(v, 'xs');
@@ -33,7 +33,7 @@ const tM6B: TemplateDef = drawnTemplate('M6B', 'The maximum of a list', 'single'
   return {
     prompt: 'What is the maximum of this list?', notes: [],
     code: py([`list1 = ${pyList(xs)}`]),
-    ...numberSingle(sorted[0]!, [sorted[sorted.length - 1]!, xs[xs.length - 1]!, sorted[1]!]),
+    ...single(String(sorted[0]), [sorted[sorted.length - 1]!, xs[xs.length - 1]!, sorted[1]!, ...xs].filter((x) => x !== sorted[0]).map(String)),
     explanation: [`The maximum is the biggest item: ${sorted[0]}.`],
   };
 });
@@ -122,7 +122,7 @@ const maxForm = (loop: 'for' | 'while') => ({
   code: loop === 'for'
     ? ['min1 = list1[0]', 'for i in range(1, len(list1)):', ind(1, 'if list1[i] < min1:'), ind(2, 'min1 = list1[i]')]
     : ['min1 = list1[0]', 'i = 1', 'while i < len(list1):', ind(1, 'if list1[i] < min1:'), ind(2, 'min1 = list1[i]'), ind(1, 'i += 1')],
-  correct: `Change < to > in the if line (line ${loop === 'for' ? 3 : 4})`,
+  correct: 'Change < to > in the if line',
   wrong: ['Change min1 = list1[0] to min1 = 0', loop === 'for' ? 'Change range(1, len(list1)) to range(len(list1))' : 'Change i = 1 to i = 0', 'Change list1[0] to list1[1]'],
   explanation: ['To keep the bigger item, the if must check list1[i] > min1. Only the sign in the if line changes (a better name would be max1).'],
 });

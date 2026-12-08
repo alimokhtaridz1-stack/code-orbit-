@@ -24,7 +24,7 @@ export function Explanation({ lines }: { lines: string[] }) {
       {explanationParts(lines).map((part, i) => (part.kind === 'text'
         ? <p key={i} dir="auto">{plainText(part.text)}</p>
         : (
-          <div key={i} class="trace-wrap" dir="ltr">
+          <div key={i} class="trace-wrap table-scroll" dir="ltr">
             <table class="trace">
               <thead><tr>{part.head.map((h, j) => <th key={j} scope="col">{h}</th>)}</tr></thead>
               <tbody>{part.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{c}</td>)}</tr>)}</tbody>

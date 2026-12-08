@@ -617,8 +617,8 @@ describe('quiz links', () => {
     await bad({ contentVersion: 2 });
     await bad({ questionCount: 5 }); // does not match the section counts
     await bad({ ...sectionSet(21, 1) });
-    await bad({ ...sectionSet(1, 101) });
-    await bad({ ...sectionSet(20, 5), sectionCounts: { ...sectionSet(20, 5).sectionCounts, s1: 6 }, questionCount: 101 });
+    await bad({ ...sectionSet(1, 121) });
+    await bad({ ...sectionSet(20, 6), sectionCounts: { ...sectionSet(20, 6).sectionCounts, s1: 7 }, questionCount: 121 });
     await bad({ sectionIds: ['s1', 's1'], sectionCounts: { s1: 2 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 2, s3: 2 }, questionCount: 4 });
     await bad({ sectionIds: ['s1', 's2'], sectionCounts: { s1: 1.5, s2: 2.5 }, questionCount: 4 });

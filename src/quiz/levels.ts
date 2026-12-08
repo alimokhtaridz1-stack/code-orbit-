@@ -37,7 +37,7 @@ export const TEMPLATE_LEVEL: Record<BloxTemplateId, LevelId> = {
  */
 export const MIX_LEVEL: Partial<Record<MixTemplateId, LevelId>> = {
   M1A: 'easy', M1B: 'easy', M1C: 'easy', M1D: 'easy', M1E: 'easy', M1F: 'easy', M1G: 'easy', M1H: 'medium', M1I: 'medium', M1J: 'easy', M1K: 'medium', M1L: 'medium', M1M: 'easy', M1N: 'easy', M1O: 'easy', M1P: 'easy', M1Q: 'easy', M1R: 'medium',
-  M2A: 'easy', M2B: 'easy', M2C: 'easy', M2D: 'easy', M2E: 'easy', M2F: 'hard', M2G: 'medium', M2H: 'medium', M2I: 'easy', M2J: 'medium', M2K: 'medium', M2L: 'medium', M2M: 'medium', M2N: 'hard', M2O: 'easy', M2P: 'medium', M2Q: 'easy',
+  M2A: 'easy', M2B: 'easy', M2C: 'medium', M2D: 'easy', M2E: 'easy', M2F: 'hard', M2G: 'medium', M2H: 'medium', M2I: 'easy', M2J: 'medium', M2K: 'medium', M2L: 'medium', M2M: 'medium', M2N: 'hard', M2O: 'easy', M2P: 'medium', M2Q: 'easy',
   M3A: 'easy', M3B: 'easy', M3C: 'easy', M3D: 'easy', M3E: 'easy', M3F: 'easy', M3G: 'medium', M3H: 'easy', M3I: 'easy', M3J: 'easy', M3K: 'easy', M3L: 'medium', M3M: 'medium', M3N: 'hard', M3O: 'easy',
   M4A: 'easy', M4B: 'easy', M4C: 'hard', M4D: 'medium', M4E: 'easy', M4F: 'medium', M4G: 'medium', M4H: 'medium', M4I: 'easy', M4J: 'medium', M4K: 'easy', M4L: 'easy', M4M: 'medium',
   M5A: 'easy', M5B: 'easy', M5C: 'easy', M5D: 'medium', M5E: 'medium', M5F: 'medium', M5G: 'medium', M5H: 'easy', M5I: 'easy', M5J: 'medium', M5K: 'hard', M5L: 'easy',

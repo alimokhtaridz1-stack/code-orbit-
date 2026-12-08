@@ -467,14 +467,15 @@
 .choice-code {
   font-family: ui-monospace, 'Cascadia Mono', 'Menlo', 'Consolas', monospace;
   font-size: 0.92rem;
-  white-space: pre;
-  overflow-x: auto;
+  /* Long lines wrap instead of scrolling; the spaces at the start of a line still show the indent. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   max-width: 100%;
   text-align: left;
 }
 /* A step table in an explanation: how the values change, line by line. */
 .trace-wrap {
-  overflow-x: auto;
   margin-block: 6px;
 }
 .trace {

@@ -13,11 +13,11 @@ import { validateCourse } from '../../../src/quiz/validate';
 const course312 = STARTER_COURSES.find((c) => c.id === '312')!;
 
 describe('course 312 (Mix Advanced)', () => {
-  it('has the 114 approved types: 62 Easy, 43 Medium, 9 Hard, each with a level', () => {
+  it('has the 114 approved types: 61 Easy, 44 Medium, 9 Hard, each with a level', () => {
     expect(MIX_TEMPLATES).toHaveLength(114);
     expect(Object.keys(MIX_LEVEL).sort()).toEqual(MIX_TEMPLATES.map((t) => t.id).sort());
     const count = (l: string) => MIX_TEMPLATES.filter((t) => levelIdOf(t.id) === l).length;
-    expect([count('easy'), count('medium'), count('hard')]).toEqual([62, 43, 9]);
+    expect([count('easy'), count('medium'), count('hard')]).toEqual([61, 44, 9]);
   });
 
   it('is a starter course with 9 sections m1-m9 in the Mix concept order', () => {

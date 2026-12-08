@@ -19,8 +19,6 @@ export const pyList = (xs: readonly (number | string)[]): string =>
 export const shownList = (xs: readonly (number | string)[]): string =>
   `[${xs.map((x) => (typeof x === 'string' ? `'${x}'` : String(x))).join(', ')}]`;
 
-export const LIST_NOTE = 'Python lists count from 0: list1[0] is the first item.';
-
 /** Single choice, the code-font flag on every choice when `mono`. */
 export function single(correct: string, mistakes: readonly string[], nearby: readonly string[] = [], mono = false): { choices: Choice[]; key: AnswerKey } {
   const { choices, correctId } = makeChoices(correct, mistakes, nearby);

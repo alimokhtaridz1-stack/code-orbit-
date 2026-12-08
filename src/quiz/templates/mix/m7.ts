@@ -23,7 +23,7 @@ const tM7B = factTemplate('M7B', 'How linear search works', [
 
 /** A list of different numbers and one of them to look for, not the first. */
 const searchList = (rng: () => number) => {
-  const xs = distinct(rng, int(rng, 4, 7), 1, 30);
+  const xs = distinct(rng, int(rng, 4, 6), 1, 30);
   return { values: { xs, at: int(rng, 1, xs.length - 1) } };
 };
 

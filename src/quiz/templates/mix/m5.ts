@@ -105,7 +105,7 @@ const tM5G: TemplateDef = drawnTemplate('M5G', 'Count the even numbers', 'text',
     code: py(['when started:', ind(1, `list1 = ${pyList(xs)}`), ind(1, 'count = 0'), ind(1, 'for i in range(len(list1)):'),
       ind(2, 'if list1[i] % 2 == 0:'), ind(3, 'count += 1'), ind(1, 'say(count)')]),
     ...typed(even.length),
-    explanation: [`A number is even when the remainder after dividing by 2 is 0. The even numbers are ${even.join(', ')}: ${even.length}.`],
+    explanation: ['A number is even when the remainder after dividing by 2 is 0.', even.length === 1 ? `The only even number is ${even[0]}, so count is 1.` : `The even numbers are ${even.join(', ')}. That is ${even.length}.`],
   };
 });
 

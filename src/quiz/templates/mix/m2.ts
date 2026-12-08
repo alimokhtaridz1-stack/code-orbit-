@@ -28,7 +28,15 @@ const fourValues = (rng: () => number) => {
 };
 
 // M2C: and
-const tM2C: TemplateDef = drawnTemplate('M2C', 'A condition with and', 'single', (rng) => ({ values: fourValues(rng) }), (v) => {
+const tM2C: TemplateDef = drawnTemplate('M2C', 'A condition with and', 'single', (rng) => {
+  // About half the tries make the condition True, so the else value is not the safe guess.
+  const want = rng() < 0.5;
+  for (let i = 0; i < 100; i++) {
+    const v = fourValues(rng);
+    if ((v.a > v.b && v.c < v.d) === want) return { values: v };
+  }
+  return null;
+}, (v) => {
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => n(v, x)) as [number, number, number, number];
   const first = a > b;
   const second = c < d;
@@ -215,6 +223,7 @@ const tM2K: TemplateDef = drawnTemplate('M2K', 'Text grows in a loop', 'single',
     ...single(answer, [W + digits(1, N), W + digits(0, N), W + String(N)]),
     explanation: [
       `range(${N}) gives ${digits(0, N - 1).split('').join(', ')}. Each round adds i to the end of the text.`,
+      'In Scoolcode, text + number joins them as text.',
       `So the text becomes ${answer}.`,
     ],
   };
@@ -265,8 +274,9 @@ const tM2N: TemplateDef = drawnTemplate('M2N', 'While loop with an if', 'text', 
     code: py(['when started:', ind(1, 'i = 0'), ind(1, 'count = 0'), ind(1, `while i < ${N}:`), ind(2, `if i > ${K}:`), ind(3, 'count += 1'), ind(2, 'i += 1'), ind(1, 'say(count)')]),
     ...typed(count),
     explanation: [
-      `i goes from 0 to ${N - 1}. count goes up only when i > ${K}: for i = ${K + 1} to ${N - 1}.`,
-      `That is ${N - 1} - ${K} = ${count} numbers.`,
+      count === 1
+        ? `i goes from 0 to ${N - 1}. count goes up only when i > ${K}, so only for i = ${N - 1}. count is 1.`
+        : `i goes from 0 to ${N - 1}. count goes up only when i > ${K}: for i = ${K + 1} to ${N - 1}. That is ${count} numbers.`,
     ],
   };
 });

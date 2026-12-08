@@ -15,7 +15,7 @@ const tM9A = factTemplate('M9A', 'Make an actor ignore physics', [
 const tM9B = factTemplate('M9B', 'Collision shapes', [
   { prompt: 'Which shape can we NOT write in the quote marks?', code: ['physics.collisionShape = "..."'], correct: '"triangle"', wrong: ['"circle"', '"box"', '"polygon"'], mono: true,
     explanation: ['The collision shape can be "circle", "box" or "polygon". "triangle" is not one of them.'] },
-  { prompt: 'Which line gives an error?', correct: 'physics.collisionShape = "triangle"',
+  { prompt: 'Which line is NOT allowed?', correct: 'physics.collisionShape = "triangle"',
     wrong: ['physics.collisionShape = "circle"', 'physics.collisionShape = "box"', 'physics.collisionShape = "polygon"'], mono: true,
     explanation: ['"triangle" is not a collision shape. Circle, box and polygon are.'] },
 ]);
@@ -100,7 +100,7 @@ const tM9H: TemplateDef = drawnTemplate('M9H', 'A costume check that is never tr
     prompt: `Our actor has ${C} costumes. What does the function return?`, notes: [],
     code: py(['def return_value():', ind(1, `if (costumeId > ${T}):`), ind(2, `return ${P}`), ind(1, 'else:'), ind(2, `return ${Q}`)]),
     ...single(`Always ${Q}`, [`Always ${P}`, `${P} or ${Q}, it depends on the costume`, 'Nothing, it is an error']),
-    explanation: [`With ${C} costumes, costumeId is at most ${C}, so costumeId > ${T} is never True. The function always returns ${Q}.`],
+    explanation: [`With ${C} costumes, costumeId is never more than ${C}, so costumeId > ${T} is never True. The function always returns ${Q}.`],
   };
 });
 
