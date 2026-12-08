@@ -97,7 +97,7 @@ describe('section 7: signals and timing', () => {
     expect(accepted(a)).toBe('20');
     const c = byId('7C').build({ N: 4, K: 3, W1: 2, W2: 4 }, seeded(1));
     expect(accepted(c)).toBe('14');
-    expect(byId('7B').build({ N: 4, K: 3, W: 10 }, seeded(1)).key).toEqual({ type: 'text', accepted: ['30'] });
+    expect(accepted(byId('7B').build({ N: 4, K: 3, W: 10 }, seeded(1)))).toBe('30');
   });
 
   it('shows the exact code', () => {
@@ -139,7 +139,7 @@ describe('section 7: signals and timing', () => {
         expect(q.choices).toEqual([]);
         expect(q.code!.scripts[0]![1]).toEqual({ kind: 'loop', text: `${num(v, 'N')} times`, body: expectedBody(id, v) });
         expect(q.prompt).toContain(`turn ${K}`);
-        expect(q.notes).toEqual(['Sending a signal and turning the motor take no time.']);
+        expect(q.notes).toEqual(['Sending a signal and turning the motor take no time. Type a number.']);
         // Every turn up to K is explained, and no later one.
         for (let i = 1; i <= K; i++) {
           expect(q.explanation.filter((l) => l.startsWith(`Turn ${i}:`)).length).toBe(1);

@@ -277,6 +277,11 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     formTop.current?.scrollIntoView({ block: 'start' });
     focusName.current = true;
   };
+  // Duplicate fetches the whole quiz first, so it calls back after an await: always use the latest render's
+  // duplicate, which knows whether the courses and bank have loaded by then.
+  const duplicateRef = useRef(duplicate);
+  duplicateRef.current = duplicate;
+  const [duplicateLatest] = useState(() => (quiz: Quiz) => duplicateRef.current(quiz));
   useEffect(() => {
     if (load.kind !== 'ready' || !handedOver) return;
     const quiz = handedOver;
@@ -555,7 +560,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </div>
         )}
       </section>
-      <QuizList person={person} version={listVersion} onDuplicate={duplicate} onCount={setListCount} />
+      <QuizList person={person} version={listVersion} onDuplicate={duplicateLatest} onCount={setListCount} />
     </div>
   );
 }

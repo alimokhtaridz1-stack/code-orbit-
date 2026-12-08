@@ -27,12 +27,12 @@ function statements5(kind: Kind5, N: number, LO: number, HI: number, T: number):
   const no = (text: string, why: string): Statement => ({ text, correct: false, why });
   if (kind === 'A') {
     return [
-      yes(`Every item in myList is ${T}.`, `Only the number ${T} is ever added.`),
+      yes(`myList never contains a number other than ${T}.`, `Only the number ${T} is ever added.`),
       yes('myList can be empty.', `The random number may never be ${T}.`),
       yes(`myList has at most ${N} items.`, `There are ${N} rounds, and a round adds at most one item.`),
       no(`myList always has ${N} items.`, `A round adds nothing when the number is not ${T}.`),
       no(`myList always contains ${T}.`, `The random number may never be ${T}.`),
-      no(`myList can contain a number other than ${T}.`, `Only the number ${T} is ever added.`),
+      no(`myList can contain ${T === LO ? T + 1 : T - 1}.`, `Only the number ${T} is ever added.`),
     ];
   }
   if (kind === 'B') {
@@ -46,7 +46,7 @@ function statements5(kind: Kind5, N: number, LO: number, HI: number, T: number):
     ];
   }
   return [
-    yes(`Every item in myList is greater than ${T}.`, `Only a number greater than ${T} is added.`),
+    yes(`myList never contains a number of ${T} or less.`, `Only a number greater than ${T} is added.`),
     yes('myList can be empty.', `Every random number may be ${T} or less.`),
     yes(`myList has at most ${N} items.`, `There are ${N} rounds, and a round adds at most one item.`),
     no(`myList always has ${N} items.`, `A round adds nothing when the number is ${T} or less.`),
@@ -86,7 +86,7 @@ function question5(kind: Kind5, v: Values, rng: Rng): QuestionBody {
     prompt:
       `The list myList starts empty. The code picks a random whole number from ${LO} to ${HI} in each round. ` +
       'Which statements are definitely true when the code has finished? Choose all of them.',
-    notes: ['"Can" means it is possible when the program runs.', '"Every item" is also true for an empty list.'],
+    notes: ['"Can" means it is possible when the program runs.'],
     code: {
       style: 'blox',
       scripts: [[block('event', 'When Started'), block('list', 'set myList to array of'), loopNode(`repeat ${timesText(N)}`, body)]],
@@ -132,7 +132,7 @@ const SHORT: ListShape = { size: 5, checks: 3, maxItem: 20, maxIncrease: 5 };
 const rules6AB = { T: rule(30, 70, 1, 'Limit T') };
 const rules6C = { L: rule(5, 7, 1, 'List length L') };
 const rules6DE = { T: rule(5, 15, 1, 'Limit T') };
-const rules6F = { L: rule(3, 4, 1, 'List length L') };
+const rules6F = { L: rule(4, 5, 1, 'List length L') };
 
 function valid6AB(v: Values, shape: ListShape = LONG): boolean {
   const T = v.T;
@@ -189,21 +189,21 @@ function question6AB(kind: 'count' | 'sum', v: Values): QuestionBody {
   const { choices, correctId } =
     kind === 'count'
       ? makeChoices(String(times), [], positions.length >= 4 ? ['1', '2', '3', '4'] : ['0', '1', '2', '3'])
-      : numberChoices(total, [times, increases.reduce((s, n) => s + n, 0), total - lastTrue], (n) => n >= 0);
+      : numberChoices(total, [times, increases.reduce((s, n) => s + n, 0), total - lastTrue], (n) => n >= 0, JSON.stringify(v));
 
   return {
     prompt:
       kind === 'count'
         ? 'Count how many times total increases when the code has finished.'
         : 'What is the final value of total when the code has finished?',
-    notes: [`The list goals is: ${list.join(', ')}. Item 1 is the first item.`],
+    notes: [`The list points is: ${list.join(', ')}. Item 1 is the first item.`],
     code: {
       style: 'blox',
       scripts: [[
         block('event', 'When Started'),
         block('variable', 'set total to 0'),
         ...positions.map((pos, i) =>
-          ifNode(`if item ${pos} of goals variable < ${T} then`, [block('variable', `increment total by: ${increases[i]}`)]),
+          ifNode(`if item ${pos} of points < ${T} then`, [block('variable', `increment total by: ${increases[i]}`)]),
         ),
       ]],
     },
@@ -268,7 +268,7 @@ function question6C(v: Values): QuestionBody {
     } else lines.push(`${head}, so score stays ${score}.`);
   }
   const falseChecks = L - 1 - score;
-  const { choices, correctId } = numberChoices(score, [falseChecks, L - 1, L], (n) => n >= 0);
+  const { choices, correctId } = numberChoices(score, [falseChecks, L - 1, L], (n) => n >= 0, JSON.stringify(v));
   return {
     prompt: 'What is the value of score when the steps have finished?',
     notes: [`The list numbers is: ${list.join(', ')}. Item 1 is the first item.`],
@@ -326,7 +326,8 @@ function question5D(N: number, S: number, D: number): QuestionBody {
   const plus = (k: number) => Array.from({ length: k }, (_, i) => S + i * D);
   const { choices, correctId } = makeChoices(
     listText(items),
-    [listText(plus(N - 1)), listText(plus(N + 1)), listText(items.map((n) => n + D)), listText(items.map(() => S))],
+    // One list one item too short or too long, not both: else the right answer is always the middle length.
+    [listText(plus((N + S) % 2 === 0 ? N - 1 : N + 1)), listText(items.map((n) => n + D)), listText(items.map(() => S))],
     [listText(items.map((n) => n + 1)), listText(items.map((n) => n - 1))],
   );
   return {
@@ -364,7 +365,7 @@ const t5D: TemplateDef = {
 
 function question5E(N: number, V: number): QuestionBody {
   const answer = N + 1;
-  const { choices, correctId } = numberChoices(answer, [N, N + 2, 1], (n) => n >= 0);
+  const { choices, correctId } = numberChoices(answer, [N, N + 2, 1], (n) => n >= 0, `${N},${V}`);
   return {
     prompt: 'How many items are in myList when the code has finished?',
     notes: [],

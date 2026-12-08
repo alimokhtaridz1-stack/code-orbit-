@@ -7,11 +7,13 @@ const SLOT_PATTERNS = {
   blox: [
     /(?<=^set )(?!direction )\w+(?= to )/,
     /(?<=^When I Receive )\w+/,
-    /(?<=^increment ).+?(?= by:)/,
+    /(?<=^(?:increment|decrement) ).+?(?= by:)/,
+    /(?<=^repeat until )\w+(?= [<>])/,
+    /(?<=^if item \d+ of )\w+/,
     /(?<=value of )\w+/,
     /(?<=^add value of \w+ to )\w+/,
     /(?<= of )\w+(?= variable )/,
-    /(?<=^create clone of )\w+/,
+    /(?<=^create clone of:? )\w+/,
   ],
   scratch: [
     /(?<=^set )\w+(?= to )/,

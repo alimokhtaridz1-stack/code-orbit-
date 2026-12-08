@@ -194,11 +194,11 @@ describe('createAttempt details', () => {
 });
 
 describe('a changing-value question with exactly two value sets', () => {
-  it('9D with N from 3 to 4 validates, has exactly two sets, and alternates on every try', () => {
-    const parameters = { ranges: { N: { min: 3, max: 4 } } };
-    const def: QuestionDef = { kind: 'generated', id: 'two', sectionId: 's9', title: 'Two', templateId: '9D', templateVersion: 1, parameters };
+  it('3D with A = 2 and B from 2 to 3 validates, has exactly two sets, and alternates on every try', () => {
+    const parameters = { ranges: { A: { min: 2, max: 2 }, B: { min: 2, max: 3 } } };
+    const def: QuestionDef = { kind: 'generated', id: 'two', sectionId: 's9', title: 'Two', templateId: '3D', templateVersion: 1, parameters };
     expect(validateQuestion(def)).toEqual([]);
-    const t = getTemplate('9D', 1)!;
+    const t = getTemplate('3D', 1)!;
     expect(listValueSets(t, parameters)).toHaveLength(2);
     const content: QuizContent = { version: 1, courseId: '221', courseName: 'C', sections: [{ id: 's9', title: 'S9', questions: [def] }] };
     expect(validateContent(content)).toEqual([]);

@@ -124,7 +124,7 @@ describe('gentler questions use smaller numbers and fewer steps', () => {
     expect(maxOf('1F', 'N')).toBeLessThan(maxOf('1C', 'N'));
     expect(maxOf('2D', 'N')).toBeLessThan(maxOf('2A', 'N') + 1);
     expect(maxOf('2F', 'N')).toBeLessThan(maxOf('2C', 'N'));
-    for (const id of ['3D', '3E', '3F']) expect(maxOf(id, 'A') * maxOf(id, 'B'), id).toBeLessThanOrEqual(9);
+    for (const id of ['3D', '3E', '3F']) expect(maxOf(id, 'A') * maxOf(id, 'B'), id).toBeLessThanOrEqual(12);
   });
   it('signals, clones and lists stay short', () => {
     for (const id of ['7D', '7E', '7F']) expect(maxOf(id, 'N'), id).toBeLessThanOrEqual(3);
@@ -136,7 +136,7 @@ describe('gentler questions use smaller numbers and fewer steps', () => {
       }
     }
     for (const v of valueSets(tpl('6D'))) expect((v.list as number[]).length).toBeLessThan(9);
-    for (const v of valueSets(tpl('6F'))) expect((v.list as number[]).length).toBeLessThanOrEqual(4);
+    for (const v of valueSets(tpl('6F'))) expect((v.list as number[]).length).toBeLessThanOrEqual(5);
   });
 });
 
@@ -284,7 +284,7 @@ describe('answers (worked out here a second way)', () => {
     for (const id of ['7D', '7E', '7F']) {
       for (const v of valueSets(tpl(id))) {
         const q = tpl(id).build(v, seeded(1));
-        expect(q.key, id).toEqual({ type: 'text', accepted: [String(run(id, v))] });
+        expect(q.key.type === 'text' && q.key.accepted[0], id).toBe(String(run(id, v)));
       }
     }
   });
@@ -311,7 +311,7 @@ describe('answers (worked out here a second way)', () => {
     for (const v of valueSets(tpl('9G'))) {
       expect(correctText(tpl('9G').build(v, seeded(1)))).toBe(String(String(v.word).length * num(v, 'M') - num(v, 'S')));
     }
-    for (const v of valueSets(tpl('9H'))) expect(correctText(tpl('9H').build(v, seeded(1)))).toBe(`-${'#'.repeat(num(v, 'N'))}-`);
+    for (const v of valueSets(tpl('9H'))) expect(correctText(tpl('9H').build(v, seeded(1)))).toBe(`-${String(v.mark).repeat(num(v, 'N'))}-`);
   });
 
   it('10A: only the When Started script runs, so the key script does not move the actor', () => {
@@ -440,9 +440,12 @@ describe('lesson-quiz style questions 12A-12J', () => {
     for (const v of valueSets(tpl('12E'))) expect(correctText(tpl('12E').build(v, seeded(1)))).toBe(String(num(v, 'A') * num(v, 'B')));
   });
 
-  it('12F: the original says 0 and clone K says K', () => {
+  it('12F: the original says 0 and the last of N clones says N', () => {
     for (const v of valueSets(tpl('12F'))) {
-      expect(correctText(tpl('12F').build(v, seeded(1)))).toBe(String(v.who === 'original' ? 0 : num(v, 'K')));
+      const q = tpl('12F').build(v, seeded(1));
+      expect(correctText(q)).toBe(String(v.who === 'original' ? 0 : num(v, 'N')));
+      // The prompt never names the answer.
+      expect(q.prompt).not.toMatch(/\d/);
     }
   });
 
@@ -459,17 +462,41 @@ describe('lesson-quiz style questions 12A-12J', () => {
   });
 
   it('12I and 12J: the if picks the right message', () => {
+    // else: one of the two; after: the second always, the first too when true; only: the first or nothing.
+    const expected = (holds: boolean, yes: string, no: string, shape: unknown): string =>
+      shape === 'else' ? `It says "${holds ? yes : no}"`
+        : shape === 'after' ? (holds ? `It says "${yes}", then "${no}"` : `It says "${no}"`)
+          : (holds ? `It says "${yes}"` : 'It says nothing');
     for (const v of valueSets(tpl('12I'))) {
-      const say = num(v, 'A') % num(v, 'B') === 0 ? 'No remainder' : 'Remainder';
-      expect(correctText(tpl('12I').build(v, seeded(1)))).toBe(`It says "${say}"`);
+      const holds = num(v, 'A') % num(v, 'B') === 0;
+      expect(correctText(tpl('12I').build(v, seeded(1)))).toBe(expected(holds, 'No remainder', 'Remainder', v.shape));
     }
     for (const v of valueSets(tpl('12J'))) {
-      const say = num(v, 'A') + num(v, 'B') === num(v, 'C') ? 'Yes' : 'No';
-      expect(correctText(tpl('12J').build(v, seeded(1)))).toBe(`It says "${say}"`);
+      const holds = num(v, 'A') + num(v, 'B') === num(v, 'C');
+      expect(correctText(tpl('12J').build(v, seeded(1)))).toBe(expected(holds, 'Yes', 'No', v.shape));
     }
-    // Both messages happen with the default numbers.
+    // Each of the 4 choices is right for some questions.
     const says = (id: string) => new Set(valueSets(tpl(id)).map((v) => correctText(tpl(id).build(v, seeded(1)))));
-    expect(says('12I').size).toBe(2);
-    expect(says('12J').size).toBe(2);
+    expect(says('12I').size).toBe(4);
+    expect(says('12J').size).toBe(4);
+  });
+});
+
+describe('typed answers for seconds', () => {
+  it('7A-7F accept the number with or without the unit', async () => {
+    const { isCorrect } = await import('../../src/quiz/marking');
+    for (const id of ['7A', '7B', '7C', '7D', '7E', '7F']) {
+      const t = tpl(id);
+      const v = valueSets(t)[0]!;
+      const q = t.build(v, seeded(1));
+      if (q.key.type !== 'text') throw new Error('not text');
+      const n = q.key.accepted[0]!;
+      const instance = { ...q, questionId: 'q', sectionId: 's' } as never;
+      const unit = n === '1' ? 'second' : 'seconds';
+      for (const typed of [n, ` ${n} `, `${n} s`, `${n}s`, `${n} sec`, `${n} ${unit}`, `${n} ${unit.toUpperCase()}`]) {
+        expect(isCorrect(instance, { type: 'text', value: typed }), `${id} "${typed}"`).toBe(true);
+      }
+      expect(isCorrect(instance, { type: 'text', value: `${Number(n) + 1}` })).toBe(false);
+    }
   });
 });

@@ -324,11 +324,10 @@ test.describe('taking the quiz', () => {
     expect(tries[0]).toMatchObject({ status: 'finished', endedBy: 'timer', secondsUsed: 300, totalScore: 1 });
   });
 
-  test('LEGO-style and Scratch-style guides open the first time, can be reopened, and the timer keeps going', async ({ page }) => {
+  test('the LEGO-style guide opens the first time, can be reopened, and the timer keeps going', async ({ page }) => {
     const id = await seedQuiz({ questions: [fixedQuestion('f1'), ...builtIn('7A', '8A')], shuffle: false });
     await startQuiz(page, id);
     const lego = page.getByRole('region', { name: 'How to read LEGO-style code' });
-    const scratch = page.getByRole('region', { name: 'How to read Scratch-style code' });
     await expect(lego).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Show block guide' })).toHaveCount(0);
 
@@ -340,15 +339,15 @@ test.describe('taking the quiz', () => {
     await expect(lego).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Show block guide' })).toBeFocused();
 
+    // Blox code needs no guide.
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(scratch).toBeVisible();
-    await scratch.getByRole('button', { name: 'Close guide' }).click();
+    await expect(page.getByRole('heading', { name: 'Question 3 of 3' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show block guide' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
     await expect(lego).toHaveCount(0); // only the first time
     await page.getByRole('button', { name: 'Show block guide' }).click();
     await expect(lego).toBeVisible();
-    await expect(scratch).toHaveCount(0);
   });
 
   test('a missing picture shows its description and a message', async ({ page }) => {

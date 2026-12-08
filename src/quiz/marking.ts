@@ -33,6 +33,9 @@ export function isCorrectOrder(key: Extract<QuestionInstance['key'], { type: 'or
   return !!want && !!got && sameDrawing(got, want);
 }
 
+/** A whole number followed by a unit of seconds. */
+const SECONDS = /^(-?\d+)\s*(?:s|sec|secs|second|seconds)\.?$/;
+
 /** A wrong type, a blank answer or a damaged answer is simply wrong. Never throws. */
 export function isCorrect(q: QuestionInstance, a?: Answer): boolean {
   try {
@@ -45,7 +48,11 @@ export function isCorrect(q: QuestionInstance, a?: Answer): boolean {
     if (key.type === 'text') {
       if (a.type !== 'text' || typeof a.value !== 'string') return false;
       const given = compareKey(a.value);
-      return given !== '' && key.accepted.some((x) => compareKey(x) === given);
+      if (given === '') return false;
+      if (key.accepted.some((x) => compareKey(x) === given)) return true;
+      // When the answer is a whole number, the number with a unit of seconds is right too: "6 s", "6 seconds".
+      const withUnit = SECONDS.exec(given);
+      return withUnit !== null && key.accepted.some((x) => /^-?\d+$/.test(compareKey(x)) && compareKey(x) === withUnit[1]);
     }
     return a.type === 'order' && isStrings(a.itemIds) && isCorrectOrder(key, a.itemIds);
   } catch {

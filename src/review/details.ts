@@ -47,6 +47,7 @@ const UNSEEN_WORDING = [
   { pattern: / mod /, shown: 'if 12 mod 3 = 0 then' },
   // The 312 quiz showed "define list variable with array of 4 6 min -2"; the list's own name in that slot is not seen.
   { pattern: /^define list (?!variable )\w+ with array of/, shown: 'define list list1 with array of 4 7 9' },
+  { pattern: /^repeat until /, shown: 'repeat until counter < 2' },
 ];
 
 const texts = (nodes: CodeNode[]): string[] =>

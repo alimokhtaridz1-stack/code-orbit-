@@ -40,7 +40,7 @@ function question7(N: number, K: number, steps: Step[]): QuestionBody {
     prompt:
       'The motor turns once each time the signal is sent. ' +
       `How many seconds after A is pressed does turn ${K} happen?`,
-    notes: ['Sending a signal and turning the motor take no time.'],
+    notes: ['Sending a signal and turning the motor take no time. Type a number.'],
     code: {
       style: 'lego',
       scripts: [
@@ -49,6 +49,7 @@ function question7(N: number, K: number, steps: Step[]): QuestionBody {
       ],
     },
     choices: [],
+    // Marking also takes the number with a unit of seconds ("6 s", "6 seconds"): see isCorrect.
     key: { type: 'text', accepted: [String(answer)] },
     explanation: [
       `Pressing A runs the loop ${timesText(N)}. Each signal makes the motor turn once.`,

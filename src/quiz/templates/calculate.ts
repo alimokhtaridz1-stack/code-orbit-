@@ -12,7 +12,7 @@ type Action = { add: number } | { inner: number; add: number };
 const innerAdd = (times: number, add: number): Action => ({ inner: times, add });
 
 function actionNode(a: Action): CodeNode {
-  const add = block('variable', `increment total by: ${a.add}`);
+  const add = block('variable', a.add < 0 ? `decrement total by: ${-a.add}` : `increment total by: ${a.add}`);
   return 'inner' in a ? loopNode(`repeat ${timesText(a.inner)}`, [add]) : add;
 }
 
@@ -113,7 +113,7 @@ const t3C: TemplateDef = {
 
 // The same idea with smaller loops and numbers.
 
-const rules3D = { A: rule(2, 3, 1, 'Outer rounds A'), B: rule(2, 3, 1, 'Inner rounds B') };
+const rules3D = { A: rule(2, 3, 1, 'Outer rounds A'), B: rule(2, 4, 1, 'Inner rounds B') };
 const rules3E = { A: rule(2, 3, 1, 'Outer rounds A'), B: rule(2, 2, 1, 'Inner rounds B'), C: rule(0, 10, 5, 'Start value C'), Q: rule(1, 3, 1, 'Inner increase Q') };
 const rules3F = { A: rule(2, 2, 1, 'Outer rounds A'), B: rule(2, 3, 1, 'Inner rounds B'), P: rule(1, 3, 1, 'Outer increase P'), Q: rule(1, 2, 1, 'Inner increase Q') };
 
@@ -162,7 +162,7 @@ type Spot = { x: number; y: number };
 
 function cloneActionNode(a: CloneAction): CodeNode {
   return a === 'clone'
-    ? block('clone', 'create clone of self')
+    ? block('clone', 'create clone of: self')
     : block('motion', `increment ${a.axis.toUpperCase()} position by: ${a.by}`);
 }
 
@@ -320,7 +320,7 @@ const t4F: TemplateDef = {
   build: (v) => cloneQuestion(num(v, 'N'), num(v, 'K'), startOf(v), actions4C(v), 'x'),
 };
 
-// ---------- Section 8: loops and clones (Scratch-style) ----------
+// ---------- Section 8: loops and clones ----------
 
 const MIN_CLONES = 2;
 const MAX_CLONES = 10;
@@ -349,18 +349,18 @@ function counterQuestion(S: number, compare: '<' | '>', E: number, change: numbe
       `counter changes to ${c + change}.`,
   );
   const positive = (n: number): boolean => n > 0;
-  const { choices, correctId } = numberChoices(clones, [clones - 1, clones + 1, extra], positive);
+  const { choices, correctId } = numberChoices(clones, [clones - 1, clones + 1, extra], positive, `${S},${E},${change}`);
   return {
-    prompt: 'How many clones are created when the flag is clicked?',
+    prompt: 'How many clones are created when the program starts?',
     notes: ['Only the original actor runs this code. Repeat until checks first and runs while the condition is false.'],
     code: {
-      style: 'scratch',
+      style: 'blox',
       scripts: [[
-        block('event', 'when flag clicked'),
+        block('event', 'When Started'),
         block('variable', `set counter to ${S}`),
         loopNode(`repeat until counter ${compare} ${E}`, [
-          block('clone', 'create clone of myself'),
-          block('variable', `change counter by ${change}`),
+          block('clone', 'create clone of: self'),
+          block('variable', change < 0 ? `decrement counter by: ${-change}` : `increment counter by: ${change}`),
         ]),
       ]],
     },
@@ -419,7 +419,7 @@ const t8C: TemplateDef = {
 
 const rules8D = { S: rule(3, 5, 1, 'Start value S'), E: rule(1, 2, 1, 'Stop value E') };
 const rules8E = { S: rule(0, 1, 1, 'Start value S'), E: rule(2, 4, 1, 'Stop value E') };
-const rules8F = { S: rule(4, 8, 2, 'Start value S'), E: rule(1, 1, 1, 'Stop value E') };
+const rules8F = { S: rule(5, 9, 1, 'Start value S'), E: rule(0, 1, 1, 'Stop value E') };
 
 const t8D: TemplateDef = {
   id: '8D', version: 1, title: 'Count down from a small number', answerType: 'single',

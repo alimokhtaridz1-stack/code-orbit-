@@ -39,7 +39,7 @@ function orderQuestion(rounds: number, items: Item[]): QuestionBody {
   return {
     prompt:
       `The actor starts facing up, with the pen up. The loop runs ${timesText(rounds)}. ` +
-      'Put the commands inside the loop in an order that draws the target.',
+      'Put the commands inside the loop in an order that draws the target, in the same place: the dot is where the actor starts.',
     notes: [],
     target,
     choices: items.map((i): Choice => ({ id: i.id, text: commandText(i.command) })),
@@ -48,7 +48,7 @@ function orderQuestion(rounds: number, items: Item[]): QuestionBody {
       `One right order is: ${items.map((i) => commandText(i.command)).join(', ')}.`,
       `The loop runs ${timesText(rounds)}, so these commands are done ${timesText(rounds)}.`,
       'The pen must be down before a move, or the move draws nothing.',
-      'Another order is also right if it makes the same drawing.',
+      'Another order is also right only if it draws the same lines in the same place, starting at the dot.',
     ],
   };
 }
@@ -128,7 +128,7 @@ function drawingQuestion(correct: Program, wrong: Program[], shape: string): Que
   });
   return {
     prompt: 'The actor starts at (0, 0), facing up, with the pen up. Which drawing does this code make?',
-    notes: ['All drawings use the same scale. The dot marks the start.'],
+    notes: ['All drawings use the same scale.'],
     code: {
       style: 'blox',
       scripts: [[

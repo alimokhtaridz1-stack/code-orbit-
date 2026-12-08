@@ -66,7 +66,14 @@ describe('toStudentQuestion', () => {
       const json = JSON.stringify(s);
       expect(json).not.toContain('"key"');
       expect(json).not.toContain('"explanation"');
-      if (q.key.type === 'text') for (const a of q.key.accepted) expect(json).not.toContain(JSON.stringify(a));
+      // A typed answer may look like a block the question shows (the answer "1 s" and the LEGO block "1 s"):
+      // that is part of the question, not a leak.
+      const shown = new Set<string>();
+      const walk = (nodes: { text: string; body?: unknown[] }[]): void => {
+        for (const n of nodes) { shown.add(n.text); if (n.body) walk(n.body as never); }
+      };
+      for (const script of q.code?.scripts ?? []) walk(script as never);
+      if (q.key.type === 'text') for (const a of q.key.accepted) if (!shown.has(a)) expect(json).not.toContain(JSON.stringify(a));
       for (const e of q.explanation) if (e.length > 0) expect(json).not.toContain(JSON.stringify(e).slice(1, -1));
     }
   });
