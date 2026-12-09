@@ -1,7 +1,7 @@
 import { makeChoices } from '../choices';
 import type { CodeNode, QuestionBody, TemplateDef, Values } from '../types';
 import {
-  block, COURSES, loopNode, nearbyNumbers, num, numberChoices, numberFields, roundsText, rule, timesText,
+  block, COURSES, loopNode, nearbyNumbers, num, numberChoices, numberFields, POSITION_STEP, roundsText, rule, timesText,
 } from './shared';
 
 // ---------- Section 3: variables and nested loops ----------
@@ -204,7 +204,7 @@ function cloneQuestion(
     onStage(late.x, late.y) ? late : start,
     { x: answer.y, y: answer.x },
   ];
-  const nearby = nearbyNumbers(answer[changing], () => true).map((n): Spot => ({ ...answer, [changing]: n }));
+  const nearby = nearbyNumbers(answer[changing], () => true, POSITION_STEP).map((n): Spot => ({ ...answer, [changing]: n }));
   const { choices, correctId } = makeChoices(
     text(answer),
     mistakes.filter((s) => onStage(s.x, s.y)).map(text),

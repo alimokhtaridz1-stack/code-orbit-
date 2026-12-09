@@ -13,6 +13,7 @@ import { Icon } from '../ui/icons';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
 import { WithRanking, type RankingView } from './Ranking';
+import { STAR_RULE_EXAM, STAR_RULE_PRACTICE } from '../quiz/stars';
 import type { FinishReason } from './deviceStore';
 import { finishCheckItems, isAnswered, markedItems, unansweredItems } from './finishCheck';
 import { keyAction, type KeyInput } from './keyboard';
@@ -107,8 +108,9 @@ function keyInputOf(e: KeyboardEvent): KeyInput {
     key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat,
     dialogOpen: !!document.querySelector('dialog[open]'),
     inEditable,
-    // Arrows stay with the choices (radio group, tick boxes, order list) instead of changing the question.
-    inRadiogroup: !!el?.closest('[role="radiogroup"], .choices, .order'),
+    // Arrows stay with the choices (radio group, tick boxes, the order list's rows) instead of changing the question.
+    // The "Use this order" button is outside the list, so the arrows move on from there.
+    inRadiogroup: !!el?.closest('[role="radiogroup"], .choices, .order-list'),
     inNav: !!el?.closest('.question-nav'),
   };
 }
@@ -383,7 +385,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
     <Layout area="plain" title={quiz.name} homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
       <GuideAnnounce signal={guideLatch.current.auto ? q.questionId : null} />
-      <WithRanking narrow="hide" {...(ranking ? { view: ranking } : {})}>
+      <WithRanking narrow="hide" rule={practice ? STAR_RULE_PRACTICE : STAR_RULE_EXAM} {...(ranking ? { view: ranking } : {})}>
       <div class="question-nav-wrap">
         {narrow && (
           <button

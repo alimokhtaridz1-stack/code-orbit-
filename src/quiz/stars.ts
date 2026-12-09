@@ -32,6 +32,11 @@ export const STAR_RULE =
   `and every question right earns 3 stars. In practice mode, checking every question with at least ${practiceShareWords} ` +
   `right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
 
+/** The star rule of an exam-style link only (its quiz and results pages). */
+export const STAR_RULE_EXAM = `How stars work: ${STAR_PERCENTS.one}% or more earns 1 star, ${STAR_PERCENTS.two}% or more earns 2 stars, and every question right earns 3 stars. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+/** The star rule of a practice link only (its quiz and results pages). */
+export const STAR_RULE_PRACTICE = `How stars work: in a practice quiz, checking every question with at least ${practiceShareWords} right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+
 /**
  * The stars a try earns before the daily limit.
  * - Exam-style: 70% or more gives 1, 90% or more gives 2, every question right gives 3.

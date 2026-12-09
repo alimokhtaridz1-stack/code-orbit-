@@ -1,7 +1,7 @@
 import { makeChoices } from '../choices';
 import { shuffle } from '../random';
 import type { CodeNode, QuestionBody, Rng, TemplateDef, Values } from '../types';
-import { block, COURSES, counted, loopNode, nearbyNumbers, num, numberChoices, numberFields, rule, timesText } from './shared';
+import { block, COURSES, counted, loopNode, nearbyNumbers, num, POSITION_STEP, numberChoices, numberFields, rule, timesText } from './shared';
 
 // ---------- One-step questions in the style of the lesson quizzes ----------
 
@@ -75,7 +75,7 @@ const t12B: TemplateDef = {
     const { choices, correctId } = makeChoices(
       text(answer),
       [clicked(X, Y, D, N - 1), clicked(X, Y, D, N + 1), { x: X + 2 * N, y: Y + N * D }, { x: answer.x, y: Y + D }].map(text),
-      nearbyNumbers(answer.y, () => true).map((y) => at(answer.x, y)),
+      nearbyNumbers(answer.y, () => true, POSITION_STEP).map((y) => at(answer.x, y)),
     );
     return {
       prompt: `The program is started, then the actor is clicked ${N === 1 ? 'once' : counted(N, 'time')}. Where is the actor then?`,

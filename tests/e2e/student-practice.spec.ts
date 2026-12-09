@@ -62,6 +62,9 @@ test.describe('practice mode', () => {
   test('3 in a row plays a celebration that never moves focus or blocks clicks', async ({ page }) => {
     const id = await seedQuiz({ questions: five(), practiceMode: true, shuffle: false });
     await startQuiz(page, id, 'Sam Streak');
+    // A practice link explains the practice star rule beside the questions.
+    const rule = page.getByRole('complementary', { name: 'Ranking' }).locator('.ranking-stars-rule');
+    if (await rule.count()) await expect(rule).toContainText('in a practice quiz, checking every question');
     const live = page.locator('.celebration');
     await expect(live).toHaveAttribute('aria-live', 'polite');
     await answerAndCheck(page, '4');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_COURSES } from '../../src/quiz/courses';
 import { buildContent, builtInQuestions, type QuestionDef, type QuizContent } from '../../src/quiz/content';
-import { drawnContent, drawnCounts, drawQuestions, questionsPerTryOf } from '../../src/quiz/draw';
+import { drawnContent, drawnCounts, drawQuestions, familyOf, questionsPerTryOf } from '../../src/quiz/draw';
 import { seeded } from '../../src/quiz/random';
 
 const q = (id: string, sectionId: string): QuestionDef => ({
@@ -98,12 +98,40 @@ describe('drawQuestions', () => {
     // 20 questions spread over 9 sections: about 2 from each section per try, so even the biggest section
     // (14 questions) shows each of its questions in about 1 try in 7.
     for (const n of counts) expect(n).toBeGreaterThan(100);
+    // Questions of one family in one section come up about equally often.
     let at = 0;
     for (const s of c.sections) {
-      const mine = counts.slice(at, at + s.questions.length);
+      const byFamily = new Map<string, number[]>();
+      for (const [j, x] of s.questions.entries()) byFamily.set(familyOf(x), [...(byFamily.get(familyOf(x)) ?? []), counts[at + j]!]);
       at += s.questions.length;
-      expect(Math.max(...mine) / Math.min(...mine), s.id).toBeLessThan(1.6);
+      for (const [f, mine] of byFamily) expect(Math.max(...mine) / Math.min(...mine), `${s.id} ${f}`).toBeLessThan(1.6);
     }
+  });
+
+  it('does not repeat a question family in a section while the section has another family left', () => {
+    for (const course of STARTER_COURSES) {
+      const c = buildContent(course, builtInQuestions(course.id));
+      const all = c.sections.flatMap((s) => s.questions.map((x) => ({ sectionId: s.id, family: familyOf(x) })));
+      const rng = seeded(4);
+      for (let n = 0; n < 300; n++) {
+        const drawn = drawQuestions(c, 20, rng).map((i) => all[i]!);
+        for (const s of c.sections) {
+          const families = new Set(s.questions.map(familyOf));
+          const mine = drawn.filter((d) => d.sectionId === s.id).map((d) => d.family);
+          expect(new Set(mine).size, `${course.id} ${s.id}`).toBe(Math.min(mine.length, families.size));
+        }
+      }
+    }
+  });
+
+  it('groups the clone-position types into one family, and keeps 12A-12J, Mix types and fixed questions apart', () => {
+    const gen = (templateId: string) => ({ kind: 'generated', id: `x-${templateId}`, sectionId: 's1', title: 't', templateId, templateVersion: 1, parameters: { ranges: {} } }) as unknown as QuestionDef;
+    expect(familyOf(gen('4A'))).toBe(familyOf(gen('4F')));
+    expect(familyOf(gen('11A'))).toBe(familyOf(gen('11C')));
+    expect(familyOf(gen('4A'))).not.toBe(familyOf(gen('3A')));
+    expect(familyOf(gen('12A'))).not.toBe(familyOf(gen('12B')));
+    expect(familyOf(gen('M1A'))).not.toBe(familyOf(gen('M1B')));
+    expect(familyOf(q('a', 's1'))).not.toBe(familyOf(q('b', 's1')));
   });
 });
 

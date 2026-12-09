@@ -34,6 +34,18 @@ test.describe('keyboard answering', () => {
     else await expect(hint).toBeVisible();
   });
 
+  test('after "Use this order" the arrow keys still move between questions', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const id = await seedQuiz({ questions: [...builtIn('1D'), fixedQuestion('f2', 's9')], shuffle: false });
+    await startQuiz(page, id, 'Ola Order', 2);
+    await page.getByRole('button', { name: 'Use this order' }).click();
+    await expect(page.getByText('This order is your answer.').first()).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('heading', { name: 'Question 2 of 2' })).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible();
+  });
+
   test('keys type in a text answer instead of answering or moving', async ({ page }) => {
     const id = await seedQuiz({ questions: [fixedQuestion('f1'), ...builtIn('7B')], shuffle: false });
     await startQuiz(page, id, 'Tex Typing', 2);

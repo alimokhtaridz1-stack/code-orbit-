@@ -1,6 +1,6 @@
 import { makeChoices } from '../choices';
 import type { QuestionBody, TemplateDef, Values } from '../types';
-import { block, COURSES, nearbyNumbers, num, numberChoices, numberFields, rule } from './shared';
+import { block, COURSES, nearbyNumbers, num, numberChoices, POSITION_STEP, numberFields, rule } from './shared';
 
 // ---------- Start: what the code does when the program starts ----------
 
@@ -12,7 +12,7 @@ type Spot = { x: number; y: number };
 
 /** Four position choices: the answer, the mistakes that are on the stage, then nearby x values. */
 function positionChoices(answer: Spot, mistakes: Spot[]) {
-  const nearby = nearbyNumbers(answer.x, () => true).map((x): Spot => ({ x, y: answer.y }));
+  const nearby = nearbyNumbers(answer.x, () => true, POSITION_STEP).map((x): Spot => ({ x, y: answer.y }));
   return makeChoices(
     at(answer.x, answer.y),
     mistakes.filter((s) => onStage(s.x, s.y)).map((s) => at(s.x, s.y)),
