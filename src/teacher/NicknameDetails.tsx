@@ -132,7 +132,6 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
           Total stars: {group.stars}. {STAR_RULE}
           {percents.length > 0 && <> Best: {Math.max(...percents)}% · Latest: {percents[percents.length - 1]}%.</>}
         </p>
-        {hasIds && <p class="small soft">The class name / student ID is shown only to you. Other students never see it.</p>}
         {sharedWith.length > 0 && (
           <p class="message">
             <Icon name="alert" />

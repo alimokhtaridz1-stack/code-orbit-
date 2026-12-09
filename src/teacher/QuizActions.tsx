@@ -14,12 +14,7 @@ import { LiveMessages, type Note } from './LiveMessages';
 
 export const COPIED = 'Link copied.';
 export const COPY_FAILED = 'Could not copy the link. It is selected: copy it with your keyboard or menu.';
-export const LABEL_HINT = "Students can see this. Don't use students' names.";
-export const TRY_LIMIT_HINT = 'Students can get around this by changing device or nickname.';
-export const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
-export const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
-export const SHUFFLE_HINT = 'Each try mixes the questions inside each section, and the choices.';
-export const ANSWERS_HINT = 'After finishing, students see the correct answers and explanations.';
+export const LABEL_HINT = "Don't use students' names.";
 /** Closing a link: the same words for the teacher and the owner. */
 export const CLOSE_NOTE = 'Students cannot start new tries. Tries already started can still be finished.';
 export const DELETED = 'The quiz and its results were deleted.';
@@ -225,13 +220,12 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
     })();
   };
 
-  const check = (id: string, label: string, value: boolean, set: (v: boolean) => void, hint: string) => (
+  const check = (id: string, label: string, value: boolean, set: (v: boolean) => void) => (
     <div class="stack tight">
       <label class="row check" for={id}>
-        <input id={id} type="checkbox" checked={value} aria-describedby={`${id}-hint`} onChange={(e) => set(e.currentTarget.checked)} />
+        <input id={id} type="checkbox" checked={value} onChange={(e) => set(e.currentTarget.checked)} />
         {label}
       </label>
-      <p id={`${id}-hint`} class="small soft">{hint}</p>
     </div>
   );
 
@@ -276,7 +270,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
           <input id={`${u}-name`} ref={nameRef} type="text" value={newName} dir="auto" disabled={busy} maxLength={200}
             aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? `${u}-name-error` : `${u}-name-hint`}
             onInput={(e) => setNewName(e.currentTarget.value)} />
-          <p id={`${u}-name-hint`} class="small soft">{textLength(newName.trim())} / {LIMITS.titleLength} characters. Renaming does not change the link.</p>
+          <p id={`${u}-name-hint`} class="small soft">{textLength(newName.trim())} / {LIMITS.titleLength} characters</p>
           {nameError && <p id={`${u}-name-error`} class="field-error small">{nameError}</p>}
           <div class="row">
             <button type="submit" class="btn small-btn" disabled={busy}>Save name</button>
@@ -306,16 +300,15 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
                 </ul>
                 <div class="stack tight">
                   <label for={`${u}-tries`}>Try limit</label>
-                  <select id={`${u}-tries`} value={String(settings.edit.tryLimit)} aria-describedby={`${u}-tries-hint`}
+                  <select id={`${u}-tries`} value={String(settings.edit.tryLimit)}
                     onChange={(e) => edit({ tryLimit: Number(e.currentTarget.value) as QuizSettings['tryLimit'] })}>
                     {TRY_LIMITS.map((n) => <option key={n} value={String(n)}>{tryLimitLabel(n)}</option>)}
                   </select>
-                  <p id={`${u}-tries-hint`} class="small soft">{TRY_LIMIT_HINT}</p>
                 </div>
-                {check(`${u}-shuffle`, 'Shuffle questions and choices', settings.edit.shuffle, (v) => edit({ shuffle: v }), SHUFFLE_HINT)}
-                {check(`${u}-answers`, 'Show answers after finishing', settings.edit.showAnswers, (v) => edit({ showAnswers: v }), ANSWERS_HINT)}
-                {check(`${u}-practice`, 'Practice mode', settings.edit.practiceMode, (v) => edit({ practiceMode: v }), PRACTICE_HINT)}
-                {check(`${u}-ranking`, 'Ranking', settings.edit.ranking, (v) => edit({ ranking: v }), RANKING_HINT)}
+                {check(`${u}-shuffle`, 'Shuffle questions and choices', settings.edit.shuffle, (v) => edit({ shuffle: v }))}
+                {check(`${u}-answers`, 'Show answers after finishing', settings.edit.showAnswers, (v) => edit({ showAnswers: v }))}
+                {check(`${u}-practice`, 'Practice mode (students check each answer)', settings.edit.practiceMode, (v) => edit({ practiceMode: v }))}
+                {check(`${u}-ranking`, 'Show the top 10 ranking', settings.edit.ranking, (v) => edit({ ranking: v }))}
                 <div class="row">
                   <button type="submit" class="btn small-btn" disabled={!settingsDirty} aria-describedby={settingsDirty ? undefined : `${u}-no-changes`}>Save settings</button>
                   <button type="button" class="btn alt small-btn" onClick={closePanel}>Cancel</button>

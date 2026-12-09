@@ -18,7 +18,6 @@ type Data = { courses: Course[]; questions: SavedQuestion[] };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };
 type View = 'all' | 'mine';
 
-export const SHARING = 'All teachers can see and use every question. Only the teacher who added a question can change or delete it.';
 
 /** What kind of question this is, in words. Question type codes are never shown. */
 export function questionKind(q: QuestionDef): string {
@@ -157,7 +156,6 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   if (page === 'add') {
     return (
       <div class="stack">
-        <p class="soft small">{SHARING}</p>
         {form}
         {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses…</p></section>}
         {!editor && problem}
@@ -245,7 +243,6 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
       {problem}
       <section class="panel stack bank" aria-labelledby="bank-questions">
         <h2 id="bank-questions" tabIndex={-1} ref={headingRef}>{state.kind === 'ready' ? `${heading} (${shownCount})` : heading}</h2>
-        <p class="small soft">{SHARING}</p>
         <div class="form-grid">
           <div class="stack tight">
             <label for="bank-search">Search questions</label>

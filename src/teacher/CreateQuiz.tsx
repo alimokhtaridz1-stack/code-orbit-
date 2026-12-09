@@ -20,11 +20,10 @@ import { LiveMessages, type Note } from './LiveMessages';
 import { AddedBy, Preview } from './Preview';
 import { questionKind } from './Questions';
 import {
-  ANSWERS_HINT, COPIED, COPY_FAILED, copyLink, DELETED, LABEL_HINT, PRACTICE_HINT, QuizActions, RANKING_HINT, SHUFFLE_HINT,
-  TRY_LIMIT_HINT, tryLimitLabel, type QuizChange,
+  COPIED, COPY_FAILED, copyLink, DELETED, LABEL_HINT, QuizActions,
+  tryLimitLabel, type QuizChange,
 } from './QuizActions';
 
-export const PER_TRY_HINT = 'Students get this many of the selected questions in each try, from every section.';
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
 /** A save whose reply was lost had worked: that link is kept, without the changes made since. */
 export const ALREADY_SAVED = 'This link was saved before your last changes. To change its settings, find it under Your quiz links below. To change its questions, use Duplicate.';
@@ -303,13 +302,12 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     const ids = [hint, errors[f] ? `${FIELD_IDS[f]}-error` : undefined].filter(Boolean).join(' ');
     return { 'aria-invalid': errors[f] ? ('true' as const) : undefined, 'aria-describedby': ids || undefined };
   };
-  const toggle = (id: string, label: string, value: boolean, onChange: (v: boolean) => void, hint: string) => (
+  const toggle = (id: string, label: string, value: boolean, onChange: (v: boolean) => void) => (
     <div class="stack tight">
       <label class="row check" for={id}>
-        <input id={id} type="checkbox" checked={value} aria-describedby={`${id}-hint`} onChange={(e) => onChange(e.currentTarget.checked)} />
+        <input id={id} type="checkbox" checked={value} onChange={(e) => onChange(e.currentTarget.checked)} />
         {label}
       </label>
-      <p id={`${id}-hint`} class="small soft">{hint}</p>
     </div>
   );
 
@@ -401,17 +399,10 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           <div class="stack tight">
             <div class="row">
               <label for={FIELD_IDS.label}>Link label</label>
-              {form.label === null && <span class="chip">Suggested — edit if needed</span>}
+              {form.label === null && <span class="chip">Suggested</span>}
             </div>
-            <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-note ${u}-label-hint`)}
+            <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-hint`)}
               onInput={(e) => set({ label: e.currentTarget.value })} />
-            <p id={`${u}-label-note`} class="small soft">
-              {form.label === null ? (
-                <>Part of the link students open. Made from the course and quiz name; your name is not in the link.</>
-              ) : (
-                <>Part of the link students open. This is your own label; the suggested one came from the course and quiz name.</>
-              )}
-            </p>
             <p id={`${u}-label-hint`} class="small soft">{LABEL_HINT}</p>
             {err('label')}
           </div>
@@ -464,25 +455,23 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <div class="form-grid">
           <div class="stack tight">
             <label for={FIELD_IDS.perTry}>Questions per try</label>
-            <input id={FIELD_IDS.perTry} type="number" inputMode="numeric" min={1} max={Math.max(1, count)} value={perTryText} {...described('perTry', `${u}-per-try-hint`)}
+            <input id={FIELD_IDS.perTry} type="number" inputMode="numeric" min={1} max={Math.max(1, count)} value={perTryText} {...described('perTry')}
               onInput={(e) => set({ perTry: e.currentTarget.value })} />
-            <p id={`${u}-per-try-hint`} class="small soft">{PER_TRY_HINT}</p>
             {err('perTry')}
           </div>
           <div class="stack tight">
             <label for={FIELD_IDS.time}>Time limit (minutes)</label>
             <input id={FIELD_IDS.time} type="number" inputMode="numeric" min={5} max={120} step={5} value={timeText} {...described('time', `${u}-time-hint`)}
               onInput={(e) => set({ time: e.currentTarget.value })} />
-            <p id={`${u}-time-hint`} class="small soft">5-120 minutes, in steps of 5. The suggestion comes from the questions per try.</p>
+            <p id={`${u}-time-hint`} class="small soft">5 to 120 minutes, in steps of 5.</p>
             {err('time')}
           </div>
           <div class="stack tight">
             <label for={`${u}-tries`}>Try limit</label>
-            <select id={`${u}-tries`} value={String(form.tryLimit)} aria-describedby={`${u}-tries-hint`}
+            <select id={`${u}-tries`} value={String(form.tryLimit)}
               onChange={(e) => set({ tryLimit: Number(e.currentTarget.value) as QuizSettings['tryLimit'] })}>
               {TRY_LIMITS.map((n) => <option key={n} value={String(n)}>{tryLimitLabel(n)}</option>)}
             </select>
-            <p id={`${u}-tries-hint`} class="small soft">{TRY_LIMIT_HINT}</p>
           </div>
           <div class="stack tight">
             <label for={FIELD_IDS.opens}>Opens (optional)</label>
@@ -494,17 +483,16 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <label for={FIELD_IDS.closes}>Closes (optional)</label>
             <input id={FIELD_IDS.closes} type="datetime-local" value={form.closes} {...described('closes', `${u}-dates-hint`)}
               onInput={(e) => set({ closes: e.currentTarget.value })} />
-            <p id={`${u}-dates-hint`} class="small soft">In your local time. Leave empty to open now and stay open until you close it.</p>
+            <p id={`${u}-dates-hint`} class="small soft">Leave empty to open now and keep it open.</p>
             {err('closes')}
           </div>
         </div>
         <div class="form-grid">
-          {toggle(`${u}-shuffle`, 'Shuffle questions and choices', form.shuffle, (v) => set({ shuffle: v }), SHUFFLE_HINT)}
-          {toggle(`${u}-answers`, 'Show answers after finishing', form.showAnswers, (v) => set({ showAnswers: v }), ANSWERS_HINT)}
-          {toggle(`${u}-practice`, 'Practice mode', form.practiceMode, (v) => set({ practiceMode: v }), PRACTICE_HINT)}
-          {toggle(`${u}-ranking`, 'Ranking', form.ranking, (v) => set({ ranking: v }), RANKING_HINT)}
+          {toggle(`${u}-shuffle`, 'Shuffle questions and choices', form.shuffle, (v) => set({ shuffle: v }))}
+          {toggle(`${u}-answers`, 'Show answers after finishing', form.showAnswers, (v) => set({ showAnswers: v }))}
+          {toggle(`${u}-practice`, 'Practice mode (students check each answer)', form.practiceMode, (v) => set({ practiceMode: v }))}
+          {toggle(`${u}-ranking`, 'Show the top 10 ranking', form.ranking, (v) => set({ ranking: v }))}
         </div>
-        <p class="small soft">Later changes to questions or courses do not change this link.</p>
         <div class="row between sticky-bar">
           <span>{count} chosen</span>
           <span class="row">

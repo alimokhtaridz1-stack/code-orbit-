@@ -749,14 +749,6 @@ button.concept-row:hover {
     animation: none;
   }
 }
-.ranking-hint {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  color: var(--heading);
-  font-weight: 500;
-}
-
 .ranked {
   display: grid;
   grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);

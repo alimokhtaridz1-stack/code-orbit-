@@ -6,7 +6,6 @@ import {
 import type * as EmailAuth from '../data/emailAuth';
 import { toAppError } from '../data/errors';
 import { popupFailed, REDIRECT_FAILED, REDIRECT_NAVIGATION_TIMEOUT_MS } from '../data/googleSignIn';
-import { NAME_SHOWN } from '../privacy/copy';
 import { GoogleLogo } from '../public/GoogleLogo';
 import { TeacherWelcome } from '../public/TeacherWelcome';
 import { Dialog } from '../ui/Dialog';
@@ -14,7 +13,7 @@ import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
-export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
+export const LOGISCOOL_HINT = 'Not a Logiscool login. Never use your Logiscool password here.';
 export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
@@ -171,7 +170,6 @@ export function SignIn({ redirectError = '' }: { redirectError?: string }) {
               <span>{google.busy || redirecting ? 'Signing in…' : 'Sign in with Google'}</span>
             </button>
             {redirecting && <p role="status" class="small soft">Taking you to Google to sign in…</p>}
-            <p class="small soft">{NAME_SHOWN}</p>
           </div>
           {google.error && !popupHint && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
           {/* A pop-up that was blocked, closed, cancelled or silent shows only this hint, announced politely. The region
@@ -303,9 +301,8 @@ function EmailSignIn() {
             <div class="stack tight">
               <label for="email-name">Your name</label>
               <input id="email-name" ref={nameField} type="text" dir="auto" autoComplete="name" maxLength={200} value={name}
-                aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={described('name', 'email-name-hint')}
+                aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={described('name')}
                 onInput={(e) => setName(e.currentTarget.value)} />
-              <p id="email-name-hint" class="small soft">Other teachers see it next to questions you add.</p>
               {fieldError('name')}
             </div>
           )}

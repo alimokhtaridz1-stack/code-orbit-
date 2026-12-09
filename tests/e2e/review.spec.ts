@@ -609,8 +609,8 @@ test.describe('look and shared parts', () => {
 
     await page.goto('/review.html?layout=student');
     await expect(page.getByRole('navigation', { name: 'Student menu' }).getByRole('button', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
-    // The locked item says why, like the real student menu.
-    await expect(page.getByText('Results appear after you finish')).toBeVisible();
+    // Like the real student menu, the locked item has no extra explaining line.
+    await expect(page.getByText('Results appear after you finish')).toHaveCount(0);
     // The sample nickname can be typed in and stays.
     const sample = page.getByLabel('Nickname');
     await sample.fill('Moon9');

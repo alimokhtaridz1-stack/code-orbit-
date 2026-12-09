@@ -4,7 +4,7 @@ import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 const none = () => undefined;
 const STUDENT_MENU: MenuItem[] = [
   { id: 'start', label: 'Start', icon: 'start', current: true, onSelect: none },
-  { id: 'results', label: 'Results', icon: 'results', disabled: true, hint: 'Results appear after you finish' },
+  { id: 'results', label: 'Results', icon: 'results', disabled: true },
 ];
 const TEACHER_MENU: MenuItem[] = [
   { id: 'quizzes', label: 'Quizzes', icon: 'quizzes', current: true, href: 'review.html?layout=teacher' },

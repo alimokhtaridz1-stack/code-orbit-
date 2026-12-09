@@ -7,11 +7,7 @@ import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { admin, fixedQuestion, readDoc, readTries, seedFinishedTry, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
-const LABEL_HINT = "Students can see this. Don't use students' names.";
-const TRY_HINT = 'Students can get around this by changing device or nickname.';
-const PER_TRY_HINT = 'Students get this many of the selected questions in each try, from every section.';
-const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
-const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
+const LABEL_HINT = "Don't use students' names.";
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const COUNT_RANGE = 'Choose 1-120 questions.';
 const LINK = /^http:\/\/127\.0\.0\.1:4173\/\?quiz=[a-z0-9-]+-[2-9a-hjkmnp-z]{16}$/;
@@ -99,12 +95,10 @@ test.describe('the new link form', () => {
     await signInTeacher(page, info, [own]);
     const form = newLink(page);
     await expect(form.getByText(LABEL_HINT, { exact: true })).toBeVisible();
-    await expect(form.getByText(TRY_HINT, { exact: true })).toBeVisible();
-    await expect(form.getByText(PER_TRY_HINT, { exact: true })).toBeVisible();
-    await expect(form.getByText(PRACTICE_HINT, { exact: true })).toBeVisible();
-    await expect(form.getByText(RANKING_HINT, { exact: true })).toBeVisible();
+    // No lines that explain what students see: the settings speak for themselves.
+    await expect(form.getByText(/Students see/)).toHaveCount(0);
     await expect(form.getByRole('checkbox', { name: 'Ranking' })).toBeChecked();
-    await expect(form.getByRole('checkbox', { name: 'Practice mode' })).not.toBeChecked();
+    await expect(form.getByRole('checkbox', { name: /^Practice mode/ })).not.toBeChecked();
     await expect(form.getByRole('checkbox', { name: 'Shuffle questions and choices' })).toBeChecked();
     await expect(form.getByRole('checkbox', { name: 'Show answers after finishing' })).toBeChecked();
     await expect(form.getByLabel('Try limit')).toHaveValue('0');
@@ -160,12 +154,10 @@ test.describe('the new link form', () => {
     await expect(picker(page).getByRole('listitem').filter({ hasText: mine.title }).first()).toBeVisible();
     await expect(form.getByText('75 questions selected', { exact: true })).toBeVisible();
     await form.getByLabel('Search questions').fill('');
-    await expect(form.getByText('Suggested — edit if needed')).toBeVisible();
-    await expect(form.getByText(/your name is not in the link/)).toBeVisible();
-    // Typing a label of your own changes the note: it no longer claims the label was suggested.
+    await expect(form.getByText('Suggested', { exact: true })).toBeVisible();
+    // Typing a label of your own removes the Suggested tag.
     await form.getByLabel('Link label').fill('my-own-label');
-    await expect(form.getByText(/This is your own label/)).toBeVisible();
-    await expect(form.getByText('Suggested — edit if needed')).toHaveCount(0);
+    await expect(form.getByText('Suggested', { exact: true })).toHaveCount(0);
     await form.getByLabel('Link label').fill('221-week-1');
     await expect(row.getByRole('region', { name: 'Answer' })).toContainText('4');
 
@@ -369,7 +361,7 @@ test.describe('quiz actions', () => {
     await expect(settings.getByText('No changes')).toBeVisible();
     await settings.getByLabel('Try limit').selectOption({ label: '2 tries' });
     await expect(settings.getByRole('button', { name: 'Save settings' })).toBeEnabled();
-    await settings.getByRole('checkbox', { name: 'Practice mode' }).check();
+    await settings.getByRole('checkbox', { name: /^Practice mode/ }).check();
     await settings.getByRole('checkbox', { name: 'Ranking' }).uncheck();
     await settings.getByRole('checkbox', { name: 'Show answers after finishing' }).uncheck();
     await settings.getByRole('button', { name: 'Save settings' }).click();
@@ -453,7 +445,7 @@ test.describe('quiz actions', () => {
     await expect(form.getByLabel('Link label')).toHaveValue('221-original-copy');
     await expect(form.getByLabel('Course', { exact: true })).toHaveValue('221');
     await expect(form.getByText('2 questions selected', { exact: true })).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: 'Practice mode' })).toBeChecked();
+    await expect(form.getByRole('checkbox', { name: /^Practice mode/ })).toBeChecked();
     await expect(form.getByRole('checkbox', { name: 'Ranking' })).not.toBeChecked();
     await expect(form.getByLabel('Try limit')).toHaveValue('3');
     const row = picker(page).getByRole('listitem').filter({ hasText: q.title });

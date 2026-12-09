@@ -5,7 +5,7 @@ import { STARTER_SECTIONS, type Course } from '../../src/quiz/courses';
 import { fixedQuestion, readDoc, seedFinishedTry, seedOwner, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const NOT_LOGISCOOL = 'This is not a Logiscool login. Never use your Logiscool password here.';
+const NOT_LOGISCOOL = 'Not a Logiscool login. Never use your Logiscool password here.';
 const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';

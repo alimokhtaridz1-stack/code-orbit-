@@ -215,7 +215,6 @@ test('small school: 5 trainers, 20 links, under 300 tries — teacher numbers ma
   await studentPage.goto(`./?quiz=${encodeURIComponent(main)}`);
   await expect(studentPage.getByLabel('Class name / student ID')).toBeVisible({ timeout: 60_000 });
   await expect(studentPage.getByText('Do not enter your Logiscool password')).toBeVisible();
-  await expect(studentPage.getByText('Only your teacher can see this')).toBeVisible();
   const startText = await studentPage.locator('body').innerText();
   expect(startText).not.toContain('7B-');
   console.log('SIM-EVIDENCE student start page: ID field labelled, no seeded ID visible to students');

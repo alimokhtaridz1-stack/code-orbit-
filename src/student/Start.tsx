@@ -4,7 +4,6 @@ import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { cleanStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_TOO_LONG } from '../quiz/studentId';
-import { START_PRIVACY } from '../privacy/copy';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout, type MenuItem } from '../ui/Layout';
@@ -14,10 +13,8 @@ import { clock } from './Quiz';
 export const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each time.";
 /** The optional class name / student ID: only the quiz's teacher ever sees it. */
 export const STUDENT_ID_LABEL = 'Class name / student ID';
-export const STUDENT_ID_HINT = 'Optional. Only your teacher can see this.';
+export const STUDENT_ID_HINT = 'Optional.';
 export const STUDENT_ID_PASSWORD_NOTE = 'Do not enter your Logiscool password.';
-/** Under the nickname when the quiz has its ranking on. */
-export const RANKING_HINT = 'Your nickname may appear in the ranking.';
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 export const SLOW_START = 'Still loading. Check your internet, or try again in a few minutes.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";
@@ -62,7 +59,7 @@ export const studentMenu = (quizId: string, current: 'start' | 'results', onResu
   { id: 'start', label: 'Start', icon: 'start', current: current === 'start', href: `?quiz=${encodeURIComponent(quizId)}` },
   current === 'results'
     ? { id: 'results', label: 'Results', icon: 'results', current: true, onSelect: onResults ?? (() => undefined) }
-    : { id: 'results', label: 'Results', icon: 'results', disabled: true, hint: 'Results appear after you finish' },
+    : { id: 'results', label: 'Results', icon: 'results', disabled: true },
 ];
 
 /** The message for a start that was refused or failed. */
@@ -227,11 +224,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
                 <li>Check each answer as you go.</li>
                 <li>After Check, you cannot change that answer.</li>
               </>
-            ) : quiz.showAnswers ? (
-              <li>You see the answers at the end.</li>
-            ) : (
-              <li>At the end you see your score, not the answers.</li>
-            )}
+            ) : null}
             <li>You can skip a question and come back.</li>
             <li>You can finish when you reach the last question.</li>
             <li>If time runs out, the quiz finishes for you.</li>
@@ -274,12 +267,11 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
               <input
                 id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
                 ref={nicknameBox} value={nickname} readOnly={busy}
-                aria-describedby={[`${id}-hint`, ...(quiz.ranking ? [`${id}-ranking`] : []), ...(error ? [`${id}-error`] : [])].join(' ')}
+                aria-describedby={[`${id}-hint`, ...(error ? [`${id}-error`] : [])].join(' ')}
                 aria-invalid={error !== '' && !clean.ok ? true : undefined}
                 onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
               />
               <p id={`${id}-hint`} class="nickname-hint"><Icon name="alert" /><span>{NICKNAME_MESSAGE}</span></p>
-              {quiz.ranking && <p id={`${id}-ranking`} class="small ranking-hint"><span class="star-sign" aria-hidden="true">★</span>{RANKING_HINT}</p>}
             </div>
             <div class="stack tight">
               <label for={`${id}-student-id`}>{STUDENT_ID_LABEL}</label>
@@ -320,7 +312,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
       <section class="panel stack" aria-labelledby={`${id}-privacy`}>
         <h2 id={`${id}-privacy`}>Privacy</h2>
-        <p>{START_PRIVACY} <a href="privacy.html">Read the privacy page</a></p>
+        <p><a href="privacy.html">Read the privacy page</a></p>
       </section>
 
       {dialog === 'again' && (
