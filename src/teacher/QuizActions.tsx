@@ -14,12 +14,12 @@ import { LiveMessages, type Note } from './LiveMessages';
 
 export const COPIED = 'Link copied.';
 export const COPY_FAILED = 'Could not copy the link. It is selected: copy it with your keyboard or menu.';
-export const LABEL_HINT = "Students can see this. Don't use students' names.";
-export const TRY_LIMIT_HINT = 'Students can get around this by changing device or nickname.';
-export const PRACTICE_HINT = 'Students see right or wrong and the correct answer after each question. Use for practice, not exam-style tries.';
-export const RANKING_HINT = 'Students see the top 10 nicknames and star counts for this link. Ask students not to use real names.';
-export const SHUFFLE_HINT = 'Each try mixes the questions inside each section, and the choices.';
-export const ANSWERS_HINT = 'After finishing, students see the correct answers and explanations.';
+export const LABEL_HINT = "Part of the link students see. Don't use students' names.";
+export const TRY_LIMIT_HINT = 'A new nickname or device starts a new count.';
+export const PRACTICE_HINT = 'Students see the answer after each question.';
+export const RANKING_HINT = 'Students see the top 10 nicknames and their stars.';
+export const SHUFFLE_HINT = 'Mixes the question and choice order in each try.';
+export const ANSWERS_HINT = 'Students see answers and explanations at the end.';
 /** Closing a link: the same words for the teacher and the owner. */
 export const CLOSE_NOTE = 'Students cannot start new tries. Tries already started can still be finished.';
 export const DELETED = 'The quiz and its results were deleted.';

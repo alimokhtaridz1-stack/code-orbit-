@@ -24,7 +24,7 @@ import {
   TRY_LIMIT_HINT, tryLimitLabel, type QuizChange,
 } from './QuizActions';
 
-export const PER_TRY_HINT = 'Students get this many of the selected questions in each try, from every section.';
+export const PER_TRY_HINT = 'Picked from every section for each try.';
 export const COUNT_RANGE = `Choose 1-${LIMITS.contentQuestions.max} questions.`;
 /** A save whose reply was lost had worked: that link is kept, without the changes made since. */
 export const ALREADY_SAVED = 'This link was saved before your last changes. To change its settings, find it under Your quiz links below. To change its questions, use Duplicate.';
@@ -401,17 +401,10 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           <div class="stack tight">
             <div class="row">
               <label for={FIELD_IDS.label}>Link label</label>
-              {form.label === null && <span class="chip">Suggested — edit if needed</span>}
+              {form.label === null && <span class="chip">Suggested</span>}
             </div>
-            <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-note ${u}-label-hint`)}
+            <input id={FIELD_IDS.label} type="text" dir="ltr" value={label} spellcheck={false} autoCapitalize="off" {...described('label', `${u}-label-hint`)}
               onInput={(e) => set({ label: e.currentTarget.value })} />
-            <p id={`${u}-label-note`} class="small soft">
-              {form.label === null ? (
-                <>Part of the link students open. Made from the course and quiz name; your name is not in the link.</>
-              ) : (
-                <>Part of the link students open. This is your own label; the suggested one came from the course and quiz name.</>
-              )}
-            </p>
             <p id={`${u}-label-hint`} class="small soft">{LABEL_HINT}</p>
             {err('label')}
           </div>
@@ -473,7 +466,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <label for={FIELD_IDS.time}>Time limit (minutes)</label>
             <input id={FIELD_IDS.time} type="number" inputMode="numeric" min={5} max={120} step={5} value={timeText} {...described('time', `${u}-time-hint`)}
               onInput={(e) => set({ time: e.currentTarget.value })} />
-            <p id={`${u}-time-hint`} class="small soft">5-120 minutes, in steps of 5. The suggestion comes from the questions per try.</p>
+            <p id={`${u}-time-hint`} class="small soft">5 to 120 minutes.</p>
             {err('time')}
           </div>
           <div class="stack tight">
@@ -494,7 +487,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <label for={FIELD_IDS.closes}>Closes (optional)</label>
             <input id={FIELD_IDS.closes} type="datetime-local" value={form.closes} {...described('closes', `${u}-dates-hint`)}
               onInput={(e) => set({ closes: e.currentTarget.value })} />
-            <p id={`${u}-dates-hint`} class="small soft">In your local time. Leave empty to open now and stay open until you close it.</p>
+            <p id={`${u}-dates-hint`} class="small soft">Leave empty to open now and keep it open.</p>
             {err('closes')}
           </div>
         </div>
@@ -504,7 +497,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           {toggle(`${u}-practice`, 'Practice mode', form.practiceMode, (v) => set({ practiceMode: v }), PRACTICE_HINT)}
           {toggle(`${u}-ranking`, 'Ranking', form.ranking, (v) => set({ ranking: v }), RANKING_HINT)}
         </div>
-        <p class="small soft">Later changes to questions or courses do not change this link.</p>
+        <p class="small soft">Later question edits do not change this link.</p>
         <div class="row between sticky-bar">
           <span>{count} chosen</span>
           <span class="row">

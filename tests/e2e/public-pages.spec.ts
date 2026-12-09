@@ -50,26 +50,23 @@ const gapiStub = () => {
 };
 
 test.describe('the landing page', () => {
-  test('says what Code Orbit is, with the teacher and student paths, three steps and answers', async ({ page }) => {
+  test('says what Code Orbit is in one line, with the teacher and student paths and answers, and no explaining sections', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText(/free practice for the Logiscool Visual Programming Exam \(courses 221 and 212\)/)).toBeVisible();
+    await expect(page.getByText(/Free practice for the Logiscool Visual Programming Exam\./)).toBeVisible();
 
     const teachers = page.getByRole('region', { name: 'For teachers' });
     await expect(teachers.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByRole('link', { name: 'Teacher sign-in', exact: true })).toHaveAttribute('href', 'teacher.html');
 
     const students = page.getByRole('region', { name: "I'm a student: open your quiz link" });
-    await expect(students.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
-    await expect(students.getByText(/No account and no password/)).toBeVisible();
+    await expect(students.getByText('Open the quiz link from your teacher.')).toBeVisible();
+    await expect(students.getByText('No account or password needed.')).toBeVisible();
 
-    const how = page.getByRole('region', { name: 'How Code Orbit works' });
-    await expect(how.getByRole('listitem')).toHaveCount(3);
-    await expect(how.getByText('A teacher creates a quiz link')).toBeVisible();
-    await expect(how.getByText('Students open the link and practise')).toBeVisible();
-    await expect(how.getByText('The teacher sees what to teach next')).toBeVisible();
-
-    await expect(page.getByRole('figure')).toContainText('The teacher results page');
+    // No long explaining sections: the old "How Code Orbit works" steps and the sample results picture are gone.
+    await expect(page.getByRole('region', { name: 'How Code Orbit works' })).toHaveCount(0);
+    await expect(page.getByRole('figure')).toHaveCount(0);
+    await expect(page.getByText(/made up/)).toHaveCount(0);
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
 
     const faq = page.getByRole('region', { name: 'Questions and answers' });
@@ -77,7 +74,7 @@ test.describe('the landing page', () => {
     await faq.getByText('How long are results kept?').click();
     await expect(faq.getByText(/Tries are deleted automatically 30 days after they start/)).toBeVisible();
     await faq.getByText('Do students need an account?').click();
-    await expect(faq.getByText(/There is no student password/)).toBeVisible();
+    await expect(faq.getByText('No. Students open the quiz link and type a nickname.')).toBeVisible();
   });
 
   test('downloads no quiz or Firebase code: the landing is light', async ({ page }) => {
@@ -133,11 +130,9 @@ test.describe('the landing page', () => {
     await page.goto('./');
     await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const badge = (await page.locator('.landing-how .step-badge').first().boundingBox())!;
-    expect(badge.x).toBeGreaterThan(180); // the first step starts from the right
-    const bar = (await page.locator('.dash-bar').first().boundingBox())!;
-    const fill = (await page.locator('.dash-fill').first().boundingBox())!;
-    expect(Math.abs((fill.x + fill.width) - (bar.x + bar.width))).toBeLessThan(2); // bars fill from the right
+    const heading = (await page.getByRole('heading', { name: 'For teachers' }).boundingBox())!;
+    const card = (await page.getByRole('region', { name: 'For teachers' }).boundingBox())!;
+    expect(heading.x + heading.width).toBeGreaterThan(card.x + card.width - 40); // text starts from the right
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
   });
 
@@ -147,7 +142,7 @@ test.describe('the landing page', () => {
     await expect(page.getByText(NOT_AVAILABLE)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
-    await expect(page.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
+    await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
   });
 
   test('without JavaScript the static skeleton and the JavaScript note show', async ({ browser }) => {
@@ -166,13 +161,13 @@ test.describe('the teacher sign-in page', () => {
     await page.goto('teacher.html');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teacher sign-in');
     const welcome = page.getByRole('region', { name: 'Welcome, teacher' });
-    await expect(welcome.getByText(/Practice quizzes for the Logiscool Visual Programming Exam \(courses 221 and 212\)/)).toBeVisible();
-    await expect(welcome.getByText('Create a quiz link for your class.')).toBeVisible();
-    await expect(welcome.getByText('Students open the link and practise with a nickname.')).toBeVisible();
-    await expect(welcome.getByText('See scores and the concepts to teach next.')).toBeVisible();
+    await expect(welcome.getByText('Free practice for the Logiscool Visual Programming Exam.')).toBeVisible();
+    await expect(welcome.getByText('Make a quiz link.')).toBeVisible();
+    await expect(welcome.getByText('Students practise with a nickname.')).toBeVisible();
+    await expect(welcome.getByText('See what to teach next.')).toBeVisible();
     await expect(googleButton(page)).toBeVisible();
     await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
-    await welcome.getByRole('link', { name: 'See how Code Orbit works' }).click();
+    await welcome.getByRole('link', { name: 'About Code Orbit' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
   });
 

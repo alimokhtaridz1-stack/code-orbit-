@@ -14,7 +14,7 @@ import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
-export const LOGISCOOL_HINT = 'This is not a Logiscool login. Never use your Logiscool password here.';
+export const LOGISCOOL_HINT = 'Not a Logiscool login. Never use your Logiscool password here.';
 export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
