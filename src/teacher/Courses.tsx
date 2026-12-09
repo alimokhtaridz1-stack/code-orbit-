@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AppError } from '../data/errors';
-import { addStarterCourses, saveCourse } from '../data/owner';
+import { addMissingStarterCourses, addStarterCourses, saveCourse } from '../data/owner';
+import { starterCoursesOnce } from '../data/starterCourses';
 import { listCourses } from '../data/teacher';
 import { starterNote, type Course } from '../quiz/courses';
 import { LIMITS, validateCourse, type FieldError } from '../quiz/validate';
@@ -29,7 +30,9 @@ export function Courses(_props: TeacherPageProps) {
     const n = ++run.current;
     if (!quiet) setState({ kind: 'loading' });
     try {
-      const courses = await listCourses();
+      // A starter course new in the code is saved first: by the server, or else by this owner page itself.
+      if (!(await starterCoursesOnce())) await addMissingStarterCourses().catch(() => undefined);
+      const courses = await listCourses({ unsavedStarters: false });
       if (n === run.current) setState({ kind: 'ready', courses });
     } catch (e) {
       if (n === run.current) setState({ kind: 'error', error: checkError(e) });

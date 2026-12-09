@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { getAccess, watchUser, type Person } from '../data/auth';
 import { toAppError, type AppError } from '../data/errors';
 import { addMissingStarterCourses } from '../data/owner';
+import { starterCoursesOnce } from '../data/starterCourses';
 import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 import { AccessCheck, type TeacherPageProps } from './access';
 import { Courses } from './Courses';
@@ -71,12 +72,18 @@ export function App() {
       if (!p || access === 'signed-out') {
         setGate({ kind: 'signedOut' });
       } else if (access === 'teacher' || access === 'owner') {
-        // Once per page load, the owner gets any starter course that is new in the code (for example 312),
-        // before the pages load their course lists. A failure only leaves it for the next load.
-        if (access === 'owner' && !startersChecked.current) {
+        // Once per page load, for every teacher and the owner: the server adds any starter course that is new in
+        // the code (for example 312). Not waited for: the course lists already offer a missing starter course
+        // (listCourses), and saving a question in one asks the server again (saveQuestion). If the server does not
+        // answer, the owner's page adds it itself (the rules let only the owner); the daily job is the backstop.
+        if (!startersChecked.current) {
           startersChecked.current = true;
-          await addMissingStarterCourses().catch(() => { startersChecked.current = false; });
-          if (n !== run.current) return;
+          const owner = access === 'owner';
+          void starterCoursesOnce().then((done) => {
+            if (done) return undefined;
+            startersChecked.current = false; // asked again on the next access check
+            return owner ? addMissingStarterCourses() : undefined;
+          }).catch(() => undefined);
         }
         hadAccess.current = true;
         ended.current = false;

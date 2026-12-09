@@ -27,6 +27,7 @@ import {
 import { deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
 import { CodeRefusal, redeemCode } from './teacherCode';
+import { addMissingStarterCourses, mayAddStarters } from './starterCourses';
 import { checkStartLimit, StartLimited, type CountStart } from './startGate';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
@@ -376,6 +377,13 @@ export const cleanupOldTries = onSchedule({
 }, async () => {
   const cleaned = await deleteExpiredTries(db, Date.now());
   logger.info('cleanupOldTries', cleaned);
+  // Also a daily backstop for starter courses that are new in the code (see starterCourses.ts).
+  try {
+    const r = await addMissingStarterCourses(db, { report: true });
+    if (r.added.length + r.extended.length > 0) logger.info('starter courses', r);
+  } catch (e) {
+    logger.error('starter courses error', { name: e instanceof Error ? e.name : typeof e });
+  }
 });
 
 // ---------- Functions ----------
@@ -538,3 +546,26 @@ export const redeemTeacherCode = onCall(
     }
   },
 );
+
+/**
+ * Any approved teacher or the owner (verified email): creates the starter courses that are missing in Firestore,
+ * for example a course newly added to the code, and adds sections new in the code to saved starter courses. The
+ * teacher pages call it on opening, so new course content works for every teacher at once. It never removes or
+ * renames anything.
+ */
+export const addStarterCourses = onCall({ cors: true, enforceAppCheck: false, maxInstances: 2 }, async (req) => {
+  const token = req.auth?.token;
+  const provider = token?.firebase?.sign_in_provider;
+  if (!req.auth || !token || (provider !== 'google.com' && provider !== 'password')) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (token.email_verified !== true) throw new HttpsError('permission-denied', 'Verify your email first.');
+  try {
+    if (!(await mayAddStarters(db, req.auth.uid))) throw new HttpsError('permission-denied', 'Ask the site owner for access.');
+    const r = await addMissingStarterCourses(db, { report: true });
+    if (r.added.length + r.extended.length > 0) logger.info('starter courses', r);
+    return { added: r.added };
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    logger.error('starter courses error', { name: e instanceof Error ? e.name : typeof e });
+    throw new HttpsError('internal', 'Something went wrong. Try again.');
+  }
+});

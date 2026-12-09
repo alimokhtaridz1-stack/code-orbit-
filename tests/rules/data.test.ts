@@ -175,7 +175,7 @@ describe('full flow', () => {
 
     await testSignIn({ uid: 'rita', name: 'Rita', email: 'rita@example.com' });
     expect(await getAccess(rita)).toBe('teacher');
-    const [course] = await listCourses();
+    const course = (await listCourses()).find((c) => c.id === COURSE.id);
     expect(course).toEqual(COURSE);
     const mine = fixedQuestion('rita-q1');
     await saveQuestion({ id: mine.id, teacherId: rita.uid, teacherName: rita.name, courseId: course!.id, question: mine });
@@ -375,7 +375,7 @@ describe('email and password accounts', () => {
     const back = await emailSignIn(email, PASSWORD);
     expect(back).toMatchObject({ uid: p.uid, verified: true });
     expect(await getAccess(back)).toBe('teacher');
-    const [course] = await listCourses();
+    const course = (await listCourses()).find((c) => c.id === COURSE.id);
     const id = newQuizId('pia-221-week1');
     await createQuiz(id, back.uid, 'Week 1', 'pia-221-week1', course!, SMALL, settings());
     expect((await listQuizzes(back.uid)).map((q) => q.id)).toEqual([id]);
@@ -1033,6 +1033,24 @@ describe('owner', () => {
     await admin((d) => deleteDoc(doc(d, 'courses', '312')));
     await asAlice();
     await expectKind(addMissingStarterCourses(), 'denied');
+  });
+
+  it('listCourses offers a starter course that is not saved yet (a second teacher can make a 312 link at once); a saved course always wins', async () => {
+    const created = Timestamp.fromMillis(Date.now() - 86_400_000);
+    await admin(async (d) => {
+      await deleteDoc(doc(d, 'courses', '312'));
+      await setDoc(doc(d, 'courses', '221'), { name: 'My 221', sections: STARTER_SECTIONS.map((x) => ({ ...x })), active: false, createdAt: created, updatedAt: created });
+    });
+    await asAlice();
+    const listed = await listCourses();
+    expect(listed.map((c) => c.id)).toEqual(['212', '221', '312']);
+    expect(listed.find((c) => c.id === '312')).toEqual(STARTER_COURSES.find((c) => c.id === '312'));
+    // The owner's rename and "turned off" stay: the saved course is used, not the code's.
+    expect(listed.find((c) => c.id === '221')).toMatchObject({ name: 'My 221', active: false });
+    const mix = listed.find((c) => c.id === '312')!;
+    const id = newQuizId('alice-312');
+    await createQuiz(id, alice.uid, 'Mix', 'alice-312', mix, builtInQuestions('312').slice(0, 3), settings());
+    expect((await listQuizzes(alice.uid)).map((q) => q.id)).toContain(id);
   });
 
   it('running addStarterCourses again does not replace the owner\'s edits', async () => {
