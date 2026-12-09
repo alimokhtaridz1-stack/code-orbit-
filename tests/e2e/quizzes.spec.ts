@@ -197,6 +197,30 @@ test.describe('the new link form', () => {
     expect((await savedQuizzes(t.uid)).quizzes).toHaveLength(0);
   });
 
+  test('course 312: all 114 built-in questions in 9 sections make a link, and a student can start a try', async ({ page }, info) => {
+    await signInTeacher(page, info);
+    const form = newLink(page);
+    await form.getByLabel('Quiz name').fill(`Mix ${tag(info)}`);
+    await chooseCourse(page, '312 - Mix Advanced');
+    await expect(form.getByText('114 questions selected', { exact: true })).toBeVisible();
+    await create(page).click();
+    await expect(linkBox(page)).toBeVisible({ timeout: 30_000 });
+    const link = await linkBox(page).inputValue();
+    expect(link).toContain('?quiz=312-');
+    const id = link.slice(link.indexOf('?quiz=') + 6);
+    const quiz = await readDoc(`quizzes/${id}`) as Record<string, unknown>;
+    expect(quiz).toMatchObject({ questionCount: 114, questionsPerTry: 20 });
+    expect((quiz.sectionIds as string[])).toHaveLength(9);
+
+    // A student opens it and starts.
+    const student = await (await page.context().browser()!.newContext()).newPage();
+    await student.goto(`./?quiz=${encodeURIComponent(id)}`);
+    await student.getByLabel('Nickname').fill('Mia Mix');
+    await student.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(student.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
+    await student.context().close();
+  });
+
   test('a slow reply and a double click make exactly one quiz and one summary; the link is at the site root and opens for students', async ({ page, context }, info) => {
     const t = await signInTeacher(page, info);
     const mine = titled(`pick${tag(info)}`, 's9', `Pick me ${tag(info)}`, 'Pick me prompt');

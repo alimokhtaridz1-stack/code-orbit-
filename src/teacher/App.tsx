@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { getAccess, watchUser, type Person } from '../data/auth';
 import { toAppError, type AppError } from '../data/errors';
+import { addMissingStarterCourses } from '../data/owner';
 import { Layout, type MenuItem, type TabItem } from '../ui/Layout';
 import { AccessCheck, type TeacherPageProps } from './access';
 import { Courses } from './Courses';
@@ -54,6 +55,7 @@ export function App() {
     || [editors.add, editors.questions].some((e) => e !== null && e.dirty);
   const dirtyStore = useMemo(() => ({ anyDirty, setDirty }), [anyDirty, setDirty]);
 
+  const startersChecked = useRef(false);
   /** `quiet` keeps the current page on screen while checking, and ignores a failed check. */
   const check = async (p: Person | null, quiet: boolean) => {
     const n = ++run.current;
@@ -69,6 +71,13 @@ export function App() {
       if (!p || access === 'signed-out') {
         setGate({ kind: 'signedOut' });
       } else if (access === 'teacher' || access === 'owner') {
+        // Once per page load, the owner gets any starter course that is new in the code (for example 312),
+        // before the pages load their course lists. A failure only leaves it for the next load.
+        if (access === 'owner' && !startersChecked.current) {
+          startersChecked.current = true;
+          await addMissingStarterCourses().catch(() => { startersChecked.current = false; });
+          if (n !== run.current) return;
+        }
         hadAccess.current = true;
         ended.current = false;
         setGate({ kind: 'in', person: p, access });

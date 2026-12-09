@@ -108,6 +108,29 @@ export async function addStarterCourses(): Promise<StarterReport> {
 }
 
 /**
+ * Creates the starter courses that do not exist yet (for example 312 after it was added to the code), and
+ * changes nothing else. Runs by itself when the owner opens the teacher page. The IDs of the created courses.
+ */
+export async function addMissingStarterCourses(): Promise<string[]> {
+  const added: string[] = [];
+  for (const c of STARTER_COURSES) {
+    const ref = doc(db(), 'courses', c.id);
+    if ((await guard(getDocFromServer(ref))).exists()) continue;
+    const data: CourseDoc<FieldValue> = {
+      name: c.name, sections: c.sections.map((s) => ({ ...s })), active: c.active, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    };
+    try {
+      await guard(setDoc(ref, data));
+      added.push(c.id);
+    } catch (e) {
+      // Another tab added it at the same time: then it is there, which is all this needs.
+      if (!(e instanceof AppError) || e.kind !== 'denied' || !(await guard(getDocFromServer(ref))).exists()) throw e;
+    }
+  }
+  return added;
+}
+
+/**
  * Creates or changes a course. IDs never change and no section can be removed (sections can be renamed,
  * reordered and added).
  */
