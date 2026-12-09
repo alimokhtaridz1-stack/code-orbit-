@@ -4,7 +4,6 @@ import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
 import { cleanStudentId, STUDENT_ID_BAD_CHARS, STUDENT_ID_TOO_LONG } from '../quiz/studentId';
-import { START_PRIVACY } from '../privacy/copy';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout, type MenuItem } from '../ui/Layout';
@@ -16,7 +15,6 @@ export const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname
 export const STUDENT_ID_LABEL = 'Class name / student ID';
 export const STUDENT_ID_HINT = 'Optional.';
 export const STUDENT_ID_PASSWORD_NOTE = 'Do not enter your Logiscool password.';
-/** Under the nickname when the quiz has its ranking on. */
 export const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 export const SLOW_START = 'Still loading. Check your internet, or try again in a few minutes.';
 export const NO_STORAGE = "This device can't remember your try. Don't close this page.";

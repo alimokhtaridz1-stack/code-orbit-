@@ -18,7 +18,6 @@ type Data = { courses: Course[]; questions: SavedQuestion[] };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Data };
 type View = 'all' | 'mine';
 
-export const SHARING = 'All teachers can see and use every question. Only the teacher who added a question can change or delete it.';
 
 /** What kind of question this is, in words. Question type codes are never shown. */
 export function questionKind(q: QuestionDef): string {

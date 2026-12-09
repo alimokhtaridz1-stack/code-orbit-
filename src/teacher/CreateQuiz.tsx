@@ -463,7 +463,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <label for={FIELD_IDS.time}>Time limit (minutes)</label>
             <input id={FIELD_IDS.time} type="number" inputMode="numeric" min={5} max={120} step={5} value={timeText} {...described('time', `${u}-time-hint`)}
               onInput={(e) => set({ time: e.currentTarget.value })} />
-            <p id={`${u}-time-hint`} class="small soft">5 to 120 minutes.</p>
+            <p id={`${u}-time-hint`} class="small soft">5 to 120 minutes, in steps of 5.</p>
             {err('time')}
           </div>
           <div class="stack tight">
@@ -490,10 +490,9 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <div class="form-grid">
           {toggle(`${u}-shuffle`, 'Shuffle questions and choices', form.shuffle, (v) => set({ shuffle: v }))}
           {toggle(`${u}-answers`, 'Show answers after finishing', form.showAnswers, (v) => set({ showAnswers: v }))}
-          {toggle(`${u}-practice`, 'Practice mode: check each answer as you go', form.practiceMode, (v) => set({ practiceMode: v }))}
-          {toggle(`${u}-ranking`, 'Ranking', form.ranking, (v) => set({ ranking: v }))}
+          {toggle(`${u}-practice`, 'Practice mode (students check each answer)', form.practiceMode, (v) => set({ practiceMode: v }))}
+          {toggle(`${u}-ranking`, 'Show the top 10 ranking', form.ranking, (v) => set({ ranking: v }))}
         </div>
-        
         <div class="row between sticky-bar">
           <span>{count} chosen</span>
           <span class="row">

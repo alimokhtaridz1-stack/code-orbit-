@@ -6,7 +6,6 @@ import {
 import type * as EmailAuth from '../data/emailAuth';
 import { toAppError } from '../data/errors';
 import { popupFailed, REDIRECT_FAILED, REDIRECT_NAVIGATION_TIMEOUT_MS } from '../data/googleSignIn';
-import { NAME_SHOWN } from '../privacy/copy';
 import { GoogleLogo } from '../public/GoogleLogo';
 import { TeacherWelcome } from '../public/TeacherWelcome';
 import { Dialog } from '../ui/Dialog';

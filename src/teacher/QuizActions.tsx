@@ -307,8 +307,8 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
                 </div>
                 {check(`${u}-shuffle`, 'Shuffle questions and choices', settings.edit.shuffle, (v) => edit({ shuffle: v }))}
                 {check(`${u}-answers`, 'Show answers after finishing', settings.edit.showAnswers, (v) => edit({ showAnswers: v }))}
-                {check(`${u}-practice`, 'Practice mode: check each answer as you go', settings.edit.practiceMode, (v) => edit({ practiceMode: v }))}
-                {check(`${u}-ranking`, 'Ranking', settings.edit.ranking, (v) => edit({ ranking: v }))}
+                {check(`${u}-practice`, 'Practice mode (students check each answer)', settings.edit.practiceMode, (v) => edit({ practiceMode: v }))}
+                {check(`${u}-ranking`, 'Show the top 10 ranking', settings.edit.ranking, (v) => edit({ ranking: v }))}
                 <div class="row">
                   <button type="submit" class="btn small-btn" disabled={!settingsDirty} aria-describedby={settingsDirty ? undefined : `${u}-no-changes`}>Save settings</button>
                   <button type="button" class="btn alt small-btn" onClick={closePanel}>Cancel</button>
