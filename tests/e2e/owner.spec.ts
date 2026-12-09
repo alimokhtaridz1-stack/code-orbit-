@@ -228,6 +228,8 @@ test.describe('owner', () => {
 test.describe('courses', () => {
   test('starter courses can be added more than once', async ({ page }, info) => {
     await signInOwner(page, info, 'teacher.html#courses');
+    // Signing in as the owner adds a starter course that is new in the code (312) by itself, with no click.
+    await expect(page.getByRole('heading', { name: '312 - Mix Advanced' })).toBeVisible();
     for (let i = 0; i < 2; i++) {
       await page.getByRole('button', { name: 'Add starter courses' }).click();
       await expect(status(page)).toHaveText('The starter courses are ready.');

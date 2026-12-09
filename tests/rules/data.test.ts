@@ -22,7 +22,7 @@ import {
   loadDashboard, loadStudentIds, loadTries, mergeNickname, newQuizId, renameQuiz, saveQuestion, setQuizStatus, updateQuizSettings,
 } from '../../src/data/teacher';
 import {
-  addStarterCourses, approveTeacher, closeQuiz, listAllQuizzes, listRequests, listTeachers, rejectRequest, removeTeacher, saveCourse,
+  addMissingStarterCourses, addStarterCourses, approveTeacher, closeQuiz, listAllQuizzes, listRequests, listTeachers, rejectRequest, removeTeacher, saveCourse,
 } from '../../src/data/owner';
 import type { Person } from '../../src/data/auth';
 import type { Quiz } from '../../src/data/quizDoc';
@@ -1012,6 +1012,27 @@ describe('owner', () => {
     expect(await rawDoc(`quizzes/${ID}`)).toMatchObject({ status: 'closed' });
     expect(await rawDoc(`quizSummaries/${ID}`)).toMatchObject({ status: 'closed' });
     expect((await listAllQuizzes()).map((q) => q.status)).toEqual(['closed']);
+  });
+
+  it('addMissingStarterCourses adds only the starter courses that are missing, such as 312, and leaves the others alone', async () => {
+    const created = Timestamp.fromMillis(Date.now() - 86_400_000);
+    await admin(async (d) => {
+      await deleteDoc(doc(d, 'courses', COURSE.id));
+      await setDoc(doc(d, 'courses', '221'), { name: 'My 221', sections: STARTER_SECTIONS.map((x) => ({ ...x })), active: false, createdAt: created, updatedAt: created });
+      await setDoc(doc(d, 'courses', '212'), { name: STARTER_COURSES[1]!.name, sections: STARTER_SECTIONS.map((x) => ({ ...x })), active: true, createdAt: created, updatedAt: created });
+    });
+    await asOwner();
+    expect(await addMissingStarterCourses()).toEqual(['312']);
+    const listed = await listCourses();
+    expect(listed.find((c) => c.id === '312')).toEqual(STARTER_COURSES.find((c) => c.id === '312'));
+    expect(listed.find((c) => c.id === '221')!.name).toBe('My 221');
+    expect(((await rawDoc('courses/221'))!.updatedAt as Timestamp).toMillis()).toBe(created.toMillis());
+    // Again: nothing to add.
+    expect(await addMissingStarterCourses()).toEqual([]);
+    // A teacher cannot add courses.
+    await admin((d) => deleteDoc(doc(d, 'courses', '312')));
+    await asAlice();
+    await expectKind(addMissingStarterCourses(), 'denied');
   });
 
   it('running addStarterCourses again does not replace the owner\'s edits', async () => {
