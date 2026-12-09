@@ -5,7 +5,7 @@ import { withAnswerKey } from '../quiz/studentView';
 import { conceptGroups, conceptScores, filterWrong, isWeak, weakConcepts, type GroupId } from '../quiz/concepts';
 import { scorePercent, bestStreakFor } from '../quiz/score';
 import { bestStreak } from '../quiz/streak';
-import { DAILY_STAR_LIMIT, ordinal, PRACTICE_STAR, STAR_PERCENTS, type Standing } from '../quiz/stars';
+import { ordinal, STAR_RULE_EXAM, STAR_RULE_PRACTICE, type Standing } from '../quiz/stars';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
@@ -31,15 +31,9 @@ export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
 export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
 export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
-/**
- * How stars are earned, in plain words. The numbers come from the marking constants in
- * src/quiz/stars.ts (STAR_PERCENTS, PRACTICE_STAR, DAILY_STAR_LIMIT), so the words follow the marking.
- */
-const practiceShare = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2
-  ? 'half'
-  : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
-export const STAR_RULE_EXAM = `How stars work: ${STAR_PERCENTS.one}% or more earns 1 star, ${STAR_PERCENTS.two}% or more earns 2 stars, and every question right earns 3 stars. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
-export const STAR_RULE_PRACTICE = `How stars work: in a practice quiz, checking every question with at least ${practiceShare} right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
+
+/** How stars are earned, in plain words (from the marking constants in src/quiz/stars.ts). */
+export { STAR_RULE_EXAM, STAR_RULE_PRACTICE };
 
 /** Warm words for a score, by percent. Every try gets encouragement, never a telling-off. */
 export function encouragementFor(percent: number): string {

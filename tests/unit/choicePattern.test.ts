@@ -41,3 +41,28 @@ describe('a student cannot find the answer from the choices alone', () => {
     });
   }
 });
+
+describe('a position choice is never the answer moved by 1', () => {
+  // The stage positions are on a grid of 10 (or more), so a wrong choice like x = -59 next to the right x = -60
+  // stands out and gives the answer away.
+  const pos = /^x = (-?\d+), y = (-?\d+)$/;
+  const positional = TEMPLATES.filter((t) => t.answerType === 'single' && draws(t).every((q) => q.choices.every((c) => pos.test(c.text ?? ''))));
+
+  it('covers the position questions', () => {
+    expect(positional.length).toBeGreaterThanOrEqual(8);
+  });
+
+  for (const t of positional) {
+    it(`${t.id}: every wrong position is at least 10 away from the answer`, () => {
+      for (const q of draws(t)) {
+        const key = q.key.type === 'single' ? q.key.choiceId : '';
+        const [, ax, ay] = pos.exec(q.choices.find((c) => c.id === key)!.text!)!.map(Number);
+        for (const c of q.choices) {
+          if (c.id === key) continue;
+          const [, x, y] = pos.exec(c.text!)!.map(Number);
+          expect(Math.abs(x! - ax!) + Math.abs(y! - ay!), `${t.id}: ${c.text} beside ${ax}, ${ay}`).toBeGreaterThanOrEqual(10);
+        }
+      }
+    });
+  }
+});

@@ -59,7 +59,7 @@ function Medal() {
 }
 
 /** The top 10 with places (ties share one), the student's row highlighted, else their own line below. */
-function RankingList({ view, rule = true }: { view: RankingView; rule?: boolean }) {
+function RankingList({ view, rule = STAR_RULE }: { view: RankingView; rule?: string | false }) {
   const { board, me } = view;
   if (board.state === 'loading') return <p class="soft small">Loading the ranking…</p>;
   if (board.state === 'failed') {
@@ -105,7 +105,7 @@ function RankingList({ view, rule = true }: { view: RankingView; rule?: boolean 
           })}
         </ol>
       )}
-      {rule && <p class="soft small ranking-stars-rule">{STAR_RULE}</p>}
+      {rule && <p class="soft small ranking-stars-rule">{rule}</p>}
       {standing && mine < 0 && (
         standing.place === null || standing.stars <= 0 ? (
           <p class="ranking-me soft small">{FIRST_STAR}</p>
@@ -121,9 +121,10 @@ function RankingList({ view, rule = true }: { view: RankingView; rule?: boolean 
 
 /**
  * The page with the link's ranking: on the left at 1024 px and wider, otherwise folded in a "Ranking" box below
- * the score panel (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking.
+ * the score panel (or not shown, with `narrow: 'hide'`). Without `view` the page has no ranking. `rule`: the star rule
+ * shown under the list (the link's own mode's rule on a student page), or false for none.
  */
-export function WithRanking({ view, narrow = 'fold', rule = true, children }: { view?: RankingView; narrow?: 'fold' | 'hide'; rule?: boolean; children: ComponentChildren }) {
+export function WithRanking({ view, narrow = 'fold', rule = STAR_RULE, children }: { view?: RankingView; narrow?: 'fold' | 'hide'; rule?: string | false; children: ComponentChildren }) {
   const id = useId();
   const wide = useWide();
   if (!view) return <>{children}</>;

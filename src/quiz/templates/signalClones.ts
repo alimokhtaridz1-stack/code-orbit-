@@ -1,6 +1,6 @@
 import { makeChoices } from '../choices';
 import type { QuestionBody, TemplateDef, Values } from '../types';
-import { block, COURSES, counted, loopNode, nearbyNumbers, num, numberChoices, numberFields, rule, timesText } from './shared';
+import { block, COURSES, counted, loopNode, nearbyNumbers, num, POSITION_STEP, numberChoices, numberFields, rule, timesText } from './shared';
 
 // ---------- Signals and cloning: every actor, the original and each clone, gets a signal ----------
 
@@ -88,7 +88,7 @@ function positionQuestion(X: number, Y: number, N: number, D: number, U: number,
     { x: answer.x + D, y: Y },
     { x: answer.x, y: answer.y + U },
   ];
-  const nearby = nearbyNumbers(answer.y, () => true).map((y): Spot => ({ x: answer.x, y }));
+  const nearby = nearbyNumbers(answer.y, () => true, POSITION_STEP).map((y): Spot => ({ x: answer.x, y }));
   const text = (s: Spot): string => at(s.x, s.y);
   const { choices, correctId } = makeChoices(
     text(answer),

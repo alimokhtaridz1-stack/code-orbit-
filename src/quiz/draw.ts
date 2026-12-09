@@ -1,4 +1,4 @@
-import type { QuizContent } from './content';
+import type { QuestionDef, QuizContent } from './content';
 import type { Rng } from './types';
 
 /**
@@ -10,15 +10,34 @@ export function questionsPerTryOf(q: { questionCount: number; questionsPerTry?: 
   return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= q.questionCount ? n : q.questionCount;
 }
 
-/** Takes up to `wanted` items, visiting the groups in order, round-robin: one random item from each group that still has some. */
-function roundRobin(groups: number[][], wanted: number, rng: Rng, into: number[]): void {
+/**
+ * The family of a question: questions of one family share their wording and only change the numbers (for example
+ * the clone-position types 4A to 4F all ask "where is clone N?"). Built-in Blox types 1A-11F are grouped by their
+ * number; the mixed 12A-12J types and every other question (Mix types, fixed questions) are a family of their own.
+ */
+export function familyOf(q: QuestionDef): string {
+  if (q.kind !== 'generated') return `q:${q.id}`;
+  const m = /^(\d+)[A-Z]$/.exec(q.templateId);
+  return m && m[1] !== '12' ? `t:${m[1]}` : `t:${q.templateId}`;
+}
+
+/**
+ * Takes up to `wanted` items, visiting the groups in order, round-robin: one random item from each group that still
+ * has some. Within a group, an item whose family that group has not given yet comes first, so a try does not ask
+ * the same kind of question twice in a row when the section has another kind.
+ */
+function roundRobin(groups: number[][], wanted: number, rng: Rng, into: number[], family: readonly string[], used: Set<string>[]): void {
   const left = groups.map((g) => [...g]);
   while (into.length < wanted && left.some((g) => g.length > 0)) {
-    for (const g of left) {
+    for (const [gi, g] of left.entries()) {
       if (into.length >= wanted) return;
       if (g.length === 0) continue;
-      const at = Math.floor(rng() * g.length);
-      into.push(g.splice(at, 1)[0]!);
+      const fresh = g.filter((i) => !used[gi]!.has(family[i]!));
+      const from = fresh.length > 0 ? fresh : g;
+      const pick = from[Math.floor(rng() * from.length)]!;
+      g.splice(g.indexOf(pick), 1);
+      used[gi]!.add(family[pick]!);
+      into.push(pick);
     }
   }
 }
@@ -28,25 +47,30 @@ function roundRobin(groups: number[][], wanted: number, rng: Rng, into: number[]
  * questions), unique and ascending.
  * - `perTry` at or above the question count: every question.
  * - Otherwise the sections are visited in course order, round-robin, taking one random question not taken yet
- *   from each section that still has some. Questions not in `seen` (the previous try's question IDs) are taken
+ *   from each section that still has some, a question of a family (familyOf) the section has not given yet first. Questions not in `seen` (the previous try's question IDs) are taken
  *   first; only when too few are left are seen ones added, the same way.
  * Uses only the given rng.
  */
 export function drawQuestions(c: QuizContent, perTry: number, rng: Rng, seen: ReadonlySet<string> = new Set()): number[] {
   const unseen: number[][] = [];
   const again: number[][] = [];
+  const family: string[] = [];
   let index = 0;
   for (const s of c.sections) {
     const u: number[] = [];
     const a: number[] = [];
-    for (const q of s.questions) (seen.has(q.id) ? a : u).push(index++);
+    for (const q of s.questions) {
+      family.push(familyOf(q));
+      (seen.has(q.id) ? a : u).push(index++);
+    }
     unseen.push(u);
     again.push(a);
   }
   if (perTry >= index) return Array.from({ length: index }, (_, i) => i);
   const chosen: number[] = [];
-  roundRobin(unseen, perTry, rng, chosen);
-  roundRobin(again, perTry, rng, chosen);
+  const used = c.sections.map(() => new Set<string>());
+  roundRobin(unseen, perTry, rng, chosen, family, used);
+  roundRobin(again, perTry, rng, chosen, family, used);
   return chosen.sort((x, y) => x - y);
 }
 

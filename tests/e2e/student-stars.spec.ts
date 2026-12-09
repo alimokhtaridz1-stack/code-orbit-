@@ -52,6 +52,9 @@ test.describe('blue stars', () => {
     await expect(aside.locator('.ranking-row')).toHaveCount(2);
     expect((await box(page, '.ranking')).x).toBeLessThan((await box(page, '.quiz-panel')).x);
     await expect(aside.getByText(FIRST_STAR)).toBeVisible();
+    // An exam-style link explains only the exam stars: the practice rule is for practice links.
+    await expect(aside.locator('.ranking-stars-rule')).toContainText('70% or more earns 1 star');
+    await expect(aside.locator('.ranking-stars-rule')).not.toContainText('practice');
 
     await playAndFinish(page, 3);
     await expect(page.locator('.stars-won')).toHaveText('You earned ★★★ 3 stars!');

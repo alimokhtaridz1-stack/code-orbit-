@@ -2,6 +2,9 @@ import { hash, makeChoices } from '../choices';
 import type { CodeNode, Parameters, RangeRule, Values } from '../types';
 import { steps } from '../values';
 
+/** The step of nearby wrong positions on the stage (see nearbyNumbers). */
+export const POSITION_STEP = 10;
+
 /** Every built-in template is marked for both courses. */
 export const COURSES = ['221', '212'];
 
@@ -19,11 +22,15 @@ type BlockNode = Extract<CodeNode, { kind: 'block' }>;
 export const block = (role: BlockNode['role'], text: string): CodeNode => ({ kind: 'block', role, text });
 export const loopNode = (text: string, body: CodeNode[]): CodeNode => ({ kind: 'loop', text, body });
 
-/** Wrong whole numbers near the answer: +1, -1, +2, -2 ... Only those that pass `allowed`. */
-export function nearbyNumbers(correct: number, allowed: (n: number) => boolean): number[] {
+/**
+ * Wrong whole numbers near the answer: +step, -step, +2 steps, -2 steps ... Only those that pass `allowed`.
+ * Stage positions use a step of 10 (POSITION_STEP): their values are on a grid of 10, so a choice 1 away from
+ * the answer would stand out and give it away.
+ */
+export function nearbyNumbers(correct: number, allowed: (n: number) => boolean, step = 1): number[] {
   const out: number[] = [];
   for (let d = 1; d <= 8; d++) {
-    for (const n of [correct + d, correct - d]) if (allowed(n)) out.push(n);
+    for (const n of [correct + d * step, correct - d * step]) if (allowed(n)) out.push(n);
   }
   return out;
 }
