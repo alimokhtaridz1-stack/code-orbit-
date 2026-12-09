@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { finishQuizNow, goToLastQuestion, fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
 
-const RANKING_HINT = 'Your nickname may appear in the ranking.';
+const RANKING_HINT = 'Your nickname may appear in the ranking.'; // removed from Start: no who-sees-what lines
 const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
 const FIRST_STAR = 'Earn your first star to join the ranking.';
 const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
@@ -39,8 +39,8 @@ test.describe('blue stars', () => {
     await seedPlayers(id, [['Nova Fox', 5], ['Pixel Pip', 2]]);
     await waitForBoard(id, 2);
     await page.goto(`./?quiz=${encodeURIComponent(id)}`);
-    await expect(page.getByText(RANKING_HINT)).toBeVisible();
-    // The ranking is said once on the Start page (the hint); the privacy page explains it.
+    // The Start page has no who-sees-what line about the ranking; the privacy page explains it.
+    await expect(page.getByText(RANKING_HINT)).toHaveCount(0);
     await expect(page.getByText('other students using the same link can see your nickname and star count')).toHaveCount(0);
     await page.getByLabel('Nickname').fill('Comet Kid');
     await page.getByRole('button', { name: 'Start quiz' }).click();

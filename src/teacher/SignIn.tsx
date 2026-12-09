@@ -171,7 +171,6 @@ export function SignIn({ redirectError = '' }: { redirectError?: string }) {
               <span>{google.busy || redirecting ? 'Signing in…' : 'Sign in with Google'}</span>
             </button>
             {redirecting && <p role="status" class="small soft">Taking you to Google to sign in…</p>}
-            <p class="small soft">{NAME_SHOWN}</p>
           </div>
           {google.error && !popupHint && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
           {/* A pop-up that was blocked, closed, cancelled or silent shows only this hint, announced politely. The region
@@ -303,9 +302,8 @@ function EmailSignIn() {
             <div class="stack tight">
               <label for="email-name">Your name</label>
               <input id="email-name" ref={nameField} type="text" dir="auto" autoComplete="name" maxLength={200} value={name}
-                aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={described('name', 'email-name-hint')}
+                aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={described('name')}
                 onInput={(e) => setName(e.currentTarget.value)} />
-              <p id="email-name-hint" class="small soft">Other teachers see it next to questions you add.</p>
               {fieldError('name')}
             </div>
           )}

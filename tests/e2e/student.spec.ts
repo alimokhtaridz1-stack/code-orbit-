@@ -7,7 +7,6 @@ const NICKNAME_MESSAGE = "Don't use your real name. Use the same nickname each t
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
 const SLOW = 'Still loading. Check your internet, or try again in a few minutes.';
 const NO_STORAGE = "This device can't remember your try. Don't close this page.";
-const START_PRIVACY = 'Your teacher sees your nickname, scores and stars, and your class name / student ID if you add one, but not your answers.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 /** The quiz server's start (the callable function, through the Functions emulator). */
 const START = '**/startTry';
@@ -54,7 +53,7 @@ test.describe('opening the site', () => {
   test('without a quiz link: a short message and the teacher sign-in link, no quiz list', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText('Open the quiz link your teacher gave you.')).toBeVisible();
+    await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Teacher sign-in' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
   });
@@ -122,12 +121,11 @@ test.describe('Start', () => {
     await expect(details.locator('div', { hasText: 'Questions' })).toContainText('3');
     await expect(details.locator('div', { hasText: 'Sections' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
-    await expect(page.getByText('You see the answers at the end.')).toBeVisible();
     await expect(page.getByText('You can skip a question and come back.')).toBeVisible();
     await expect(details.locator('div', { hasText: 'Time limit' })).toContainText('15 minutes');
     await expect(page.getByText(NICKNAME_MESSAGE, { exact: true })).toBeVisible();
-    // One short privacy line with the link; the full notes are on the privacy page.
-    await expect(page.locator('p', { hasText: START_PRIVACY })).toHaveText(`${START_PRIVACY} Read the privacy page`);
+    // Only the link to the privacy page; the notes are on the privacy page.
+    await expect(page.getByText(/Your teacher sees/)).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText(/Firebase|server/);
     await expect(page.getByRole('link', { name: 'Read the privacy page' })).toHaveAttribute('href', 'privacy.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
@@ -182,8 +180,7 @@ test.describe('Start', () => {
   test('a link with answers turned off does not promise answers at the end', async ({ page }) => {
     const id = await seedQuiz({ shuffle: false, showAnswers: false });
     await page.goto(`/?quiz=${id}`);
-    await expect(page.getByText('At the end you see your score, not the answers.')).toBeVisible();
-    await expect(page.getByText('You see the answers at the end.')).toHaveCount(0);
+    await expect(page.getByText(/answers at the end/)).toHaveCount(0);
     await startQuiz(page, id, 'Quiet Quinn');
     await page.getByRole('radio').first().click();
     await finishQuizNow(page);

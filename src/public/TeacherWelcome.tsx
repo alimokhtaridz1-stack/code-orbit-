@@ -15,7 +15,6 @@ export function TeacherWelcome() {
         <li><span class="step-badge" aria-hidden="true">3</span><span>See what to teach next.</span></li>
       </ol>
       <p class="small soft welcome-note">
-        <span class="welcome-note-text">Students don't sign in. They just open your link. </span>
         <a href="./">About Code Orbit</a>
       </p>
     </section>

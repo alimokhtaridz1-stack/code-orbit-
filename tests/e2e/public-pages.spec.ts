@@ -70,7 +70,7 @@ test.describe('the landing page', () => {
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
 
     const faq = page.getByRole('region', { name: 'Questions and answers' });
-    await expect(faq.locator('details')).toHaveCount(6);
+    await expect(faq.locator('details')).toHaveCount(5);
     await faq.getByText('How long are results kept?').click();
     await expect(faq.getByText(/Tries are deleted automatically 30 days after they start/)).toBeVisible();
     await faq.getByText('Do students need an account?').click();

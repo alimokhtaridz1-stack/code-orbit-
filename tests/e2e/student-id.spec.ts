@@ -9,7 +9,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { admin, finishQuizNow, readDoc, readTries, seedFinishedTry, seedQuiz, seedTeacher, signInAs, waitForBoard, type TestTeacher } from './helpers';
 
 const ID_LABEL = 'Class name / student ID';
-const ID_HINT = 'Optional. Only your teacher can see this.';
+const ID_HINT = 'Optional.';
 const PASSWORD_NOTE = 'Do not enter your Logiscool password.';
 const TOO_LONG = 'Your class name / student ID is too long. Use 40 characters or fewer.';
 
@@ -69,7 +69,7 @@ test('the start page offers the optional student ID, and starting with one store
   await expect(page.getByLabel('Nickname')).toBeVisible();
   await expect(idBox(page)).toBeVisible();
   await expect(idBox(page)).toHaveAttribute('type', 'text');
-  await expect(page.getByText(ID_HINT)).toBeVisible();
+  await expect(page.getByText(ID_HINT, { exact: true })).toBeVisible();
   await expect(page.getByText(PASSWORD_NOTE)).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await expect(page.getByText('Logiscool username')).toHaveCount(0);
@@ -133,7 +133,7 @@ test('the teacher sees the student ID in Results, details and both CSVs; deletin
   await students.getByRole('button', { name: 'Show tries: S03', exact: true }).click();
   const details = page.getByRole('region', { name: /Tries of S03/ });
   await expect(details.getByRole('heading', { name: /Tries of S03/ })).toContainText('ID: 7B-14');
-  await expect(details.getByText('The class name / student ID is shown only to you.')).toBeVisible();
+  await expect(details.getByText(/shown only to you/)).toHaveCount(0);
   const tryRows = details.getByRole('row');
   await expect(tryRows.nth(1)).toContainText('7B-14'); // try 1
   await expect(tryRows.nth(2)).not.toContainText('7B-14'); // try 2 has none
@@ -248,7 +248,6 @@ test('starting without a student ID works exactly as before', async ({ page }, i
 test('the privacy page explains the student ID exactly', async ({ page }) => {
   const id = await seedQuiz();
   await openStudent(page, id);
-  await expect(page.getByText('and your class name / student ID if you add one')).toBeVisible();
   await page.getByRole('link', { name: 'Read the privacy page' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
   await expect(page.getByText('They type a nickname, and they may add their class name / student ID.')).toBeVisible();

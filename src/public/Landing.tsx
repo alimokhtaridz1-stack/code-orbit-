@@ -55,15 +55,11 @@ export function Landing() {
           </details>
           <details>
             <summary>What name do students use?</summary>
-            <p>A nickname, never a real name. Using the same nickname each time keeps their progress together. Students can also add a class name or student ID that only their teacher sees.</p>
+            <p>A nickname, never a real name. Use the same nickname each time.</p>
           </details>
           <details>
             <summary>Is Code Orbit made by Logiscool?</summary>
             <p>No. It is unofficial practice and is not made or approved by Logiscool.</p>
-          </details>
-          <details>
-            <summary>What does the teacher see?</summary>
-            <p>Nicknames, scores, stars and the concepts the class found hardest. Results can be downloaded as a spreadsheet.</p>
           </details>
           <details>
             <summary>How long are results kept?</summary>

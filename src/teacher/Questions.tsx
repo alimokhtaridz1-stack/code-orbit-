@@ -157,7 +157,6 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
   if (page === 'add') {
     return (
       <div class="stack">
-        <p class="soft small">{SHARING}</p>
         {form}
         {!editor && state.kind === 'loading' && <section class="panel"><p class="soft">Loading courses…</p></section>}
         {!editor && problem}
@@ -245,7 +244,6 @@ export function Questions({ person, page }: TeacherPageProps & { page: 'question
       {problem}
       <section class="panel stack bank" aria-labelledby="bank-questions">
         <h2 id="bank-questions" tabIndex={-1} ref={headingRef}>{state.kind === 'ready' ? `${heading} (${shownCount})` : heading}</h2>
-        <p class="small soft">{SHARING}</p>
         <div class="form-grid">
           <div class="stack tight">
             <label for="bank-search">Search questions</label>

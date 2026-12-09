@@ -615,7 +615,7 @@ export function QuestionForm({ session: s, update, locked = false, teacherId, te
               <legend>{isOrder ? 'Items, in the correct order' : 'Choices'}</legend>
               <p id={`${u}-options-hint`} class="small soft">
                 {limits.min}-{limits.max} different {what}s.{' '}
-                {f.answerType === 'single' ? 'Mark exactly one as correct.' : f.answerType === 'multiple' ? 'Mark every correct choice.' : 'Students see them mixed up.'}
+                {f.answerType === 'single' ? 'Mark exactly one as correct.' : f.answerType === 'multiple' ? 'Mark every correct choice.' : 'Put them in the right order.'}
               </p>
               <ol class="option-list">
                 {f.options.map((o, i) => (
