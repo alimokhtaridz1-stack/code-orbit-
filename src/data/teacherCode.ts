@@ -26,11 +26,12 @@ export function codeMessage(r: CodeReply): string {
   return `Too many tries. Try again in ${waitText(r.minutes)}, or ask the site owner.`;
 }
 
-function serverUrl(): string {
+/** The address of a server function the teacher pages call with a plain fetch. */
+export function functionUrl(name: string): string {
   const project = firebaseApp().options.projectId ?? '';
   const region = functionsRegion();
-  if (EMULATORS) return `http://${emulatorHosts().functions}/${project}/${region}/redeemTeacherCode`;
-  return `https://${region}-${project}.cloudfunctions.net/redeemTeacherCode`;
+  if (EMULATORS) return `http://${emulatorHosts().functions}/${project}/${region}/${name}`;
+  return `https://${region}-${project}.cloudfunctions.net/${name}`;
 }
 
 const isReply = (v: unknown): v is CodeReply => {
@@ -48,7 +49,7 @@ export async function redeemCode(code: string): Promise<CodeReply> {
   const timer = setTimeout(() => stop.abort(), CALL_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(serverUrl(), {
+    res = await fetch(functionUrl('redeemTeacherCode'), {
       method: 'POST', signal: stop.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ data: { code } }),

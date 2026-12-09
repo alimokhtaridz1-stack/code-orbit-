@@ -19,15 +19,18 @@ describe('quiz server cost limits', () => {
   });
 
   it('every student function goes through the one checked callable (input checked by shape and size first)', () => {
-    // The second onCall is the teacher code (signed-in teachers only, its own input check): see the next test.
-    expect(source.match(/\bonCall\(/g)).toHaveLength(2);
+    // The other two onCalls are the teacher code and addStarterCourses (signed-in teachers only): see the next test.
+    expect(source.match(/\bonCall\(/g)).toHaveLength(3);
     for (const name of ['startTry', 'resumeTry', 'checkAnswer', 'finishTry']) {
       expect(source).toMatch(new RegExp(`export const ${name} = callable\\(parse`));
     }
   });
 
   it('no function raises the global limits; the daily cleanup runs one copy at a time', () => {
-    expect(source.match(/maxInstances/g)).toHaveLength(3);
+    expect(source.match(/maxInstances/g)).toHaveLength(4);
+    // addStarterCourses: at most 2 copies, no secrets, takes no input.
+    const starters = source.slice(source.indexOf('export const addStarterCourses = onCall('));
+    expect(starters).toMatch(/^export const addStarterCourses = onCall\(\{[^}]*\bmaxInstances: 2 \}/);
     // The teacher code: at most 2 copies, and the only function that can read the code.
     const code = source.slice(source.indexOf('export const redeemTeacherCode = onCall('));
     expect(code).toMatch(/^export const redeemTeacherCode = onCall\(\s*\{[^}]*\bmaxInstances: 2,[^}]*secrets: \[TEACHER_INVITE_CODE\]/);

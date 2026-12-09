@@ -270,7 +270,8 @@ a push to `main` also publishes everything, without a key.)
    This is `firebase deploy --only functions,firestore`. It publishes the
    database rules (`firestore.rules`), the indexes (`firestore.indexes.json`)
    and the quiz server (startTry, resumeTry, checkAnswer, finishTry, rankOnTry,
-   rankOnQuiz, the teacher code check redeemTeacherCode, and the daily deletion
+   rankOnQuiz, the teacher code check redeemTeacherCode, addStarterCourses
+   (adds any starter course that is new in the code), and the daily deletion
    job cleanupOldTries). The indexes file also holds the five automatic
    deletion (TTL) policies (section 13). The
    first deploy may ask to turn on some Google Cloud services, including
@@ -467,7 +468,12 @@ every test passed.
    called `owners`. Use your user ID as the **document ID**. Add one field:
    `createdAt`, type **timestamp**, set to now.
 4. Reload the page. You now see **Settings**.
-5. Open **Settings > Courses** and press **Add starter courses**.
+5. The starter courses (221, 212, 312) are added by themselves when you or
+   any approved teacher opens the teacher pages, and by the daily job. A course
+   or section added to the code later appears the same way. Your own changes to
+   a course (name, section titles, hidden) are never undone. **Settings >
+   Courses > Add starter courses** is only needed for courses saved before the
+   sections followed the exam concepts: it renames their old section titles.
 
 Other teachers sign in and press **Ask for access**. You approve them in
 **Settings > Teachers**.
@@ -524,11 +530,12 @@ once a day, so it can take up to one more day.
   questions (`.../private/built`). Finishing a try does not change it.
 - **The daily job is the main guarantee.** Every day at 03:00 (UAE time,
   `Asia/Dubai`), the quiz server's `cleanupOldTries` deletes every try whose
-  `expireAt` has passed, with its built questions, in pages of 200. Until then
+  `expireAt` has passed, with its built questions and its class name or
+  student ID (`attemptIdentities`), in pages of 200. Until then
   a try still appears in the teacher's results. A failed run is retried, and
   anything left is deleted the next day. The tests make tries older than
   30 days and check that the job really deletes them.
-- **Firestore TTL is a backstop.** The two time-to-live (TTL) policies on
+- **Firestore TTL is a backstop.** The five time-to-live (TTL) policies on
   `expireAt` (section 8) also delete these documents. Google says TTL usually
   deletes within 24 hours after `expireAt`, but does not promise a time, so the
   privacy page relies on the daily job.
@@ -550,7 +557,9 @@ once a day, so it can take up to one more day.
   ```
 
   Then deploy again (section 8). Without `SCHEDULE_REGION`, the job uses
-  `FUNCTIONS_REGION`. The data itself stays in your Firestore location.
+  `FUNCTIONS_REGION`. With GitHub auto-publish, this file is written by
+  `.github/workflows/deploy.yml` on every publish, so add the line there
+  instead, or the next publish moves the job back. The data itself stays in your Firestore location.
 - Tries started before automatic deletion was added have no `expireAt` and
   are never deleted automatically. Your project was created after this
   change, so it has none. On an older project, delete such tries by hand.

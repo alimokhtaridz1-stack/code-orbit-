@@ -6,7 +6,7 @@ import {
 } from 'firebase/firestore';
 import { conceptOf } from '../quiz/concepts';
 import { buildContent, contentSummary, encodeContent, type QuestionDef } from '../quiz/content';
-import type { Course } from '../quiz/courses';
+import { STARTER_COURSES, type Course } from '../quiz/courses';
 import { cleanNickname } from '../quiz/nickname';
 import { makeQuizId, QUIZ_ID_PATTERN } from '../quiz/quizId';
 import { defaultQuestionsPerTry, TRY_LIMITS, validateSettings, type QuizSettings } from '../quiz/settings';
@@ -15,6 +15,7 @@ import { isSafeId, LIMITS, normalizeQuestion, textLength, validateCourse, valida
 import { authorName, unsupportedQuestion, type UnsupportedQuestion } from './bank';
 import type { DashboardQuiz } from './dashboard';
 import { AppError, guard, toAppError } from './errors';
+import { addStarterCourses } from './starterCourses';
 import { firestore, randomHexId } from './firebase';
 import { parseAttempt, parsePublicQuiz, parseQuiz, parseSummary, type PublicQuiz, type Quiz, type QuizSummary } from './quizDoc';
 import { historyWindow, loadAllPages, nicknameHistorySummary, type NicknameHistorySummary } from './results';
@@ -64,13 +65,21 @@ export const COURSE_LIMIT = 500;
  * would be offered, and the rest would be missing from the pickers. Courses are made by the site
  * owner and number a handful, so the cap is a bound on reads, not an expected limit.
  */
-export async function listCourses(): Promise<Course[]> {
+export async function listCourses(o: { unsavedStarters?: boolean } = {}): Promise<Course[]> {
   const snap = await guard(getDocsFromServer(query(collection(db(), 'courses'), orderBy(documentId()), limit(COURSE_LIMIT))));
   const out: Course[] = [];
   for (const s of snap.docs) {
     const d = s.data();
     const course: Course = { id: s.id, name: d.name, active: d.active, sections: Array.isArray(d.sections) ? d.sections.map((x: DocumentData) => ({ id: x.id, title: x.title })) : [] };
     if (validateCourse(course).length === 0) out.push(course);
+  }
+  // A starter course from the code that is not saved yet (the server adds it when a teacher opens the pages, and
+  // daily) is still offered, so a link for it can be made at once. A saved course always wins, even if turned off.
+  // The owner's Courses page passes unsavedStarters: false, so it shows only what is saved.
+  if (o.unsavedStarters !== false && snap.size < COURSE_LIMIT) {
+    const saved = new Set(snap.docs.map((s) => s.id));
+    for (const c of STARTER_COURSES) if (!saved.has(c.id)) out.push({ ...c, sections: c.sections.map((s) => ({ ...s })) });
+    out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
   return out;
 }
@@ -126,6 +135,18 @@ export async function loadBank(): Promise<{ questions: SavedQuestion[]; unsuppor
  * create was refused (never because the first save is slow).
  */
 export async function saveQuestion(q: SavedQuestion): Promise<void> {
+  try {
+    await saveQuestionOnce(q);
+  } catch (e) {
+    // A starter course that is not saved yet (listCourses offers it): the rules need the course, so the server
+    // adds the missing starter courses, and the save is tried once more.
+    if (!(e instanceof AppError) || e.kind !== 'denied' || !STARTER_COURSES.some((c) => c.id === q.courseId)) throw e;
+    if (!(await addStarterCourses())) throw e;
+    await saveQuestionOnce(q);
+  }
+}
+
+async function saveQuestionOnce(q: SavedQuestion): Promise<void> {
   const errors = validateQuestion(q.question);
   if (errors.length > 0) throw invalid(`The question is not valid. ${errors[0]!.message}`);
   if (!isSafeId(q.id) || q.question.id !== q.id) throw invalid('The question ID is not valid.');

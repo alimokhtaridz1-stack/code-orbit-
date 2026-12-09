@@ -221,6 +221,26 @@ test.describe('the new link form', () => {
     await student.context().close();
   });
 
+  test('a second teacher (not the owner), with 312 not saved yet as on the live site: opening the page adds it, and a 312 link works', async ({ page }, info) => {
+    await seedCourses();
+    await admin((d) => deleteDoc(doc(d, 'courses', '312')));
+    const p = await signInAs(page, { email: mail(info, 'second'), name: 'Sam Second' }, 'teacher.html#create');
+    await seedTeacher({ ...p, name: 'Sam Second' });
+    const added = page.waitForResponse((r) => r.url().endsWith('/addStarterCourses'));
+    await page.reload();
+    expect((await added).status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz links');
+    expect(await readDoc('courses/312')).toMatchObject({ name: '312 - Mix Advanced', active: true });
+
+    const form = newLink(page);
+    await form.getByLabel('Quiz name').fill(`Second mix ${tag(info)}`);
+    await chooseCourse(page, '312 - Mix Advanced');
+    await expect(form.getByText('114 questions selected', { exact: true })).toBeVisible();
+    await create(page).click();
+    await expect(linkBox(page)).toBeVisible({ timeout: 30_000 });
+    expect(await linkBox(page).inputValue()).toContain('?quiz=312-');
+  });
+
   test('a slow reply and a double click make exactly one quiz and one summary; the link is at the site root and opens for students', async ({ page, context }, info) => {
     const t = await signInTeacher(page, info);
     const mine = titled(`pick${tag(info)}`, 's9', `Pick me ${tag(info)}`, 'Pick me prompt');
