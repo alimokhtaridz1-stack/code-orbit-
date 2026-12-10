@@ -12,7 +12,7 @@ import { useErrorCheck, when, type TeacherPageProps } from './access';
 import { LiveMessages, type Note } from './LiveMessages';
 import { CLOSE_NOTE } from './QuizActions';
 
-export const REMOVE_WARNING = 'Their access ends now. Their questions, quizzes and results are kept. If they know the teacher code, change it.';
+export const REMOVE_WARNING = 'Their access ends now and their open quiz links close. Their questions, quizzes and results are kept. If they know the teacher code, change it.';
 /** approvedBy on a teacher record the teacher code made (functions/src/teacherCode.ts); the owner's has their user ID. */
 export const BY_CODE = 'invite-code';
 
@@ -50,7 +50,7 @@ export function Teachers({ person }: TeacherPageProps) {
   }, []);
 
   /** Runs a change; the message shows only after Firebase confirms it. */
-  const change = async (fn: () => Promise<void>, done: ComponentChildren) => {
+  const change = async (fn: () => Promise<unknown>, done: ComponentChildren) => {
     setConfirm(null);
     setBusy(true);
     setNote(null);
@@ -185,9 +185,6 @@ export function Teachers({ person }: TeacherPageProps) {
       {others.size > 0 && (
         <section class="panel stack" aria-labelledby="others-title">
           <h2 id="others-title">Quizzes of removed teachers</h2>
-          <p class="soft small">
-            Their links stay open until you close them.
-          </p>
           <ul class="card-list">
             {[...others].map(([uid, list]) => (
               <li key={uid} class="stack tight">

@@ -1,7 +1,7 @@
 // Teacher and owner sign-in. Only teacher pages load this file (and with it Firebase Auth).
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
-  browserPopupRedirectResolver, browserSessionPersistence, connectAuthEmulator, createUserWithEmailAndPassword, getRedirectResult, GoogleAuthProvider,
+  browserLocalPersistence, browserPopupRedirectResolver, indexedDBLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, getRedirectResult, GoogleAuthProvider,
   initializeAuth, initializeRecaptchaConfig, inMemoryPersistence, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
   signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut as firebaseSignOut, updateProfile, type ActionCodeSettings,
   type Auth, type User,
@@ -33,13 +33,13 @@ export type Access = 'signed-out' | 'none' | 'requested' | 'teacher' | 'owner';
 
 let auth: Auth | undefined;
 
-/** Signed in only for this browser session (closing the browser signs out). */
+/** Stays signed in on this browser, in every tab and after closing it, until Sign out (which signs out every tab). */
 function getAuthOnce(): Auth {
   if (auth) return auth;
   // Tests run in Node, which has no browser session storage or pop-ups.
   const inBrowser = typeof window !== 'undefined';
   const a = initializeAuth(firebaseApp(), inBrowser
-    ? { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver }
+    ? { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver }
     : { persistence: inMemoryPersistence });
   if (EMULATORS) connectAuthEmulator(a, `http://${emulatorHosts().auth}`, { disableWarnings: true });
   auth = a;

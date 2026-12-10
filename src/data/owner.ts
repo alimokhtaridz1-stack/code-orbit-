@@ -47,14 +47,39 @@ export function rejectRequest(uid: string): Promise<void> {
 }
 
 /**
- * Ends a teacher's access at once. Their questions, quizzes and results stay. The marker removedTeachers/{uid}, in
- * the same batch, stops this account from using the teacher code to come back (only the owner can approve it again).
+ * Quiz links closed per batch with removeTeacher. Closing one link makes the rules look up 2 more documents, and a
+ * batch may make at most 20 lookups in all, so 4 links (8 writes) per batch stays well inside it.
  */
-export async function removeTeacher(uid: string, ownerId: string): Promise<void> {
+const CLOSE_GROUP = 4;
+
+/**
+ * Ends a teacher's access at once, then closes all their open quiz links, so students cannot start tries that nobody
+ * can see. Their questions, quizzes and results stay. The marker removedTeachers/{uid}, written with the removal,
+ * stops this account from using the teacher code to come back (only the owner can approve it again). The links are
+ * read after the removal, so a link made just before it is closed too. Answers how many links were closed. If
+ * closing fails, the teacher is still removed and the error says so; the links left open are listed under
+ * "Quizzes of removed teachers", where each can be closed.
+ */
+export async function removeTeacher(uid: string, ownerId: string): Promise<number> {
   const b = writeBatch(db());
   b.delete(doc(db(), 'teachers', uid));
   b.set(doc(db(), 'removedTeachers', uid), { removedAt: serverTimestamp(), removedBy: ownerId });
   await guard(b.commit());
+  try {
+    const open = await guard(getDocsFromServer(query(collection(db(), 'quizSummaries'), where('teacherId', '==', uid), where('status', '==', 'open'))));
+    const ids = open.docs.map((d) => d.id);
+    for (let i = 0; i < ids.length; i += CLOSE_GROUP) {
+      const c = writeBatch(db());
+      for (const id of ids.slice(i, i + CLOSE_GROUP)) {
+        c.update(doc(db(), 'quizzes', id), { status: 'closed' });
+        c.update(doc(db(), 'quizSummaries', id), { status: 'closed' });
+      }
+      await guard(c.commit());
+    }
+    return ids.length;
+  } catch (e) {
+    throw new AppError('unknown', 'The teacher was removed, but some of their links are still open. Close them below.', { cause: e });
+  }
 }
 
 /** Every teacher's quiz names and status, newest first. Not the questions or results. */

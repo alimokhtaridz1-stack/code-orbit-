@@ -317,6 +317,51 @@ describe('access', () => {
     await expectKind(listCourses(), 'denied');
   });
 
+  it('removing a teacher closes all their open links (quiz and summary) and nothing else; approving them again lets them reopen one', async () => {
+    await asBob();
+    const open1 = newQuizId('bob-open1');
+    const open2 = newQuizId('bob-open2');
+    const shut = newQuizId('bob-shut');
+    for (const id of [open1, open2, shut]) await createQuiz(id, bob.uid, id, id.slice(0, id.lastIndexOf('-')), COURSE, SMALL, settings());
+    await setQuizStatus(shut, 'closed');
+    await asAlice();
+    const hers = newQuizId('alice-open');
+    await createQuiz(hers, alice.uid, 'Hers', 'alice-open', COURSE, SMALL, settings());
+
+    await asOwner();
+    expect(await removeTeacher(bob.uid, owner.uid)).toBe(2);
+    for (const id of [open1, open2, shut]) {
+      expect((await rawDoc(`quizzes/${id}`))?.status).toBe('closed');
+      expect((await rawDoc(`quizSummaries/${id}`))?.status).toBe('closed');
+    }
+    expect((await rawDoc(`quizzes/${hers}`))?.status).toBe('open');
+    expect((await rawDoc(`quizSummaries/${hers}`))?.status).toBe('open');
+    expect(await rawDoc(`teachers/${bob.uid}`)).toBeUndefined();
+    // Questions, quizzes and results are kept: the quiz documents are still there.
+    expect(await rawDoc(`quizzes/${open1}`)).toBeDefined();
+
+    // Approved again, Bob can reopen his own link.
+    await admin((d) => setDoc(doc(d, 'teacherRequests', bob.uid), { name: 'Bob', email: 'bob@example.com', createdAt: Timestamp.now() }));
+    await approveTeacher(bob.uid, owner.uid);
+    await asBob();
+    await setQuizStatus(open1, 'open');
+    expect((await rawDoc(`quizzes/${open1}`))?.status).toBe('open');
+  });
+
+  it('removing a teacher with 12 open links closes them all (several small batches)', async () => {
+    await asBob();
+    const ids: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const id = newQuizId(`bob-many${i}`);
+      await createQuiz(id, bob.uid, `Many ${i}`, `bob-many${i}`, COURSE, SMALL, settings());
+      ids.push(id);
+    }
+    await asOwner();
+    expect(await removeTeacher(bob.uid, owner.uid)).toBe(12);
+    for (const id of ids) expect((await rawDoc(`quizSummaries/${id}`))?.status).toBe('closed');
+    for (const id of ids) expect((await rawDoc(`quizzes/${id}`))?.status).toBe('closed');
+  });
+
   it('a teacher cannot use owner functions', async () => {
     await asAlice();
     await expectKind(listRequests(), 'denied');

@@ -10,7 +10,7 @@ const POPUPS = 'If no Google window opened, your browser may have blocked pop-up
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
 const OWNER_ONLY = 'Only the site owner can open Settings.';
-const REMOVE_WARNING = 'Their access ends now. Their questions, quizzes and results are kept. If they know the teacher code, change it.';
+const REMOVE_WARNING = 'Their access ends now and their open quiz links close. Their questions, quizzes and results are kept. If they know the teacher code, change it.';
 const FIRESTORE = '**/google.firestore.v1.Firestore/**';
 
 const mail = (info: TestInfo, who: string) => `${who}-${info.project.name}-${info.testId}@example.com`;
@@ -148,8 +148,12 @@ test.describe('owner', () => {
     expect(await readDoc(`teachers/${a.uid}`)).toBeUndefined();
     // The marker stops the teacher code from adding them back (only the owner can).
     expect((await readDoc(`removedTeachers/${a.uid}`))?.removedBy).toBe(me.uid);
-    // Their link stays open until the owner closes it.
-    await expect(page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: a.uid })).toContainText('Amal quiz');
+    // Their open link was closed with the removal; it is still listed.
+    const removedCard = page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: a.uid });
+    await expect(removedCard).toContainText('1 quiz · 0 open');
+    await removedCard.locator('summary').click();
+    await expect(removedCard.getByRole('listitem').filter({ hasText: 'Amal quiz' })).toContainText('Closed');
+    await expect(page.getByText('Their links stay open until you close them.')).toHaveCount(0);
 
     // The teacher's page checks access again when the tab becomes active.
     await applicant.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -158,8 +162,13 @@ test.describe('owner', () => {
     // No teacher code form on the access-ended screen.
     await expect(applicant.getByRole('region', { name: 'Have a teacher code?' })).toHaveCount(0);
     await expect(menu(applicant)).toHaveCount(0);
-    expect((await readDoc(`quizzes/${quizId}`))?.name).toBe('Amal quiz');
-    expect((await readDoc(`quizSummaries/${quizId}`))?.status).toBe('open');
+    expect(await readDoc(`quizzes/${quizId}`)).toMatchObject({ name: 'Amal quiz', status: 'closed' });
+    expect((await readDoc(`quizSummaries/${quizId}`))?.status).toBe('closed');
+    // A student opening the link is told it is not available.
+    const student = await newPage(browser);
+    await student.goto(`./?quiz=${encodeURIComponent(quizId)}`);
+    await expect(student.getByText('This quiz is not available. Ask your teacher for a new link.')).toBeVisible();
+    await student.context().close();
   });
 
   test('a removed teacher sees the access message after a refused load', async ({ page, browser }, info) => {

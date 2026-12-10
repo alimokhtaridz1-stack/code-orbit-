@@ -107,7 +107,7 @@ test.describe('landing and sign-out', () => {
 });
 
 test.describe('how long a sign-in lasts', () => {
-  test('a reload keeps the sign-in; a new tab or a new browser starts signed out', async ({ page, context, browser }, info) => {
+  test('a reload and a new tab keep the sign-in; Sign out in one tab signs out the others; another browser starts signed out', async ({ page, context, browser }, info) => {
     const p = await signInAs(page, { email: mail(info, 'rhea'), name: 'Rhea Reload' });
     await seedTeacher({ ...p, name: 'Rhea Reload' });
     await page.reload();
@@ -115,13 +115,20 @@ test.describe('how long a sign-in lasts', () => {
     await page.reload();
     await expect(h1(page)).toHaveText('Home');
 
-    // The sign-in is kept for this tab only (session storage), so a new tab starts signed out.
+    // The sign-in is kept on this browser, so a new tab opens signed in.
     const tab = await context.newPage();
     await tab.goto('teacher.html');
+    await expect(h1(tab)).toHaveText('Home');
+
+    // Sign out in the new tab: the first tab is signed out too, and stays so after a reload.
+    await tab.getByRole('button', { name: 'Sign out' }).click();
     await expect(h1(tab)).toHaveText('Teacher sign-in');
+    await expect(h1(page)).toHaveText('Teacher sign-in');
+    await page.reload();
+    await expect(h1(page)).toHaveText('Teacher sign-in');
     await tab.close();
 
-    // A new browser (closing the browser ends the session) is signed out too.
+    // Another browser (a new profile) is signed out.
     const other = await (await browser.newContext()).newPage();
     await other.goto('teacher.html');
     await expect(h1(other)).toHaveText('Teacher sign-in');
