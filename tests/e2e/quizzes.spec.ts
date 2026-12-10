@@ -2,7 +2,7 @@
 // bank, the settings, saving a link exactly once, copying it, and rename, close, reopen, settings, duplicate and
 // delete. Every test uses its own made-up Google account and, where it changes courses, its own course.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { collection, deleteDoc, doc, getDocs, query, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { builtInQuestions, type QuestionDef } from '../../src/quiz/content';
 import { STARTER_COURSES, type Course } from '../../src/quiz/courses';
 import { admin, fixedQuestion, readDoc, readTries, seedFinishedTry, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
@@ -58,6 +58,20 @@ async function seedBankQuestion(t: TestTeacher, courseId: string, q: QuestionDef
     teacherId: t.uid, teacherName: t.name, courseId, sectionId: def.sectionId, contentVersion: 1, contentJson: JSON.stringify(q),
     createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
   }));
+}
+
+/** Saves many questions to the shared bank as this teacher in one write, with the rules off. */
+async function seedBankQuestions(t: TestTeacher, courseId: string, qs: QuestionDef[]): Promise<void> {
+  await admin(async (d) => {
+    const b = writeBatch(d);
+    for (const q of qs) {
+      b.set(doc(d, 'questions', q.id), {
+        teacherId: t.uid, teacherName: t.name, courseId, sectionId: q.sectionId, contentVersion: 1, contentJson: JSON.stringify(q),
+        createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+      });
+    }
+    await b.commit();
+  });
 }
 
 /** This teacher's saved quizzes and summaries, read with the rules off. */
@@ -133,7 +147,8 @@ test.describe('the new link form', () => {
     const mine = titled(`mine${tag(info)}`, 's9', `My text question ${tag(info)}`, 'My own prompt about text');
     await seedBankQuestion(t, '221', mine);
     const many = Array.from({ length: 121 }, (_, i) => fixedQuestion(`big${tag(info)}x${i}`, i < 61 ? 'sa' : 'sb'));
-    for (const q of many) await seedBankQuestion(t, own.id, q);
+    // One write for all 121: one at a time took most of the test's time late in a full run.
+    await seedBankQuestions(t, own.id, many);
     await page.reload();
     const form = newLink(page);
     await form.getByLabel('Quiz name').fill('Totals');
