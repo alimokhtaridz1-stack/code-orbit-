@@ -119,7 +119,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
         <p>{DEVICE_PRIVACY}</p>
         <p>On a shared computer, press <strong>Not you? Change</strong> on the quiz page to remove everything for that quiz, including your nickname and your class name / student ID.</p>
         <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.</p>
-        <p>Code Orbit uses no cookies. A teacher stays signed in only until they close the browser.</p>
+        <p>Code Orbit uses no cookies. A teacher stays signed in on their browser until they press Sign out.</p>
       </Section>
 
       <Section id="where" title="Where it is kept">
