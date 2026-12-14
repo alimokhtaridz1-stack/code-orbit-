@@ -53,7 +53,7 @@ test.describe('the landing page', () => {
   test('says what Code Orbit is in one line, with the teacher and student paths and answers, and no explaining sections', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText(/Free coding practice for Logiscool students\./)).toBeVisible();
+    await expect(page.getByText(/Free coding practice for Logiscool students: Visual Programming, Mix and Python\./)).toBeVisible();
 
     const teachers = page.getByRole('region', { name: 'For teachers' });
     await expect(teachers.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', 'teacher.html');
@@ -78,7 +78,7 @@ test.describe('the landing page', () => {
 
     // The privacy summary is one short line that matches the privacy page: answers and progress are saved too.
     const privacy = page.getByRole('region', { name: 'Private by design' });
-    await expect(privacy.getByText(/answers, progress, scores and stars, and delete them after 30 days\./)).toBeVisible();
+    await expect(privacy.getByText(/answers, progress, scores and stars to mark and resume tries\. Everything is deleted after 30 days\./)).toBeVisible();
   });
 
   test('downloads no quiz or Firebase code: the landing is light', async ({ page }) => {
@@ -165,7 +165,7 @@ test.describe('the teacher sign-in page', () => {
     await page.goto('teacher.html');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teacher sign-in');
     const welcome = page.getByRole('region', { name: 'Welcome, teacher' });
-    await expect(welcome.getByText('Free coding practice for Logiscool students.')).toBeVisible();
+    await expect(welcome.getByText('Free coding practice for Logiscool students: Visual Programming, Mix and Python.')).toBeVisible();
     await expect(welcome.getByText('Make a quiz link.')).toBeVisible();
     await expect(welcome.getByText('Students practise with a nickname.')).toBeVisible();
     await expect(welcome.getByText('See what to teach next.')).toBeVisible();

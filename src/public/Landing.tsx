@@ -4,7 +4,7 @@ import { GoogleLogo } from './GoogleLogo';
 
 /** The one-line privacy summary: what the privacy page says is saved, and when it is deleted. */
 export const PRIVACY_LINE =
-  `We save a nickname, an optional class name or student ID, answers, progress, scores and stars, and delete them after ${RETENTION_DAYS} days. No real names, no student accounts, no ads.`;
+  `We save a nickname, an optional class name or student ID, and answers, progress, scores and stars to mark and resume tries. Everything is deleted after ${RETENTION_DAYS} days. No real names, no student accounts, no ads.`;
 
 /**
  * The public landing page for a visitor with no quiz link. The page frame (Layout) gives it the one h1;
@@ -17,7 +17,7 @@ export function Landing() {
     <div class="landing stack">
       <div class="landing-top">
         <p class="landing-lede">
-          Free coding practice for Logiscool students.
+          Free coding practice for Logiscool students: Visual Programming, Mix and Python.
           Teachers share a quiz link, students practise, and teachers see what to teach next.
         </p>
         <p class="landing-signin"><a class="landing-signin-link" href="teacher.html">Teacher sign-in</a></p>

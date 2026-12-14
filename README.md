@@ -8,9 +8,6 @@ with a class. Students open the link, type a nickname and answer exam-style
 questions. Every retry gets new numbers, so students practise the idea, not
 the answer.
 
-> **Status: built and tested. Not ready for real students** until the owner
-> finishes the checks in [SETUP.md](SETUP.md#before-real-students).
-
 ## What it does
 
 **For students**
