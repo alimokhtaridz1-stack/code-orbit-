@@ -20,6 +20,13 @@
 .clickable-row:hover {
   background: var(--deep);
 }
+.help-tip summary::before {
+  content: '+';
+  font-weight: 700;
+}
+.help-tip[open] summary::before {
+  content: '\2212';
+}
 .help-tip summary {
   display: inline-flex;
   align-items: center;
