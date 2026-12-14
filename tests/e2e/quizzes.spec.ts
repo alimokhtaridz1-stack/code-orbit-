@@ -298,7 +298,7 @@ test.describe('the new link form', () => {
       if (!pythonGuide && n < 20) await student.getByRole('button', { name: 'Next', exact: true }).click();
     }
     expect(pythonGuide).toBe(true);
-    await expect(student).toHaveTitle(/Coding exam practice/);
+    await expect(student).toHaveTitle(/Free coding practice/);
     await phone.close();
   });
 
