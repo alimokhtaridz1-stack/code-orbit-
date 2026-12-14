@@ -1,6 +1,6 @@
 import type { TemplateDef } from '../../types';
 import {
-  boolSingle, drawn, fact, ind, int, n, OUT, outSingle, pick, py, single, typed,
+  boolSingle, drawn, fact, ind, int, n, OUT, outSingle, pick, py, row, single, typed,
 } from './kit';
 
 // ---------- Section 8: Mix (turtle and puzzles) ----------
@@ -40,7 +40,7 @@ const tP8C = fact('P8C', 'Turtle commands', [
     explanation: ['pendown() puts the pen back down, so the turtle draws when it moves.'],
   },
   {
-    prompt: 'Which command must come before drawing a shape that is filled with colour?', correct: 'turtle.begin_fill()', wrong: ['turtle.end_fill()', 'turtle.fill()', 'turtle.color()'], mono: true,
+    prompt: 'Which command must come before drawing a shape that is filled with colour?', correct: 'turtle.begin_fill()', wrong: ['turtle.end_fill()', 'turtle.fill()', 'turtle.fill_start()'], mono: true,
     explanation: ['begin_fill() comes before the shape and end_fill() after it. Then the shape is filled.'],
   },
 ]);
@@ -58,7 +58,12 @@ const tP8D: TemplateDef = drawn('P8D', 'Greatest common divisor', 'text', (rng) 
     prompt: OUT, notes: [],
     code: py([`a = ${a}`, `b = ${b}`, 'while b != 0:', ind(1, 'a, b = b, a % b'), 'print(a)']),
     ...typed(g),
-    explanation: ['Each turn, b becomes the remainder of a divided by b. When b is 0, a is the greatest common divisor.', `For ${a} and ${b} it is ${g}.`],
+    explanation: [
+      'Each turn, a takes the value of b, and b becomes the remainder of a divided by b.',
+      row('Turn', 'a', 'b'),
+      ...(() => { const r: string[] = []; let [x, y] = [a, b]; let k = 0; while (y !== 0) { [x, y] = [y, x % y]; r.push(row(++k, x, y)); } return r; })(),
+      `When b is 0, a is the greatest common divisor: ${g}.`,
+    ],
   };
 });
 
@@ -150,7 +155,7 @@ const tP8I: TemplateDef = drawn('P8I', 'Can it be a triangle?', 'single', (rng) 
 });
 
 // P8J: even or odd
-const tP8J: TemplateDef = drawn('P8J', 'Even or odd', 'single', (rng) => ({ values: { k: int(rng, 3, 99) } }), (v) => {
+const tP8J: TemplateDef = drawn('P8J', 'Even or odd', 'single', (rng) => ({ values: { k: int(rng, 3, 19) } }), (v) => {
   const k = n(v, 'k');
   const even = k % 2 === 0;
   const out = `${k} is ${even ? 'even' : 'odd'}`;

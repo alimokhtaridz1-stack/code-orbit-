@@ -2,7 +2,7 @@ import { hash } from '../../choices';
 import type { AnswerKey, Choice, QuestionBody, Rng, TemplateDef, TemplateId, Values } from '../../types';
 import { drawnTemplate, factTemplate, multiple, single, type Variant } from '../mix/kit';
 
-export { distinct, int, n, nums, pick, py, s, typed } from '../mix/kit';
+export { distinct, int, n, nums, pick, py, row, s, typed } from '../mix/kit';
 export type { Variant } from '../mix/kit';
 
 /** Course 431 (Python Basic) has the Python types. */

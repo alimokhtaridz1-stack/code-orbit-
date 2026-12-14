@@ -488,6 +488,8 @@
   border-radius: 6px;
   background: #1e1f22;
   color: #dfe1e5;
+  font-weight: 400;
+  font-size: 0.92rem;
   line-height: 1.45;
 }
 /* A step table in an explanation: how the values change, line by line. */
@@ -509,3 +511,4 @@
   background: var(--soft-bg, #f1f3fa);
   font-weight: 600;
 }
+.choice-out-wrap { flex: 1 1 0; min-width: 0; max-width: 100%; }

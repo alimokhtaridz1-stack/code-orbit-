@@ -26,7 +26,7 @@ const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {
   python: {
     title: 'How to read Python code',
     points: [
-      'Read the code from top to bottom. Each print shows one line in the console.',
+      'Read the code from top to bottom. Each print starts a new line in the console, unless it has end="...".',
       'Lists and text count from 0: the first item is [0], the second is [1].',
       'range(a, b) stops before b. A slice like [a:b] also stops before b.',
       'The spaces at the start of a line show which lines are inside an if or a loop.',

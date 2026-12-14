@@ -213,7 +213,10 @@ const tP1N: TemplateDef = drawn('P1N', 'startswith and endswith', 'single', (rng
   return {
     prompt: OUT, notes: [], code: py([`word = "${w}"`, `print(word.${end ? 'endswith' : 'startswith'}("${asked}"))`]),
     ...boolSingle(value),
-    explanation: [`"${w}" ${end ? 'ends' : 'starts'} with "${end ? w[w.length - 1] : w[0]}". Capital and small letters are different, so the answer is ${value ? 'True' : 'False'}.`],
+    explanation: [
+      `"${w}" ${end ? 'ends' : 'starts'} with "${end ? w[w.length - 1] : w[0]}", so the answer is ${value ? 'True' : 'False'}.`,
+      ...(!value && asked.toLowerCase() === (end ? w[w.length - 1]! : w[0]!).toLowerCase() ? ['Capital and small letters are different.'] : []),
+    ],
   };
 });
 

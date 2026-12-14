@@ -69,7 +69,14 @@ function answerFromRun(prompt: string, run: Run): string {
   throw new Error(`no rule for ${prompt}`);
 }
 
+const ORACLE_LIST =
+  'P1C P1E P1F P1G P1H P1I P1J P1K P1L P1N P2C P2D P2E P2F P2G P2H P2J P2K P2L P2N P3D P3E P3F P3G P3H ' +
+  'P3I P3J P3K P3M P3N P4B P4C P4D P4E P4F P4H P4I P4J P4K P4L P5A P5B P5C P5E P5F P5G P5H P5J P5K P6B ' +
+  'P6C P6E P6F P6H P6I P6J P6K P6L P6M P6N P6P P7A P7B P7C P7D P7E P7F P7G P7H P7I P7J P7K P7L P7M P8D ' +
+  'P8E P8F P8G P8H P8I P8J';
 const RUN_PROMPTS = new Set([OUT, LAST, LAST_NUMBER, STARS]);
+/** The types whose programs real Python runs (the rest are facts, choices of code lines, orders or turtle shapes). */
+const ORACLE_TYPES = ORACLE_LIST.split(' ').sort();
 const OUTPUT_PHRASE = (t: string) => t === NOTHING || t === FOREVER || t.startsWith('Error (');
 
 describe('Python (431) question types', () => {
@@ -97,7 +104,7 @@ describe('Python (431) question types', () => {
       for (const q of tries(t)) {
         expect(q.prompt.trim(), t.id).not.toBe('');
         expect(q.explanation.length, t.id).toBeGreaterThan(0);
-        expect(`${q.prompt} ${q.notes.join(' ')}`, t.id).not.toMatch(/\b(easy|medium|hard)\b/i);
+        expect([q.prompt, ...q.notes, ...q.choices.map((c) => c.text ?? ''), ...q.explanation].join(' '), t.id).not.toMatch(/\b(easy|medium|hard)\b/i);
         for (const line of codeText(q)) expect((line.length - line.trimStart().length) % 4, `${t.id}: ${line}`).toBe(0);
         const k = q.key;
         expect(k.type, t.id).toBe(t.answerType);
@@ -145,9 +152,8 @@ describe('Python (431) question types', () => {
         if (RUN_PROMPTS.has(q.prompt) && (q.key.type === 'single' || q.key.type === 'text')) cases.push({ id: t.id, q });
       }
     }
-    const ran = new Set(cases.map((c) => c.id));
-    // Every type that asks what a program prints is checked: 79 of the 105.
-    expect(ran.size).toBeGreaterThanOrEqual(75);
+    // Every type that asks what a program prints is checked. A type that stops asking it shows up here.
+    expect([...new Set(cases.map((c) => c.id))].sort()).toEqual(ORACLE_TYPES);
     const runs = python(cases.map(({ q }) => ({ code: codeText(q).join('\n'), stdin: typedInput(q) })));
     const wrong = cases
       .map(({ id, q }, i) => ({ id, code: codeText(q).join('\n'), want: rightText(q), got: answerFromRun(q.prompt, runs[i]!) }))
@@ -226,5 +232,79 @@ describe('Python (431) question types', () => {
       const values = python(items.map((e) => ({ code: `print(${e})` }))).map((r) => Number(r.out));
       expect([...values].sort((a, b) => b - a), items.join(', ')).toEqual(values);
     }
+  });
+  it('follows the catalogue sizes: lists have 3 to 6 items; Easy code is short and its numbers stay below 20', () => {
+    for (const t of PY_TEMPLATES) {
+      const easy = levelIdOf(t.id) === 'easy';
+      for (const q of tries(t, 60)) {
+        const code = codeText(q);
+        for (const line of code) {
+          const m = line.match(/^\w+ = \[(.*)\]$/);
+          if (m && m[1]!.trim() !== '') expect(m[1]!.split(',').length, `${t.id}: ${line}`).toBeGreaterThanOrEqual(3);
+          if (m) expect(m[1]!.split(',').length, `${t.id}: ${line}`).toBeLessThanOrEqual(6);
+        }
+        if (easy && !/^P8[AB]$/.test(t.id)) {
+          // At most 6 lines: a loop needs its start values before it.
+          expect(code.length, `${t.id}: ${code.join(' / ')}`).toBeLessThanOrEqual(6);
+          for (const num of code.join(' ').replace(/"[^"]*"/g, '').match(/\d+/g) ?? []) expect(Number(num), `${t.id}: ${code.join(' / ')}`).toBeLessThan(20);
+        }
+      }
+    }
+  });
+
+  /** Exactly the right choices do the job in real Python; the wrong ones do not. */
+  function onlyRightWork(id: string, program: (choice: string, q: QuestionBody) => string, works: (r: Run, q: QuestionBody) => boolean, count = 12) {
+    for (const q of tries(byId(id), count)) {
+      const runs = python(q.choices.map((c) => ({ code: program(c.text!, q) })));
+      const right = q.key.type === 'multiple' ? rightTexts(q) : [rightText(q)];
+      q.choices.forEach((c, i) => expect(works(runs[i]!, q), `${id}: ${c.text}`).toBe(right.includes(c.text!)));
+    }
+  }
+  const VARS_SET = 'x = 5\ny = 2\nscore = 10\nlives = 0\ncount = 3\n';
+
+  it('P1D: only the right line prints the text changed as asked', () => {
+    onlyRightWork('P1D', (c) => c, (r, q) => {
+      const text = q.choices.map((c) => c.text!).find((c) => c === rightText(q))!.match(/"(.*)"/)![1]!;
+      const want = q.prompt.includes('capital letters?') ? text.toUpperCase() : text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+      return r.status === 'ok' && r.out.trim() === want;
+    });
+  });
+
+  it('P2A: only the right line makes a whole-number variable with the number', () => {
+    onlyRightWork('P2A', (c, q) => {
+      const [, name, k] = q.prompt.match(/variable (\w+) with the number (\d+)/)!;
+      return `${c}\nprint(type(${name}) is int and ${name} == ${k})`;
+    }, (r) => r.status === 'ok' && r.out.trim() === 'True');
+  });
+
+  it('P3B, P4A: only the right line starts an if or a loop that Python accepts', () => {
+    onlyRightWork('P3B', (c) => `${VARS_SET}${c}\n    pass`, (r) => r.status === 'ok');
+    onlyRightWork('P4A', (c) => `${VARS_SET}${c}\n    break`, (r) => r.status === 'ok');
+  });
+
+  it('P6A: only the right line makes an empty list', () => {
+    onlyRightWork('P6A', (c) => `${c}\nprint(${c.split(' ')[0]} == [])`, (r) => r.status === 'ok' && r.out.trim() === 'True');
+  });
+
+  it('P5D and P5I: only the right loop gives the numbers asked for', () => {
+    onlyRightWork('P5D', (c) => `${c}\n    print(i, end=" ")`, (r, q) => {
+      const k = Number(q.prompt.match(/from (\d+) to 0/)![1]);
+      return r.out.trim() === Array.from({ length: k + 1 }, (_, i) => k - i).join(' ');
+    });
+    onlyRightWork('P5I', (c) => `${c}\n    print(i, end=" ")`, (r, q) => {
+      const top = Number(q.prompt.match(/from 2 to (\d+)/)![1]);
+      return r.out.trim() === Array.from({ length: top / 2 }, (_, i) => 2 * (i + 1)).join(' ');
+    }, 6);
+  });
+
+  it('P3C: the reason given is the error Python finds', () => {
+    const qs = tries(byId('P3C'), 40);
+    const runs = python(qs.map((q) => ({ code: codeText(q).join('\n') })));
+    qs.forEach((q, i) => {
+      const r = runs[i]!;
+      const why = rightText(q);
+      const want = why.startsWith('No') ? 'ok' : why.includes('spaces') ? 'IndentationError' : 'SyntaxError';
+      expect(r.status === 'ok' ? 'ok' : r.error, codeText(q).join('\n')).toBe(want);
+    });
   });
 });

@@ -1,6 +1,6 @@
 import type { TemplateDef } from '../../types';
 import {
-  codeSingle, drawn, ind, inOrder, int, LAST, LAST_NUMBER, n, OUT, outSingle, pick, py, s, STARS, typed, WORDS,
+  codeSingle, drawn, ind, inOrder, int, LAST, LAST_NUMBER, n, OUT, outSingle, pick, py, row, s, STARS, typed, WORDS,
 } from './kit';
 
 // ---------- Section 5: For loops and range ----------
@@ -24,8 +24,8 @@ const tP5A: TemplateDef = drawn('P5A', 'The numbers of range(n)', 'single', (rng
 
 // P5B: the last number of range(a, b)
 const tP5B: TemplateDef = drawn('P5B', 'The last number of range(a, b)', 'text', (rng) => {
-  const a = int(rng, 1, 10);
-  return { values: { a, b: a + int(rng, 3, 15) } };
+  const a = int(rng, 1, 9);
+  return { values: { a, b: a + int(rng, 3, 10) } };
 }, (v) => {
   const [a, b] = [n(v, 'a'), n(v, 'b')];
   return {
@@ -83,7 +83,13 @@ const tP5F: TemplateDef = drawn('P5F', 'Adding numbers with a for loop', 'text',
   const total = xs.reduce((x, y) => x + y, 0);
   return {
     prompt: OUT, notes: [], code: py(['total = 0', `for i in range(${a}, ${b} + 1):`, ind(1, 'total += i'), 'print(total)']),
-    ...typed(total), explanation: [`range(${a}, ${b} + 1) gives ${xs.join(', ')}. total = ${xs.join(' + ')} = ${total}.`],
+    ...typed(total),
+    explanation: [
+      `range(${a}, ${b} + 1) gives ${xs.join(', ')}.`,
+      row('i', 'total before', 'total after'),
+      ...xs.map((i, k) => { const before = xs.slice(0, k).reduce((x, y) => x + y, 0); return row(i, before, before + i); }),
+      `So it prints ${total}.`,
+    ],
   };
 });
 
@@ -94,7 +100,7 @@ const tP5G: TemplateDef = drawn('P5G', 'Loops inside loops', 'text', (rng) => ({
     prompt: OUT, notes: [],
     code: py(['count = 0', `for i in range(${a}):`, ind(1, `for j in range(${b}):`), ind(2, 'count += 1'), 'print(count)']),
     ...typed(a * b),
-    explanation: [`The inner loop runs ${b} times for each of the ${a} turns of the outer loop: ${a} x ${b} = ${a * b}.`],
+    explanation: [`The inner loop runs ${b} times for each of the ${a} turns of the outer loop: ${a} * ${b} = ${a * b}.`],
   };
 });
 

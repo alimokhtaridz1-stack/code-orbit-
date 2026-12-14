@@ -31,7 +31,7 @@ const tP3B = fact('P3B', 'Writing an if line', [ifForm('x > y'), ifForm('score >
 // P3C: is there a problem? (quiz 2/4)
 const PROBLEMS = ['Yes: a colon : is missing', 'Yes: a line inside the if needs spaces in front', 'Yes: = should be ==', 'No, the code is fine'] as const;
 const tP3C: TemplateDef = drawn('P3C', 'Is there a problem with this code?', 'single', (rng) => (
-  { values: { x: pick(rng, VARS), k: int(rng, 2, 20), form: int(rng, 0, 3) } }
+  { values: { x: pick(rng, VARS), k: int(rng, 2, 19), form: int(rng, 0, 3) } }
 ), (v) => {
   const [x, k, form] = [s(v, 'x'), n(v, 'k'), n(v, 'form')];
   const lines = [
@@ -54,7 +54,7 @@ const tP3C: TemplateDef = drawn('P3C', 'Is there a problem with this code?', 'si
 // P3D: if and else
 const WORD_PAIRS: readonly [string, string][] = [['big', 'small'], ['win', 'lose'], ['yes', 'no'], ['teen', 'child'], ['hot', 'cold']];
 const tP3D: TemplateDef = drawn('P3D', 'if and else', 'single', (rng) => (
-  { values: { x: pick(rng, VARS), a: int(rng, 1, 20), k: int(rng, 5, 15), w: int(rng, 0, WORD_PAIRS.length - 1), op: pick(rng, ['>', '>=', '<']) } }
+  { values: { x: pick(rng, VARS), a: int(rng, 1, 19), k: int(rng, 5, 15), w: int(rng, 0, WORD_PAIRS.length - 1), op: pick(rng, ['>', '>=', '<']) } }
 ), (v) => {
   const [x, a, k, op] = [s(v, 'x'), n(v, 'a'), n(v, 'k'), s(v, 'op')];
   const [yes, no] = WORD_PAIRS[n(v, 'w')]!;

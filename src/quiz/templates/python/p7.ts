@@ -22,7 +22,7 @@ const tP7A: TemplateDef = drawn('P7A', 'Adding up a list', 'text', (rng) => ({ v
 });
 
 // P7B: count the items bigger than k
-const tP7B: TemplateDef = drawn('P7B', 'Counting the items bigger than a number', 'text', (rng) => ({ values: { L: pick(rng, LISTS), xs: listOf(rng, 5, 7), k: int(rng, 6, 14) } }), (v) => {
+const tP7B: TemplateDef = drawn('P7B', 'Counting the items bigger than a number', 'text', (rng) => ({ values: { L: pick(rng, LISTS), xs: listOf(rng, 4, 6), k: int(rng, 6, 14) } }), (v) => {
   const [L, xs, k] = [s(v, 'L'), nums(v, 'xs'), n(v, 'k')];
   const big = xs.filter((x) => x > k);
   return {
@@ -92,7 +92,7 @@ const tP7F: TemplateDef = drawn('P7F', 'A new list of even numbers', 'single', (
   };
 });
 
-// P7G: remove the negatives, from a copy or from the same list (quiz 4/4)
+// P7G: copy with [:] and remove the negatives from the copy (quiz 4/4)
 const removeWhileLooping = (xs: readonly number[]): number[] => {
   const list = [...xs];
   for (let i = 0; i < list.length; i++) {
@@ -101,26 +101,18 @@ const removeWhileLooping = (xs: readonly number[]): number[] => {
   }
   return list;
 };
-const tP7G: TemplateDef = drawn('P7G', 'Removing items in a loop', 'single', (rng) => {
+const tP7G: TemplateDef = drawn('P7G', 'Removing items from a copy', 'single', (rng) => {
   const xs = distinct(rng, int(rng, 5, 6), 1, 9).map((x) => (rng() < 0.45 ? -x : x));
   const negs = xs.filter((x) => x < 0).length;
-  // Two negatives side by side, so removing from the list being looped over skips one.
-  const pair = xs.some((x, i) => x < 0 && (xs[i + 1] ?? 1) < 0);
-  return negs >= 2 && negs < xs.length && pair ? { values: { xs, form: rng() < 0.5 ? 0 : 1 } } : null;
+  return negs >= 2 && negs < xs.length ? { values: { xs } } : null;
 }, (v) => {
-  const [xs, form] = [nums(v, 'xs'), n(v, 'form')];
+  const xs = nums(v, 'xs');
   const clean = xs.filter((x) => x >= 0);
-  const skipped = removeWhileLooping(xs);
-  const out = form === 0 ? clean : skipped;
   return {
     prompt: OUT, notes: [],
-    code: py(form === 0
-      ? [`numbers = ${code(xs)}`, 'numbers2 = numbers[:]', 'for x in numbers:', ind(1, 'if x < 0:'), ind(2, 'numbers2.remove(x)'), 'print(numbers2)']
-      : [`numbers = ${code(xs)}`, 'for x in numbers:', ind(1, 'if x < 0:'), ind(2, 'numbers.remove(x)'), 'print(numbers)']),
-    ...outSingle(show(out), [show(form === 0 ? skipped : clean), show(xs), show(xs.filter((x) => x < 0))]),
-    explanation: form === 0
-      ? ['numbers2 is a copy, so the loop goes over numbers, which never changes. Every negative number is removed from numbers2.', `numbers2 is ${show(clean)}.`]
-      : ['The loop goes over the same list that remove changes. When an item is removed, the next one moves into its place and the loop skips it.', `So a negative number right after another one stays: ${show(skipped)}.`],
+    code: py([`numbers = ${code(xs)}`, 'numbers2 = numbers[:]', 'for x in numbers:', ind(1, 'if x < 0:'), ind(2, 'numbers2.remove(x)'), 'print(numbers2)']),
+    ...outSingle(show(clean), [show(removeWhileLooping(xs)), show(xs), show(xs.filter((x) => x < 0)), show(clean.slice(0, -1))]),
+    explanation: ['numbers[:] makes a copy, so the loop goes over numbers, which never changes. Every negative number is removed from numbers2.', `numbers2 is ${show(clean)}.`],
   };
 });
 
@@ -139,7 +131,7 @@ const tP7H: TemplateDef = drawn('P7H', 'sum with a text item', 'single', (rng) =
 
 // P7I: append or extend (lesson 12)
 const tP7I: TemplateDef = drawn('P7I', 'append or extend', 'single', (rng) => {
-  const all = listOf(rng, 4, 5);
+  const all = listOf(rng, 5, 6);
   return { values: { xs: all.slice(0, -2), add: all.slice(-2), form: rng() < 0.5 ? 0 : 1 } };
 }, (v) => {
   const [xs, add, form] = [nums(v, 'xs'), nums(v, 'add'), n(v, 'form')];
@@ -175,7 +167,7 @@ const tP7J: TemplateDef = drawn('P7J', 'sort gives nothing back', 'single', (rng
 
 // P7K: remove repeats with a helper list (lesson 12)
 const tP7K: TemplateDef = drawn('P7K', 'Removing repeats', 'single', (rng) => {
-  const xs = withRepeats(rng, int(rng, 5, 7));
+  const xs = withRepeats(rng, int(rng, 5, 6));
   return new Set(xs).size < xs.length && new Set(xs).size >= 3 ? { values: { xs } } : null;
 }, (v) => {
   const xs = nums(v, 'xs');
@@ -210,7 +202,7 @@ const tP7L: TemplateDef = drawn('P7L', 'Names and scores in two lists', 'single'
 
 // P7M: count
 const tP7M: TemplateDef = drawn('P7M', 'count in a list', 'text', (rng) => {
-  const xs = withRepeats(rng, int(rng, 5, 7), 5);
+  const xs = withRepeats(rng, int(rng, 4, 6), 5);
   return { values: { xs, x: rng() < 0.85 ? pick(rng, xs) : 9 } };
 }, (v) => {
   const [xs, x] = [nums(v, 'xs'), n(v, 'x')];

@@ -49,7 +49,7 @@ const lastForm = (L: string) => ({
 const tP6D = fact('P6D', 'The last item of a list', [lastForm('list1'), lastForm('scores'), lastForm('names')]);
 
 // P6E: len
-const tP6E: TemplateDef = drawn('P6E', 'The length of a list', 'text', (rng) => ({ values: { L: pick(rng, LISTS), xs: listOf(rng, 3, 8) } }), (v) => {
+const tP6E: TemplateDef = drawn('P6E', 'The length of a list', 'text', (rng) => ({ values: { L: pick(rng, LISTS), xs: listOf(rng, 3, 6) } }), (v) => {
   const [L, xs] = [s(v, 'L'), nums(v, 'xs')];
   return {
     prompt: OUT, notes: [], code: py([`${L} = ${code(xs)}`, `print(len(${L}))`]), ...typed(xs.length),
@@ -59,7 +59,7 @@ const tP6E: TemplateDef = drawn('P6E', 'The length of a list', 'text', (rng) => 
 
 // P6F: slices (quiz 4/4)
 const tP6F: TemplateDef = drawn('P6F', 'Slices', 'single', (rng) => {
-  const xs = listOf(rng, 5, 7);
+  const xs = listOf(rng, 5, 6);
   const a = int(rng, 1, 2);
   return { values: { L: pick(rng, LISTS), xs, a, b: int(rng, a + 2, xs.length - 1), form: int(rng, 0, 2) } };
 }, (v) => {
@@ -76,7 +76,7 @@ const tP6F: TemplateDef = drawn('P6F', 'Slices', 'single', (rng) => {
 
 // P6G: how many names a slice removes (quiz 4/4)
 const tP6G: TemplateDef = drawn('P6G', 'Items removed by a slice', 'text', (rng) => {
-  const xs = someNames(rng, int(rng, 5, 7));
+  const xs = someNames(rng, int(rng, 4, 6));
   return { values: { xs, k: int(rng, 1, xs.length - 2) } };
 }, (v) => {
   const [xs, k] = [strs(v, 'xs'), n(v, 'k')];
@@ -89,8 +89,8 @@ const tP6G: TemplateDef = drawn('P6G', 'Items removed by a slice', 'text', (rng)
 
 // P6H: list + list (quiz 4/4)
 const tP6H: TemplateDef = drawn('P6H', 'Joining lists with +', 'single', (rng) => {
-  const all = distinct(rng, 4, 1, 9);
-  return { values: { a: all.slice(0, 2), b: all.slice(2) } };
+  const all = distinct(rng, 6, 1, 9);
+  return { values: { a: all.slice(0, 3), b: all.slice(3) } };
 }, (v) => {
   const [a, b] = [nums(v, 'a'), nums(v, 'b')];
   return {

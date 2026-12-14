@@ -1,6 +1,6 @@
 import type { TemplateDef } from '../../types';
 import {
-  drawn, fact, FOREVER, ind, int, LAST_NUMBER, n, NOTHING, OUT, outSingle, pick, py, typed, typesNote,
+  drawn, fact, FOREVER, ind, int, LAST_NUMBER, n, NOTHING, OUT, outSingle, pick, py, row, typed, typesNote,
 } from './kit';
 
 // ---------- Section 4: While loops ----------
@@ -43,20 +43,32 @@ const tP4C: TemplateDef = drawn('P4C', 'A variable after a while loop', 'text', 
   while (x < lim) { x += step; seen.push(x); }
   return {
     prompt: OUT, notes: [], code: py([`num = ${a}`, `while num < ${lim}:`, ind(1, `num += ${step}`), 'print(num)']), ...typed(x),
-    explanation: [`num goes ${seen.join(', ')}. At ${x}, num < ${lim} is False, so the loop stops and prints ${x}.`],
+    explanation: [
+      row('Turn', 'num before', 'num after'),
+      ...seen.slice(0, -1).map((y, k) => row(k + 1, y, y + step)),
+      `At ${x}, num < ${lim} is False, so the loop stops and prints ${x}.`,
+    ],
   };
 });
 
-// P4D: how many times the loop runs (quiz 3/4)
+// P4D: how many times the loop runs, or the last number printed (quiz 3/4)
 const tP4D: TemplateDef = drawn('P4D', 'How many times a while loop runs', 'text', (rng) => (
-  { values: { a: int(rng, 0, 5), step: int(rng, 2, 4), lim: int(rng, 10, 22) } }
+  { values: { a: int(rng, 0, 5), step: int(rng, 2, 4), lim: int(rng, 10, 19), form: rng() < 0.6 ? 0 : 1 } }
 ), (v) => {
-  const [a, step, lim] = [n(v, 'a'), n(v, 'step'), n(v, 'lim')];
+  const [a, step, lim, form] = [n(v, 'a'), n(v, 'step'), n(v, 'lim'), n(v, 'form')];
   const xs = span(a, lim, step);
+  const table = [row('Turn', 'x before', 'x after'), ...xs.map((y, k) => row(k + 1, y, y + step))];
+  if (form === 1) {
+    return {
+      prompt: LAST_NUMBER, notes: [], code: py([`x = ${a}`, `while x < ${lim}:`, ind(1, 'print(x)'), ind(1, `x += ${step}`)]),
+      ...typed(xs[xs.length - 1]!),
+      explanation: [...table, `x is printed before it goes up. The last x that is less than ${lim} is ${xs[xs.length - 1]}.`],
+    };
+  }
   return {
     prompt: OUT, notes: [], code: py([`x = ${a}`, 'count = 0', `while x < ${lim}:`, ind(1, `x += ${step}`), ind(1, 'count += 1'), 'print(count)']),
     ...typed(xs.length),
-    explanation: [`The loop runs while x is ${xs.join(', ')}: ${xs.length} times. count goes up by 1 each time.`],
+    explanation: [...table, `The loop runs ${xs.length} times. count goes up by 1 each time.`],
   };
 });
 
@@ -119,7 +131,11 @@ const tP4H: TemplateDef = drawn('P4H', 'Collatz steps', 'text', (rng) => ({ valu
       ind(1, 'steps += 1'), 'print(steps)',
     ]),
     ...typed(seen.length - 1),
-    explanation: [`n goes ${seen.join(', ')}. That is ${seen.length - 1} steps.`],
+    explanation: [
+      row('Step', 'n before', 'n after'),
+      ...seen.slice(0, -1).map((y, k) => row(k + 1, y, seen[k + 1]!)),
+      `n is 1 after ${seen.length - 1} steps.`,
+    ],
   };
 });
 
@@ -160,18 +176,15 @@ const tP4J: TemplateDef = drawn('P4J', 'Common divisors with a while loop', 'sin
 // P4K: number guessing hint
 const tP4K: TemplateDef = drawn('P4K', 'A number guessing hint', 'single', (rng) => {
   const secret = int(rng, 2, 9);
-  const r = rng();
-  return { values: { secret, guess: r < 0.4 ? int(rng, 1, secret) : r < 0.8 ? int(rng, secret, 10) : secret } };
+  const guess = int(rng, 1, 10);
+  return guess === secret ? null : { values: { secret, guess } };
 }, (v) => {
   const [secret, guess] = [n(v, 'secret'), n(v, 'guess')];
-  const out = guess > secret ? 'Too big' : guess < secret ? 'Too small' : 'You got it';
+  const out = guess > secret ? 'Too big' : 'Too small';
   return {
     prompt: OUT, notes: [typesNote([guess])],
-    code: py([
-      `secret = ${secret}`, 'guess = int(input())', 'if guess > secret:', ind(1, 'print("Too big")'), 'elif guess < secret:', ind(1, 'print("Too small")'),
-      'else:', ind(1, 'print("You got it")'),
-    ]),
-    ...outSingle(out, ['Too big', 'Too small', 'You got it', 'Too big\nToo small'].filter((x) => x !== out)),
+    code: py([`secret = ${secret}`, 'guess = int(input())', 'if guess > secret:', ind(1, 'print("Too big")'), 'else:', ind(1, 'print("Too small")')]),
+    ...outSingle(out, ['Too big', 'Too small', 'Too big\nToo small', String(guess)].filter((x) => x !== out)),
     explanation: [`The guess is ${guess} and the secret is ${secret}, so it prints ${out}.`],
   };
 });

@@ -23,7 +23,9 @@ export type ChoiceInputsProps = {
 /** Real radio buttons or checkboxes that look like cards. The first four carry their keyboard number. */
 export function ChoiceInputs({ kind, choices, selected, onSelect, labelledBy, viewBox, disabled, review }: ChoiceInputsProps) {
   const name = useId();
-  const compact = choices.every((c) => c.drawing || ((c.text ?? '').length <= SHORT_TEXT && !(c.text ?? '').includes('\n')));
+  // Console output is never squeezed into two columns: a wrapped line would look like two printed lines.
+  const compact = !choices.some((c) => c.out)
+    && choices.every((c) => c.drawing || ((c.text ?? '').length <= SHORT_TEXT && !(c.text ?? '').includes('\n')));
   const change = (id: string, on: boolean) => {
     if (kind === 'radio') onSelect([id]);
     else onSelect(choices.map((c) => c.id).filter((other) => (other === id ? on : selected.includes(other))));
@@ -45,7 +47,7 @@ export function ChoiceInputs({ kind, choices, selected, onSelect, labelledBy, vi
               onChange={(e) => change(choice.id, e.currentTarget.checked)}
             />
             {choice.out
-              ? <samp class="choice-label choice-code choice-out" dir="ltr">{choiceName(choice, i)}</samp>
+              ? <OutputLabel text={choiceName(choice, i)} />
               : choice.mono
               ? <code class="choice-label choice-code" dir="ltr">{choiceName(choice, i)}</code>
               : <span class="choice-label" dir="auto">{plainText(choiceName(choice, i))}</span>}
@@ -59,5 +61,17 @@ export function ChoiceInputs({ kind, choices, selected, onSelect, labelledBy, vi
         );
       })}
     </div>
+  );
+}
+
+/** Printed output, shown like a console. A screen reader hears how many lines there are and each line. */
+function OutputLabel({ text }: { text: string }) {
+  const lines = text.split('\n');
+  if (lines.length < 2) return <samp class="choice-label choice-code choice-out" dir="ltr">{text}</samp>;
+  return (
+    <span class="choice-out-wrap">
+      <samp class="choice-label choice-code choice-out" dir="ltr" aria-hidden="true">{text}</samp>
+      <span class="visually-hidden">{`${lines.length} lines: ${lines.join(', ')}`}</span>
+    </span>
   );
 }

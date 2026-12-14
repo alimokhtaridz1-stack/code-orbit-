@@ -7,7 +7,7 @@ import {
 
 // P2A: make a variable (quiz 2/4)
 const tP2A: TemplateDef = drawn('P2A', 'Making a variable', 'single', (rng) => (
-  { values: { x: pick(rng, VARS), k: int(rng, 2, 99) } }
+  { values: { x: pick(rng, VARS), k: int(rng, 2, 19) } }
 ), (v) => {
   const [x, k] = [s(v, 'x'), n(v, 'k')];
   return {
@@ -35,7 +35,7 @@ const tP2B = fact('P2B', 'Allowed variable names', [
 
 // P2C: type()
 const TYPED_VALUES: readonly [string, string][] = [
-  ['7', 'int'], ['7.5', 'float'], ['"7"', 'str'], ['True', 'bool'], ['[7, 8]', 'list'], ['"hello"', 'str'], ['0.5', 'float'], ['12', 'int'], ['False', 'bool'],
+  ['7', 'int'], ['7.5', 'float'], ['"7"', 'str'], ['True', 'bool'], ['[7, 8, 9]', 'list'], ['"hello"', 'str'], ['0.5', 'float'], ['12', 'int'], ['False', 'bool'],
 ];
 const cls = (t: string) => `<class '${t}'>`;
 const tP2C: TemplateDef = drawn('P2C', 'The type of a value', 'single', (rng) => ({ values: { i: int(rng, 0, TYPED_VALUES.length - 1) } }), (v) => {
@@ -95,7 +95,7 @@ const tP2F: TemplateDef = drawn('P2F', 'Text numbers and int()', 'single', (rng)
 // P2G: //, % and ** (quiz 1/4)
 const tP2G: TemplateDef = drawn('P2G', 'Whole division, remainder and power', 'text', (rng) => {
   const op = pick(rng, ['//', '%', '**']);
-  return op === '**' ? { values: { op, a: int(rng, 2, 6), b: int(rng, 2, 3) } } : { values: { op, a: int(rng, 11, 40), b: int(rng, 3, 7) } };
+  return op === '**' ? { values: { op, a: int(rng, 2, 6), b: int(rng, 2, 3) } } : { values: { op, a: int(rng, 11, 19), b: int(rng, 3, 7) } };
 }, (v) => {
   const [op, a, b] = [s(v, 'op'), n(v, 'a'), n(v, 'b')];
   const r = op === '//' ? Math.floor(a / b) : op === '%' ? a % b : a ** b;
@@ -103,7 +103,7 @@ const tP2G: TemplateDef = drawn('P2G', 'Whole division, remainder and power', 't
     prompt: OUT, notes: [], code: py([`print(${a} ${op} ${b})`]), ...typed(r),
     explanation: [
       op === '//' ? `// divides and keeps only the whole part: ${a} // ${b} is ${r}.`
-        : op === '%' ? `% gives what is left after dividing: ${a} = ${b} x ${Math.floor(a / b)} + ${r}.` : `** is a power: ${a} ** ${b} is ${Array(b).fill(a).join(' x ')} = ${r}.`,
+        : op === '%' ? `% gives what is left after dividing: ${a} = ${b} * ${Math.floor(a / b)} + ${r}.` : `** is a power: ${a} ** ${b} is ${Array(b).fill(a).join(' * ')} = ${r}.`,
     ],
   };
 });
