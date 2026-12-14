@@ -167,6 +167,8 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
 
   const q = questions[index]!;
   const styles = useMemo(() => guideStyles(q), [q]);
+  // Python code has no blocks, so its guide is named for the language.
+  const guideName = styles.includes('python') ? 'Python guide' : 'block guide';
   const firstDrawingId = useMemo(
     () => questions.find((x) => x.target || x.choices.some((c) => c.drawing))?.questionId,
     [questions],
@@ -384,7 +386,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   return (
     <Layout area="plain" title={quiz.name} homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
-      <GuideAnnounce signal={guideLatch.current.auto ? q.questionId : null} />
+      <GuideAnnounce signal={guideLatch.current.auto ? q.questionId : null} name={guideName} />
       <WithRanking narrow="hide" rule={practice ? STAR_RULE_PRACTICE : STAR_RULE_EXAM} {...(ranking ? { view: ranking } : {})}>
       <div class="question-nav-wrap">
         {narrow && (
@@ -456,11 +458,11 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
           {styles.length > 0 && (
             <button
               type="button" class="btn alt small-btn" ref={showGuide}
-              aria-expanded={guideOpen} aria-controls={guideRegionId} aria-label={guideOpen ? 'Hide block guide' : 'Show block guide'}
+              aria-expanded={guideOpen} aria-controls={guideRegionId} aria-label={guideOpen ? `Hide ${guideName}` : `Show ${guideName}`}
               onClick={() => (guideOpen ? closeGuide() : setGuideOpen(true))}
             >
-              <span class="label-long">{guideOpen ? 'Hide block guide' : 'Show block guide'}</span>
-              <span class="label-short">{guideOpen ? 'Hide guide' : 'Block guide'}</span>
+              <span class="label-long">{guideOpen ? `Hide ${guideName}` : `Show ${guideName}`}</span>
+              <span class="label-short">{guideOpen ? 'Hide guide' : guideName.charAt(0).toUpperCase() + guideName.slice(1)}</span>
             </button>
           )}
         </div>
@@ -564,11 +566,11 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
 }
 
 /**
- * Says "Block guide opened." to screen readers when a guide opens by itself for a new question
+ * Says "Block guide opened." (or "Python guide opened.") to screen readers when a guide opens by itself for a new question
  * (`signal` is that question's ID). Its own tiny state keeps the announcement from re-rendering
  * the question view.
  */
-function GuideAnnounce({ signal }: { signal: string | null }) {
+function GuideAnnounce({ signal, name }: { signal: string | null; name: string }) {
   const [count, setCount] = useState(0);
   const last = useRef<string | null>(null);
   useEffect(() => {
@@ -577,7 +579,7 @@ function GuideAnnounce({ signal }: { signal: string | null }) {
       setCount((n) => n + 1);
     }
   }, [signal]);
-  return <p class="visually-hidden" aria-live="polite">{count > 0 && <span key={count}>Block guide opened.</span>}</p>;
+  return <p class="visually-hidden" aria-live="polite">{count > 0 && <span key={count}>{name.charAt(0).toUpperCase() + name.slice(1)} opened.</span>}</p>;
 }
 
 /**

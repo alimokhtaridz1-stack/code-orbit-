@@ -2,6 +2,7 @@ import type { Ref } from 'preact';
 import { useId } from 'preact/hooks';
 import type { Answer, QuestionInstance } from '../data/schema';
 import type { StudentQuestion } from '../quiz/studentView';
+import type { Choice, CodeDisplay, CodeNode } from '../quiz/types';
 import { ChoiceInputs } from './ChoiceInputs';
 import { CodeView } from './CodeView';
 import { Drawing } from './Drawing';
@@ -91,7 +92,7 @@ export function Question({ question: q, answer, onAnswer, review, gridNote = 'fu
           Each small square is {GRID} steps wide. X goes right and Y goes up. The dot is the start, at (0, 0).
         </p>
       ))}
-      <div class={`question-parts ${q.code || q.target || q.picture ? 'two' : ''}`}>
+      <div class={`question-parts ${(q.code || q.target || q.picture) && !needsFullWidth(q) ? 'two' : ''}`}>
         {(q.code || q.target || q.picture) && (
           <div class="stack question-media">
             {q.picture && <QuestionPicture picture={q.picture} />}
@@ -148,4 +149,24 @@ export function Question({ question: q, answer, onAnswer, review, gridNote = 'fu
       )}
     </div>
   );
+}
+
+/** Longest code line, in characters, that still fits next to the choices without scrolling sideways. */
+export const SIDE_CODE_CHARS = 30;
+/** Longest console-style choice line, in characters, that still fits in the half-width column on one line. */
+export const SIDE_OUT_CHARS = 24;
+
+/**
+ * Python code is read by its text, so a long line hidden behind a sideways scroll, or a printed line that
+ * wraps and looks like two lines, can change the answer. Such questions put the code above the choices.
+ */
+export function needsFullWidth(q: { code?: CodeDisplay; choices: Pick<Choice, 'text' | 'out' | 'mono'>[] }): boolean {
+  if (q.code?.style !== 'python') return false;
+  const lines = q.code.scripts.flat().flatMap(textLines);
+  if (lines.some((line) => line.length > SIDE_CODE_CHARS)) return true;
+  return q.choices.some((c) => (c.out || c.mono) && (c.text ?? '').split('\n').some((line) => line.length > SIDE_OUT_CHARS));
+}
+
+function textLines(node: CodeNode): string[] {
+  return node.kind === 'block' ? [node.text] : [node.text, ...node.body.flatMap(textLines)];
 }
