@@ -1,6 +1,10 @@
-import { AUTO_DELETE } from '../quiz/retention';
+import { AUTO_DELETE, RETENTION_DAYS } from '../quiz/retention';
 import { Icon } from '../ui/icons';
 import { GoogleLogo } from './GoogleLogo';
+
+/** The one-line privacy summary: what the privacy page says is saved, and when it is deleted. */
+export const PRIVACY_LINE =
+  `We save a nickname, an optional class name or student ID, answers, progress, scores and stars, and delete them after ${RETENTION_DAYS} days. No real names, no student accounts, no ads.`;
 
 /**
  * The public landing page for a visitor with no quiz link. The page frame (Layout) gives it the one h1;
@@ -13,7 +17,7 @@ export function Landing() {
     <div class="landing stack">
       <div class="landing-top">
         <p class="landing-lede">
-          Free practice for the Logiscool Visual Programming Exam.
+          Free coding practice for Logiscool students.
           Teachers share a quiz link, students practise, and teachers see what to teach next.
         </p>
         <p class="landing-signin"><a class="landing-signin-link" href="teacher.html">Teacher sign-in</a></p>
@@ -70,10 +74,7 @@ export function Landing() {
 
       <section class="panel stack landing-privacy" aria-labelledby="landing-privacy">
         <h2 id="landing-privacy"><span class="card-icon"><Icon name="lock" /></span>Private by design</h2>
-        <p>
-          Only a nickname, scores, stars and an optional class name or student ID. No real names, no student accounts,
-          no ads. {AUTO_DELETE}
-        </p>
+        <p>{PRIVACY_LINE}</p>
         <p><a href="privacy.html">Read the privacy page</a></p>
       </section>
     </div>

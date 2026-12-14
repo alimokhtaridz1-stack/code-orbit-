@@ -455,8 +455,9 @@ export function CreateQuiz({ person }: TeacherPageProps) {
         <div class="form-grid">
           <div class="stack tight">
             <label for={FIELD_IDS.perTry}>Questions per try</label>
-            <input id={FIELD_IDS.perTry} type="number" inputMode="numeric" min={1} max={Math.max(1, count)} value={perTryText} {...described('perTry')}
+            <input id={FIELD_IDS.perTry} type="number" inputMode="numeric" min={1} max={Math.max(1, count)} value={perTryText} {...described('perTry', `${u}-per-try-hint`)}
               onInput={(e) => set({ perTry: e.currentTarget.value })} />
+            <p id={`${u}-per-try-hint`} class="small soft">Each try draws this many from the selected questions.</p>
             {err('perTry')}
           </div>
           <div class="stack tight">

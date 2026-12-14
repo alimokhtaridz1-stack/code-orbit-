@@ -127,6 +127,7 @@ test.describe('the new link form', () => {
       expect(names).toEqual(inOrder);
       await expect(form.getByText('74 questions selected', { exact: true })).toBeVisible();
       await expect(form.getByLabel('Questions per try')).toHaveValue('20');
+      await expect(form.getByLabel('Questions per try')).toHaveAccessibleDescription('Each try draws this many from the selected questions.');
       await expect(form.getByLabel('Time limit (minutes)')).toHaveValue('40');
     }
 

@@ -19,9 +19,8 @@ export const HELP_BEST_BELOW = 50;
 export const HELP_CONCEPT_BELOW = 50;
 export const HELP_MIN_QUESTIONS = 3;
 export const HELP_DEFINITION =
-  `A nickname needs help when its best score is under ${HELP_BEST_BELOW}%. ` +
-  `It also needs help when a concept is under ${HELP_CONCEPT_BELOW}% over ${HELP_MIN_QUESTIONS} or more questions. ` +
-  `Only finished tries count. Each nickname is counted once per link.`;
+  `Best score under ${HELP_BEST_BELOW}%, or a concept under ${HELP_CONCEPT_BELOW}% over ${HELP_MIN_QUESTIONS} or more questions. ` +
+  `Only finished tries count.`;
 
 /** One nickname on one link that needs help, with why. */
 export type NeedingHelp = {

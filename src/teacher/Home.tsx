@@ -209,7 +209,10 @@ export function Home({ person }: TeacherPageProps) {
             </div>
           ))}
         </dl>
-        <p class="small soft">{HELP_DEFINITION}</p>
+        <details class="help-tip">
+          <summary>Who needs help?</summary>
+          <p class="small soft">{HELP_DEFINITION}</p>
+        </details>
         {stats.needingHelp.length > 0 ? (
           <div class="stack tight">
             <h3>Nicknames needing help</h3>

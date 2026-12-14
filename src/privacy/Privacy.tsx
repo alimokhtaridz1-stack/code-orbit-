@@ -70,7 +70,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </nav>
 
       <Section id="short" title="In short" standout>
-        <p>Code Orbit is a practice quiz for the Visual Programming Exam. Students do not sign in. They type a nickname, and they may add their class name / student ID.</p>
+        <p>Code Orbit is a coding practice quiz for Logiscool students. Students do not sign in. They type a nickname, and they may add their class name / student ID.</p>
         <p>Please use a made-up nickname, not your real name. Your teacher uses your nickname to see how your practice is going.</p>
         <p>Your class name / student ID is optional. Only your teacher can see it, so they can tell which student each nickname is. Do not enter your Logiscool password.</p>
         <p>Results are for practice. They are not official grades.</p>

@@ -13,7 +13,6 @@ import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
-export const LOGISCOOL_HINT = 'Not a Logiscool login. Never use your Logiscool password here.';
 export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
@@ -245,7 +244,7 @@ function EmailSignIn() {
 
   if (failed) return <EmailFormFailed onRetry={retry} />;
   if (!ea) return <EmailFormLoading />;
-  const { BAD_EMAIL, NAME_NEEDED, PASSWORD_HINT, RESET_SENT, passwordProblem, signUpName } = ea;
+  const { BAD_EMAIL, NAME_NEEDED, RESET_SENT, passwordProblem, signUpName } = ea;
 
   const go = (m: EmailMode) => {
     setMode(m);
@@ -321,19 +320,10 @@ function EmailSignIn() {
               </div>
               <PasswordInput id="email-password" value={password} autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
                 invalid={!!fieldErrors.password} inputRef={(el) => { passwordField.current = el; }}
-                describedBy={described('password', mode === 'signUp' ? 'email-password-hint email-password-hint2' : 'email-password-hint')} onInput={setPassword} />
-              {mode === 'signUp' ? (
-                <>
-                  <p id="email-password-hint" class="small soft">{PASSWORD_HINT}</p>
-                  <p id="email-password-hint2" class="small soft">{LOGISCOOL_HINT}</p>
-                </>
-              ) : (
-                <p id="email-password-hint" class="small soft">{LOGISCOOL_HINT}</p>
-              )}
+                describedBy={described('password')} onInput={setPassword} />
               {fieldError('password')}
             </div>
           )}
-          {mode === 'signUp' && <p class="small soft">We'll email you a link to verify your address.</p>}
           <button type="submit" class="btn wide">
             {step.busy ? 'Please wait…' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
           </button>

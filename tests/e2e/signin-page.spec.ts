@@ -4,7 +4,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
-const LOGISCOOL_HINT = 'Not a Logiscool login. Never use your Logiscool password here.';
 const RECAPTCHA = 'This site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.';
 
 const google = (page: Page) => page.getByRole('button', { name: 'Sign in with Google' });
@@ -169,7 +168,7 @@ test.describe('teacher sign-in page', () => {
 
   test('the show/hide password button switches the password field, in sign-in and sign-up', async ({ page }) => {
     await page.goto('teacher.html');
-    await expect(password(page)).toHaveAccessibleDescription(LOGISCOOL_HINT);
+    await expect(password(page)).toHaveAccessibleDescription('');
     for (const step of ['sign in', 'sign up']) {
       if (step === 'sign up') await page.getByRole('button', { name: 'Create an account' }).click();
       await password(page).fill('a-long-password-1');
