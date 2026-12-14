@@ -256,6 +256,41 @@ test.describe('the new link form', () => {
     expect(await linkBox(page).inputValue()).toContain('?quiz=312-');
   });
 
+  test('a second teacher (not the owner), with 431 not saved yet: opening the page adds it, and a 431 link works for a student on a phone', async ({ page }, info) => {
+    await seedCourses();
+    await admin((d) => deleteDoc(doc(d, 'courses', '431')));
+    const p = await signInAs(page, { email: mail(info, 'python'), name: 'Pia Python' }, 'teacher.html#create');
+    await seedTeacher({ ...p, name: 'Pia Python' });
+    const added = page.waitForResponse((r) => r.url().endsWith('/addStarterCourses'));
+    await page.reload();
+    expect((await added).status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quiz links');
+    expect(await readDoc('courses/431')).toMatchObject({ name: '431 - Python Basic', active: true });
+
+    const form = newLink(page);
+    await form.getByLabel('Quiz name').fill(`Python ${tag(info)}`);
+    await chooseCourse(page, '431 - Python Basic');
+    await expect(form.getByText('105 questions selected', { exact: true })).toBeVisible();
+    await create(page).click();
+    await expect(linkBox(page)).toBeVisible({ timeout: 30_000 });
+    const link = await linkBox(page).inputValue();
+    expect(link).toContain('?quiz=431-');
+    const id = link.slice(link.indexOf('?quiz=') + 6);
+    const quiz = await readDoc(`quizzes/${id}`) as Record<string, unknown>;
+    expect(quiz).toMatchObject({ questionCount: 105, questionsPerTry: 20 });
+    expect((quiz.sectionIds as string[])).toHaveLength(8);
+
+    // A student on a phone opens it, starts, and sees Python code without the page scrolling sideways.
+    const phone = await page.context().browser()!.newContext({ viewport: { width: 360, height: 740 } });
+    const student = await phone.newPage();
+    await student.goto(`./?quiz=${encodeURIComponent(id)}`);
+    await student.getByLabel('Nickname').fill('Pia Phone');
+    await student.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(student.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
+    expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await phone.close();
+  });
+
   test('a slow reply and a double click make exactly one quiz and one summary; the link is at the site root and opens for students', async ({ page, context }, info) => {
     const t = await signInTeacher(page, info);
     const mine = titled(`pick${tag(info)}`, 's9', `Pick me ${tag(info)}`, 'Pick me prompt');

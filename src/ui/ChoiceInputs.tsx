@@ -44,7 +44,9 @@ export function ChoiceInputs({ kind, choices, selected, onSelect, labelledBy, vi
               disabled={disabled}
               onChange={(e) => change(choice.id, e.currentTarget.checked)}
             />
-            {choice.mono
+            {choice.out
+              ? <samp class="choice-label choice-code choice-out" dir="ltr">{choiceName(choice, i)}</samp>
+              : choice.mono
               ? <code class="choice-label choice-code" dir="ltr">{choiceName(choice, i)}</code>
               : <span class="choice-label" dir="auto">{plainText(choiceName(choice, i))}</span>}
             {on && <Icon name="check" class="choice-tick" />}

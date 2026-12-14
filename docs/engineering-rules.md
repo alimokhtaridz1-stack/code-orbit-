@@ -143,7 +143,7 @@ Budgets (current size plus headroom):
 | Page | First-load budget raw | First-load budget gz | Total budget raw | Total budget gz |
 |---|---|---|---|---|
 | `index.html` | 74,000 B | 24,000 B | 730,000 B | 225,000 B |
-| `teacher.html` | 220,000 B | 68,000 B | 1,100,000 B | 330,000 B |
+| `teacher.html` | 220,000 B | 68,000 B | 1,170,000 B | 350,000 B |
 | `privacy.html` | 80,000 B | 30,000 B | 90,000 B | 35,000 B |
 
 On 2026-12-08 the `index.html` total raw budget went from 750,000 B to
@@ -160,6 +160,10 @@ When course 312 was published, the `index.html` first-load raw budget went from 
 stylesheet gained the Python code box (first load 70,682 B -> 71,861 B with CI's made-up settings). The real
 production settings are about 260 B longer than CI's, so the production build measured 72,125 B and the publish
 stopped before changing the site. CI checks the made-up build, so keep about 1,000 B of room above it.
+
+On 2026-12-14 the 105 Python question types of course 431 were added. The teacher page needs every question type,
+so its total grew to about 1,118,000 B raw / 333,000 B gz and its total budget went from 1,100,000 B / 330,000 B to
+1,170,000 B / 350,000 B. The student page does not load the question types, so its budgets did not change.
 
 Headroom reasoning: budgets exist to catch accidental bloat — a heavy
 new dependency, a duplicated chunk, a lost code-split — not to block

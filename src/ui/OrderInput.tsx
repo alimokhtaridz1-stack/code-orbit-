@@ -68,7 +68,9 @@ export function OrderInput({ items, answered, onOrder, labelledBy }: OrderInputP
           >
             <span class="drag-handle" aria-hidden="true" title="Drag to move"><Icon name="grip" /><span class="drag-word">Drag</span></span>
             <span class="order-number" aria-hidden="true">{i + 1}</span>
-            <span class="order-text" dir="auto">{plainText(item.text ?? '')}</span>
+            {item.mono
+              ? <code class="order-text choice-code" dir="ltr">{item.text ?? ''}</code>
+              : <span class="order-text" dir="auto">{plainText(item.text ?? '')}</span>}
             <span class="order-buttons">
               <button
                 type="button" data-move="up" aria-label={`Move up: ${item.text ?? ''}`} title="Move up"

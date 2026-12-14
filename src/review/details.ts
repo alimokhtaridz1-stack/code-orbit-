@@ -32,8 +32,21 @@ const MIX_SOURCES: Record<string, string> = {
   9: '312 L2 (physics); 312 quizzes 1/4-4/4; 311 quizzes 3/4-4/4',
 };
 
+/** The sources of the Python types of 431, by section (P1 ... P8), from the 431 question catalogue. */
+const PY_SOURCES: Record<string, string> = {
+  1: '431 L1-L3, L10 and L14; 431 quiz 1/4',
+  2: '431 L2-L4 and L15; 431 quizzes 1/4-2/4; Python practice exam Q8',
+  3: '431 L3-L4 and L8; 431 quiz 2/4; Python practice exam Q7',
+  4: '431 L5, L8 and L10; 431 quizzes 2/4-3/4',
+  5: '431 L7 and L11; 431 quiz 3/4',
+  6: '431 L6 and L12; 431 quizzes 3/4-4/4; Python practice exam Q1',
+  7: '431 L6-L7, L10 and L12-L14; 431 quiz 4/4',
+  8: '431 L8, L10, L11 and L14 (turtle and puzzles)',
+};
+
 export const lessonsFor = (t: Template): string => {
   if (t.id.startsWith('M')) return MIX_SOURCES[t.id[1]!] ?? 'None';
+  if (/^P[1-8]/.test(t.id)) return PY_SOURCES[t.id[1]!] ?? 'None';
   return t.id === '9D' || t.id === '9H' ? '221 L9 joins text; 212 L14 builds text in a loop' : LESSONS[groupOf(t.id)] ?? 'None';
 };
 

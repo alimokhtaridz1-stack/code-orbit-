@@ -481,6 +481,15 @@
   max-width: 100%;
   text-align: left;
 }
+/* What a program prints (Python questions): a small console, dark like the PyCharm run window, lines kept. */
+.choice-out {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #1e1f22;
+  color: #dfe1e5;
+  line-height: 1.45;
+}
 /* A step table in an explanation: how the values change, line by line. */
 .trace-wrap {
   margin-block: 6px;

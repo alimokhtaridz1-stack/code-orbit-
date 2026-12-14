@@ -45,7 +45,9 @@ export const BUDGETS = {
   // Python code box (~1,200 B: 70,682 -> 71,861 with CI's made-up settings), and the real production settings are
   // ~260 B longer than those, so the production build measured 72,125 and the publish stopped.
   'index.html': { firstLoad: { raw: 74_000, gzip: 24_000 }, total: { raw: 730_000, gzip: 225_000 } },
-  'teacher.html': { firstLoad: { raw: 220_000, gzip: 68_000 }, total: { raw: 1_100_000, gzip: 330_000 } },
+  // Raised 2026-12-14 (course 431): the teacher page holds all 293 types now: ~1,118,000 raw / ~333,000 gz, so its
+  // total went 1,100,000 / 330,000 -> 1,170,000 / 350,000. The student page does not load the question types.
+  'teacher.html': { firstLoad: { raw: 220_000, gzip: 68_000 }, total: { raw: 1_170_000, gzip: 350_000 } },
   'privacy.html': { firstLoad: { raw: 80_000, gzip: 30_000 }, total: { raw: 90_000, gzip: 35_000 } },
 };
 

@@ -1,5 +1,5 @@
 import type { QuestionDef } from './content';
-import type { BloxTemplateId, MixTemplateId, TemplateId } from './types';
+import type { BloxTemplateId, MixTemplateId, PyTemplateId, TemplateId } from './types';
 
 /**
  * How hard each built-in question type is, for teachers only (the owner's decision, 2026-12-08).
@@ -47,8 +47,24 @@ export const MIX_LEVEL: Partial<Record<MixTemplateId, LevelId>> = {
   M9A: 'easy', M9B: 'easy', M9C: 'easy', M9D: 'easy', M9E: 'easy', M9F: 'medium', M9G: 'medium', M9H: 'medium', M9I: 'easy',
 };
 
-/** The level ID of a built-in type, Blox or Mix. Undefined for an ID that is not a built-in type. */
+/**
+ * The levels of the Python types of course 431, from the approved catalogue (the owner's decision, 2026-12-14):
+ * few Hard, because most students are young. Teachers only, like TEMPLATE_LEVEL.
+ */
+export const PY_LEVEL: Partial<Record<PyTemplateId, LevelId>> = {
+  P1A: 'easy', P1B: 'medium', P1C: 'easy', P1D: 'easy', P1E: 'easy', P1F: 'medium', P1G: 'easy', P1H: 'medium', P1I: 'easy', P1J: 'medium', P1K: 'easy', P1L: 'medium', P1M: 'easy', P1N: 'medium',
+  P2A: 'easy', P2B: 'medium', P2C: 'easy', P2D: 'medium', P2E: 'easy', P2F: 'medium', P2G: 'easy', P2H: 'medium', P2I: 'hard', P2J: 'easy', P2K: 'medium', P2L: 'easy', P2M: 'medium', P2N: 'easy',
+  P3A: 'medium', P3B: 'easy', P3C: 'easy', P3D: 'easy', P3E: 'medium', P3F: 'medium', P3G: 'hard', P3H: 'hard', P3I: 'easy', P3J: 'hard', P3K: 'easy', P3L: 'easy', P3M: 'medium', P3N: 'medium',
+  P4A: 'easy', P4B: 'easy', P4C: 'medium', P4D: 'medium', P4E: 'easy', P4F: 'medium', P4G: 'medium', P4H: 'hard', P4I: 'easy', P4J: 'hard', P4K: 'easy', P4L: 'medium',
+  P5A: 'easy', P5B: 'easy', P5C: 'medium', P5D: 'medium', P5E: 'medium', P5F: 'easy', P5G: 'medium', P5H: 'hard', P5I: 'medium', P5J: 'easy', P5K: 'easy', P5L: 'medium',
+  P6A: 'easy', P6B: 'easy', P6C: 'easy', P6D: 'medium', P6E: 'easy', P6F: 'medium', P6G: 'medium', P6H: 'easy', P6I: 'hard', P6J: 'easy', P6K: 'medium', P6L: 'medium', P6M: 'medium', P6N: 'easy', P6O: 'medium', P6P: 'hard',
+  P7A: 'easy', P7B: 'easy', P7C: 'easy', P7D: 'medium', P7E: 'easy', P7F: 'medium', P7G: 'hard', P7H: 'medium', P7I: 'medium', P7J: 'hard', P7K: 'medium', P7L: 'medium', P7M: 'easy',
+  P8A: 'easy', P8B: 'easy', P8C: 'easy', P8D: 'medium', P8E: 'hard', P8F: 'medium', P8G: 'medium', P8H: 'hard', P8I: 'medium', P8J: 'easy',
+};
+
+/** The level ID of a built-in type, Blox, Mix or Python. Undefined for an ID that is not a built-in type. */
 export function levelIdOf(id: TemplateId): LevelId | undefined {
+  if (Object.hasOwn(PY_LEVEL, id)) return PY_LEVEL[id as PyTemplateId];
   if (Object.hasOwn(MIX_LEVEL, id)) return MIX_LEVEL[id as MixTemplateId];
   return Object.hasOwn(TEMPLATE_LEVEL, id) ? TEMPLATE_LEVEL[id as BloxTemplateId] : undefined;
 }

@@ -18,7 +18,9 @@ export type BloxTemplateId =
 type MixLetter = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R';
 /** The Mix (Python) question types of course 312: M, the section 1-9, then a letter. The registry says which exist. */
 export type MixTemplateId = `M${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${MixLetter}`;
-export type TemplateId = BloxTemplateId | MixTemplateId;
+/** The Python question types of course 431 (Python Basic): P, the section 1-8, then a letter. The registry says which exist. */
+export type PyTemplateId = `P${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}${MixLetter}`;
+export type TemplateId = BloxTemplateId | MixTemplateId | PyTemplateId;
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
 export type PenCommand = { op: 'down' | 'up' } | { op: 'move' | 'right' | 'left'; amount: number };
 export type CodeNode =
@@ -29,11 +31,14 @@ export type CodeNode =
     }
   | { kind: 'loop' | 'if'; text: string; body: CodeNode[] };
 /**
- * 'python' is Mix code (course 312): one script, one 'step' block per line, the line's text with its leading spaces.
+ * 'python' is Python code (courses 312 and 431): one script, one 'step' block per line, the line's text with its leading spaces.
  */
 export type CodeDisplay = { style: 'blox' | 'lego' | 'scratch' | 'steps' | 'python'; scripts: CodeNode[][] };
-/** `mono`: the text is code, shown in a code font with its line breaks and spaces. */
-export type Choice = { id: string; text?: string; drawing?: Segment[]; mono?: boolean };
+/**
+ * `mono`: the text is code, shown in a code font with its line breaks and spaces.
+ * `out`: the text is what a program prints, shown like a console (also in a code font, line breaks kept).
+ */
+export type Choice = { id: string; text?: string; drawing?: Segment[]; mono?: boolean; out?: boolean };
 export type AnswerKey =
   | { type: 'single'; choiceId: string }
   | { type: 'multiple'; choiceIds: string[] }

@@ -40,8 +40,8 @@ describe('dedupeBuiltIns', () => {
   it('shows each built-in once, in the first course, and lists both courses for it', () => {
     const { groups: out, coursesById } = dedupeBuiltIns(groups);
     const shown = out.flatMap((c) => c.sections.flatMap((s) => s.questions));
-    // The 74 Blox ones once, plus the Mix ones of 312 (their own course).
-    const all = builtIns.length + builtInQuestions('312').length;
+    // The 74 Blox ones once, plus the Mix ones of 312 and the Python ones of 431 (their own courses).
+    const all = builtIns.length + builtInQuestions('312').length + builtInQuestions('431').length;
     expect(shown.filter((q) => q.builtIn)).toHaveLength(all);
     expect(new Set(shown.filter((q) => q.builtIn).map((q) => q.id)).size).toBe(all);
     for (const q of builtIns) expect(coursesById.get(q.id)).toEqual(['221', '212']);

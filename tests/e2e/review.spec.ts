@@ -9,6 +9,9 @@ const IDS = ['1', '2', '3', '4', '5', '6', '7', '8']
 /** The Mix types of 312, M1A ... M9I, as many per section as the catalogue has. */
 const MIX_COUNTS = [18, 17, 15, 13, 12, 12, 8, 10, 9];
 const MIX_IDS = MIX_COUNTS.flatMap((count, i) => Array.from({ length: count }, (_, k) => `M${i + 1}${String.fromCharCode(65 + k)}`));
+/** The Python types of 431, P1A ... P8J, as many per section as the catalogue has. */
+const PY_COUNTS = [14, 14, 14, 12, 12, 16, 13, 10];
+const PY_IDS = PY_COUNTS.flatMap((count, i) => Array.from({ length: count }, (_, k) => `P${i + 1}${String.fromCharCode(65 + k)}`));
 /** The types of one group: 1 gives 1A-1F, not 10A-11D. */
 const ofGroup = (n: string): string[] => IDS.filter((id) => new RegExp(`^${n}[A-Z]$`).test(id));
 const PAGES = [
@@ -67,15 +70,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('review page', () => {
-  test('shows all 188 types in section order (74 Blox, then 114 Mix), with the details the trainer needs', async ({ page }) => {
-    await expect(page.locator('.type-card')).toHaveCount(188);
+  test('shows all 293 types in section order (74 Blox, then 114 Mix, then 105 Python), with the details the trainer needs', async ({ page }) => {
+    await expect(page.locator('.type-card')).toHaveCount(293);
     const ids = await page.locator('.type-card').evaluateAll((els) => els.map((e) => e.id.replace('type-', '')));
     // Grouped by section, in exam concept order: Start, Coordinates, Loops, Nested loops, Signals, Cloning,
     // Signals and cloning, Lists, Mix.
     const g = (n: string) => ofGroup(n);
     expect(ids).toEqual([
       ...g('10'), '12G', ...g('4'), '12A', '12B', ...g('1'), ...g('2'), ...g('3'), ...g('7'), '12H',
-      ...g('8'), '12E', '12F', ...g('11'), ...g('5'), ...g('6'), '12C', '12D', ...g('9'), '12I', '12J', ...MIX_IDS,
+      ...g('8'), '12E', '12F', ...g('11'), ...g('5'), ...g('6'), '12C', '12D', ...g('9'), '12I', '12J', ...MIX_IDS, ...PY_IDS,
     ]);
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByText('only for the teacher').first()).toBeVisible();
@@ -95,7 +98,14 @@ test.describe('review page', () => {
     await expect(m.locator('dd', { hasText: /^Hard$/ })).toBeVisible();
     await expect(m.locator('.code-python .py-number').first()).toHaveText('1');
     await expect(m.locator('.code-python .py-keyword').first()).toHaveText('when');
-    for (const id of [...IDS, ...MIX_IDS]) {
+    // Python types: course 431, the Python code box, console-style output choices, and the level for teachers.
+    const p = card(page, 'P4H');
+    await expect(p.locator('dd', { hasText: /^431$/ })).toBeVisible();
+    await expect(p.locator('dd', { hasText: /^Hard$/ })).toBeVisible();
+    await expect(p.locator('.code-python .py-number').first()).toHaveText('1');
+    await expect(card(page, 'P5A').locator('.choice-out').first()).toBeVisible();
+    await expect(card(page, 'P6B').getByText('431 L6 and L12').first()).toBeVisible();
+    for (const id of [...IDS, ...MIX_IDS, ...PY_IDS]) {
       expect((await shownKey(card(page, id))).length, id).toBeGreaterThan(0);
       expect(await keyOf(card(page, id)).locator('.explanation p').count(), id).toBeGreaterThan(0);
     }
@@ -115,6 +125,8 @@ test.describe('review page', () => {
       '1Start', '2Coordinates', '3Loops', '4Nested loops', '5Signals', '6Cloning', '7Signals and cloning', '8Lists', '9Mix',
       '10312: Blocks and code', '11312: Conditions and loops', '12312: Lists', '13312: Functions', '14312: Sum, count and conditional sum',
       '15312: Minimum, maximum and average', '16312: Linear search', '17312: Sorting and swap', '18312: Mix',
+      '19431: Printing and text', '20431: Variables and types', '21431: Conditions', '22431: While loops', '23431: For loops and range',
+      '24431: Lists', '25431: Working with lists', '26431: Mix',
     ]);
     const signals = nav.getByRole('link', { name: /^5\s*Signals$/ });
     await signals.click();
@@ -123,9 +135,9 @@ test.describe('review page', () => {
     await expect(signals).toHaveAttribute('aria-current', 'true');
   });
 
-  test('the shown answer is correct for all 188 types, using only the keyboard', async ({ page }) => {
-    test.setTimeout(600_000);
-    for (const id of [...IDS, ...MIX_IDS]) {
+  test('the shown answer is correct for all 293 types, using only the keyboard', async ({ page }) => {
+    test.setTimeout(900_000);
+    for (const id of [...IDS, ...MIX_IDS, ...PY_IDS]) {
       await test.step(id, async () => {
         await answerCorrectly(page, card(page, id));
         await check(card(page, id), 'Right');
@@ -167,8 +179,8 @@ test.describe('review page', () => {
   });
 
   test('New values changes every type', async ({ page }) => {
-    test.setTimeout(300_000);
-    for (const id of [...IDS, ...MIX_IDS]) {
+    test.setTimeout(450_000);
+    for (const id of [...IDS, ...MIX_IDS, ...PY_IDS]) {
       const q = card(page, id).locator('.question');
       const before = await q.innerHTML();
       await button(card(page, id), /^New values/).click();

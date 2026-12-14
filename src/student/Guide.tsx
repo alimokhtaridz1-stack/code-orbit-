@@ -1,11 +1,15 @@
 import { useId } from 'preact/hooks';
 import type { CodeDisplay } from '../quiz/types';
 
-export type GuideStyle = 'lego' | 'scratch';
+export type GuideStyle = 'lego' | 'scratch' | 'python';
 
-/** The guides a question needs: one if its code is LEGO-style or Scratch-style. */
-export function guideStyles(question: { code?: CodeDisplay }): GuideStyle[] {
+/**
+ * The guides a question needs: one if its code is LEGO-style or Scratch-style, or Python code of course 431
+ * (its types are P1A ... P8J; the Mix code of 312 has none).
+ */
+export function guideStyles(question: { code?: CodeDisplay; templateId?: string }): GuideStyle[] {
   const style = question.code?.style;
+  if (style === 'python') return /^P[1-8][A-R]$/.test(question.templateId ?? '') ? ['python'] : [];
   return style === 'lego' || style === 'scratch' ? [style] : [];
 }
 
@@ -17,6 +21,15 @@ const GUIDES: Record<GuideStyle, { title: string; points: string[] }> = {
       'The first block says when the script starts. A key means a button is pressed. An envelope with an arrow going in means a signal arrives.',
       'The hourglass waits for the seconds shown under it. An envelope with an arrow going out sends a signal. The green block turns the motor.',
       'Blocks inside a loop frame run again and again. The number of times is at the bottom of the frame, next to the loop arrow.',
+    ],
+  },
+  python: {
+    title: 'How to read Python code',
+    points: [
+      'Read the code from top to bottom. Each print shows one line in the console.',
+      'Lists and text count from 0: the first item is [0], the second is [1].',
+      'range(a, b) stops before b. A slice like [a:b] also stops before b.',
+      'The spaces at the start of a line show which lines are inside an if or a loop.',
     ],
   },
   scratch: {
