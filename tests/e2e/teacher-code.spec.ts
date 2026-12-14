@@ -36,7 +36,9 @@ test('the waiting screen has the code form: a wrong code says how many tries are
   await box.fill(`${CODE}-wrong`);
   await form(page).getByRole('button', { name: 'Use code' }).click();
   // Every browser test calls from 127.0.0.1, so the desktop and phone runs share one network counter (5 tries).
-  await expect(form(page).getByRole('alert')).toHaveText(/^That code is not right\. You have [1-4] (try|tries) left\.$/);
+  // In CI the Functions emulator can take over 15 s to start this call while it works through the triggers of other
+  // tests' tries (the page shows "Checking…" meanwhile), so the wait is longer than the default.
+  await expect(form(page).getByRole('alert')).toHaveText(/^That code is not right\. You have [1-4] (try|tries) left\.$/, { timeout: 45_000 });
   await expect(box).toHaveValue('');
   await expect(menu(page)).toHaveCount(0);
   // The code never reaches the page.
@@ -44,7 +46,7 @@ test('the waiting screen has the code form: a wrong code says how many tries are
 
   await box.fill(CODE);
   await form(page).getByRole('button', { name: 'Use code' }).click();
-  await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible({ timeout: 45_000 });
   expect(new URL(page.url()).hash).toBe('#home');
   const saved = await readDoc(`teachers/${me.uid}`);
   expect(saved?.approvedBy).toBe('invite-code');
