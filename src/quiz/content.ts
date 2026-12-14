@@ -1,5 +1,5 @@
 import type { Course } from './courses';
-import { defaultParameters, MIX_TEMPLATES, TEMPLATES } from './templates/registry';
+import { defaultParameters, MIX_TEMPLATES, PY_TEMPLATES, TEMPLATES } from './templates/registry';
 import {
   normalizeQuestion, LIMITS, utf8Bytes, validateContent,
   type FieldError, type QuestionDef, type QuizContent,
@@ -23,9 +23,9 @@ export { UNSUPPORTED_MESSAGE } from './messages';
 export const isVersionError = (e: InvalidContentError): boolean =>
   e.errors.some((x) => x.path === 'version' || x.path.endsWith('templateVersion') || x.path.endsWith('templateId'));
 
-/** The built-in questions: 74 Blox ones for 221 and 212, the Mix ones for 312. Other courses have none. */
+/** The built-in questions: 74 Blox ones for 221 and 212, the Mix ones for 312, the Python ones for 431. Other courses have none. */
 export function builtInQuestions(courseId: string): QuestionDef[] {
-  const templates = courseId === '221' || courseId === '212' ? TEMPLATES : courseId === '312' ? MIX_TEMPLATES : [];
+  const templates = courseId === '221' || courseId === '212' ? TEMPLATES : courseId === '312' ? MIX_TEMPLATES : courseId === '431' ? PY_TEMPLATES : [];
   return templates.map((t) => ({
     kind: 'generated', id: `builtin-${t.id}-v1`, sectionId: t.sectionId, title: t.title,
     templateId: t.id, templateVersion: t.version, parameters: defaultParameters(t),

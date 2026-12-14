@@ -1,9 +1,9 @@
 // addStarterCourses (and the daily backstop) against the Functions, Firestore and Auth emulators, with
 // `npm run test:functions`. Project demo-code-orbit only, made-up accounts.
 //
-// The live case: courses 221 and 212 were saved long ago and 312 was added to the code later. A second teacher
-// (approved by the owner, or by the teacher code), not the owner, opens the teacher pages: 312 must be created
-// by the server, then that teacher can save a 312 question and make a 312 link. Nobody presses anything.
+// The live case: courses 221, 212 and 312 are saved, and 431 was added to the code later. A second teacher
+// (approved by the owner, or by the teacher code), not the owner, opens the teacher pages: 431 must be created
+// by the server, then that teacher can save a 431 question and make a 431 link. Nobody presses anything.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,6 +30,7 @@ async function admin<T>(fn: (d: Firestore) => Promise<T>): Promise<T> {
 }
 const raw = (path: string) => admin(async (d) => (await getDoc(doc(d, path))).data());
 const C312 = STARTER_COURSES.find((c) => c.id === '312')!;
+const C431 = STARTER_COURSES.find((c) => c.id === '431')!;
 
 type Account = { uid: string; email: string; token: string };
 let n = 0;
@@ -57,7 +58,8 @@ const approve = (a: Account, by = 'owner-uid') =>
   admin((d) => setDoc(doc(d, 'teachers', a.uid), { name: 'Second Teacher', email: a.email, approvedAt: Timestamp.now(), approvedBy: by }));
 /**
  * 221 and 212 as they could be live: saved long ago. The owner renamed 221, retitled its first section and added
- * an own section s10. 212 is turned off and was saved before a section (s9) was in the code. 312 is missing.
+ * an own section s10. 212 is turned off and was saved before a section (s9) was in the code. 312 is saved as the
+ * code has it. 431 is missing.
  */
 const OWNER_221 = [{ id: 's1', title: 'Owner title' }, ...STARTER_COURSES[0]!.sections.slice(1), { id: 's10', title: 'Owner extra' }];
 const OLD_212 = STARTER_COURSES[1]!.sections.slice(0, 8);
@@ -68,6 +70,9 @@ async function liveCourses(): Promise<void> {
     });
     await setDoc(doc(d, 'courses', '212'), {
       name: STARTER_COURSES[1]!.name, sections: OLD_212, active: false, createdAt: Timestamp.fromMillis(1_000), updatedAt: Timestamp.fromMillis(2_000),
+    });
+    await setDoc(doc(d, 'courses', '312'), {
+      name: C312.name, sections: C312.sections, active: true, createdAt: Timestamp.fromMillis(3_000), updatedAt: Timestamp.fromMillis(3_000),
     });
   });
 }
@@ -84,14 +89,14 @@ afterAll(async () => { if (env) await clearFirestore(env); await env?.cleanup();
 beforeEach(async () => { await clearFirestore(env); await liveCourses(); });
 
 describe('addStarterCourses', () => {
-  it('a second, owner-approved teacher (not the owner) gets 312 created, then saves a 312 question and makes a 312 link', async () => {
+  it('a second, owner-approved teacher (not the owner) gets 431 created, then saves a 431 question and makes a 431 link', async () => {
     const a = await google('second');
     await approve(a);
-    expect(await raw('courses/312')).toBeUndefined();
-    expect(await call(a.token)).toEqual({ ok: true, added: ['312'] });
+    expect(await raw('courses/431')).toBeUndefined();
+    expect(await call(a.token)).toEqual({ ok: true, added: ['431'] });
 
-    const made = await raw('courses/312');
-    expect(made).toMatchObject({ name: C312.name, active: true, sections: C312.sections });
+    const made = await raw('courses/431');
+    expect(made).toMatchObject({ name: C431.name, active: true, sections: C431.sections });
     expect(Object.keys(made!).sort()).toEqual(['active', 'createdAt', 'name', 'sections', 'updatedAt']);
     // 221 is not touched: the owner's name, section title and own section stay.
     expect(await raw('courses/221')).toMatchObject({ name: 'Owner renamed 221', sections: OWNER_221 });
@@ -103,24 +108,26 @@ describe('addStarterCourses', () => {
     // Through the rules, as the teacher page does it.
     const me = await testSignIn({ uid: a.email, email: a.email, name: 'Second Teacher' });
     expect(me.uid).toBe(a.uid);
-    expect((await listCourses()).map((c) => c.id)).toEqual(['212', '221', '312']);
+    expect((await listCourses()).map((c) => c.id)).toEqual(['212', '221', '312', '431']);
+    // 312 stays as it was saved.
+    expect(((await raw('courses/312'))!.updatedAt as Timestamp).toMillis()).toBe(3_000);
     expect((await listCourses()).find((c) => c.id === '221')!.name).toBe('Owner renamed 221');
-    const q = builtInQuestions('312')[0]!;
-    await saveQuestion({ id: 'mine-312', teacherId: me.uid, teacherName: 'Second Teacher', courseId: '312', question: { ...q, id: 'mine-312' } });
-    expect((await raw('questions/mine-312'))?.courseId).toBe('312');
-    const qs = builtInQuestions('312');
-    const id = newQuizId('mix-week1');
-    await createQuiz(id, me.uid, 'Mix week 1', 'mix-week1', C312, qs, { ...defaultSettings(qs.length, Date.now()), timeLimitMinutes: 20 });
+    const q = builtInQuestions('431')[0]!;
+    await saveQuestion({ id: 'mine-431', teacherId: me.uid, teacherName: 'Second Teacher', courseId: '431', question: { ...q, id: 'mine-431' } });
+    expect((await raw('questions/mine-431'))?.courseId).toBe('431');
+    const qs = builtInQuestions('431');
+    const id = newQuizId('python-week1');
+    await createQuiz(id, me.uid, 'Python week 1', 'python-week1', C431, qs, { ...defaultSettings(qs.length, Date.now()), timeLimitMinutes: 20 });
     expect(await raw(`quizzes/${id}`)).toMatchObject({ teacherId: a.uid, questionCount: qs.length });
   });
 
   it('a teacher approved by the teacher code gets it too; a second call adds nothing and changes nothing', async () => {
     const a = await google('coded');
     await approve(a, 'invite-code');
-    expect(await call(a.token)).toEqual({ ok: true, added: ['312'] });
-    const first = await raw('courses/312');
+    expect(await call(a.token)).toEqual({ ok: true, added: ['431'] });
+    const first = await raw('courses/431');
     expect(await call(a.token)).toEqual({ ok: true, added: [] });
-    expect(await raw('courses/312')).toEqual(first);
+    expect(await raw('courses/431')).toEqual(first);
   });
 
   it('the owner gets it; with nothing saved at all, all starter courses are made', async () => {
@@ -140,7 +147,7 @@ describe('addStarterCourses', () => {
     const removed = await google('removed');
     await admin((d) => setDoc(doc(d, 'removedTeachers', removed.uid), { email: removed.email, removedAt: Timestamp.now() }));
     expect(await call(removed.token)).toEqual({ ok: false, status: 'PERMISSION_DENIED' });
-    expect(await raw('courses/312')).toBeUndefined();
+    expect(await raw('courses/431')).toBeUndefined();
   });
 
   it('the daily backstop (same server code) adds a missing course once and leaves saved ones alone', async () => {
@@ -150,29 +157,29 @@ describe('addStarterCourses', () => {
     const { initializeApp } = requireFn('firebase-admin/app') as { initializeApp(o: { projectId: string }, name: string): unknown };
     const { getFirestore } = requireFn('firebase-admin/firestore') as { getFirestore(app: unknown): AdminDb };
     const db = getFirestore(initializeApp({ projectId: PROJECT }, 'starter-courses-test'));
-    expect(await addMissingStarterCourses(db, { report: true })).toEqual({ added: ['312'], extended: ['212'] });
+    expect(await addMissingStarterCourses(db, { report: true })).toEqual({ added: ['431'], extended: ['212'] });
     expect(await addMissingStarterCourses(db, { report: true })).toEqual({ added: [], extended: [] });
     expect((await raw('courses/221'))?.name).toBe('Owner renamed 221');
   });
 
-  it('saving a 312 question before 312 is saved: the page asks the server to add it and the save goes through', async () => {
+  it('saving a 431 question before 431 is saved: the page asks the server to add it and the save goes through', async () => {
     const a = await google('saver');
     await approve(a);
     const me = await testSignIn({ uid: a.email, email: a.email, name: 'Second Teacher' });
-    const q = builtInQuestions('312')[1]!;
-    await saveQuestion({ id: 'early-312', teacherId: me.uid, teacherName: 'Second Teacher', courseId: '312', question: { ...q, id: 'early-312' } });
-    expect((await raw('questions/early-312'))?.courseId).toBe('312');
-    expect((await raw('courses/312'))?.name).toBe(C312.name);
+    const q = builtInQuestions('431')[1]!;
+    await saveQuestion({ id: 'early-431', teacherId: me.uid, teacherName: 'Second Teacher', courseId: '431', question: { ...q, id: 'early-431' } });
+    expect((await raw('questions/early-431'))?.courseId).toBe('431');
+    expect((await raw('courses/431'))?.name).toBe(C431.name);
   });
 
-  it('two different teachers opening the pages at the same time: 312 is made once and both calls succeed', async () => {
+  it('two different teachers opening the pages at the same time: 431 is made once and both calls succeed', async () => {
     const a = await google('first');
     const b = await google('other');
     await approve(a);
     await approve(b, 'invite-code');
     const [x, y] = await Promise.all([call(a.token), call(b.token)]);
     expect(x.ok && y.ok).toBe(true);
-    expect([x, y].flatMap((r) => (r.ok ? r.added : []))).toEqual(['312']);
+    expect([x, y].flatMap((r) => (r.ok ? r.added : []))).toEqual(['431']);
     expect(await raw('courses/212')).toMatchObject({ sections: STARTER_COURSES[1]!.sections });
   });
 });

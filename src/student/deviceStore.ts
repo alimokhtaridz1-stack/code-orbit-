@@ -96,7 +96,7 @@ function clean(x: unknown, depth = 0): boolean {
 const isSegment = (x: unknown): boolean =>
   isObj(x) && isNum(x.x1) && isNum(x.y1) && isNum(x.x2) && isNum(x.y2);
 const isChoice = (x: unknown): boolean =>
-  isObj(x) && isStr(x.id) && (x.text === undefined || isStr(x.text)) && (x.mono === undefined || x.mono === true) &&
+  isObj(x) && isStr(x.id) && (x.text === undefined || isStr(x.text)) && (x.mono === undefined || x.mono === true) && (x.out === undefined || x.out === true) &&
   (x.drawing === undefined || isArrOf(x.drawing, isSegment as (e: unknown) => e is unknown));
 const ROLES = ['event', 'motion', 'pen', 'variable', 'clone', 'list', 'signal', 'wait', 'motor', 'step'];
 function isNode(x: unknown, depth = 0): boolean {

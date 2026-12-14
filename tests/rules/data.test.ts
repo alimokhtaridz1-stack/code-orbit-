@@ -1067,7 +1067,7 @@ describe('owner', () => {
       await setDoc(doc(d, 'courses', '212'), { name: STARTER_COURSES[1]!.name, sections: STARTER_SECTIONS.map((x) => ({ ...x })), active: true, createdAt: created, updatedAt: created });
     });
     await asOwner();
-    expect(await addMissingStarterCourses()).toEqual(['312']);
+    expect(await addMissingStarterCourses()).toEqual(['312', '431']);
     const listed = await listCourses();
     expect(listed.find((c) => c.id === '312')).toEqual(STARTER_COURSES.find((c) => c.id === '312'));
     expect(listed.find((c) => c.id === '221')!.name).toBe('My 221');
@@ -1088,7 +1088,7 @@ describe('owner', () => {
     });
     await asAlice();
     const listed = await listCourses();
-    expect(listed.map((c) => c.id)).toEqual(['212', '221', '312']);
+    expect(listed.map((c) => c.id)).toEqual(['212', '221', '312', '431']);
     expect(listed.find((c) => c.id === '312')).toEqual(STARTER_COURSES.find((c) => c.id === '312'));
     // The owner's rename and "turned off" stay: the saved course is used, not the code's.
     expect(listed.find((c) => c.id === '221')).toMatchObject({ name: 'My 221', active: false });

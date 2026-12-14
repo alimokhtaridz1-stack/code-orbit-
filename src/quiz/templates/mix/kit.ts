@@ -1,5 +1,5 @@
 import { makeChoices } from '../../choices';
-import type { AnswerKey, Choice, CodeDisplay, MixTemplateId, QuestionBody, Rng, TemplateDef, Values } from '../../types';
+import type { AnswerKey, Choice, CodeDisplay, QuestionBody, Rng, TemplateDef, TemplateId, Values } from '../../types';
 import { block, nearbyNumbers } from '../shared';
 
 /** Course 312 (Mix Advanced) has the Mix types. */
@@ -58,6 +58,8 @@ export type Variant = {
   /** Choose one or more: the right texts. */
   right?: readonly string[];
   mono?: boolean;
+  /** The choices are console output (course 431). */
+  out?: boolean;
   explanation: string[];
 };
 
@@ -65,11 +67,11 @@ export type Variant = {
  * A question with a few fixed forms (a fact, a rule). Each try takes another form, so a student does not get the
  * same one twice in a row. At least 2 forms.
  */
-export function factTemplate(id: MixTemplateId, title: string, variants: readonly Variant[]): TemplateDef {
+export function factTemplate(id: TemplateId, title: string, variants: readonly Variant[], courseIds: readonly string[] = MIX_COURSES): TemplateDef {
   if (variants.length < 2) throw new Error(`${id} needs 2 or more forms`);
   const multi = variants[0]!.right !== undefined;
   return {
-    id, version: 1, title, answerType: multi ? 'multiple' : 'single', courseIds: MIX_COURSES, ranges: {}, usesWords: false,
+    id, version: 1, title, answerType: multi ? 'multiple' : 'single', courseIds: [...courseIds], ranges: {}, usesWords: false,
     fields: () => ({ form: variants.map((_, i) => i) }),
     isValid: (v) => Number.isInteger(v.form) && Number(v.form) >= 0 && Number(v.form) < variants.length,
     build: (v) => {
@@ -77,7 +79,7 @@ export function factTemplate(id: MixTemplateId, title: string, variants: readonl
       const picked = f.right ? multiple(f.right, f.wrong ?? [], f.mono) : single(f.correct!, f.wrong ?? [], [], f.mono);
       return {
         prompt: f.prompt, notes: f.notes ?? [], ...(f.code ? { code: py(f.code) } : {}),
-        choices: picked.choices, key: picked.key, explanation: f.explanation,
+        choices: f.out ? picked.choices.map((c) => ({ ...c, out: true })) : picked.choices, key: picked.key, explanation: f.explanation,
       };
     },
   };
@@ -88,12 +90,13 @@ export function factTemplate(id: MixTemplateId, title: string, variants: readonl
  * numbers do not fit (it is then drawn again). `size` is a small field, so the try has values to start from.
  */
 export function drawnTemplate(
-  id: MixTemplateId, title: string, answerType: TemplateDef['answerType'],
+  id: TemplateId, title: string, answerType: TemplateDef['answerType'],
   make: (rng: Rng) => { values: Values } | null,
   build: (v: Values) => QuestionBody,
+  courseIds: readonly string[] = MIX_COURSES,
 ): TemplateDef {
   return {
-    id, version: 1, title, answerType, courseIds: MIX_COURSES, ranges: {}, usesWords: false,
+    id, version: 1, title, answerType, courseIds: [...courseIds], ranges: {}, usesWords: false,
     fields: () => ({ seed: [0] }),
     isValid: () => true,
     expand: (_v, rng) => {

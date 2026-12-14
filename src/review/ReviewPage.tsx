@@ -8,11 +8,16 @@ import { SAMPLES } from './samples';
 import { TryQuestion } from './TryQuestion';
 import { ANSWER_TYPES, TypeCard } from './TypeCard';
 
-/** The starter sections with built-in types: the Blox ones of 221/212, then the Mix ones of 312 (marked 312). */
+/**
+ * The starter sections with built-in types: the Blox ones of 221/212, then the Mix ones of 312 (marked 312), then the
+ * Python ones of 431 (marked 431).
+ */
 const MIX_COURSE = STARTER_COURSES.find((c) => c.id === '312')!;
+const PY_COURSE = STARTER_COURSES.find((c) => c.id === '431')!;
 const SECTIONS = [
   ...STARTER_COURSES[0]!.sections.filter((s) => TEMPLATES.some((t) => t.sectionId === s.id)),
   ...MIX_COURSE.sections.map((s) => ({ id: s.id, title: `312: ${s.title}` })),
+  ...PY_COURSE.sections.map((s) => ({ id: s.id, title: `431: ${s.title}` })),
 ];
 
 /** Every part the section links jump to, in page order. */
