@@ -288,6 +288,16 @@ test.describe('the new link form', () => {
     await student.getByRole('button', { name: 'Start quiz' }).click();
     await expect(student.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
     expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    // Python questions never speak of blocks, and the tab title fits every course.
+    let pythonGuide = false;
+    for (let n = 1; n <= 20 && !pythonGuide; n++) {
+      await expect(student.getByRole('heading', { name: `Question ${n} of 20` })).toBeVisible();
+      await expect(student.getByRole('button', { name: /block guide/i })).toHaveCount(0);
+      pythonGuide = (await student.getByRole('button', { name: /^(Show|Hide) Python guide$/ }).count()) > 0;
+      if (!pythonGuide && n < 20) await student.getByRole('button', { name: 'Next', exact: true }).click();
+    }
+    expect(pythonGuide).toBe(true);
+    await expect(student).toHaveTitle(/Coding exam practice/);
     await phone.close();
   });
 
