@@ -12,8 +12,6 @@ const WRONG_LOGIN = 'Email or password is not right.';
 const RESET_SENT = 'If this email has an account, we sent a reset link.';
 const SIGN_UP_FAILED = "We couldn't create this account. If you already have one, sign in or reset your password.";
 const SHORT_PASSWORD = 'Your password is too short. Use at least 10 characters.';
-const PASSWORD_HINT = 'Use at least 10 characters. Never use your Logiscool password.';
-const LOGISCOOL_HINT = 'Not a Logiscool login. Never use your Logiscool password here.';
 const NOT_VERIFIED_YET = 'Your email is not verified yet. Open the link in the email, then press the button again.';
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const PASSWORD = 'a-long-password-1';
@@ -75,7 +73,9 @@ test.describe('email and password', () => {
 
     await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Create an account' })).toBeFocused();
-    await expect(field(page, 'Password')).toHaveAccessibleDescription(`${PASSWORD_HINT} ${LOGISCOOL_HINT}`);
+    // No always-visible hints under the fields: the checks say what is wrong when they fail.
+    await expect(field(page, 'Password')).toHaveAccessibleDescription('');
+    await expect(page.getByText(/Never use your Logiscool password|email you a link to verify/)).toHaveCount(0);
     await field(page, 'Your name').fill('  Erin   Email ');
     await field(page, 'Email').fill(email);
     await field(page, 'Password').fill('too-short');

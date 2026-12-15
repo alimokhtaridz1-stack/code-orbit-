@@ -62,10 +62,10 @@ The tests read the value from that file. CI writes its own test value there befo
 
 ## Security approach
 
-- **This is a practice tool, not a secure exam.** An open quiz, including its
-  answers, can be read by anyone who has its link, and scores are worked out
-  in the student's browser. The rules check that a result is complete and adds
-  up, not that it was earned honestly.
+- **This is a practice tool, not a secure exam.** Answers are never sent to
+  the browser. The quiz server (Cloud Functions) builds each try, keeps its
+  questions and the student's answers, and marks them. The page only shows
+  the questions and the results the server sends back.
 - **The database rules are the real gate.** The pages are static and public,
   so every rule is written as if someone sends requests by hand. Rules check
   every field name, type and size on every write, and only allow the exact
@@ -85,25 +85,26 @@ The tests read the value from that file. CI writes its own test value there befo
   spreadsheet formula (`=`, `+`, `-`, `@`, tab or carriage return), so a
   nickname cannot run anything in Excel or Sheets. Numbers are never changed.
 - **Privacy:** no analytics, no cookies set by Code Orbit, no real names.
-  Only nicknames, scores and right/wrong per question are saved.
+  A try saves the nickname, an optional class name or student ID, the
+  questions and answers (to mark and resume it), scores, stars and right/wrong
+  per question. Teachers see scores and right/wrong, never the answers. Tries
+  are deleted 30 days after they start.
 
 ## Scale (design targets)
 
 Code Orbit is designed for **fewer than 100 students at the same time** on the
-Firebase free plan, with no server code. Parts of this are still being built.
+Firebase Blaze plan, with the quiz server in Cloud Functions.
 
-- A student's try costs 2 small document writes (start and finish), one read
-  to load the quiz, plus a few reads made by the database rules themselves.
-  Answers stay on the device until the end.
+- The quiz server starts, saves and marks each try. Answers are saved on the
+  server as the student goes, so a try can be resumed.
 - Teacher results will load in groups of 500 tries and stop at 2,000 per view.
 - Large deletes and merges will run in groups of 200 and can safely continue
   after an interruption.
 - A browser test will run 20 students on one link at the same time and check
   that every try is saved.
-- The free plan allowed 50,000 reads, 20,000 writes and 20,000 deletes per day
-  when this was written (November 2026; check again before setup). That covers
-  thousands of student tries per day. Teacher results views use reads much
-  faster, because each view can read up to 2,000 tries.
+- Firestore and Cloud Functions are billed by use on the Blaze plan; budget
+  alerts are set in Google Cloud. Teacher results views use the most reads,
+  because each view can read up to 2,000 tries.
 - If the daily limit is reached, the pages will say so clearly instead of
   failing silently.
 

@@ -7,7 +7,7 @@ export function TeacherWelcome() {
     <section class="teacher-welcome stack" aria-labelledby="teacher-welcome-title">
       <h2 id="teacher-welcome-title">Welcome, teacher</h2>
       <p class="welcome-lede">
-        Free practice for the Logiscool Visual Programming Exam.
+        Free coding practice for Logiscool students: Visual Programming, Mix and Python.
       </p>
       <ol class="welcome-steps">
         <li><span class="step-badge" aria-hidden="true">1</span><span>Make a quiz link.</span></li>

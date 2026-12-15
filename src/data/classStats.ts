@@ -150,7 +150,7 @@ export type HardestQuestions = {
   ranked: HardestRow[];
   /** Seen 1-4 times: too few tries to rank yet. */
   notEnough: HardestRow[];
-  /** Never in a finished try yet. */
+  /** Not tried yet: never in a finished try. */
   notDrawn: HardestRow[];
   finishedTries: number;
 };

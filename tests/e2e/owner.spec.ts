@@ -5,7 +5,6 @@ import { STARTER_SECTIONS, type Course } from '../../src/quiz/courses';
 import { fixedQuestion, readDoc, seedFinishedTry, seedOwner, seedQuiz, seedTeacher, signInAs, type TestTeacher } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
-const NOT_LOGISCOOL = 'Not a Logiscool login. Never use your Logiscool password here.';
 const POPUPS = 'If no Google window opened, your browser may have blocked pop-ups. Allow pop-ups for this site, then try again.';
 const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 const ACCESS_ENDED = 'Your teacher access has ended. Ask the site owner if you think this is a mistake.';
@@ -44,10 +43,10 @@ async function signInTeacher(page: Page, info: TestInfo, who: string, name: stri
 const card = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
 
 test.describe('sign-in', () => {
-  test('warns that it is not a Logiscool login, explains pop-ups only after a failure and links to privacy; Sign out works', async ({ page }, info) => {
+  test('shows no password hints, explains pop-ups only after a failure and links to privacy; Sign out works', async ({ page }, info) => {
     await page.goto('teacher.html');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teacher sign-in');
-    await expect(page.getByText(NOT_LOGISCOOL)).toBeVisible();
+    await expect(page.getByText(/Never use your Logiscool password/)).toHaveCount(0);
     await expect(page.getByText(POPUPS)).toHaveCount(0); // shown only after the Google window fails (signin-page.spec.ts)
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');

@@ -95,7 +95,7 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await expect(chooser(page)).toBeVisible();
   await chooser(page).selectOption({ label: 'Week 4 quiz' });
   await expect(page.getByText(PRACTICE)).toBeVisible();
-  await expect(page.getByText('Delete the results at the end of the course.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Results delete themselves after 30 days.', { exact: false })).toBeVisible();
 
   await expect(stat(page, 'Nicknames')).toHaveText('3');
   await expect(stat(page, 'Finished tries')).toHaveText('4');

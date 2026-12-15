@@ -2,14 +2,11 @@
 
 **Unofficial practice quiz. Not made or approved by Logiscool.**
 
-Code Orbit is a free practice quiz for students getting ready for the Visual
-Programming Exam (courses 221 and 212). Teachers make a quiz link and share it
+Code Orbit is free coding practice for Logiscool students (Visual
+Programming, Mix and Python). Teachers make a quiz link and share it
 with a class. Students open the link, type a nickname and answer exam-style
 questions. Every retry gets new numbers, so students practise the idea, not
 the answer.
-
-> **Status: built and tested. Not ready for real students** until the owner
-> finishes the checks in [SETUP.md](SETUP.md#before-real-students).
 
 ## What it does
 

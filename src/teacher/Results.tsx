@@ -13,6 +13,7 @@ import {
   deleteNickname, deleteTry, getQuiz, listQuizzes, loadStudentIds, loadTries, mergeNickname, TRY_GROUP, TRY_STOP,
   type Quiz, type QuizSummary,
 } from '../data/teacher';
+import { RETENTION_DAYS } from '../quiz/retention';
 import { STAR_RULE } from '../quiz/stars';
 // Student IDs (round 3): joining the teacher-only IDs to tries for display and CSV.
 import { alsoUnder, groupStudentIds, sharedStudentIds } from '../data/studentIds';
@@ -27,7 +28,7 @@ import { DELETED, QuizActions, type QuizChange } from './QuizActions';
 import { takeResultsHandoff } from './resultsHandoff';
 
 export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
-export const DELETE_REMINDER = 'Delete the results at the end of the course.';
+export const DELETE_REMINDER = `Results delete themselves after ${RETENTION_DAYS} days.`;
 const REPORT_FAILED = 'The class report could not be made. Check your internet, then try again.';
 
 type ListState = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; quizzes: QuizSummary[] };
@@ -868,7 +869,7 @@ export function Results({ person }: TeacherPageProps) {
                     )}
                     {hardest.notDrawn.length > 0 && (
                       <div class="stack tight">
-                        <h3>Not in a finished try yet</h3>
+                        <h3>Not tried yet</h3>
                         <ul class="hardest-list">
                           {hardest.notDrawn.map((q) => (
                             <li key={q.index} class="hardest-row plain">

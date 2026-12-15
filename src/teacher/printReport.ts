@@ -1,6 +1,7 @@
 // The printable class report: a standalone page a teacher can print or save, built only from numbers the
 // Results page already computed (classStats). Plain text is always escaped; nothing here reads answers.
 import type { ClassConcept, ClassSnapshot, HardestQuestions, HeatCell, Heatmap } from '../data/classStats';
+import { RETENTION_DAYS } from '../quiz/retention';
 
 export type ClassReportInput = {
   quizName: string;
@@ -91,7 +92,7 @@ export function buildClassReportHtml(input: ClassReportInput): string {
     }</tbody></table>`;
   const extra = [
     hardest.notEnough.length > 0 ? `${hardest.notEnough.length} ${hardest.notEnough.length === 1 ? 'question has' : 'questions have'} been in fewer than 5 finished tries.` : '',
-    hardest.notDrawn.length > 0 ? `${hardest.notDrawn.length} ${hardest.notDrawn.length === 1 ? 'question has' : 'questions have'} not been in a finished try yet.` : '',
+    hardest.notDrawn.length > 0 ? `${hardest.notDrawn.length} ${hardest.notDrawn.length === 1 ? 'question has' : 'questions have'} not been tried yet.` : '',
   ].filter(Boolean).join(' ');
   return `<!DOCTYPE html>
 <html lang="en">
@@ -111,7 +112,7 @@ ${teachRows}
 <h2>Hardest questions</h2>
 ${hardestRows}
 ${extra ? `<p class="note">${esc(extra)}</p>` : ''}
-<p class="foot">Delete the results at the end of the course. Unofficial practice quiz. Not made or approved by Logiscool.</p>
+<p class="foot">Results delete themselves after ${RETENTION_DAYS} days. Unofficial practice quiz. Not made or approved by Logiscool.</p>
 </body>
 </html>`;
 }

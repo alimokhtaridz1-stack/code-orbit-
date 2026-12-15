@@ -32,9 +32,11 @@ test('overview cards, needing help, search, filters and quiz details', async ({ 
   await expect(overviewStat(page, 'Tries today')).toHaveText('2');
   await expect(overviewStat(page, 'Average best score')).toHaveText('63%'); // (25 + 100) / 2 = 62.5 -> 63
   await expect(overviewStat(page, 'Nicknames needing help')).toHaveText('1');
-  await expect(overview.getByText(/best score is under 50%/)).toBeVisible();
-  await expect(overview.getByText(/counted once per link/)).toBeVisible();
   await expect(overview.getByRole('heading', { name: 'Nicknames needing help' })).toBeVisible();
+  // The rule sits behind a small help control, not as always-visible text.
+  await expect(overview.getByText(/Only finished tries count\./)).toBeHidden();
+  await overview.getByText('Who needs help?').click();
+  await expect(overview.getByText(/Best score under 50%, or a concept under 50% over 3 or more questions\./)).toBeVisible();
   await expect(overview.getByText(/Started today on open links \(your local time\)/)).toBeVisible();
   const help = overview.locator('.help-list');
   await expect(help.getByText('Sam')).toBeVisible();

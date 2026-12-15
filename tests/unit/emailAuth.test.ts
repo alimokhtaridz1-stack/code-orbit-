@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/data/errors';
 import {
-  BAD_EMAIL, emailAuthError, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_HINT, PASSWORD_MIN, passwordProblem, RESEND_SECONDS,
+  BAD_EMAIL, emailAuthError, NAME_NEEDED, NOT_VERIFIED_YET, PASSWORD_MIN, passwordProblem, RESEND_SECONDS,
   RESET_SENT, ROBOT_CHECK, SHORT_PASSWORD, SIGN_UP_FAILED, signUpName, WRONG_LOGIN,
 } from '../../src/data/emailAuth';
 
@@ -23,9 +23,7 @@ describe('password rules', () => {
     expect(passwordProblem('   abc    ')).toBe(SHORT_PASSWORD);
   });
 
-  it('the hint names the rule and warns against the Logiscool password', () => {
-    expect(PASSWORD_HINT).toContain('at least 10 characters');
-    expect(PASSWORD_HINT).toContain('Logiscool');
+  it('the too-short message names the rule', () => {
     expect(SHORT_PASSWORD).toContain('at least 10 characters');
   });
 });
@@ -128,7 +126,7 @@ describe('email sign-in errors never say whether an email has an account', () =>
 
 describe('copy', () => {
   it('every message is plain, short and ends with a full stop', () => {
-    for (const m of [WRONG_LOGIN, RESET_SENT, SIGN_UP_FAILED, BAD_EMAIL, ROBOT_CHECK, SHORT_PASSWORD, PASSWORD_HINT, NAME_NEEDED, NOT_VERIFIED_YET]) {
+    for (const m of [WRONG_LOGIN, RESET_SENT, SIGN_UP_FAILED, BAD_EMAIL, ROBOT_CHECK, SHORT_PASSWORD, NAME_NEEDED, NOT_VERIFIED_YET]) {
       expect(words(m), m).toBeLessThanOrEqual(25);
       expect(m, m).toMatch(/[.]$/);
     }

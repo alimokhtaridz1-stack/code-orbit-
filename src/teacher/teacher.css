@@ -20,6 +20,22 @@
 .clickable-row:hover {
   background: var(--deep);
 }
+.help-tip summary::before {
+  content: '+';
+  font-weight: 700;
+}
+.help-tip[open] summary::before {
+  content: '\2212';
+}
+.help-tip summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--sky);
+  font-size: 0.9rem;
+}
 .next-weakest summary {
   display: flex;
   align-items: center;
