@@ -248,7 +248,7 @@ test('starting without a student ID works exactly as before', async ({ page }, i
 test('the privacy page explains the student ID exactly', async ({ page }) => {
   const id = await seedQuiz();
   await openStudent(page, id);
-  await page.getByRole('link', { name: 'Read the privacy page' }).click();
+  await page.getByRole('link', { name: 'Privacy', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
   await expect(page.getByText('They type a nickname, and they may add their class name / student ID.')).toBeVisible();
   await expect(page.getByText('Only your teacher can see it, so they can tell which student each nickname is.')).toBeVisible();

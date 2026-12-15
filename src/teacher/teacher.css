@@ -194,10 +194,6 @@
   overflow-wrap: anywhere;
   word-break: break-all;
 }
-.show-link-code {
-  margin: 0;
-  font-size: 1.25rem;
-}
 .data-table {
   width: 100%;
   border-collapse: collapse;

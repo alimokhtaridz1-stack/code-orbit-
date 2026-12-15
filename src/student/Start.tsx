@@ -310,10 +310,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
         {!storageOk && <p class="message row"><Icon name="alert" /><span>{NO_STORAGE}</span></p>}
       </section>
 
-      <section class="panel stack" aria-labelledby={`${id}-privacy`}>
-        <h2 id={`${id}-privacy`}>Privacy</h2>
-        <p><a href="privacy.html">Read the privacy page</a></p>
-      </section>
+      <p class="small"><a href="privacy.html">Privacy</a></p>
 
       {dialog === 'again' && (
         <Dialog title="Start again?" confirmLabel="Start again" onCancel={() => setDialog(null)} onConfirm={confirmAgain}>

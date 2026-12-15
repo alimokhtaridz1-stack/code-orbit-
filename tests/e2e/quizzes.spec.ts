@@ -603,7 +603,7 @@ test('Show link opens the big projector view with the full link, its code and th
   await expect(view.getByRole('heading', { name: 'Projector quiz' })).toBeFocused();
   await expect(view).toContainText('Open — students can start this quiz.');
   await expect(view.locator('.show-link-url')).toContainText(`?quiz=${id}`);
-  await expect(view.locator('.show-link-code')).toContainText(`Link code: ${id.slice(-16)}`);
+  await expect(view.getByText(/Link code/)).toHaveCount(0);
   await expect(view.getByRole('link', { name: 'Open link: Projector quiz' })).toHaveAttribute('href', new RegExp(`\\?quiz=${id}$`));
   await view.getByRole('button', { name: 'Hide' }).click();
   await expect(view).toHaveCount(0);

@@ -145,7 +145,8 @@ test.describe('owner', () => {
     // The marker stops the teacher code from adding them back (only the owner can).
     expect((await readDoc(`removedTeachers/${a.uid}`))?.removedBy).toBe(me.uid);
     // Their open link was closed with the removal; it is still listed.
-    const removedCard = page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: a.uid });
+    const removedCard = page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: 'Amal quiz' }).first();
+    await expect(removedCard).not.toContainText(a.uid);
     await expect(removedCard).toContainText('1 quiz · 0 open');
     await removedCard.locator('summary').click();
     await expect(removedCard.getByRole('listitem').filter({ hasText: 'Amal quiz' })).toContainText('Closed');

@@ -34,7 +34,7 @@ test('the results page shows progress on this device, with trends, and can clear
   await expect(page.getByText('You scored 1 of 3.')).toBeVisible();
   const progress = page.locator('.results-progress');
   await expect(progress.getByRole('heading', { name: 'Your progress on this device' })).toBeVisible();
-  await expect(progress.getByText(/saved only on this device/i)).toBeVisible();
+  await expect(progress.getByText(/saved only on this device/i)).toHaveCount(0);
   await expect(progress.getByText(/1 of 3 · 33%/)).toBeVisible();
   await expect(progress.getByText(/Other questions: 33% \(first time here\)/)).toBeVisible();
 

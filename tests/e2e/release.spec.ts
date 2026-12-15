@@ -71,7 +71,7 @@ test.describe('the privacy page', () => {
   test('is linked from the student Start page and the teacher sign-in page', async ({ page }) => {
     const id = await seedQuiz();
     await page.goto(`./?quiz=${encodeURIComponent(id)}`);
-    await page.getByRole('link', { name: 'Read the privacy page' }).click();
+    await page.getByRole('link', { name: 'Privacy', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
     await page.goto('teacher.html');
     await page.getByRole('link', { name: 'Privacy notice' }).click();
