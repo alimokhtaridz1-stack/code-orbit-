@@ -179,6 +179,16 @@ export async function signInAs(page: Page, person: Pick<TestTeacher, 'email'> & 
   return page.evaluate((p) => (window as WithSignIn).__testSignIn!(p), person);
 }
 
+/** The Auth emulator's user ID for an email (the page no longer shows it). */
+export async function uidOfEmail(email: string): Promise<string> {
+  const res = await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:lookup`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ email: [email] }),
+  });
+  const uid = ((await res.json()) as { users?: { localId: string }[] }).users?.[0]?.localId;
+  if (!uid) throw new Error(`No emulator account for ${email}`);
+  return uid;
+}
+
 /** Makes this user ID an owner, as the trainer does in the Firebase console. */
 export async function seedOwner(uid: string): Promise<void> {
   await admin((d) => setDoc(doc(d, 'owners', uid), { createdAt: Timestamp.now() }));

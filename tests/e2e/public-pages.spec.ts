@@ -3,7 +3,7 @@
 // (the landing never downloads the quiz or Firebase code), and the Google sign-in redirect fallback when
 // the pop-up is blocked or stays silent.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { seedTeacher } from './helpers';
+import { seedTeacher, uidOfEmail } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
@@ -223,7 +223,7 @@ test.describe('the teacher sign-in page', () => {
     await expect(page.getByText('Signing in…')).toHaveCount(0);
 
     // Approved by the owner, the same sign-in opens the teacher pages.
-    const uid = (await page.getByTestId('user-id').textContent())!.trim();
+    const uid = await uidOfEmail(email);
     await seedTeacher({ uid, name: 'Redirect Teacher', email });
     await page.getByRole('button', { name: 'Check again' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home', { timeout: 30_000 });

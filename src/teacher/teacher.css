@@ -89,14 +89,6 @@
   border-radius: 12px;
   background: var(--good-bg);
 }
-.user-id {
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: var(--deep);
-  direction: ltr;
-  unicode-bidi: isolate;
-  user-select: all;
-}
 .small-title {
   color: var(--soft);
   font-size: 0.95rem;
