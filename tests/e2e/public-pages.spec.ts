@@ -76,9 +76,9 @@ test.describe('the landing page', () => {
     await faq.getByText('Do students need an account?').click();
     await expect(faq.getByText('No. Students open the quiz link and type a nickname.')).toBeVisible();
 
-    // The privacy summary is one short line that matches the privacy page: answers and progress are saved too.
-    const privacy = page.getByRole('region', { name: 'Private by design' });
-    await expect(privacy.getByText(/answers, progress, scores and stars to mark and resume tries\. Everything is deleted after 30 days\./)).toBeVisible();
+    // No privacy summary box: the privacy page is one link away.
+    await expect(page.getByRole('region', { name: 'Private by design' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', 'privacy.html');
   });
 
   test('downloads no quiz or Firebase code: the landing is light', async ({ page }) => {

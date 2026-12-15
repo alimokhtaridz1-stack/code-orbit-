@@ -131,11 +131,6 @@
     order: -1;
   }
 }
-.landing-privacy {
-  width: 100%;
-  max-width: 760px;
-  margin-inline: auto;
-}
 .landing-top {
   display: flex;
   flex-wrap: wrap;
