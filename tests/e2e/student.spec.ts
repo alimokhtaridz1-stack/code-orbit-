@@ -127,7 +127,7 @@ test.describe('Start', () => {
     // Only the link to the privacy page; the notes are on the privacy page.
     await expect(page.getByText(/Your teacher sees/)).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText(/Firebase|server/);
-    await expect(page.getByRole('link', { name: 'Read the privacy page' })).toHaveAttribute('href', 'privacy.html');
+    await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', 'privacy.html');
     await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByText(NO_STORAGE)).toHaveCount(0);

@@ -60,16 +60,13 @@ test.describe('sign-in', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teacher sign-in');
   });
 
-  test('a new user copies their user ID, asks for access, cancels and sees their status; no teacher data', async ({ page, context }, info) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('a new user sees no user ID, asks for access, cancels and sees their status; no teacher data', async ({ page }, info) => {
     const p = await signInAs(page, { email: mail(info, 'new'), name: 'Nora New' });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ask for access');
     await expect(page.getByText("You don't have teacher access yet.")).toBeVisible();
     await expect(page.locator('main')).not.toContainText(/Firebase|console|setup|setting up/i);
-    await expect(page.getByTestId('user-id')).toHaveText(p.uid);
-    await page.getByRole('button', { name: 'Copy user ID' }).click();
-    await expect(page.getByText('User ID copied.')).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(p.uid);
+    await expect(page.getByText(/User ID/)).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(p.uid);
     await expect(menu(page)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Ask for access' }).click();
@@ -77,7 +74,7 @@ test.describe('sign-in', () => {
     await expect(page.getByText(REQUEST_SENT)).toBeVisible();
     await expect(page.getByText(`You are signed in as ${mail(info, 'new')}.`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await expect(page.getByTestId('user-id')).toHaveText(p.uid); // small, without instructions
+    await expect(page.locator('body')).not.toContainText(p.uid);
     await expect(page.locator('main')).not.toContainText(/Firebase|console|setup|setting up/i);
     expect((await readDoc(`teacherRequests/${p.uid}`))?.email).toBe(mail(info, 'new'));
     await page.reload();
@@ -148,7 +145,8 @@ test.describe('owner', () => {
     // The marker stops the teacher code from adding them back (only the owner can).
     expect((await readDoc(`removedTeachers/${a.uid}`))?.removedBy).toBe(me.uid);
     // Their open link was closed with the removal; it is still listed.
-    const removedCard = page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: a.uid });
+    const removedCard = page.getByRole('region', { name: 'Quizzes of removed teachers' }).getByRole('listitem').filter({ hasText: 'Amal quiz' }).first();
+    await expect(removedCard).not.toContainText(a.uid);
     await expect(removedCard).toContainText('1 quiz · 0 open');
     await removedCard.locator('summary').click();
     await expect(removedCard.getByRole('listitem').filter({ hasText: 'Amal quiz' })).toContainText('Closed');

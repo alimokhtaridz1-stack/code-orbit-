@@ -407,7 +407,6 @@ export function Home({ person }: TeacherPageProps) {
 
       <section class="panel stack" aria-labelledby="home-hardest">
         <h2 id="home-hardest">Hardest questions</h2>
-        <p class="small soft">The 3 questions with the fewest correct answers, in open quizzes with 5 or more finished tries.</p>
         {hardest.length === 0 ? (
           <p class="soft">None yet.</p>
         ) : Hardest === null ? (panelsFailed ? (

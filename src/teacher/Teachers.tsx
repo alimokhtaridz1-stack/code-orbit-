@@ -189,7 +189,6 @@ export function Teachers({ person }: TeacherPageProps) {
             {[...others].map(([uid, list]) => (
               <li key={uid} class="stack tight">
                 <span class="chip bad">Removed</span>
-                <span class="small soft">User ID: <code>{uid}</code></span>
                 {quizDetails(list)}
               </li>
             ))}

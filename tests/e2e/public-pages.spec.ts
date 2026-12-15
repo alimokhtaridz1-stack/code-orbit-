@@ -3,7 +3,7 @@
 // (the landing never downloads the quiz or Firebase code), and the Google sign-in redirect fallback when
 // the pop-up is blocked or stays silent.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { seedTeacher } from './helpers';
+import { seedTeacher, uidOfEmail } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
@@ -76,9 +76,9 @@ test.describe('the landing page', () => {
     await faq.getByText('Do students need an account?').click();
     await expect(faq.getByText('No. Students open the quiz link and type a nickname.')).toBeVisible();
 
-    // The privacy summary is one short line that matches the privacy page: answers and progress are saved too.
-    const privacy = page.getByRole('region', { name: 'Private by design' });
-    await expect(privacy.getByText(/answers, progress, scores and stars to mark and resume tries\. Everything is deleted after 30 days\./)).toBeVisible();
+    // No privacy summary box: the privacy page is one link away.
+    await expect(page.getByRole('region', { name: 'Private by design' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', 'privacy.html');
   });
 
   test('downloads no quiz or Firebase code: the landing is light', async ({ page }) => {
@@ -223,7 +223,7 @@ test.describe('the teacher sign-in page', () => {
     await expect(page.getByText('Signing in…')).toHaveCount(0);
 
     // Approved by the owner, the same sign-in opens the teacher pages.
-    const uid = (await page.getByTestId('user-id').textContent())!.trim();
+    const uid = await uidOfEmail(email);
     await seedTeacher({ uid, name: 'Redirect Teacher', email });
     await page.getByRole('button', { name: 'Check again' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home', { timeout: 30_000 });

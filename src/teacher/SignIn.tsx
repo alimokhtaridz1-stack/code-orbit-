@@ -416,13 +416,11 @@ type AccessRequestProps = {
   children?: ComponentChildren; // shown after the request, such as a form that was open when access ended
 };
 
-/** A signed-in person without teacher access: their user ID, and their access request. */
+/** A signed-in person without teacher access: their access request. */
 export function AccessRequest({ person, requested, ended, onChanged, children }: AccessRequestProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState('');
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
-  const idText = useRef<HTMLElement>(null);
 
   const act = async (fn: () => Promise<void>, isCheck = false) => {
     setBusy(true);
@@ -442,16 +440,6 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
   const checkedText = checkedAt
     ? `Checked ${checkedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} — still waiting`
     : '';
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(person.uid);
-      setCopied('User ID copied.');
-    } catch {
-      const sel = window.getSelection();
-      if (idText.current && sel) sel.selectAllChildren(idText.current);
-      setCopied('Copying did not work. The user ID is selected, so you can copy it yourself.');
-    }
-  };
 
   return (
     <Layout area="plain" homeHref="#home" title={requested ? 'Waiting for approval' : 'Ask for access'} user={{ name: person.name || person.email }} extra={<SignOutButton />}>
@@ -481,9 +469,6 @@ export function AccessRequest({ person, requested, ended, onChanged, children }:
       {!ended && <CodeForm onApproved={onChanged} />}
       {children}
       <div class="row small soft access-foot">
-        <span>User ID: <code class="user-id" data-testid="user-id" ref={idText}>{person.uid}</code></span>
-        <button type="button" class="text-btn small" onClick={() => void copy()}>Copy user ID</button>
-        <span role="status">{copied}</span>
         <a href="privacy.html">Privacy notice</a>
       </div>
     </Layout>

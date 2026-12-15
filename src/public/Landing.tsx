@@ -1,15 +1,11 @@
-import { AUTO_DELETE, RETENTION_DAYS } from '../quiz/retention';
+import { AUTO_DELETE } from '../quiz/retention';
 import { Icon } from '../ui/icons';
 import { GoogleLogo } from './GoogleLogo';
-
-/** The one-line privacy summary: what the privacy page says is saved, and when it is deleted. */
-export const PRIVACY_LINE =
-  `We save a nickname, an optional class name or student ID, and answers, progress, scores and stars to mark and resume tries. Everything is deleted after ${RETENTION_DAYS} days. No real names, no student accounts, no ads.`;
 
 /**
  * The public landing page for a visitor with no quiz link. The page frame (Layout) gives it the one h1;
  * this component is everything under it: what Code Orbit is, the teacher and student paths, short answers to
- * common questions, and privacy.
+ * common questions.
  * It loads no Firebase code: teachers sign in on the teacher page.
  */
 export function Landing() {
@@ -71,12 +67,7 @@ export function Landing() {
           </details>
         </div>
       </section>
-
-      <section class="panel stack landing-privacy" aria-labelledby="landing-privacy">
-        <h2 id="landing-privacy"><span class="card-icon"><Icon name="lock" /></span>Private by design</h2>
-        <p>{PRIVACY_LINE}</p>
-        <p><a href="privacy.html">Read the privacy page</a></p>
-      </section>
+      <p class="small"><a href="privacy.html">Privacy</a></p>
     </div>
   );
 }

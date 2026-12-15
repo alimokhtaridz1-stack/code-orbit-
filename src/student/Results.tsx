@@ -477,10 +477,6 @@ function ProgressOnDevice({ id, nickname, progress, cleared, onClear }: {
   return (
     <section class="panel stack results-progress" aria-labelledby={`${id}-progress`}>
       <h2 id={`${id}-progress`}>Your progress on this device</h2>
-      <p class="soft">
-        This list is saved only on this device, for the nickname <span dir="auto">{nickname}</span>. It is not
-        sent anywhere, and your teacher does not see this list.
-      </p>
       {cleared ? (
         <p role="status" tabIndex={-1} ref={clearedNote}>Progress cleared. Your next finished try will start a new list.</p>
       ) : (

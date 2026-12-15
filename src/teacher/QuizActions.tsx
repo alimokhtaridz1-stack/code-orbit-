@@ -9,7 +9,7 @@ import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when } from './access';
 import { deleteStoppedNote } from './changeNotes';
-import { linkParts, quizLink } from './linkForm';
+import { quizLink } from './linkForm';
 import { LiveMessages, type Note } from './LiveMessages';
 
 export const COPIED = 'Link copied.';
@@ -338,7 +338,7 @@ export function QuizActions({ quiz, onChanged, onDuplicate, locked = false }: {
 
 /**
  * The big Show link view for the projector: the quiz name, whether students can start it, and the full
- * link in large wrapped text with its code. Copy and Open sit under it. The heading takes the keyboard
+ * link in large wrapped text. Copy and Open sit under it. The heading takes the keyboard
  * when it opens; closing puts it back on the button that opened it (the caller's job).
  */
 export function ShowLink({ name, id, open, onClose }: { name: string; id: string; open: boolean; onClose: () => void }) {
@@ -348,7 +348,6 @@ export function ShowLink({ name, id, open, onClose }: { name: string; id: string
   const [copying, setCopying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const link = quizLink(id, window.location.href);
-  const { code } = linkParts(id);
   useEffect(() => { heading.current?.focus(); }, []);
   const copy = async () => {
     if (copying) return;
@@ -377,8 +376,6 @@ export function ShowLink({ name, id, open, onClose }: { name: string; id: string
         <p class="show-link-closed" role="status">Closed — students cannot start this quiz.</p>
       )}
       <p class="show-link-url"><span class="link-text" ref={text}>{link}</span></p>
-      {code && <p class="show-link-code">Link code: <strong>{code}</strong> <span class="soft">(the last part of the link)</span></p>}
-      <p class="small soft">Students open this link and type a nickname. Show it on the projector, or copy it into your class chat.</p>
       <div class="row">
         <button type="button" class="btn" aria-label={`Copy link: ${name}`} disabled={copying} onClick={() => void copy()}>
           {copying ? 'Copying…' : 'Copy link'}

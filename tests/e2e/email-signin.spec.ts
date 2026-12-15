@@ -4,7 +4,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { STARTER_COURSES } from '../../src/quiz/courses';
-import { admin, readDoc, seedOwner, signInAs } from './helpers';
+import { admin, readDoc, seedOwner, signInAs, uidOfEmail } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const SIGN_IN_PROVIDER = 'Google provides teacher sign-in, with Google or with email and password. Email sign-in uses Google reCAPTCHA to check that you are a person.';
@@ -103,7 +103,7 @@ test.describe('email and password', () => {
     await page.getByRole('button', { name: "I've verified, continue" }).click();
     await expect(h1(page)).toHaveText('Ask for access');
     await expect(page.getByText('Erin Email', { exact: true })).toBeVisible(); // the name given at sign-up
-    const uid = (await page.getByTestId('user-id').textContent())!.trim();
+    const uid = await uidOfEmail(email);
     await page.getByRole('button', { name: 'Ask for access' }).click();
     await expect(page.getByText(REQUEST_SENT)).toBeVisible();
     expect(await readDoc(`teacherRequests/${uid}`)).toMatchObject({ name: 'Erin Email', email });
