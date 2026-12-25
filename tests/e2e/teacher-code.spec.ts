@@ -46,14 +46,14 @@ test('the waiting screen has the code form: a wrong code says how many tries are
 
   await box.fill(CODE);
   await form(page).getByRole('button', { name: 'Use code' }).click();
-  await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible({ timeout: 45_000 });
+  await expect(menu(page).getByRole('link', { name: 'Home', exact: true })).toBeVisible({ timeout: 45_000 });
   expect(new URL(page.url()).hash).toBe('#home');
   const saved = await readDoc(`teachers/${me.uid}`);
   expect(saved?.approvedBy).toBe('invite-code');
   expect(saved?.name).toBe('Cody Coder');
   expect(await readDoc(`teacherRequests/${me.uid}`)).toBeUndefined();
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(menu(page).getByRole('link', { name: 'Home', exact: true })).toBeVisible();
 });
 
 test('the owner sees who was approved with the code', async ({ browser }, info) => {
@@ -61,7 +61,7 @@ test('the owner sees who was approved with the code', async ({ browser }, info) 
   const t = await signInAs(teacher, { email: mail(info, 'codeteacher'), name: 'Tia Code' });
   await form(teacher).getByLabel('Teacher code').fill(CODE);
   await form(teacher).getByRole('button', { name: 'Use code' }).click();
-  await expect(menu(teacher).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(menu(teacher).getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   expect((await readDoc(`teachers/${t.uid}`))?.approvedBy).toBe('invite-code');
 
   const owner = await (await browser.newContext()).newPage();

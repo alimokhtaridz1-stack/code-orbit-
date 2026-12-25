@@ -1,4 +1,4 @@
-import {useEffect,useState,useRef} from 'preact/hooks';
+import {useEffect,useLayoutEffect,useState,useRef} from 'preact/hooks';
 import {teacherCall} from '../data/teacherCode';
 import type {TeacherPageProps} from '../teacher/access';
 import {useReportDirty} from '../teacher/dirty';
@@ -49,7 +49,8 @@ export function Homework({access,person}:TeacherPageProps){
   const [manage,M]=useState(false);
   const [selected,select]=useState<string>(typeof restored?.course==='string'?restored.course:'');
   const [lesson,filterLesson]=useState<number>(Number.isInteger(restored?.lesson)?restored.lesson:0);
-  useEffect(()=>{
+  // Persist the filters in this history entry before an immediate reload.
+  useLayoutEffect(()=>{
     if(!library||bin||manage||location.hash!=='#homework')return;
     const current=library.courses.find(c=>c.id===selected)??library.courses[0];
     if(lesson&&!current?.lessons.includes(lesson)){filterLesson(0);return}

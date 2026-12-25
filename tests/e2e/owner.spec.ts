@@ -35,7 +35,7 @@ async function signInTeacher(page: Page, info: TestInfo, who: string, name: stri
   const p = await signInAs(page, { email: mail(info, who), name }, path);
   await seedTeacher({ ...p, name });
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(menu(page).getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   return { ...p, name };
 }
 
@@ -128,7 +128,7 @@ test.describe('owner', () => {
     expect(await readDoc(`teacherRequests/${r.uid}`)).toBeUndefined();
 
     await applicant.getByRole('button', { name: 'Check again' }).click();
-    await expect(menu(applicant).getByRole('link', { name: 'Home' })).toBeVisible();
+    await expect(menu(applicant).getByRole('link', { name: 'Home', exact: true })).toBeVisible();
     await expect(menu(applicant).getByRole('link', { name: 'Settings' })).toHaveCount(0);
     await rejected.getByRole('button', { name: 'Check again' }).click();
     await expect(rejected.getByRole('button', { name: 'Ask for access' })).toBeVisible();
@@ -225,7 +225,7 @@ test.describe('owner', () => {
     await expect(teacher.getByRole('button', { name: /Close link/ })).toHaveCount(0);
 
     // The owner's own Home has only the owner's quizzes.
-    await menu(page).getByRole('link', { name: 'Home' }).click();
+    await menu(page).getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page.getByText('You have no quiz links yet.')).toBeVisible();
     await expect(page.getByText('Zed9')).toHaveCount(0);
   });

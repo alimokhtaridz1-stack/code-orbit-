@@ -123,7 +123,7 @@ test.describe('email and password', () => {
     await expect.poll(async () => (await readDoc(`teachers/${uid}`))?.approvedBy).toBe(owner.uid);
 
     await page.getByRole('button', { name: 'Check again' }).click();
-    await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible();
+    await expect(menu(page).getByRole('link', { name: 'Home', exact: true })).toBeVisible();
     await page.goto('teacher.html#create');
     const form = page.getByRole('region', { name: 'New quiz link' });
     await form.getByLabel('Quiz name').fill('Email week');

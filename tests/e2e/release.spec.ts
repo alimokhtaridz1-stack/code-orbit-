@@ -56,7 +56,7 @@ test.describe('the privacy page', () => {
     await expect(page.getByText('The site owner has not added this yet.').first()).toBeVisible();
     await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
-    await expect(page.getByText('MyLogiBoard also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
+    await expect(page.getByText('MyLogiBoard saves your questions and answers so you can continue a try and get your score. After you finish, the teacher who made the quiz can review your answers with you.', { exact: false })).toBeVisible();
     await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
     await expect(page.getByText('This device remembers your nickname and how many tries you started.', { exact: false })).toBeVisible();
     await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
@@ -160,7 +160,7 @@ test('the whole flow: owner approves a teacher, who adds a question and a link; 
 
   // The teacher adds a question.
   await teacher.getByRole('button', { name: 'Check again' }).click();
-  await expect(menu(teacher).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(menu(teacher).getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   await teacher.goto('teacher.html#add');
   await teacher.reload();
   const form = teacher.locator('form.question-form');
