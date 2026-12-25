@@ -12,7 +12,7 @@ const ref=(item:Summary)=>({id:item.id,version:item.version});
 const blank=(course:string,lesson:number):Draft=>({course,lesson,title:'',blocks:[
   {kind:'Text',text:''},{kind:'Task',title:'',text:''},{kind:'Extra challenge',text:''}
 ]});
-type Editing={draft:Draft;original?:Summary};
+type Editing={draft:Draft;original?:Summary;copy?:boolean};
 function download(sheets:Sheet[],name:string){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(makePdf(sheets));a.download=name;a.click();
@@ -32,14 +32,29 @@ function Thumbnail({item}:{item:Summary}){
   },[item.version]);
   return <span ref={holder}>{data&&data!=='error'?<Picture src={data} label={item.title+' first page'}/>:data?'Preview unavailable':'Loading…'}</span>;
 }
-export function Homework({access}:TeacherPageProps){
+export function Homework({access,person}:TeacherPageProps){
+  const filters=history.state?.homework;
+  const restored=filters?.uid===person.uid?filters:undefined;
+  const [saved,setSaved]=useState(false);
+  useEffect(()=>{
+    if(!saved)return;
+    const timer=setTimeout(()=>setSaved(false),5000);
+    return ()=>clearTimeout(timer);
+  },[saved]);
   const admin=access==='owner';
-  const [library,L]=useState<Library>(),[search,S]=useState(''),[bin,B]=useState(false);
+  const [library,L]=useState<Library>(),[search,S]=useState<string>(typeof restored?.search==='string'?restored.search.slice(0,200):''),[bin,B]=useState(false);
   const [edit,D]=useState<Editing>(),[dirty,mark]=useState(false),[busy,W]=useState(false),[error,E]=useState('');
   const [preview,P]=useState<{sheets:Sheet[];name:string}>();
   const [zoom,setZoom]=useState(false);
   const [manage,M]=useState(false);
-  const [selected,select]=useState(''),[lesson,filterLesson]=useState(0);
+  const [selected,select]=useState<string>(typeof restored?.course==='string'?restored.course:'');
+  const [lesson,filterLesson]=useState<number>(Number.isInteger(restored?.lesson)?restored.lesson:0);
+  useEffect(()=>{
+    if(!library||bin||manage||location.hash!=='#homework')return;
+    const current=library.courses.find(c=>c.id===selected)??library.courses[0];
+    if(lesson&&!current?.lessons.includes(lesson)){filterLesson(0);return}
+    history.replaceState({...history.state,homework:{uid:person.uid,course:current?.id,lesson,search}},'');
+  },[library,bin,manage,person.uid,selected,lesson,search]);
   useReportDirty('homework',dirty);
   useEffect(()=>{
     if(!dirty)return;
@@ -68,8 +83,8 @@ export function Homework({access}:TeacherPageProps){
   const query=search.trim().toLowerCase().replace(/^lesson\s+([1-9])$/, 'lesson 0$1');
   const matches=(s:string)=>s.toLowerCase().includes(query);
   const courseOf=(d:Draft)=>courses.find(c=>c.id===d.course)!;
-  function start(draft:Draft,original?:Summary){
-    D({draft,original});mark(false);E('');window.scrollTo(0,0);
+  function start(draft:Draft,original?:Summary,copy=false){
+    setSaved(false);D({draft,original,copy});mark(false);E('');window.scrollTo(0,0);
   }
   function close(){
     if(dirty&&!confirm('Discard unsaved changes?'))return;
@@ -86,7 +101,8 @@ export function Homework({access}:TeacherPageProps){
     const open=(mode:string)=>run(async()=>{
       const draft=await call('load',ref(item));
       if(!validDraft(draft,courses))throw Error('Could not read this homework.');
-      if(mode==='Edit'||mode==='Duplicate')start(draft,mode==='Edit'?item:undefined);
+      if(mode==='Edit')start(draft,item);
+      else if(mode==='Duplicate')start({...draft,title:'Copy of '+Array.from(draft.title).slice(0,77).join('').slice(0,77).replace(/[\uD800-\uDBFF]$/,'')},undefined,true);
       else await display(draft,mode==='Download PDF');
     });
     return <article key={item.id} class="hw-card">
@@ -119,6 +135,7 @@ export function Homework({access}:TeacherPageProps){
   return <div class="hw stack">
     {error&&<p role="alert">{error} <button onClick={()=>run(refresh)}>Refresh</button></p>}
     {busy&&<p role="status">Working…</p>}
+    {saved&&!edit&&!preview&&<p role="status" class="hw-saved">Homework saved.</p>}
     <fieldset disabled={busy} class="stack">
       {preview?<><div class="row between">
         <button onClick={()=>{P(undefined);setZoom(false)}}>Back to {edit?'editor':'library'}</button>
@@ -129,7 +146,11 @@ export function Homework({access}:TeacherPageProps){
         run={run} display={display} save={async draft=>{
           const {thumb}=await renderPages(courseOf(draft),draft);
           await call('save',{draft,thumb,...(edit.original?ref(edit.original):{})});
-          D(undefined);mark(false);choose(draft.course);await refresh();window.scrollTo(0,0);
+          D(undefined);mark(false);setSaved(true);
+          select(draft.course);
+          if(lesson)filterLesson(draft.lesson);
+          window.scrollTo(0,0);
+          await refresh();
         }}/></div>:
       !preview&&library?<><div class="row between"><h2>{bin?'Recycle bin':'Homework library'}</h2>
         <div class="row">
@@ -191,7 +212,7 @@ export function Homework({access}:TeacherPageProps){
           </div>
           {cards.length?<div class="hw-grid">{cards.map(card)}</div>:<div class="hw-empty">
             <h3>{query?'No matching homework':bin?'No deleted homework':'No homework yet'}</h3>
-            {query?<button onClick={()=>S('')}>Clear search</button>:!bin&&<p>Add the first assignment for {lesson?lessonName(lesson):'this course'}.</p>}
+            {query?<><p>Try a different title or lesson in this course.</p><button onClick={()=>S('')}>Clear search</button></>:!bin&&<p>Add the first assignment for {lesson?lessonName(lesson):'this course'}.</p>}
           </div>}
         </>}
       </>:null}
@@ -218,10 +239,18 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
     return next;
   })});
   const move=(i:number,j:number)=>{const next=blocks.slice();next.splice(j,0,...next.splice(i,1));update({blocks:next})};
+  function insert(block:Block,index?:number){
+    const next=blocks.slice();
+    const closing=blocks.findIndex(b=>
+      (block.kind!=='Expected result'&&b.kind==='Expected result')||
+      (block.kind==='Task'&&b.kind==='Extra challenge'));
+    next.splice(index??(closing<0?blocks.length:closing),0,block);
+    update({blocks:next});
+  }
   const image=(f:File,i?:number)=>run(async()=>{
     const data=await optimize(f);
     i??=blocks.findIndex(b=>b.kind==='Picture'&&!b.image);
-    if(i<0)update({blocks:[...blocks,{kind:'Picture',image:data,text:''}]});
+    if(i<0)insert({kind:'Picture',image:data,text:''});
     else put(i,{image:data},true);
   });
   const action=(mode:string)=>run(async()=>{
@@ -233,7 +262,7 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
   return <div class="stack" onDragOver={e=>e.preventDefault()} onDrop={e=>{
     e.preventDefault();const f=e.dataTransfer?.files[0];if(f)void image(f);
   }} onPaste={e=>{const f=e.clipboardData?.files[0];if(f){e.preventDefault();void image(f)}}}>
-    <div class="row between"><h2>{edit.original?'Edit homework':'New homework'}</h2><button onClick={close}>Cancel</button></div>
+    <div class="row between"><h2>{edit.original?'Edit homework':edit.copy?'Duplicate homework':'New homework'}</h2><button onClick={close}>Cancel</button></div>
     <div class="row">
       <label>Course<select aria-label="Course" value={c?.id??''} onChange={e=>{
         const next=courses.find(x=>x.id===e.currentTarget.value)!;update({course:next.id,lesson:next.lessons[0]!});
@@ -242,6 +271,7 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
         {!c?.lessons.includes(d.lesson)&&<option disabled value={String(d.lesson)}>Choose another lesson</option>}
         {c?.lessons.map(n=><option value={String(n)}>{lessonName(n)}</option>)}</select></label>
     </div>
+    {edit.copy&&<p class="soft">You’re working on a copy. Saving creates a separate assignment.</p>}
     <label>Homework title<input maxLength={85} value={d.title} onInput={e=>update({title:e.currentTarget.value})}/></label>
     {blocks.map((b,i)=>{
       const name=b.kind==='Task'?'Task '+blocks.slice(0,i+1).filter(v=>v.kind==='Task').length:i===0&&b.kind==='Text'?'Introduction':b.kind;
@@ -264,10 +294,18 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
         <textarea aria-label={b.kind==='Picture'?'Caption':name+' text'} value={b.text} rows={b.kind==='Code'?6:2} maxLength={3500}
           class={b.kind==='Code'?'hw-code':''} placeholder={b.kind==='Picture'?'Caption (optional)':b.kind==='Link'?'https://…':b.kind==='Task'?'Instructions':name+' (optional)'}
           onInput={e=>put(i,{text:e.currentTarget.value})}/>
+        <select class="hw-insert" aria-label={'Insert after '+name} value="" onChange={e=>{
+          const kind=kinds.find(k=>k===e.currentTarget.value);
+          e.currentTarget.value='';
+          if(kind)insert({kind,text:''},i+1);
+        }}>
+          <option value="">+ Insert below</option>
+          {kinds.map(kind=><option key={kind}>{kind}</option>)}
+        </select>
       </section>
     })}
     <h3>Add a block</h3>
-    <div class="row">{kinds.map(kind=><button onClick={()=>update({blocks:[...blocks,{kind,text:''}]})}>+ {kind}</button>)}</div>
+    <div class="row">{kinds.map(kind=><button onClick={()=>insert({kind,text:''})}>+ {kind}</button>)}</div>
     <small>Drop or paste a screenshot anywhere in the editor. Use the arrows to move it between tasks.</small>
     <div class="hw-actions row">
       {removed.length>0&&<button onClick={()=>{

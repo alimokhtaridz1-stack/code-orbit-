@@ -37,6 +37,12 @@ export async function renderPages(course:Course,d:Draft){
   }
   function header(){
     rect(0,0,1240,1754,'white');
+    if(sheets.length){
+      rect(82,52,1076,5,sky);
+      rect(970,52,188,5,lime);
+      y=85;
+      return;
+    }
     g.drawImage(logo,82,54,252,70);
     text('HOMEWORK',925,64,'bold 34px Arial',sky);
     text(course.name+'   /   '+lessonName(d.lesson),82,156,'bold 27px Arial');
@@ -46,6 +52,7 @@ export async function renderPages(course:Course,d:Draft){
   }
   function finish(){
     rect(82,1640,1076,2,'#d7e8f0');
+    text(d.title,82,1668,'24px Arial',blue,850);
     text('Page '+(sheets.length+1),1030,1668,'24px Arial');
     if(!sheets.length){
       const small=canvas(280,396);
@@ -78,10 +85,13 @@ export async function renderPages(course:Course,d:Draft){
   for(const b of d.blocks){
     if(b.kind==='Picture'&&b.image){
       const img=await bitmap(b.image);
-      const ratio=Math.min(1050/img.width,760/img.height,2);
-      const h=img.height*ratio,w=img.width*ratio;
-      const caption=wrap(b.text,'italic 25px Arial',1040);
-      room(h+Math.min(caption.length*33,380)+36);
+      const caption=b.text?wrap(b.text,'italic 25px Arial',1040):[];
+      const padding=Math.min(caption.length*33,380)+36;
+      const maxHeight=Math.min(580,img.height*1050/img.width,img.height*2);
+      const remaining=1604-y-padding;
+      const h=remaining>=maxHeight*.8?Math.min(remaining,maxHeight):maxHeight;
+      const w=img.width*h/img.height;
+      room(h+padding);
       g.drawImage(img,(1240-w)/2,y,w,h);img.close();y+=h+16;
       for(const line of caption){room(34);text(line,92,y,'italic 25px Arial','#515b64');y+=33}
       y+=18;continue;
@@ -89,7 +99,12 @@ export async function renderPages(course:Course,d:Draft){
     const isTask=b.kind==='Task',extra=b.kind==='Extra challenge',code=b.kind==='Code',link=b.kind==='Link';
     const label=isTask?'Task '+(++task)+(b.title?'   '+b.title:''):extra?'★  Extra challenge':b.kind==='Text'?'':b.kind;
     const font=code?'27px monospace':'30px Arial',lines=wrap(b.text,font,995);
-    const color=extra?berry:link?'#006c9a':blue;
+    const [fill,accent]=b.kind==='Important note'?['#fff1ed','#a33118']:
+      b.kind==='Hint'?['#fff8dd','#805300']:
+      b.kind==='Expected result'?['#e6f8ef','#08704a']:
+      link?['#f3eeff','#5032a1']:extra?['#fff1f7',berry]:
+      code?['#f0f3f7','#37455e']:['#eff9ff',sky];
+    const color=link?accent:blue;
     while(lines.length){
       const top=label?84:20;
       const needed=top+lines.length*42+20;
@@ -97,14 +112,18 @@ export async function renderPages(course:Course,d:Draft){
       const chunk=lines.splice(0,Math.floor((1604-y-top-20)/42));
       const height=top+chunk.length*42+20;
       if(label){
-        rect(82,y,1076,height,extra?'#fff1f7':code?'#f0f3f7':isTask?'#eff9ff':'#f5f9ec');
-        rect(82,y,9,height,extra?berry:isTask?sky:lime);
-        text(label,120,y+24,'bold 32px Arial',color,990);
+        rect(82,y,1076,height,fill);
+        rect(82,y,9,height,accent);
+        text(label,120,y+24,'bold 32px Arial',isTask?blue:accent,990);
       }
       if(link)links.push({url:b.text,y,bottom:y+height});
       y+=top;
-      for(const line of chunk){text(line,label?120:82,y,font,color);y+=42}
-      y+=38;
+      for(const line of chunk){
+        text(line,label?120:82,y,font,color);
+        if(link)rect(120,y+33,Math.min(995,g.measureText(line).width),2,accent);
+        y+=42;
+      }
+      y+=label?34:12;
     }
   }
   finish();

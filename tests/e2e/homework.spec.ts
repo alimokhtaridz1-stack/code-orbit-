@@ -26,6 +26,16 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   await page.locator('section').filter({has:page.getByLabel('Task 1 text')}).getByRole('button',{name:'Remove',exact:true}).click();
   await button('Undo removal').click();
   await expect(page.getByLabel('Task 1 text')).toHaveValue('Add a new ball.');
+  await button('+ Expected result').click();
+  await page.getByLabel('Expected result text').fill('A playable game.');
+  await button('+ Task').click();
+  await page.getByLabel('Task 2 text').fill('Change its speed.');
+  const headings = await page.getByRole('heading',{level:3}).allTextContents();
+  expect(headings.indexOf('Task 2')).toBeLessThan(headings.indexOf('Extra challenge'));
+  await page.getByLabel('Insert after Task 1').selectOption('Hint');
+  await page.getByLabel('Hint text').fill('Try a small number.');
+  await button('+ Important note').click();
+  await page.getByLabel('Important note text').fill('Save your work.');
   await button('+ Link').click();
   await page.getByLabel('Link text').fill('https://www.logiscool.com/');
   await button('+ Picture').click();
@@ -50,6 +60,8 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   const download=await wait;
   expect(download.suggestedFilename()).toContain('312_Lesson_02_');
   const pdf=(await readFile(await download.path())).toString('latin1');
+  await download.saveAs(info.outputPath('homework.pdf'));
+  expect(pdf.match(/\(HOMEWORK\)/g)).toHaveLength(1);
   expect(pdf).toContain('/Subtype /Link');
   expect(pdf).toContain('/ActualText');
   expect(pdf).not.toContain('Comet');
@@ -57,6 +69,12 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   await page.screenshot({path:info.outputPath('preview.png'),fullPage:true});
   await button('Back to editor').click();
   await button('Save homework').click();
+  await expect(page.getByText('Homework saved.')).toBeVisible({timeout:40000});
+  await page.getByRole('searchbox').fill(title);
+  await page.reload();
+  await expect(page.getByRole('searchbox')).toHaveValue(title,{timeout:40000});
+  await expect(page.getByLabel('Choose a course')).toHaveValue('2-312');
+  await expect(page.getByRole('combobox',{name:'Lesson',exact:true})).toHaveValue('2');
   await expect(page.getByRole('searchbox')).toBeVisible({timeout:40000});
   await page.getByRole('searchbox').fill('Lesson 2');
   await expect(page.getByText(title,{exact:true})).toBeVisible();
@@ -77,6 +95,7 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   await expect(button('Edit',other)).toHaveCount(0);
   await button('Duplicate',other).click();
   await other.getByLabel('Homework title').waitFor({timeout:60000});
+  await expect(other.getByLabel('Homework title')).toHaveValue('Copy of '+title);
   await other.getByLabel('Homework title').fill(title+' copy');
   await other.getByRole('combobox',{name:'Lesson',exact:true}).selectOption('3');
   await button('Save homework',other).click();
