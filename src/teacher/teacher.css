@@ -55,6 +55,11 @@
 .try-questions .item-list {
   margin-top: 8px;
 }
+.try-questions .question {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .teacher-quizzes summary {
   cursor: pointer;
   font-weight: 600;

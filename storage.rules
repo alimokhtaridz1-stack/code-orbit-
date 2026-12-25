@@ -1,0 +1,7 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Homework files are only served through authenticated Cloud Functions.
+    match /homework/{path=**} { allow read, write: if false; }
+  }
+}

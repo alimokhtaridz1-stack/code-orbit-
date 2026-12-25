@@ -35,7 +35,7 @@ test('class report downloads and prints with the Results numbers; CSV stays sepa
   expect(html).toContain('Concept scores');
   expect(html).toContain('Hardest questions');
   expect(html).toContain('teach again');
-  expect(html).toContain('Unofficial practice quiz. Not made or approved by Logiscool.');
+  expect(html).not.toContain('Unofficial practice quiz. Not made or approved by Logiscool.');
   expect(html).not.toContain('Report <b>quiz</b>');
   expect(html).toContain('Report &lt;b&gt;quiz&lt;/b&gt;');
 

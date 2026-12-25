@@ -27,7 +27,6 @@ import type { NicknameDetails as NicknameDetailsType } from './NicknameDetails';
 import { DELETED, QuizActions, type QuizChange } from './QuizActions';
 import { takeResultsHandoff } from './resultsHandoff';
 
-export const PRACTICE_ONLY = 'Results are for practice, not official grades.';
 export const DELETE_REMINDER = `Results delete themselves after ${RETENTION_DAYS} days.`;
 const REPORT_FAILED = 'The class report could not be made. Check your internet, then try again.';
 
@@ -477,7 +476,7 @@ export function Results({ person }: TeacherPageProps) {
     <div class="stack">
       <section class="panel stack" aria-labelledby="results-quiz">
         <h2 id="results-quiz">Student results</h2>
-        <p class="message"><Icon name="alert" /> <span>{PRACTICE_ONLY} Nicknames are not verified. {DELETE_REMINDER}</span></p>
+        <p class="small soft">Nicknames are not verified. {DELETE_REMINDER}</p>
         <LiveMessages note={note} focusRef={noteRef} />
         {list.quizzes.length === 0 ? (
           <>

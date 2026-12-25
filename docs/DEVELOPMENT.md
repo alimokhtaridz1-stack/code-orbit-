@@ -87,7 +87,8 @@ The tests read the value from that file. CI writes its own test value there befo
 - **Privacy:** no analytics, no cookies set by Code Orbit, no real names.
   A try saves the nickname, an optional class name or student ID, the
   questions and answers (to mark and resume it), scores, stars and right/wrong
-  per question. Teachers see scores and right/wrong, never the answers. Tries
+  per question. Only the quiz's teacher can review a finished try's answers,
+  and only for tries started with the answer review notice. Tries
   are deleted 30 days after they start.
 
 ## Scale (design targets)

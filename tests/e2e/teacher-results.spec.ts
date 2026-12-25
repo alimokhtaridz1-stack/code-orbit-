@@ -94,7 +94,7 @@ test('shows the summary, nickname table, questions and every try detail; loads w
   await openResults(page);
   await expect(chooser(page)).toBeVisible();
   await chooser(page).selectOption({ label: 'Week 4 quiz' });
-  await expect(page.getByText(PRACTICE)).toBeVisible();
+  await expect(page.getByText(PRACTICE)).toHaveCount(0);
   await expect(page.getByText('Results delete themselves after 30 days.', { exact: false })).toBeVisible();
 
   await expect(stat(page, 'Nicknames')).toHaveText('3');
@@ -476,6 +476,7 @@ test.describe('with the quiz server', () => {
     await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible({ timeout: 30_000 });
     for (let i = 0; i < 2; i++) {
       if (right) await page.getByRole('radio', { name: '4' }).check();
+      else if (i === 0) await page.getByRole('radio', { name: '5' }).check();
       if (i < 1) await page.getByRole('button', { name: 'Next' }).click();
     }
     await finishQuizNow(page);
@@ -511,6 +512,18 @@ test.describe('with the quiz server', () => {
     // One section column (both questions are in section 1): Finished by, then Stars.
     await expect(row.getByRole('cell').nth(6)).toHaveText('Student');
     await expect(row.getByRole('cell').nth(7)).toHaveText(/^[0-3]$/);
+    const review = async (name: string, values: string[]) => {
+      const panel = details(page, name);
+      await panel.getByText('Try 1 questions').click();
+      await expect(panel.locator('.student-answer')).toHaveText(values, { timeout: 30000 });
+      await expect(panel.locator('.correct-answer')).toHaveText(['Correct answer4', 'Correct answer4']);
+      await expect(panel.locator('.explanation')).toHaveText(['ExplanationAdd them.', 'ExplanationAdd them.']);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    };
+    await review('Ann Student', ['Student answer4', 'Student answer4']);
+    await details(page, 'Ann Student').getByRole('button', { name: 'Close', exact: true }).click();
+    await nickRow(page, 'Ben Student').getByRole('button', { name: 'Show tries: Ben Student' }).click();
+    await review('Ben Student', ['Student answer5', 'Student answerNo answer']);
   });
 });
 

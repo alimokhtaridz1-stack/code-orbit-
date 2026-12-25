@@ -17,7 +17,7 @@ import type { VerdictWords } from './Verdict';
  * Turns on review mode. `correct` is the mark for this question; `words` changes the verdict's words, and
  * `focusRef` lets the page move the keyboard to the result (practice checks).
  */
-export type QuestionReview = { correct: boolean; words?: VerdictWords; focusRef?: Ref<HTMLDivElement> };
+export type QuestionReview = { correct: boolean; words?: VerdictWords; focusRef?: Ref<HTMLDivElement>; trainer?: 'visible' | 'private' };
 /**
  * A question with its answer key (teacher previews, and results that show answers), or as the quiz server sends
  * it to a student, without one. Review mode needs the key.
@@ -92,7 +92,7 @@ export function Question({ question: q, answer, onAnswer, review, gridNote = 'fu
           Each small square is {GRID} steps wide. X goes right and Y goes up. The dot is the start, at (0, 0).
         </p>
       ))}
-      <div class={`question-parts ${(q.code || q.target || q.picture) && !needsFullWidth(q) ? 'two' : ''}`}>
+      <div class={`question-parts ${!review?.trainer && (q.code || q.target || q.picture) && !needsFullWidth(q) ? 'two' : ''}`}>
         {(q.code || q.target || q.picture) && (
           <div class="stack question-media">
             {q.picture && <QuestionPicture picture={q.picture} />}
@@ -105,7 +105,7 @@ export function Question({ question: q, answer, onAnswer, review, gridNote = 'fu
             {q.code && <CodeView code={q.code} />}
           </div>
         )}
-        <div class="answer-area">
+        {!review?.trainer && <div class="answer-area">
           {!review && <p class="soft" id={`${id}-help`}>{INSTRUCTIONS[type]}</p>}
           {type === 'single' && (
             <ChoiceInputs
@@ -139,10 +139,11 @@ export function Question({ question: q, answer, onAnswer, review, gridNote = 'fu
               onOrder={(itemIds) => onAnswer({ type, itemIds })}
             />
           )}
-        </div>
+        </div>}
       </div>
       {review && hasKey(q) && (
         <QuestionResult
+          {...(review.trainer ? { trainer: review.trainer } : {})}
           question={q} answer={answer} correct={review.correct} viewBox={viewBox}
           {...(review.words ? { words: review.words } : {})} {...(review.focusRef ? { focusRef: review.focusRef } : {})}
         />

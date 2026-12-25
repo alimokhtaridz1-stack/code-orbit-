@@ -56,7 +56,7 @@ test.describe('the privacy page', () => {
     await expect(page.getByText('The site owner has not added this yet.').first()).toBeVisible();
     await expect(page.getByText('the ranking shows your nickname with your star count', { exact: false })).toBeVisible();
     await expect(page.getByText('Added by', { exact: false })).toBeVisible();
-    await expect(page.getByText('Code Orbit also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
+    await expect(page.getByText('MyLogiBoard also keeps the questions of each try and your answers', { exact: false })).toBeVisible();
     await expect(page.getByText('a small technical note on this device', { exact: false })).toBeVisible();
     await expect(page.getByText('This device remembers your nickname and how many tries you started.', { exact: false })).toBeVisible();
     await expect(page.getByText('It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.', { exact: false })).toBeVisible();
@@ -64,7 +64,7 @@ test.describe('the privacy page', () => {
     // The host: Firebase Hosting, run by Google (no other host is named), said once.
     await expect(page.getByText('Google provides the website hosting, Firebase and teacher sign-in', { exact: false })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('GitHub');
-    await expect(notice(page)).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
@@ -79,7 +79,7 @@ test.describe('the privacy page', () => {
   });
 });
 
-test('every page shows the notice and works after a refresh, at the clean addresses Hosting serves', async ({ page }) => {
+test('every page omits the old footer and works after a refresh, at the clean addresses Hosting serves', async ({ page }) => {
   const id = await seedQuiz();
   const pages: [string, string, string][] = [
     ['./', '/', 'Open your quiz link'],
@@ -92,10 +92,10 @@ test('every page shows the notice and works after a refresh, at the clean addres
     await page.goto(path);
     expect(new URL(page.url()).pathname, path).toBe(at);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-    await expect(notice(page)).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-    await expect(notice(page)).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
   }
 });
 

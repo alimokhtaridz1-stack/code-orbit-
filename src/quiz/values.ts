@@ -44,6 +44,8 @@ export function pickValues(t: TemplateDef, p: Parameters, rng: Rng, previousKey?
     }
     throw new Error(`Template ${t.id} could not make new values in ${MAX_EXPAND_TRIES} tries`);
   }
+  // On a first try every set is eligible. Avoid serializing every combination.
+  if (previousKey === undefined) return pick(sets);
   const fresh = sets.filter((v) => valueKey(v) !== previousKey);
   if (fresh.length === 0) throw new Error(`Template ${t.id} has no other values`);
   return pick(fresh);

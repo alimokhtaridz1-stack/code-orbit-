@@ -10,8 +10,59 @@ import { STAR_RULE } from '../quiz/stars';
 import type { TemplateId } from '../quiz/types';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when } from './access';
+import { teacherCall } from '../data/teacherCode';
+import { isTryReview, type TryReview } from '../data/tryReview';
+import { Question } from '../ui/Question';
 
 export const LATE_NOTE = 'Finished late: the page was closed, or the device time was changed.';
+
+type FinishedProps = Pick<Props, 'quizId' | 'questions'> & {
+  record: AttemptRecord;
+  number: number;
+  indexes: number[];
+};
+
+function FinishedQuestions({ quizId, questions, record, number, indexes }: FinishedProps) {
+  const [review, setReview] = useState<TryReview | 'loading' | 'error' | null>(null);
+  async function load() {
+    setReview('loading');
+    try {
+      const rows = await teacherCall('reviewTry', { quizId, tryId: record.id });
+      setReview(isTryReview(rows, indexes) ? rows : 'error');
+    } catch {
+      setReview('error');
+    }
+  }
+  const rows = Array.isArray(review) ? review : null;
+  return (
+    <details class="try-questions" onToggle={(e) => {
+      if (e.currentTarget.open && !review) void load();
+    }}>
+      <summary>Try {number} questions</summary>
+      {review === 'loading' && <p role="status">Loading answers…</p>}
+      {review === 'error' && <p role="alert">Could not load answers. <button type="button" class="btn alt small-btn" onClick={load}>Try again</button></p>}
+      <ul class="item-list">
+        {(rows?.map(row => row.index) ?? indexes).map((qi, position) => {
+          const q = questions[qi];
+          if (!q) return null;
+          const mark = resultFor(record, qi);
+          const row = rows?.[position];
+          return (
+            <li key={qi}>
+              <span class="grow">{position + 1}. <span dir="auto">{q.title}</span> <span class="small soft">· {conceptTitle(q.templateId)}</span></span>
+              {row && mark !== null ? (
+                <Question question={row.question} {...(row.answer ? { answer: row.answer } : {})}
+                  review={{ correct: mark === 1, trainer: row.answer === undefined ? 'private' : 'visible', words: { good: 'Right', bad: 'Wrong' } }}
+                  onAnswer={() => {}} gridNote="collapsed" />
+              ) : mark === null ? <span class="small soft">No result</span> :
+                <span class={mark ? 'chip good' : 'chip bad'}>{mark ? 'Right' : 'Wrong'}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
 const STATUS = { finished: 'Finished', inProgress: 'In progress', unfinished: 'Unfinished' } as const;
 
 
@@ -198,24 +249,7 @@ export function NicknameDetails({ group, studentIds, groups, sections, questions
             if (r.status !== 'finished') return null;
             const indexes = r.questionIndexes ?? questions.map((_, qi) => qi);
             return (
-              <details key={r.id} class="try-questions">
-                <summary>Try {i + 1} questions</summary>
-                <ul class="item-list">
-                  {indexes.map((qi) => {
-                    const q = questions[qi];
-                    if (!q) return null;
-                    const v = resultFor(r, qi);
-                    return (
-                      <li key={qi}>
-                        <span class="grow"><span dir="auto">{q.title}</span> <span class="small soft">· {conceptTitle(q.templateId)}</span></span>
-                        {v === 1 && <span class="chip good"><Icon name="check" /> Right</span>}
-                        {v === 0 && <span class="chip bad"><Icon name="cross" /> Wrong</span>}
-                        {v === null && <span class="small soft">No result</span>}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
+              <FinishedQuestions key={r.id} quizId={quizId} record={r} number={i + 1} questions={questions} indexes={indexes} />
             );
           })}
         </div>

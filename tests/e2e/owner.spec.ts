@@ -50,7 +50,7 @@ test.describe('sign-in', () => {
     await expect(page.getByText(POPUPS)).toHaveCount(0); // shown only after the Google window fails (signin-page.spec.ts)
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');
-    await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
 
     await signInAs(page, { email: mail(info, 'new'), name: 'Nora New' });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ask for access');
@@ -181,7 +181,7 @@ test.describe('owner', () => {
 
   test('teachers do not see Settings and cannot use its links', async ({ page }, info) => {
     await signInTeacher(page, info, 'tom', 'Tom Teacher');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions', 'Homework']);
     for (const hash of ['#teachers', '#courses']) {
       await page.goto(`teacher.html${hash}`);
       await expect(page.getByText(OWNER_ONLY)).toBeVisible();

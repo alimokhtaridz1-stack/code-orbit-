@@ -2,12 +2,13 @@
 // The engine in src/quiz is bundled in, so the server and the teacher previews use the same code.
 import { randomBytes } from 'node:crypto';
 import type { Answer, Attempt, QuestionInstance } from '../../src/data/schema';
+import type { TryReview } from '../../src/data/tryReview';
 import { createAttempt } from '../../src/quiz/attempt';
 import type { QuizContent } from '../../src/quiz/content';
 import { drawnContent, drawnCounts, drawQuestions } from '../../src/quiz/draw';
 import { isCorrect, scoreAttempt } from '../../src/quiz/marking';
 import {
-  correctOf, toStudentQuestion, type CheckReply, type FinishReply, type StudentQuestion,
+  correctOf, toStudentQuestion, withAnswerKey, type CheckReply, type FinishReply, type StudentQuestion,
 } from '../../src/quiz/studentView';
 import type { Rng, TemplateId } from '../../src/quiz/types';
 
@@ -80,6 +81,22 @@ export function buildTry(
 
 export function studentQuestions(b: BuiltTry): StudentQuestion[] {
   return b.attempt.questions.map((q) => toStudentQuestion(q, Object.hasOwn(b.templateIds, q.questionId) ? b.templateIds[q.questionId] : undefined));
+}
+
+/** Use the student's shuffled choices and the original content index used to save each mark. */
+export function teacherReview(built: BuiltTry, includeAnswers: boolean): TryReview {
+  const answers = includeAnswers ? built.finalAnswers : undefined;
+  const shown = studentQuestions(built);
+  const indexes = new Map(built.questionIds.map((id, i) => [id, built.questionIndexes[i]]));
+  return built.attempt.questions.map((q, i) => {
+    const index = indexes.get(q.questionId);
+    if (index === undefined) throw new Error('Missing question index');
+    return {
+      index,
+      question: withAnswerKey(shown[i]!, correctOf(q), q.explanation),
+      ...(answers ? { answer: Object.hasOwn(answers, q.questionId) ? answers[q.questionId]! : null } : {}),
+    };
+  });
 }
 
 export function checkReply(q: QuestionInstance, right: boolean): CheckReply {

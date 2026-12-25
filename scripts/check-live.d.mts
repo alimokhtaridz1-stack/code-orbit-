@@ -1,4 +1,4 @@
-export const NOTICE: string;
+export const APP_NAME: string;
 export const PAGES: Record<string, string>;
 /** The script files a page loads or preloads, as addresses relative to the site. */
 export function scriptsOf(html: string): string[];

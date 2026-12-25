@@ -272,6 +272,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
                 onInput={(e) => { setNickname(e.currentTarget.value); setError(''); }}
               />
               <p id={`${id}-hint`} class="nickname-hint"><Icon name="alert" /><span>{NICKNAME_MESSAGE}</span></p>
+              <p class="small">Your teacher can see your answers after you finish.</p>
             </div>
             <div class="stack tight">
               <label for={`${id}-student-id`}>{STUDENT_ID_LABEL}</label>
@@ -314,7 +315,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
       {dialog === 'again' && (
         <Dialog title="Start again?" confirmLabel="Start again" onCancel={() => setDialog(null)} onConfirm={confirmAgain}>
-          <p>Your unfinished try stays unfinished, and you cannot go back to it. A new try starts now.</p>
+          <p>If you start again, you won’t be able to return to your current try.</p>
+          <p>Your teacher can see your answers after you finish the new try.</p>
         </Dialog>
       )}
       {dialog === 'forget' && (
@@ -327,7 +329,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             onForget();
           }}
         >
-          <p>This removes your nickname, your class name / student ID and any unfinished try for this quiz from this device. The next student can then type their own. You cannot continue that try after this.</p>
+          <p>This clears your nickname, your class name / student ID and any unfinished try for this quiz from this device. You won’t be able to resume that try.</p>
         </Dialog>
       )}
     </Layout>

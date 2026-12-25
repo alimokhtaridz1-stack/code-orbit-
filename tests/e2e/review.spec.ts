@@ -80,7 +80,7 @@ test.describe('review page', () => {
       ...g('10'), '12G', ...g('4'), '12A', '12B', ...g('1'), ...g('2'), ...g('3'), ...g('7'), '12H',
       ...g('8'), '12E', '12F', ...g('11'), ...g('5'), ...g('6'), '12C', '12D', ...g('9'), '12I', '12J', ...MIX_IDS, ...PY_IDS,
     ]);
-    await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
     await expect(page.getByText('only for the teacher').first()).toBeVisible();
     await expect(page.getByText('not part of the published site').first()).toBeVisible();
     const c = card(page, '3A');
@@ -563,8 +563,8 @@ test.describe('look and shared parts', () => {
     });
     for (const path of PAGES) {
       await page.goto(path);
-      await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
-      await expect(page.getByText('Code Orbit', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
+      await expect(page.getByText('MyLogiBoard', { exact: true }).first()).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       const loaded = await page.evaluate(async () => {
         const out: string[] = [];
@@ -588,7 +588,7 @@ test.describe('look and shared parts', () => {
   test('only code and tables scroll sideways', async ({ page }) => {
     for (const path of PAGES) {
       await page.goto(path);
-      await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+      await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
       const problems = await page.evaluate(() => {
         const out: string[] = [];
         const width = document.documentElement.clientWidth;

@@ -41,7 +41,7 @@ export function e2eSteps({ root, platform, names, node }) {
       command: node,
       args: [
         p.join(root, 'node_modules', 'firebase-tools', 'lib', 'bin', 'firebase.js'),
-        'emulators:exec', '--project', 'demo-code-orbit', '--only', 'auth,firestore,functions', playwright,
+        'emulators:exec', '--project', 'demo-code-orbit', '--only', 'auth,firestore,functions,storage', playwright,
       ],
       cwd: root,
       env: { ...EMULATOR_BUILD, CODE_ORBIT_E2E: 'true' },

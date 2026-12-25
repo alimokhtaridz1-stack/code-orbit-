@@ -51,8 +51,9 @@ const HARNESS = fileURLToPath(new URL('./run_many.py', import.meta.url));
 
 /** Runs every program in real Python 3, in one process. */
 function python(jobs: { code: string; stdin?: string[] }[]): Run[] {
-  const r = spawnSync('python3', ['-I', HARNESS], { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 });
-  if (r.status !== 0) throw new Error(`python3 failed: ${r.error?.message ?? ''} ${r.stderr}`);
+  const python = process.env.PYTHON_3 || (process.platform === 'win32' ? 'python' : 'python3');
+  const r = spawnSync(python, ['-I', HARNESS], { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 });
+  if (r.status !== 0) throw new Error(`Python 3 failed: ${r.error?.message ?? ''} ${r.stderr}`);
   return JSON.parse(r.stdout) as Run[];
 }
 

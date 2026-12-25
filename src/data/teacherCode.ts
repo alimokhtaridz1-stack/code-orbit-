@@ -44,15 +44,21 @@ const isReply = (v: unknown): v is CodeReply => {
 
 /** Sends the code. A refusal (codes off, not verified, already a teacher) becomes an AppError with a plain sentence. */
 export async function redeemCode(code: string): Promise<CodeReply> {
+  const reply = await teacherCall('redeemTeacherCode', { code });
+  if (!isReply(reply)) throw new AppError('unknown', 'Something went wrong. Try again.');
+  return reply;
+}
+
+export async function teacherCall(name: 'redeemTeacherCode' | 'reviewTry' | 'homework', data: Record<string, unknown>): Promise<unknown> {
   const token = await idToken();
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), CALL_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(functionUrl('redeemTeacherCode'), {
+    res = await fetch(functionUrl(name), {
       method: 'POST', signal: stop.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ data: { code } }),
+      body: JSON.stringify({ data }),
     });
   } catch (e) {
     throw new AppError('connection', 'Could not connect. Check your internet and try again.', { cause: e });
@@ -71,6 +77,5 @@ export async function redeemCode(code: string): Promise<CodeReply> {
     throw new AppError(body.error.status === 'PERMISSION_DENIED' || body.error.status === 'UNAUTHENTICATED' ? 'denied' : 'invalid',
       plain ? text : 'Something went wrong. Try again.');
   }
-  if (!isReply(body.result)) throw new AppError('unknown', 'Something went wrong. Try again.');
   return body.result;
 }

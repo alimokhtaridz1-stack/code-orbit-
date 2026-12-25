@@ -5,7 +5,6 @@ import {
 } from '../data/auth';
 import type * as EmailAuth from '../data/emailAuth';
 import { toAppError } from '../data/errors';
-import { popupFailed, REDIRECT_FAILED, REDIRECT_NAVIGATION_TIMEOUT_MS } from '../data/googleSignIn';
 import { GoogleLogo } from '../public/GoogleLogo';
 import { TeacherWelcome } from '../public/TeacherWelcome';
 import { Dialog } from '../ui/Dialog';
@@ -13,7 +12,6 @@ import { Icon } from '../ui/icons';
 import { Layout } from '../ui/Layout';
 import { useDirty } from './dirty';
 
-export const POPUPS = 'Google sign-in did not finish. Allow pop-ups for this site, then try again. Or sign in with email below.';
 export const REQUEST_SENT = "Your account is waiting for the site owner's approval. Check back later.";
 export { NAME_SHOWN } from '../privacy/copy';
 export const CHECK_EMAIL = 'Open the link in that email to verify your address. Then come back to this page and press the button below.';
@@ -113,14 +111,13 @@ const EmailFormLoading = () => (
 function useStep() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const run = async (fn: () => Promise<void>, onError?: (e: unknown) => void) => {
+  const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError('');
     try {
       await fn();
     } catch (e) {
       setError(toAppError(e).message);
-      onError?.(e);
     } finally {
       setBusy(false);
     }
@@ -130,33 +127,7 @@ function useStep() {
 
 export function SignIn({ redirectError = '' }: { redirectError?: string }) {
   const google = useStep();
-  const setGoogleError = google.setError;
-  const [popupHint, setPopupHint] = useState(false);
-  const [redirecting, setRedirecting] = useState(false);
-  // The full-page sign-in normally leaves this page at once. If the page is still here after a
-  // short wait, the move to Google was stopped, so the button comes back with a plain message
-  // instead of staying disabled for ever.
-  useEffect(() => {
-    if (!redirecting) return undefined;
-    const t = setTimeout(() => {
-      setRedirecting(false);
-      setGoogleError(REDIRECT_FAILED);
-    }, REDIRECT_NAVIGATION_TIMEOUT_MS);
-    return () => clearTimeout(t);
-  }, [redirecting, setGoogleError]);
-  const googleSignIn = () => {
-    setPopupHint(false);
-    setRedirecting(false);
-    void google.run(async () => {
-      const person = await signIn();
-      // No person: the pop-up failed and the full-page sign-in is taking this page to Google.
-      if (person === null) setRedirecting(true);
-    }, (e) => {
-      // Decided at once, in the same render as the error: a pop-up failure shows only its polite
-      // hint, never a generic error first and the hint after.
-      setPopupHint(popupFailed(e));
-    });
-  };
+  const googleSignIn = () => void google.run(signIn);
   return (
     <Layout area="plain" homeHref="#home" title="Teacher sign-in">
       <div class="signin signin-welcome stack">
@@ -164,16 +135,12 @@ export function SignIn({ redirectError = '' }: { redirectError?: string }) {
         <section class="panel stack signin-card" aria-label="Sign in">
           {redirectError && <p role="alert" class="message error"><Icon name="alert" /><span>{redirectError}</span></p>}
           <div class="stack tight">
-            <button type="button" class="google-btn" disabled={google.busy || redirecting} onClick={googleSignIn}>
+            <button type="button" class="google-btn" disabled={google.busy} onClick={googleSignIn}>
               <GoogleLogo />
-              <span>{google.busy || redirecting ? 'Signing in…' : 'Sign in with Google'}</span>
+              <span>{google.busy ? 'Signing in…' : 'Sign in with Google'}</span>
             </button>
-            {redirecting && <p role="status" class="small soft">Taking you to Google to sign in…</p>}
           </div>
-          {google.error && !popupHint && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
-          {/* A pop-up that was blocked, closed, cancelled or silent shows only this hint, announced politely. The region
-              is always there (hidden and out of the layout while empty), so screen readers announce the hint when it appears. */}
-          <div role="status" class={popupHint ? undefined : 'visually-hidden'}>{popupHint && <p class="message small">{POPUPS}</p>}</div>
+          {google.error && <p role="alert" class="message error"><Icon name="alert" /><span>{google.error}</span></p>}
           <p class="or"><span>or</span></p>
           <EmailSignIn />
         </section>

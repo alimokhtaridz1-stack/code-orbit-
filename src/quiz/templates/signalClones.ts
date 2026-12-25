@@ -19,7 +19,7 @@ function countQuestion(N: number, K: number, mistakes: number[]): QuestionBody {
   const answer = actors * K;
   const { choices, correctId } = numberChoices(answer, mistakes, (n) => n >= 0);
   return {
-    prompt: 'total is a variable for all actors. What is the value of total when everything has finished?',
+    prompt: 'All actors share the variable total. What is its value after all the scripts finish?',
     notes: [SIGNAL_NOTE],
     code: {
       style: 'blox',

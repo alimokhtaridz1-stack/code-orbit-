@@ -165,55 +165,6 @@
   margin: 0;
   padding-inline-start: 1.4em;
 }
-.step-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--blue) linear-gradient(var(--blue-top), var(--sky));
-  box-shadow: 0 3px 0 var(--blue-low);
-  color: #fff;
-  font-weight: 700;
-}
-/* Questions and answers: native details, so they work with keyboard and screen readers with no script. */
-.landing-faq {
-  display: grid;
-  gap: 10px;
-}
-.landing-faq details {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--panel);
-}
-.landing-faq summary {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 10px 14px;
-  color: var(--heading);
-  font-weight: 600;
-  cursor: pointer;
-}
-.landing-faq summary::marker {
-  color: var(--sky);
-}
-.landing-faq summary::after {
-  content: '›' / '';
-  margin-inline-start: auto;
-  color: var(--sky);
-  font-size: 1.4em;
-  font-weight: 700;
-  line-height: 1;
-}
-.landing-faq details[open] summary::after {
-  transform: rotate(90deg);
-}
-.landing-faq details p {
-  padding: 0 14px 14px;
-}
-
 /* Teacher sign-in with the welcome: beside the card on wide screens, above it on phones.
    The card keeps its narrow width and the sign-in buttons stay in the first screen. */
 .content > .signin.signin-welcome {
@@ -259,18 +210,6 @@
 .teacher-welcome h2 {
   font-size: 1.4rem;
 }
-.welcome-steps {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.welcome-steps li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
 
 /* On phones the welcome stays short, so both sign-in buttons remain in the first screen:
    smaller heading, the steps as compact rows, and the note reduced to its link. */
@@ -294,24 +233,6 @@
   .welcome-lede {
     font-size: 0.9375rem;
     line-height: 1.35;
-  }
-  .welcome-steps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px 14px;
-  }
-  .welcome-steps li {
-    gap: 6px;
-    font-size: 0.875rem;
-    line-height: 1.3;
-  }
-  .teacher-welcome .step-badge {
-    width: 20px;
-    height: 20px;
-    font-size: 0.75rem;
-  }
-  .welcome-note-text {
-    display: none;
   }
   .welcome-note a {
     display: inline-flex;

@@ -3,16 +3,13 @@ import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   browserLocalPersistence, browserPopupRedirectResolver, indexedDBLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, getRedirectResult, GoogleAuthProvider,
   initializeAuth, initializeRecaptchaConfig, inMemoryPersistence, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
-  signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut as firebaseSignOut, updateProfile, type ActionCodeSettings,
+  signInWithCredential, signInWithEmailAndPassword, signInWithRedirect, signOut as firebaseSignOut, updateProfile, type ActionCodeSettings,
   type Auth, type User,
 } from 'firebase/auth';
 import { emulatorHosts, emulatorSettings, releaseSettings } from '../config';
 import type { EmailAction } from './emailAuth';
-import { AppError, guard, toAppError } from './errors';
-import {
-  popupTimeoutMs, racePopupTimeout, raceRedirectNavigation, REDIRECT_FAILED, REDIRECT_NAVIGATION_TIMEOUT_MS,
-  redirectFailure, redirectNavigationStopped, shouldUseRedirect,
-} from './googleSignIn';
+import { AppError, guard } from './errors';
+import { raceRedirectNavigation, REDIRECT_NAVIGATION_TIMEOUT_MS, redirectFailure } from './googleSignIn';
 
 /**
  * True in emulator builds, written as a direct check of the build value so a production build replaces it
@@ -54,41 +51,15 @@ const googleProvider = (): GoogleAuthProvider => {
   return provider;
 };
 
-/** Emulator builds only: lets a browser test shorten the pop-up timeout, so a silent pop-up fails fast. */
-function popupTimeout(): number {
-  if (import.meta.env.VITE_USE_EMULATORS === 'true' && typeof window !== 'undefined') {
-    return popupTimeoutMs((window as { __codeOrbitPopupTimeoutMs?: unknown }).__codeOrbitPopupTimeoutMs);
-  }
-  return popupTimeoutMs(undefined);
-}
-
-/**
- * Google sign-in. The pop-up is tried first. When the pop-up is blocked, closed, cancelled or stays silent
- * (in a fresh tab its helper window can fail without any error, which used to leave the page on "Signing in…"),
- * this falls back to the full-page sign-in: the page leaves for Google and comes back to this page, where
- * finishRedirectSignIn completes the sign-in. Resolves with the person, or null when the page is leaving for
- * Google. When both ways fail — or the move to Google is stopped and the page stays — it rejects with a plain
- * message, so the button always becomes usable again.
- */
-export async function signIn(): Promise<Person | null> {
-  const a = getAuthOnce();
-  const provider = googleProvider();
+/** Use the same tab. A stalled popup otherwise leaves a second window and a minute-long wait. */
+export async function signIn(): Promise<void> {
   try {
-    const cred = await racePopupTimeout(signInWithPopup(a, provider, browserPopupRedirectResolver), popupTimeout());
-    return toPerson(cred.user);
-  } catch (e) {
-    if (!shouldUseRedirect(e)) throw toAppError(e);
-    try {
-      // Firebase's redirect promise never settles once the move to Google starts (the page is
-      // expected to leave), so it is raced: if the page is still here after a short wait, the
-      // move was stopped and sign-in ends with a plain message instead of a stuck button.
-      await raceRedirectNavigation(signInWithRedirect(a, provider, browserPopupRedirectResolver), REDIRECT_NAVIGATION_TIMEOUT_MS);
-      return null; // the page is leaving for Google
-    } catch (redirectError) {
-      if (redirectNavigationStopped(redirectError)) throw new AppError('unknown', REDIRECT_FAILED);
-      // The pop-up failure stays the cause, so the page can show its pop-up hint.
-      throw new AppError('unknown', REDIRECT_FAILED, { cause: e });
-    }
+    await raceRedirectNavigation(
+      signInWithRedirect(getAuthOnce(), googleProvider(), browserPopupRedirectResolver),
+      REDIRECT_NAVIGATION_TIMEOUT_MS,
+    );
+  } catch (error) {
+    throw redirectFailure(error);
   }
 }
 

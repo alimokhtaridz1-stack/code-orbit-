@@ -7,8 +7,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkLive, NOTICE as LIVE_NOTICE, scriptsOf } from '../../scripts/check-live.mjs';
-import { NOTICE } from '../../src/config.ts';
+import { checkLive, APP_NAME as LIVE_APP_NAME, scriptsOf } from '../../scripts/check-live.mjs';
+import { APP_NAME } from '../../src/config.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
@@ -98,8 +98,8 @@ describe('the Deploy workflow', () => {
     expect(steps.indexOf('Sign in to Google Cloud')).toBeLessThan(steps.indexOf('Production settings from Secret Manager'));
     expect(steps.indexOf('Production settings from Secret Manager')).toBeLessThan(steps.indexOf('Publish'));
     expect(steps.indexOf('Publish')).toBeLessThan(steps.indexOf('Check the live site'));
-    expect(d).toContain(['npx firebase', 'deploy --only functions,firestore,hosting --project code-orbit-8545e --non-interactive --force'].join(' '));
-    expect(d).toContain('node scripts/check-live.mjs https://code-practice-uae-2027.web.app');
+    expect(d).toContain(['npx firebase', 'deploy --only functions,firestore,storage,hosting --project code-orbit-8545e --non-interactive --force'].join(' '));
+    expect(d).toContain('node scripts/check-live.mjs https://mylogiboard.web.app');
   });
 });
 
@@ -190,7 +190,7 @@ describe('the live site check', () => {
   const page = (script: string, preload: string) =>
     `<!doctype html><script type="module" crossorigin src="./assets/${script}"></script><link rel="modulepreload" crossorigin href="./assets/${preload}">`;
   const pages: Record<string, string> = { '/': page('index.js', 'copy.js'), '/teacher': page('teacher.js', 'copy.js'), '/privacy': page('privacy.js', 'copy.js') };
-  const assets: Record<string, string> = { '/assets/index.js': 'x', '/assets/teacher.js': 'y', '/assets/privacy.js': 'z', '/assets/copy.js': `const n="${NOTICE}"` };
+  const assets: Record<string, string> = { '/assets/index.js': 'x', '/assets/teacher.js': 'y', '/assets/privacy.js': 'z', '/assets/copy.js': `const n="${APP_NAME}"` };
   const fakeFetch = (over: Record<string, { status: number; body?: string }> = {}) =>
     (async (url: string | URL | Request) => {
       const p = String(url).slice(site.length);
@@ -198,29 +198,30 @@ describe('the live site check', () => {
       return new Response(hit.body ?? '', { status: hit.status });
     }) as typeof fetch;
 
-  it('uses the same notice as the site', () => {
-    expect(LIVE_NOTICE).toBe(NOTICE);
+  it('uses the same app name as the site', () => {
+    expect(APP_NAME).toBe('MyLogiBoard');
+    expect(LIVE_APP_NAME).toBe(APP_NAME);
   });
 
   it('finds the scripts a page loads and preloads', () => {
     expect(scriptsOf(pages['/']!)).toEqual(['/assets/index.js', '/assets/copy.js']);
   });
 
-  it('passes when every page answers 200 and shows the notice', async () => {
+  it('passes when every page answers 200 and shows the app name', async () => {
     expect(await checkLive({ base: site + '/', fetchImpl: fakeFetch(), tries: 1 })).toEqual([]);
   });
 
-  it('fails when a page is missing or the notice is gone, after trying again', async () => {
+  it('fails when a page is missing or the app name is gone, after trying again', async () => {
     const log: string[] = [];
     const problems = await checkLive({
       base: site,
-      fetchImpl: fakeFetch({ '/teacher': { status: 404 }, '/assets/copy.js': { status: 200, body: 'no notice' } }),
+      fetchImpl: fakeFetch({ '/teacher': { status: 404 }, '/assets/copy.js': { status: 200, body: 'no app name' } }),
       tries: 2,
       waitMs: 0,
       log: (l) => log.push(l),
     });
     expect(problems).toContain('/teacher answered 404, not 200.');
-    expect(problems).toContain(`/ does not show the notice "${NOTICE}".`);
+    expect(problems).toContain(`/ does not show the app name "${APP_NAME}".`);
     expect(log).toHaveLength(1);
   });
 

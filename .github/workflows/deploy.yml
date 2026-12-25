@@ -82,14 +82,15 @@ jobs:
             exit 1
           fi
           printf 'FUNCTIONS_REGION=%s\n' 'me-central1' > functions/.env.code-orbit-8545e
+          printf '\nVITE_FIREBASE_AUTH_DOMAIN=mylogiboard.web.app\n' >> .env.production.local
           echo "Production settings are ready (not shown)."
       - name: Publish
         # --force: no questions in this unattended run. Source is the truth: functions, Firestore indexes and field
         # settings that are not in this commit are deleted, and the Artifact Registry clean-up policy is set.
         # The hosting predeploy in firebase.json runs typecheck, unit tests, build, check:build and check:hosting first.
-        run: npx firebase deploy --only functions,firestore,hosting --project code-orbit-8545e --non-interactive --force
+        run: npx firebase deploy --only functions,firestore,storage,hosting --project code-orbit-8545e --non-interactive --force
       - name: Check the live site
-        run: node scripts/check-live.mjs https://code-practice-uae-2027.web.app
+        run: node scripts/check-live.mjs https://mylogiboard.web.app
       - name: Remove the settings files
         if: always()
         run: rm -f .env.production.local functions/.env.code-orbit-8545e

@@ -50,7 +50,7 @@ const Missing = () => <strong>{MISSING_DETAIL}</strong>;
  */
 export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
   return (
-    <Layout area="plain" title="Privacy" backLink={{ href: './', label: 'Back to Code Orbit' }}>
+    <Layout area="plain" title="Privacy" backLink={{ href: './', label: 'Back to MyLogiBoard' }}>
       {!details && (
         <section class="panel stack">
           <p class="message error" role="alert">
@@ -70,21 +70,20 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </nav>
 
       <Section id="short" title="In short" standout>
-        <p>Code Orbit is a coding practice quiz for Logiscool students (Visual Programming, Mix and Python). It is not made or approved by Logiscool. Students do not sign in. They type a nickname, and they may add their class name / student ID.</p>
+        <p>Students do not sign in. They type a nickname, and they may add their class name / student ID.</p>
         <p>Please use a made-up nickname, not your real name. Your teacher uses your nickname to see how your practice is going.</p>
         <p>Your class name / student ID is optional. Only your teacher can see it, so they can tell which student each nickname is. Do not enter your Logiscool password.</p>
-        <p>Results are for practice. They are not official grades.</p>
       </Section>
 
       <Section id="saved" title="What is saved">
-        <p>For each try, Code Orbit saves in Google Firebase: your nickname, and your class name / student ID if you added one. It also saves when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
+        <p>For each try, MyLogiBoard saves in Google Firebase: your nickname, and your class name / student ID if you added one. It also saves when you started and finished, how long you took, what ended the try (you or the timer), your score for each section, your blue stars, which questions were right or wrong, and how many tries you did.</p>
         <p>Your class name / student ID is kept apart from your try, where only your teacher can read it. It is never put on the try itself, and other students never see it.</p>
-        <p>Code Orbit also keeps the questions of each try and your answers, to mark them and to let you continue your try. Your teacher does not see your answers.</p>
+        <p>MyLogiBoard saves your questions and answers so you can continue a try and get your score. After you finish, the teacher who made the quiz can review your answers with you.</p>
         <p>To stop misuse, the quiz server also counts how many tries are started from each network. It keeps only a scrambled form of the network address, and deletes it automatically, usually within a day.</p>
       </Section>
 
       <Section id="not-saved" title="What is not saved">
-        <p>Code Orbit does not ask for or save a student's real name, email, account, photo or address. It has no ads and no tracking.</p>
+        <p>MyLogiBoard does not ask for or save a student's real name, email, account, photo or address. It has no ads and no tracking.</p>
         <p>It never asks for a password. Do not enter your Logiscool password. The class name / student ID box takes only the text you type there, such as your class and number.</p>
       </Section>
 
@@ -96,7 +95,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
 
       <Section id="who" title="Who can see it">
         <ul class="stack">
-          <li>Your teacher can see everything above, except your answers, and only for their own quiz links. Your class name / student ID is part of this: only your teacher can see it.</li>
+          <li>Your teacher can see your results and class name / student ID only for their own quiz links. Answers from older tries that promised privacy stay hidden.</li>
           <li>Other teachers cannot see your results. The site owner approves teachers and can see quiz names, but not your results or your class name / student ID.</li>
           <li>Other students can see only the ranking, if it is on. They never see your class name / student ID. See below.</li>
         </ul>
@@ -108,9 +107,9 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="teachers" title="Teachers">
-        <p>Teachers sign in with Google, or with email and password. Code Orbit saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code). If the site owner removes a teacher, Code Orbit keeps a note of when, so a teacher code cannot add them back.</p>
+        <p>Teachers sign in with Google, or with email and password. MyLogiBoard saves the teacher's name, email and user ID, and when they were approved (by the site owner or with a teacher code). If the site owner removes a teacher, MyLogiBoard keeps a note of when, so a teacher code cannot add them back.</p>
         <p>To stop guessing, tries with a wrong teacher code are counted for up to 24 hours after the last one, with a scrambled network address.</p>
-        <p>{SIGN_IN_PROVIDER} Google keeps the password. Code Orbit never saves it.</p>
+        <p>{SIGN_IN_PROVIDER} Google keeps the password. MyLogiBoard never saves it.</p>
         <p>{NAME_SHOWN} It appears as <strong>Added by</strong> in the shared question bank.</p>
         <p>This is not a Logiscool login. Never enter your Logiscool password.</p>
       </Section>
@@ -119,7 +118,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
         <p>{DEVICE_PRIVACY}</p>
         <p>On a shared computer, press <strong>Not you? Change</strong> on the quiz page to remove everything for that quiz, including your nickname and your class name / student ID.</p>
         <p>{HEARTBEAT_PRIVACY} It holds only dates and the names of the Firebase parts in use. It does not hold your nickname or answers.</p>
-        <p>Code Orbit uses no cookies. A teacher stays signed in on their browser until they press Sign out.</p>
+        <p>MyLogiBoard uses no cookies. A teacher stays signed in on their browser until they press Sign out.</p>
       </Section>
 
       <Section id="where" title="Where it is kept">
@@ -139,7 +138,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
       </Section>
 
       <Section id="services" title="Other services">
-        <p>Google provides the website hosting, Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. Code Orbit adds no other services.</p>
+        <p>Google provides the website hosting, Firebase and teacher sign-in, including reCAPTCHA on the teacher sign-in page. They may use technical data, such as your IP address, to run the site. Student pages do not use reCAPTCHA. MyLogiBoard adds no other services.</p>
       </Section>
     </Layout>
   );

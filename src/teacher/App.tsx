@@ -8,6 +8,7 @@ import { AccessCheck, type TeacherPageProps } from './access';
 import { Courses } from './Courses';
 import { DirtyContext } from './dirty';
 import { CreateQuiz } from './CreateQuiz';
+import { Homework } from '../homework/Homework';
 import { Home } from './Home';
 import { EditorContext, LockedDrafts, type Editors, type EditorStore } from './QuestionForm';
 import { Questions } from './Questions';
@@ -16,7 +17,7 @@ import { AccessRequest, SignIn, SignOutButton, VerifyEmail } from './SignIn';
 import { Teachers } from './Teachers';
 import './teacher.css';
 
-export const PAGES = ['home', 'create', 'results', 'questions', 'add', 'teachers', 'courses'] as const;
+export const PAGES = ['home', 'create', 'results', 'questions', 'add', 'homework', 'teachers', 'courses'] as const;
 export type PageId = (typeof PAGES)[number];
 export const OWNER_ONLY = 'Only the site owner can open Settings.';
 
@@ -196,6 +197,7 @@ const GROUPS: { id: string; label: string; icon: MenuItem['icon']; pages: { id: 
   { id: 'home', label: 'Home', icon: 'home', pages: [{ id: 'home', label: 'Home' }] },
   { id: 'quizzes', label: 'Quiz links', icon: 'quizzes', pages: [{ id: 'create', label: 'Create link' }, { id: 'results', label: 'Student results' }] },
   { id: 'questions', label: 'Questions', icon: 'questions', pages: [{ id: 'questions', label: 'Question bank' }, { id: 'add', label: 'Add question' }] },
+  { id: 'homework', label: 'Homework', icon: 'courses', pages: [{ id: 'homework', label: 'Homework' }] },
   { id: 'settings', label: 'Settings', icon: 'settings', pages: [{ id: 'teachers', label: 'Teachers' }, { id: 'courses', label: 'Courses' }], owner: true },
 ];
 
@@ -224,6 +226,7 @@ function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageI
   let body;
   if (!allowed) body = <section class="panel"><p role="alert">{OWNER_ONLY}</p></section>;
   else if (page === 'home') body = <Home {...props} />;
+  else if (page === 'homework') body = <Homework {...props} />;
   else if (page === 'teachers') body = <Teachers {...props} />;
   else if (page === 'courses') body = <Courses {...props} />;
   else if (page === 'create') body = <CreateQuiz {...props} />;

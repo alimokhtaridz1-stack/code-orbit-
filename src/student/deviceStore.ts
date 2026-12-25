@@ -105,7 +105,7 @@ function isNode(x: unknown, depth = 0): boolean {
   if (x.kind === 'loop' || x.kind === 'if') return Array.isArray(x.body) && x.body.every((n) => isNode(n, depth + 1));
   return false;
 }
-function isAnswer(x: unknown): boolean {
+export function isAnswer(x: unknown): boolean {
   if (!isObj(x)) return false;
   switch (x.type) {
     case 'single': return isStr(x.choiceId);
@@ -121,7 +121,7 @@ function isAnswers(x: unknown): x is Record<string, Answer> {
 const ANSWER_TYPES = ['single', 'multiple', 'text', 'order'];
 const QUESTION_FIELDS = new Set(['questionId', 'sectionId', 'answerType', 'prompt', 'notes', 'code', 'target', 'picture', 'choices', 'templateId']);
 /** A question as the server sends it. A field that is not part of a student question (a key) refuses it. */
-function isQuestion(x: unknown): boolean {
+export function isQuestion(x: unknown): boolean {
   if (!isObj(x) || !Object.keys(x).every((k) => QUESTION_FIELDS.has(k))) return false;
   if (!isStr(x.questionId) || !isStr(x.sectionId) || !isStr(x.prompt)) return false;
   if (!ANSWER_TYPES.includes(x.answerType as string)) return false;

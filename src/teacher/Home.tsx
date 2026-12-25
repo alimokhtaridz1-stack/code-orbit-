@@ -366,7 +366,7 @@ export function Home({ person }: TeacherPageProps) {
           ))}
         </dl>
         <p class="small soft">
-          Tries: open quizzes only. Results are for practice, not official grades.
+          Only open quizzes are included.
         </p>
       </section>
 

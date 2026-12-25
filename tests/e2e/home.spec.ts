@@ -17,7 +17,7 @@ async function signInTeacher(page: Page, info: TestInfo): Promise<TestTeacher> {
 test('a new teacher sees the menu, the empty message and the quick actions', async ({ page }, info) => {
   await signInTeacher(page, info);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
-  await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions']);
+  await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions', 'Homework']);
   await expect(page.getByText('You have no quiz links yet.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create link' }).first()).toHaveAttribute('href', '#create');
   await expect(page.getByRole('link', { name: 'Add question' })).toHaveAttribute('href', '#add');

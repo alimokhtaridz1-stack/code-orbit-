@@ -235,6 +235,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
             <button type="button" class="btn alt small-btn" onClick={onSaveAgain}>Save again</button>
           )}
         </div>
+        {!limitReached && <p class="small">If you try again, your teacher can see your answers after you finish.</p>}
         <div class="row quiz-actions">
           {limitReached ? (
             <p class="message" role="status">{TRY_LIMIT_REACHED}</p>

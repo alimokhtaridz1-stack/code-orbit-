@@ -35,5 +35,11 @@ export default defineConfig({
   ],
   webServer: e2e
     ? { command: 'node scripts/serve-hosting.mjs', url: baseURL, reuseExistingServer: false, env: { EMULATOR_ORIGINS: emulators } }
-    : { command: `npx vite --host 127.0.0.1 --port ${PORT} --strictPort`, url: `${baseURL}review.html`, reuseExistingServer: false },
+    : {
+        command: `npx vite --host 127.0.0.1 --port ${PORT} --strictPort`,
+        url: `${baseURL}review.html`,
+        reuseExistingServer: false,
+        // Review also opens the public pages. Keep their Firebase initialization local.
+        env: { VITE_USE_EMULATORS: 'true' },
+      },
 });

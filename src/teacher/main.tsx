@@ -167,7 +167,7 @@ function Boot() {
           <div class="boot-card boot-card-narrow" />
         </div>
       </div>
-      <p class="boot-status" role="status">Loading Code Orbit…</p>
+      <p class="boot-status" role="status">Loading MyLogiBoard…</p>
     </>
   );
 }

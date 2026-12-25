@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import { useId, useRef } from 'preact/hooks';
-import { APP_NAME, NOTICE } from '../config';
+import { useId, useRef, useState } from 'preact/hooks';
+import { APP_NAME } from '../config';
 import { Icon, Planet, type IconName } from './icons';
 import './theme.css';
 
@@ -19,7 +19,7 @@ export type LayoutProps = {
   menu?: MenuItem[]; // not shown in the plain area
   tabs?: TabItem[]; // teacher area only
   title: string; // the only h1 on the page
-  homeHref?: string; // where the Code Orbit name at the top goes; the teacher home in the teacher area, the site root otherwise
+  homeHref?: string; // where the MyLogiBoard name at the top goes; the teacher home in the teacher area, the site root otherwise
   backLink?: { href: string; label: string }; // a way back, shown above the title on plain pages
   extra?: ComponentChildren; // a small item at the end of the header, such as the course or the timer
   children?: ComponentChildren;
@@ -62,8 +62,9 @@ function NavEntry({ item, icon, class: name }: { item: NavItem; icon?: IconName;
 
 const Brand = ({ href }: { href: string }) => <a class="brand" href={href}><Planet /><span>{APP_NAME}</span></a>;
 
-/** The frame around every page. It always shows the app name and the notice. */
+/** The frame around every page. It always shows the app name. */
 export function Layout({ area, user, menu = [], tabs = [], title, homeHref, backLink, extra, children }: LayoutProps) {
+  const [collapsed, collapse] = useState(false);
   const brand = <Brand href={homeHref ?? (area === 'teacher' ? '#home' : './')} />;
   const main = useRef<HTMLElement>(null);
   // Moves focus without changing the address, because pages may use the part after #.
@@ -72,7 +73,6 @@ export function Layout({ area, user, menu = [], tabs = [], title, homeHref, back
     main.current?.focus();
   };
   const skipLink = <a class="skip-link" href="#content" onClick={skip}>Skip to content</a>;
-  const notice = <footer class="notice"><p>{NOTICE}</p></footer>;
 
   if (area === 'plain') {
     return (
@@ -92,7 +92,6 @@ export function Layout({ area, user, menu = [], tabs = [], title, homeHref, back
           <h1 dir="auto" tabIndex={-1}>{title}</h1>
           {children}
         </main>
-        {notice}
       </div>
     );
   }
@@ -110,7 +109,8 @@ export function Layout({ area, user, menu = [], tabs = [], title, homeHref, back
             {user.detail && <span class="profile-detail" dir="auto">{user.detail}</span>}
           </div>
         )}
-        <nav aria-label={area === 'teacher' ? 'Teacher menu' : 'Student menu'}>
+        {area === 'teacher' && <button type="button" class="teacher-nav-toggle" aria-expanded={!collapsed} aria-controls="teacher-navigation" onClick={()=>collapse(!collapsed)}>{collapsed?'Show menu':'Hide menu'}</button>}
+        <nav id={area==='teacher'?'teacher-navigation':undefined} class={collapsed?'collapsed':''} aria-label={area === 'teacher' ? 'Teacher menu' : 'Student menu'}>
           {menu.map((item) => <NavEntry key={item.id} item={item} icon={item.icon} class="side-link" />)}
         </nav>
       </div>
@@ -127,7 +127,6 @@ export function Layout({ area, user, menu = [], tabs = [], title, homeHref, back
           )}
         </header>
         <main class="content" id="content" tabIndex={-1} ref={main}>{children}</main>
-        {notice}
       </div>
     </div>
   );

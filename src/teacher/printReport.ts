@@ -98,9 +98,9 @@ export function buildClassReportHtml(input: ClassReportInput): string {
 <html lang="en">
 <head><meta charset="utf-8"><title>Class report: ${esc(input.quizName)}</title><style>${CSS}</style></head>
 <body>
-<p class="brand">Code Orbit</p>
+<p class="brand">MyLogiBoard</p>
 <h1>Class report: <span dir="auto">${esc(input.quizName)}</span></h1>
-<p class="meta">${input.courseName ? `<span dir="auto">${esc(input.courseName)}</span> · ` : ''}Made ${esc(whenText(input.generatedAt))}. Results are for practice, not official grades. Nicknames are not verified.</p>
+<p class="meta">${input.courseName ? `<span dir="auto">${esc(input.courseName)}</span> · ` : ''}Made ${esc(whenText(input.generatedAt))}. Nicknames are not verified.</p>
 <h2>Class snapshot</h2>
 <table class="snapshot"><tbody>${snapshotRows}</tbody></table>
 <p class="note">${s.withFinished} of ${s.nicknames} nicknames have a finished try · ${s.unfinishedTries} unfinished ${s.unfinishedTries === 1 ? 'try' : 'tries'} · Each try has ${s.perTry} ${s.perTry === 1 ? 'question' : 'questions'}.</p>
@@ -112,7 +112,7 @@ ${teachRows}
 <h2>Hardest questions</h2>
 ${hardestRows}
 ${extra ? `<p class="note">${esc(extra)}</p>` : ''}
-<p class="foot">Results delete themselves after ${RETENTION_DAYS} days. Unofficial practice quiz. Not made or approved by Logiscool.</p>
+<p class="foot">Results delete themselves after ${RETENTION_DAYS} days.</p>
 </body>
 </html>`;
 }

@@ -55,7 +55,7 @@ test.describe('opening the site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
     await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Teacher sign-in' })).toHaveAttribute('href', 'teacher.html');
-    await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
   });
 
   test('damaged, missing and closed links all show the same message', async ({ page }) => {
@@ -128,7 +128,7 @@ test.describe('Start', () => {
     await expect(page.getByText(/Your teacher sees/)).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText(/Firebase|server/);
     await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', 'privacy.html');
-    await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByText(NO_STORAGE)).toHaveCount(0);
   });

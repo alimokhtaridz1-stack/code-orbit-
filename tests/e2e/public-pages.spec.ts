@@ -1,7 +1,6 @@
 // Public pages before sign-in against the emulator build (npm run test:e2e -- public-pages): the landing
 // page at / for a visitor with no quiz link, the teacher welcome above the sign-in form, fast first load
-// (the landing never downloads the quiz or Firebase code), and the Google sign-in redirect fallback when
-// the pop-up is blocked or stays silent.
+// (the landing never downloads the quiz or Firebase code), and same-tab Google sign-in.
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { seedTeacher, uidOfEmail } from './helpers';
 
@@ -11,13 +10,11 @@ const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new li
 const googleButton = (page: Page) => page.getByRole('button', { name: 'Sign in with Google' });
 
 /**
- * Firebase first loads Google's iframe helper (gapi) from apis.google.com, then opens the sign-in window.
+ * Firebase first loads Google's iframe helper (gapi) from apis.google.com, then redirects in the same tab.
  * A small stand-in for gapi keeps these tests offline; each test then chooses what window.open does.
  */
 const gapiStub = () => {
-  // send answers the SDK's web-storage check ("supported"), so the pop-up flow reaches the point where
-  // it waits for the window, as it does with Google's real helper. Like the real helper (a message
-  // round-trip), the answer arrives asynchronously.
+  // Answer the SDK's storage check asynchronously, like the real iframe.
   const iframe = {
     restyle: async () => undefined,
     ping: (done: () => void) => Promise.resolve(done()),
@@ -50,31 +47,26 @@ const gapiStub = () => {
 };
 
 test.describe('the landing page', () => {
-  test('says what Code Orbit is in one line, with the teacher and student paths and answers, and no explaining sections', async ({ page }) => {
+  test('says what MyLogiBoard is in one line, with the teacher and student paths and no extra sections', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
-    await expect(page.getByText(/Free coding practice for Logiscool students: Visual Programming, Mix and Python\./)).toBeVisible();
+    await expect(page.getByText(/Practise Visual Programming, Mix and Python\./)).toBeVisible();
 
     const teachers = page.getByRole('region', { name: 'For teachers' });
     await expect(teachers.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByRole('link', { name: 'Teacher sign-in', exact: true })).toHaveAttribute('href', 'teacher.html');
 
-    const students = page.getByRole('region', { name: "I'm a student: open your quiz link" });
+    const students = page.getByRole('region', { name: "For students" });
     await expect(students.getByText('Open the quiz link from your teacher.')).toBeVisible();
     await expect(students.getByText('No account or password needed.')).toBeVisible();
 
-    // No long explaining sections: the old "How Code Orbit works" steps and the sample results picture are gone.
-    await expect(page.getByRole('region', { name: 'How Code Orbit works' })).toHaveCount(0);
+    // No long explaining sections: the old "How MyLogiBoard works" steps and the sample results picture are gone.
+    await expect(page.getByRole('region', { name: 'How MyLogiBoard works' })).toHaveCount(0);
     await expect(page.getByRole('figure')).toHaveCount(0);
     await expect(page.getByText(/made up/)).toHaveCount(0);
-    await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
 
-    const faq = page.getByRole('region', { name: 'Questions and answers' });
-    await expect(faq.locator('details')).toHaveCount(5);
-    await faq.getByText('How long are results kept?').click();
-    await expect(faq.getByText(/Tries are deleted automatically 30 days after they start/)).toBeVisible();
-    await faq.getByText('Do students need an account?').click();
-    await expect(faq.getByText('No. Students open the quiz link and type a nickname.')).toBeVisible();
+    await expect(page.locator('.landing-faq')).toHaveCount(0);
 
     // No privacy summary box: the privacy page is one link away.
     await expect(page.getByRole('region', { name: 'Private by design' })).toHaveCount(0);
@@ -109,8 +101,6 @@ test.describe('the landing page', () => {
       const box = (await page.getByRole('link', { name }).boundingBox())!;
       expect(box.height, name).toBeGreaterThanOrEqual(48);
     }
-    const summary = (await page.locator('.landing-faq summary').first().boundingBox())!;
-    expect(summary.height).toBeGreaterThanOrEqual(48);
   });
 
   test('keyboard: the skip link works and the teacher path is reachable with a visible focus', async ({ page }) => {
@@ -153,32 +143,29 @@ test.describe('the landing page', () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto('./');
-    await expect(page.getByText('Loading Code Orbit…')).toBeVisible();
-    await expect(page.getByText(/Code Orbit needs JavaScript to run/)).toBeVisible();
-    await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+    await expect(page.getByText('Loading MyLogiBoard…')).toBeVisible();
+    await expect(page.getByText(/MyLogiBoard needs JavaScript to run/)).toBeVisible();
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
     await context.close();
   });
 });
 
 test.describe('the teacher sign-in page', () => {
-  test('welcomes the teacher and explains the three steps, with the form unchanged', async ({ page }) => {
+  test('welcomes the teacher with a short introduction, with the form unchanged', async ({ page }) => {
     await page.goto('teacher.html');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teacher sign-in');
     const welcome = page.getByRole('region', { name: 'Welcome, teacher' });
-    await expect(welcome.getByText('Free coding practice for Logiscool students: Visual Programming, Mix and Python.')).toBeVisible();
-    await expect(welcome.getByText('Make a quiz link.')).toBeVisible();
-    await expect(welcome.getByText('Students practise with a nickname.')).toBeVisible();
-    await expect(welcome.getByText('See what to teach next.')).toBeVisible();
+    await expect(welcome.getByText('Create quizzes and check your class results.')).toBeVisible();
     await expect(googleButton(page)).toBeVisible();
     await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
-    await welcome.getByRole('link', { name: 'About Code Orbit' }).click();
+    await welcome.getByRole('link', { name: 'About MyLogiBoard' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open your quiz link');
   });
 
-  test('a blocked Google pop-up falls back to the full-page sign-in and lands signed in', async ({ page }) => {
+  test('Google returns to the signed-in teacher page with popups blocked', async ({ page }) => {
     // A fresh account per project: the desktop run approves its account, and the emulator gives the
     // same email the same user id, so a shared email would land the phone run straight on Home.
-    const email = `redirect-teacher-${test.info().project.name}@example.com`;
+    const email = `redirect-teacher-${test.info().project.name}-${test.info().testId}@example.com`;
     await page.addInitScript(gapiStub);
     await page.addInitScript(() => { window.open = () => null; }); // a pop-up blocker
     await page.goto('teacher.html');
@@ -229,28 +216,26 @@ test.describe('the teacher sign-in page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home', { timeout: 30_000 });
   });
 
-  test('a silent Google pop-up times out into the full-page sign-in, and the button never wedges', async ({ page }) => {
+  test('Google sign-in uses the same tab without opening a popup or waiting for one', async ({ page }) => {
     let handlerHits = 0;
     await page.route('**/emulator/auth/handler**', async (route) => {
       handlerHits++;
-      const back = new URL('teacher.html', route.request().frame().url()).href;
-      await route.fulfill({ status: 302, headers: { location: back } });
+      await route.fulfill({ status: 302, headers: { location: 'http://127.0.0.1:4173/teacher' } });
     });
     await page.addInitScript(gapiStub);
     await page.addInitScript(() => {
-      (window as unknown as { __codeOrbitPopupTimeoutMs: number }).__codeOrbitPopupTimeoutMs = 2500;
-      // A window that opens but never answers: the fresh-tab failure behind "Signing in…" for ever.
-      window.open = () => ({ closed: false, close() {}, focus() {}, location: { href: '' } }) as unknown as Window;
+      window.open = () => {
+        sessionStorage.setItem('popupTried', 'yes');
+        return null;
+      };
     });
     await page.goto('teacher.html');
     await expect(googleButton(page)).toBeVisible();
     await googleButton(page).click();
-    // The button's own text changes while it waits, so follow it by its class, not its name.
-    const google = page.locator('.google-btn');
-    await expect(google).toHaveText(/Signing in…/);
-
-    // The timeout sends the page to Google's full-page sign-in; the route sends it straight back.
-    await expect.poll(() => handlerHits, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(() => handlerHits, { timeout: 10_000 }).toBe(1);
+    await page.waitForURL('**/teacher');
+    await expect(googleButton(page)).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem('popupTried'))).toBeNull();
     await expect(googleButton(page)).toBeEnabled({ timeout: 30_000 });
     await expect(googleButton(page)).toHaveText(/Sign in with Google/);
     await expect(page.getByText('Signing in…')).toHaveCount(0);

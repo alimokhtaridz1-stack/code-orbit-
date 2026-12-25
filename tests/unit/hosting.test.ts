@@ -17,7 +17,7 @@ const FUNCTIONS = 'https://me-central1-code-orbit-8545e.cloudfunctions.net';
 const FIRESTORE = 'https://firestore.googleapis.com';
 // The Google sign-in window: the site's own address (the same site as the page, so Safari and Firefox let the
 // full-page sign-in finish), and the project's firebaseapp.com address that older builds still use.
-const AUTH_HANDLERS = ['https://code-practice-uae-2027.web.app', 'https://code-orbit-8545e.firebaseapp.com'];
+const AUTH_HANDLERS = ['https://mylogiboard.web.app', 'https://code-orbit-8545e.firebaseapp.com'];
 const SIGN_IN = ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'];
 const STUDENT = ['/', '/index.html'];
 const TEACHER = ['/teacher', '/teacher.html'];
@@ -28,8 +28,8 @@ const header = (path: string, name: string) => headersFor(hosting, path)[name.to
 const csp = (path: string) => parseCsp(header(path, 'Content-Security-Policy') ?? '');
 
 describe('the Hosting site', () => {
-  it('publishes dist/ to the site code-practice-uae-2027, without dot files and without a catch-all rewrite', () => {
-    expect(hosting.site).toBe('code-practice-uae-2027');
+  it('publishes dist/ to the site mylogiboard, without dot files and without a catch-all rewrite', () => {
+    expect(hosting.site).toBe('mylogiboard');
     expect(hosting.public).toBe('dist');
     expect(hosting.ignore).toEqual(expect.arrayContaining(['firebase.json', '**/.*', '**/node_modules/**']));
     expect(hosting.cleanUrls).toBe(true);
@@ -229,8 +229,8 @@ describe('checkHosting: the build and the Content-Security-Policy agree', () => 
     expect(other).toEqual([expect.stringMatching(/^index.html: .*made-up-project/), expect.stringMatching(/^teacher.html: .*made-up-project/)]);
   });
 
-  it('accepts a build whose sign-in address is the site itself (code-practice-uae-2027.web.app)', async () => {
-    expect(await checkHosting(await built(values({ authDomain: 'code-practice-uae-2027.web.app' })), hosting)).toEqual([]);
+  it('accepts a build whose sign-in address is the site itself (mylogiboard.web.app)', async () => {
+    expect(await checkHosting(await built(values({ authDomain: 'mylogiboard.web.app' })), hosting)).toEqual([]);
   });
 
   it('refuses a build whose sign-in address the teacher page may not open', async () => {

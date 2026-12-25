@@ -86,7 +86,7 @@ test('a student quiz, the teacher sign-in and the privacy page run without a CSP
   const seen = await watch(context);
 
   await page.goto('./');
-  await expect(page.getByText(NOTICE, { exact: true })).toBeVisible();
+  await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
   await studentQuiz(page);
 
   await page.goto('teacher.html');

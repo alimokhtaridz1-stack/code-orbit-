@@ -60,7 +60,7 @@ const EVERY_FILE = [
 ];
 // Firebase Auth, its email sign-in and the reCAPTCHA that protects it: teacher pages only. (The reCAPTCHA script
 // addresses themselves are not a sign: firebase/app, on every page, lists them as scripts it may load.)
-const AUTH = /identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|signInWithPopup|signInWithIdp|signInWithPassword|accounts:signUp|recaptchaConfig|grecaptcha/;
+const AUTH = /identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|signInWithPopup|signInWithRedirect|signInWithIdp|signInWithPassword|accounts:signUp|recaptchaConfig|grecaptcha/;
 
 /** Inline code in a page: a <script> without src, a <style> element, a style="" attribute or an on...="" handler. */
 const INLINE = /<script\b(?![^>]*\ssrc\s*=)[^>]*>|<style\b|<[a-z][^>]*\s(?:style|on[a-z]+)\s*=/i;

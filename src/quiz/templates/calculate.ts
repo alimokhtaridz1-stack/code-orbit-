@@ -17,8 +17,8 @@ function actionNode(a: Action): CodeNode {
 }
 
 function actionText(a: Action): string {
-  if (!('inner' in a)) return a.add >= 0 ? `adds ${a.add}` : `takes away ${-a.add}`;
-  return `the inner loop adds ${a.add} ${timesText(a.inner)}, which is ${a.inner * a.add}`;
+  if (!('inner' in a)) return a.add >= 0 ? `add ${a.add}` : `subtract ${-a.add}`;
+  return `add ${a.add} ${timesText(a.inner)} in the inner loop (that adds ${a.inner * a.add})`;
 }
 
 const actionAmount = (a: Action): number => ('inner' in a ? a.inner * a.add : a.add);
@@ -37,7 +37,7 @@ function nestedQuestion(
   }
   const { choices, correctId } = numberChoices(total, mistakes(total), (n) => n >= 0);
   return {
-    prompt: 'What is the value of total when the code has finished?',
+    prompt: 'What is the final value of total?',
     notes: [],
     code: {
       style: 'blox',

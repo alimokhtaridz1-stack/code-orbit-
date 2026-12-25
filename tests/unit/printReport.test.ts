@@ -66,9 +66,9 @@ describe('the printable class report', () => {
 
   it('keeps the practice wording and the disclaimer exactly', () => {
     const html = report();
-    expect(html).toContain('Results are for practice, not official grades.');
+    expect(html).not.toContain('Results are for practice, not official grades.');
     expect(html).toContain('Nicknames are not verified.');
-    expect(html).toContain('Unofficial practice quiz. Not made or approved by Logiscool.');
+    expect(html).not.toContain('Unofficial practice quiz. Not made or approved by Logiscool.');
   });
 
   it('says so when every concept is at 70% or more, and only then', () => {

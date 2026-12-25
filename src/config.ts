@@ -1,5 +1,4 @@
-export const APP_NAME = 'Code Orbit';
-export const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
+export const APP_NAME = 'MyLogiBoard';
 
 /** The made-up project the emulators use. Automated tests never use a real project. */
 export const EMULATOR_PROJECT = 'demo-code-orbit';

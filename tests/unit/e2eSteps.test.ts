@@ -43,7 +43,7 @@ describe('e2eSteps', () => {
       expect(steps[1]!.cwd).toBe([root, 'functions'].join(sep));
       const [firebase, ...rest] = steps[2]!.args;
       expect(firebase).toBe([root, 'node_modules', 'firebase-tools', 'lib', 'bin', 'firebase.js'].join(sep));
-      expect(rest.slice(0, 5)).toEqual(['emulators:exec', '--project', 'demo-code-orbit', '--only', 'auth,firestore,functions']);
+      expect(rest.slice(0, 5)).toEqual(['emulators:exec', '--project', 'demo-code-orbit', '--only', 'auth,firestore,functions,storage']);
       // The script that firebase runs inside the emulators is one argument.
       expect(rest).toHaveLength(6);
       const quoted = platform === 'win32' ? '"teacher can sign in"' : `'teacher can sign in'`;

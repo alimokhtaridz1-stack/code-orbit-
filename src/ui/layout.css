@@ -252,13 +252,6 @@
 .plain .content li {
   max-width: 70ch;
 }
-.notice {
-  padding: 18px 16px 22px;
-  border-top: 1px solid var(--line);
-  color: var(--soft);
-  font-size: 0.875rem;
-  text-align: center;
-}
 
 @media (max-width: 900px) {
   .with-menu {
@@ -358,4 +351,10 @@
   .layout.teacher .content,.layout.student .content {
     padding: 16px 12px;
   }
+}
+
+.teacher-nav-toggle {display:none}
+@media(max-width:900px){
+  .teacher-nav-toggle {display:block;grid-column:1/-1;justify-self:start;background:transparent;color:inherit;border:1px solid currentColor;border-radius:12px;padding:8px 14px;min-height:44px;font:inherit;cursor:pointer}
+  .layout.teacher .side nav.collapsed {display:none}
 }

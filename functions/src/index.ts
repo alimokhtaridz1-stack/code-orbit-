@@ -10,6 +10,7 @@ import * as logger from 'firebase-functions/logger';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp, type DocumentData, type Transaction } from 'firebase-admin/firestore';
 import type { Answer, Attempt } from '../../src/data/schema';
+import type { TryReview } from '../../src/data/tryReview';
 import { contentSummary, decodeContent, InvalidContentError, isVersionError, UNSUPPORTED_MESSAGE, type QuizContent } from '../../src/quiz/content';
 import { questionsPerTryOf } from '../../src/quiz/draw';
 import { isCorrect } from '../../src/quiz/marking';
@@ -22,7 +23,7 @@ import {
 import type { CheckReply, FinishReply, ResumeReply, StartReply, TryStarsReply } from '../../src/quiz/studentView';
 import type { TemplateId } from '../../src/quiz/types';
 import {
-  BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, type BuiltTry, type FinishFields,
+  BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, teacherReview, type BuiltTry, type FinishFields,
 } from './core';
 import { deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
@@ -30,7 +31,7 @@ import { CodeRefusal, redeemCode } from './teacherCode';
 import { addMissingStarterCourses, mayAddStarters } from './starterCourses';
 import { checkStartLimit, StartLimited, type CountStart } from './startGate';
 import {
-  parseCheckInput, parseFinishInput, parseResumeInput, parseStartInput, PayloadError, type TryRef,
+  parseCheckInput, parseFinishInput, parseResumeInput, parseReviewInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
 
 // Next to the Firestore location chosen at setup (see SETUP.md).
@@ -44,7 +45,10 @@ setGlobalOptions({
   minInstances: 0, // no fixed cost
   maxInstances: 10, // a cost ceiling
 });
+import { homeworkRequest, cleanHomework } from './homework';
 initializeApp();
+export const homework = onCall({ cors:true, maxInstances:4 },homeworkRequest);
+export const purgeHomework = onSchedule({ schedule:'30 3 * * *', timeZone:'Asia/Dubai', region:SCHEDULE_REGION, maxInstances: 1, timeoutSeconds:540 },cleanHomework);
 const db = getFirestore();
 
 const MESSAGES = {
@@ -447,7 +451,10 @@ export const startTry = callable(parseStartInput, async (input, now, req): Promi
     sectionCounts: made.counts.sectionCounts,
     questionIndexes: made.built.questionIndexes,
   });
-  batch.create(builtRef(input.quizId, tryId), { ...builtToDoc(made.built), expireAt });
+  batch.create(builtRef(input.quizId, tryId), {
+    ...builtToDoc(made.built), expireAt,
+    ...(input.reviewNotice ? { reviewTeacherId: q.get('teacherId') } : {}),
+  });
   // The optional class name / student ID, in the same batch so it can never be saved without its
   // try. It is never put on the try itself and never sent back to the student. It has the try's
   // expireAt, so the daily cleanup and the TTL backstop delete it with the try.
@@ -464,6 +471,32 @@ export const startTry = callable(parseStartInput, async (input, now, req): Promi
   // Only a quiz with its ranking on reads and sends the place.
   if (quiz.ranking) reply.standing = standingOf(await displayTotals(input.quizId), nick.key);
   return reply;
+});
+
+/** Read a finished attempt on demand. The private documents stay closed to all client SDKs. */
+export const reviewTry = callable(parseReviewInput, async ({ quizId, tryId }, now, req): Promise<TryReview> => {
+  const auth = req.auth;
+  if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const provider = auth.token.firebase.sign_in_provider;
+  const denied = () => new HttpsError('permission-denied', 'You cannot review this try.');
+  if (auth.token.email_verified !== true || (provider !== 'google.com' && provider !== 'password')) throw denied();
+  return db.runTransaction(async (tx) => {
+    const [quiz, teacher, owner, removed] = await tx.getAll(
+      quizRef(quizId), db.collection('teachers').doc(auth.uid),
+      db.collection('owners').doc(auth.uid), db.collection('removedTeachers').doc(auth.uid),
+    );
+    if (quiz?.get('teacherId') !== auth.uid || removed?.exists ||
+        (!teacher?.exists && !(provider === 'google.com' && owner?.exists))) throw denied();
+    const attempt = await tx.get(attemptRef(quizId, tryId));
+    const saved = (await tx.get(builtRef(quizId, tryId))).data();
+    // Deleting a Firestore parent does not delete its subcollections. Do not inherit orphan tries.
+    if (!quiz.createTime || !attempt.createTime || quiz.createTime.toMillis() > attempt.createTime.toMillis() ||
+        attempt.get('status') !== 'finished' || !saved || (ms(attempt.get('expireAt')) ?? 0) <= now) {
+      throw fail('not-found', 'This try is unavailable.');
+    }
+    if (saved.reviewTeacherId !== undefined && saved.reviewTeacherId !== auth.uid) throw denied();
+    return teacherReview(builtFromDoc(saved), saved.reviewTeacherId === auth.uid);
+  });
 });
 
 /** Continues a running try. Once its time is over, it finishes it with the saved answers sent. */

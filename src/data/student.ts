@@ -146,7 +146,7 @@ export async function startTry(quizId: string, nickname: Nickname, previousTryId
   if (clean.nickname !== nickname.nickname || clean.key !== nickname.key) throw new AppError('invalid', 'The nickname is not valid.');
   const studentId = startStudentId(quizId, clean.key, nickname.studentId);
   const reply = await call<StartReply>('startTry', {
-    quizId, nickname: clean.nickname, ...(previousTryId ? { previousTryId } : {}), ...(studentId ? { studentId } : {}),
+    quizId, nickname: clean.nickname, reviewNotice: true, ...(previousTryId ? { previousTryId } : {}), ...(studentId ? { studentId } : {}),
   });
   if (!reply || !Array.isArray(reply.questions) || reply.questions.length === 0) throw new AppError('unknown');
   return reply;

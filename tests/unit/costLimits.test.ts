@@ -19,15 +19,17 @@ describe('quiz server cost limits', () => {
   });
 
   it('every student function goes through the one checked callable (input checked by shape and size first)', () => {
-    // The other two onCalls are the teacher code and addStarterCourses (signed-in teachers only): see the next test.
-    expect(source.match(/\bonCall\(/g)).toHaveLength(3);
+    // The other three onCalls are homework, the teacher code and addStarterCourses (signed-in teachers only): see the next test.
+    expect(source.match(/\bonCall\(/g)).toHaveLength(4);
+    expect(source).toContain('homework = onCall({ cors:true, maxInstances:4 },homeworkRequest)');
     for (const name of ['startTry', 'resumeTry', 'checkAnswer', 'finishTry']) {
       expect(source).toMatch(new RegExp(`export const ${name} = callable\\(parse`));
     }
   });
 
   it('no function raises the global limits; the daily cleanup runs one copy at a time', () => {
-    expect(source.match(/maxInstances/g)).toHaveLength(4);
+    expect(source.match(/maxInstances/g)).toHaveLength(6);
+    expect(source).toMatch(/purgeHomework = onSchedule\(\{[^}]*maxInstances: 1, timeoutSeconds:540/);
     // addStarterCourses: at most 2 copies, no secrets, takes no input.
     const starters = source.slice(source.indexOf('export const addStarterCourses = onCall('));
     expect(starters).toMatch(/^export const addStarterCourses = onCall\(\{[^}]*\bmaxInstances: 2 \}/);
@@ -52,6 +54,7 @@ describe('quiz server cost limits', () => {
     expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\btimeZone: 'Asia\/Dubai',/);
     expect(cleanup).toMatch(/^export const cleanupOldTries = onSchedule\(\{[^}]*\bregion: SCHEDULE_REGION,/);
     expect(source).toContain("const SCHEDULE_REGION = process.env.SCHEDULE_REGION || FUNCTIONS_REGION;");
-    expect(source.match(/\bonSchedule\(/g)).toHaveLength(1);
+    expect(source.match(/\bonSchedule\(/g)).toHaveLength(2);
+    expect(source).toContain("purgeHomework = onSchedule({ schedule:'30 3 * * *', timeZone:'Asia/Dubai', region:SCHEDULE_REGION");
   });
 });

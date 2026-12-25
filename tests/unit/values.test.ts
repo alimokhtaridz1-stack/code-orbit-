@@ -64,6 +64,11 @@ describe('hasTwoValueSets', () => {
 });
 
 describe('pickValues', () => {
+  it('keeps the same seeded choices on a first try as when no key matches', () => {
+    for (let s = 0; s < 100; s++) {
+      expect(pickValues(two, params, seeded(s))).toEqual(pickValues(two, params, seeded(s), 'absent'));
+    }
+  });
   it('never repeats the previous key', () => {
     for (let s = 0; s < 100; s++) {
       expect(pickValues(two, params, seeded(s), valueKey({ a: 1 }))).toEqual({ a: 2 });
