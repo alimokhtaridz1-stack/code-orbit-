@@ -312,3 +312,15 @@ describe('an ordering question whose shuffle lands on the correct order', () => 
     expect(isCorrect(q, { type: 'order', itemIds: q.choices.map((x) => x.id) })).toBe(false);
   });
 });
+
+it('P2H retries change the printed expression even when a hidden operand changes', () => {
+  const question = contentFor('431').sections.flatMap(s => s.questions).find(q => q.id === 'builtin-P2H-v1')!;
+  const content = small([question]);
+  const rng = seeded(42);
+  let before = createAttempt(content, rng);
+  for (let i = 0; i < 3000; i++) {
+    const after = createAttempt(content, rng, before);
+    expect(after.questions[0]!.code).not.toEqual(before.questions[0]!.code);
+    before = after;
+  }
+});
