@@ -1,0 +1,382 @@
+- link "Skip to content":
+  - /url: "#content"
+- link "MyLogiBoard":
+  - /url: "#home"
+  - generic: MyLogiBoard
+- generic: Dot Author
+- generic: Teacher
+- navigation "Teacher menu":
+  - link "Home":
+    - /url: "#home"
+    - generic: Home
+  - link "Quiz links":
+    - /url: "#create"
+    - generic: Quiz links
+  - link "Questions":
+    - /url: "#questions"
+    - generic: Questions
+  - link "Homework":
+    - /url: "#homework"
+    - generic: Homework
+- banner:
+  - heading "Quiz links" [level=1]
+  - button "Sign out"
+  - navigation "Page tabs":
+    - link "Create link":
+      - /url: "#create"
+    - link "Student results":
+      - /url: "#results"
+- main:
+  - region "Student results":
+    - heading "Student results" [level=2]
+    - paragraph: Nicknames are not verified. Results delete themselves after 30 days.
+    - status
+    - alert
+    - generic: Quiz
+    - combobox "Quiz":
+      - option "DOT R2 – Python Test"
+      - option "DOT R2 – Mix Test" [selected]
+      - option "DOT R2 – Blox Test"
+    - paragraph: https://mylogiboard.web.app/?quiz=[closed fictional test link]
+    - 'button "Copy link: DOT R2 – Mix Test"': Copy link
+    - 'button "Show link: DOT R2 – Mix Test"': Show link
+    - 'button "Rename: DOT R2 – Mix Test"': Rename
+    - 'button "Settings: DOT R2 – Mix Test"': Settings
+    - 'button "Duplicate: DOT R2 – Mix Test"': Duplicate
+    - 'button "Close link: DOT R2 – Mix Test"': Close link
+    - 'button "Delete: DOT R2 – Mix Test"': Delete
+    - status
+    - alert
+    - status: Loaded Dec 25, 2026, 4:47:56 PM
+    - button "Download tries CSV"
+    - button "Download nicknames CSV"
+    - button "Print class report"
+    - button "Download class report"
+    - button "Refresh":
+      - text: Refresh
+    - status: "Results loaded. 1 nickname, 1 finished try. Weakest concept: Sum, count and conditional sum, 0%."
+  - region "Class snapshot":
+    - heading "Class snapshot" [level=2]
+    - term: Nicknames
+    - definition: "1"
+    - definition: 1 with a finished try
+    - term: Finished tries
+    - definition: "1"
+    - definition: 8 questions in each try
+    - term: Average best score
+    - definition: 63%
+    - definition: best try of each nickname
+    - term: In progress
+    - definition: "0"
+    - definition: 0 unfinished tries in all
+    - heading "Teach next" [level=3]
+    - list:
+      - 'button "Teach next 1: Sum, count and conditional sum, 0 percent, fewer than 3 questions, 1 of 1 students below 70 percent. See it in the Concepts tab."':
+        - generic: "1"
+        - generic: Sum, count and conditional sum
+        - generic: 1 of 1 students below 70% · 0 of 1 answers right · fewer than 3 questions
+        - generic: 0%*
+        - text: teach again
+      - 'button "Teach next 2: Blocks and code, 50 percent, 1 of 1 students below 70 percent. See it in the Concepts tab."':
+        - generic: "2"
+        - generic: Blocks and code
+        - generic: 1 of 1 students below 70% · 2 of 4 answers right
+        - generic: 50%
+        - text: needs practice
+      - 'button "Teach next 3: Lists, 100 percent, fewer than 3 questions, 0 of 1 students below 70 percent. See it in the Concepts tab."':
+        - generic: "3"
+        - generic: Lists
+        - generic: 0 of 1 students below 70% · 1 of 1 answers right · fewer than 3 questions
+        - generic: 100%*
+        - text: doing well
+  - region "Class details":
+    - heading "Class details" [level=2]
+    - tablist "Class details":
+      - tab "Concepts"
+      - tab "Students" [selected]
+      - tab "Hardest questions"
+    - tabpanel "Students":
+      - paragraph: "Finished: completed. In progress: started, time not up yet. Unfinished: started, time ran out. Stars are each nickname's total over finished tries. How stars work: 70% or more earns 1 star, 90% or more earns 2 stars, and every question right earns 3 stars. In practice mode, checking every question with at least half right earns 1 star. You can earn up to 6 stars a day on this link."
+      - generic: Sort by
+      - combobox "Sort by":
+        - option "Last active" [selected]
+        - option "Lowest best score"
+        - option "Highest best score"
+        - option "Nickname A to Z"
+      - generic: Search nicknames or student IDs
+      - textbox "Search nicknames or student IDs":
+        - /placeholder: Type part of a nickname or student ID
+      - status: Showing 1 of 1 nicknames.
+      - region "Nicknames table":
+        - table:
+          - rowgroup:
+            - row "Nickname Tries Finished Unfinished In progress Best Latest Needs practice Stars Last active Details":
+              - columnheader "Nickname":
+                - button "Nickname"
+              - columnheader "Tries"
+              - columnheader "Finished"
+              - columnheader "Unfinished"
+              - columnheader "In progress"
+              - columnheader "Best":
+                - button "Best"
+              - columnheader "Latest"
+              - columnheader "Needs practice"
+              - columnheader "Stars"
+              - columnheader "Last active":
+                - button "Last active"
+              - columnheader "Details"
+          - rowgroup:
+            - 'row "DotStudent02 1 1 0 0 5 / 8 · 63% 5 / 8 · 63% Sum, count and conditional sum · 0% 0 Dec 25, 2026, 4:45 PM Show tries: DotStudent02"':
+              - cell "DotStudent02"
+              - cell "1"
+              - cell "1"
+              - cell "0"
+              - cell "0"
+              - cell "5 / 8 · 63%"
+              - cell "5 / 8 · 63%"
+              - cell "Sum, count and conditional sum · 0%":
+                - generic: Sum, count and conditional sum · 0%
+                - 'generic "Next weakest: Blocks and code · 50%"'
+              - cell "0"
+              - cell "Dec 25, 2026, 4:45 PM"
+              - 'cell "Show tries: DotStudent02"':
+                - 'button "Show tries: DotStudent02" [expanded]': Hide tries
+      - region "Tries of DotStudent02":
+        - heading "Tries of DotStudent02" [level=2]
+        - button "Close"
+        - paragraph: "Total stars: 0. How stars work: 70% or more earns 1 star, 90% or more earns 2 stars, and every question right earns 3 stars. In practice mode, checking every question with at least half right earns 1 star. You can earn up to 6 stars a day on this link. Best: 63% · Latest: 63%."
+        - generic "Section scores in finished tries":
+          - generic: Blocks and code
+          - text: ": 2/4 · 50%"
+          - generic: Lists
+          - text: ": 1/1 · 100%"
+          - generic: Functions
+          - text: ": 2/2 · 100%"
+          - generic: Sum, count and conditional sum
+          - text: ": 0/1 · 0%"
+        - region "Tries table, scroll sideways":
+          - table:
+            - rowgroup:
+              - row "Try Status Score Blocks and code Lists Functions Sum, count and conditional sum Started Time used Finished by Stars Delete":
+                - columnheader "Try"
+                - columnheader "Status"
+                - columnheader "Score"
+                - columnheader "Blocks and code"
+                - columnheader "Lists"
+                - columnheader "Functions"
+                - columnheader "Sum, count and conditional sum"
+                - columnheader "Started"
+                - columnheader "Time used"
+                - columnheader "Finished by"
+                - columnheader "Stars"
+                - columnheader "Delete"
+            - rowgroup:
+              - row "1 Finished 5 / 8 2 / 4 1 / 1 2 / 2 0 / 1 Dec 25, 2026, 4:44 PM 0 min 57 s Student 0 Delete try 1":
+                - cell "1"
+                - cell "Finished"
+                - cell "5 / 8"
+                - cell "2 / 4"
+                - cell "1 / 1"
+                - cell "2 / 2"
+                - cell "0 / 1"
+                - cell "Dec 25, 2026, 4:44 PM"
+                - cell "0 min 57 s"
+                - cell "Student"
+                - cell "0"
+                - cell "Delete try 1":
+                  - button "Delete try 1": Delete
+        - heading "Questions in each finished try" [level=3]
+        - generic "Try 1 questions" [active]
+        - list:
+          - text: 1. Range loop block as code
+          - generic: · Blocks and code
+          - paragraph: Which code does the same as these blocks?
+          - group "Code":
+            - generic: When Started
+            - text: get each item of range
+            - generic: "4"
+            - text: to
+            - generic: "10"
+            - text: as j
+            - paragraph: When Started
+            - paragraph: "Get each item of range 4 to 10 as j:"
+            - paragraph: End repeat
+          - text: Right
+          - generic: Student answer
+          - list:
+            - code: "when started: for j in range(4, 10): pass"
+          - generic: Correct answer
+          - list:
+            - code: "when started: for j in range(4, 10): pass"
+          - generic: Explanation
+          - paragraph: The block becomes "for j in range(4, 10):" under "when started:".
+          - paragraph: A line that starts a block of code ends with a colon, and the code inside it moves 4 spaces to the right.
+          - paragraph: The loop is empty, so it needs "pass" inside it. A loop with nothing inside is an error in Python.
+          - text: 2. How many times a range loop runs
+          - generic: · Blocks and code
+          - paragraph: How many times does the actor say something? Type a number.
+          - group "Code":
+            - list:
+              - generic: "1"
+              - code: "when started:"
+              - generic: "2"
+              - code: "for i in range(6, 11):"
+              - generic: "3"
+              - code: say(i)
+            - paragraph: "Line 1: when started:"
+            - paragraph: "Line 2, moved in 1: for i in range(6, 11):"
+            - paragraph: "Line 3, moved in 2: say(i)"
+          - text: Right
+          - generic: Student answer
+          - list:
+            - listitem: "5"
+          - generic: Correct answer
+          - list:
+            - listitem: "5"
+          - generic: Explanation
+          - paragraph: "range(6, 11) starts at 6 and stops before 11: 6 to 10."
+          - paragraph: That is 11 - 6 = 5 numbers, so the actor says something 5 times.
+          - text: 3. Random number in code
+          - generic: · Blocks and code
+          - paragraph: Which command does the same as the "random number" block?
+          - text: Wrong
+          - generic: Student answer
+          - list:
+            - code: randomRange(1, 10)
+          - generic: Correct answer
+          - list:
+            - code: randrange(1, 10)
+          - generic: Explanation
+          - paragraph: In Python, randrange gives a random whole number from a range. The other commands do not exist in Python.
+          - text: 4. If-else block as code
+          - generic: · Blocks and code
+          - paragraph: Which code does the same as these blocks?
+          - group "Code":
+            - text: if points >
+            - generic: "14"
+            - text: then
+            - generic: say Win
+            - generic: else
+            - generic: say Try again
+            - paragraph: "If points is greater than 14 then:"
+            - paragraph: Say Win
+            - paragraph: End if
+            - paragraph: "Else:"
+            - paragraph: Say Try again
+            - paragraph: End if
+          - text: Wrong
+          - generic: Student answer
+          - list:
+            - code: "if points > 14: say(\"Win\") else: say(\"Try again\")"
+          - generic: Correct answer
+          - list:
+            - code: "if points > 14: say(\"Win\") else: say(\"Try again\")"
+          - generic: Explanation
+          - paragraph: "\"if\" and \"else\" lines end with a colon."
+          - paragraph: The code inside each part moves 4 spaces to the right. "else" lines up with its "if".
+          - text: 5. The first item of a list
+          - generic: · Lists
+          - paragraph: What does the actor say?
+          - group "Code":
+            - list:
+              - generic: "1"
+              - code: "when started:"
+              - generic: "2"
+              - code: list1 = [18, 19, 11, 5]
+              - generic: "3"
+              - code: say(list1[0])
+            - paragraph: "Line 1: when started:"
+            - paragraph: "Line 2, moved in 1: list1 = [18, 19, 11, 5]"
+            - paragraph: "Line 3, moved in 1: say(list1[0])"
+          - text: Right
+          - generic: Student answer
+          - list:
+            - listitem: "18"
+          - generic: Correct answer
+          - list:
+            - listitem: "18"
+          - generic: Explanation
+          - paragraph: "Python lists count from 0, so list1[0] is the first item: 18."
+          - text: 6. The word that sends a value back
+          - generic: · Functions
+          - paragraph: Which word sends a value back from a function?
+          - text: Right
+          - generic: Student answer
+          - list:
+            - code: return
+          - generic: Correct answer
+          - list:
+            - code: return
+          - generic: Explanation
+          - paragraph: "\"return\" ends the function and gives the value back to where the function was called."
+          - text: 7. A function that returns a number
+          - generic: · Functions
+          - paragraph: What does the actor say?
+          - group "Code":
+            - list:
+              - generic: "1"
+              - code: "def something(n):"
+              - generic: "2"
+              - code: return n * 3 + 9
+              - generic: "3"
+              - code: "when started:"
+              - generic: "4"
+              - code: say(something(5))
+            - paragraph: "Line 1: def something(n):"
+            - paragraph: "Line 2, moved in 1: return n * 3 + 9"
+            - paragraph: "Line 3: when started:"
+            - paragraph: "Line 4, moved in 1: say(something(5))"
+          - text: Right
+          - generic: Student answer
+          - list:
+            - listitem: "24"
+          - generic: Correct answer
+          - list:
+            - listitem: "24"
+          - generic: Explanation
+          - paragraph: something(5) puts 5 into n. It returns 5 * 3 + 9 = 24. Multiplying comes before adding.
+          - text: 8. Count the even numbers
+          - generic: · Sum, count and conditional sum
+          - paragraph: What does the actor say? Type a number.
+          - paragraph: x % 2 is the remainder when x is divided by 2.
+          - group "Code":
+            - list:
+              - generic: "1"
+              - code: "when started:"
+              - generic: "2"
+              - code: list1 = [9, 10, 5, 7, 19, 17]
+              - generic: "3"
+              - code: count = 0
+              - generic: "4"
+              - code: "for i in range(len(list1)):"
+              - generic: "5"
+              - code: "if list1[i] % 2 == 0:"
+              - generic: "6"
+              - code: count += 1
+              - generic: "7"
+              - code: say(count)
+            - paragraph: "Line 1: when started:"
+            - paragraph: "Line 2, moved in 1: list1 = [9, 10, 5, 7, 19, 17]"
+            - paragraph: "Line 3, moved in 1: count = 0"
+            - paragraph: "Line 4, moved in 1: for i in range(len(list1)):"
+            - paragraph: "Line 5, moved in 2: if list1[i] % 2 == 0:"
+            - paragraph: "Line 6, moved in 3: count += 1"
+            - paragraph: "Line 7, moved in 1: say(count)"
+          - text: Wrong
+          - generic: Student answer
+          - paragraph: No answer
+          - generic: Correct answer
+          - list:
+            - listitem: "1"
+          - generic: Explanation
+          - paragraph: A number is even when the remainder after dividing by 2 is 0.
+          - paragraph: The only even number is 10, so count is 1.
+        - heading "Same nickname on your other links" [level=3]
+        - paragraph: Nicknames are not checked, so this may not be the same student. It can help when a student used the same nickname on another link.
+        - status: Looking on your other links…
+        - heading "Merge nicknames" [level=3]
+        - paragraph: Use this for a student who typed their nickname in two ways. It moves every try into the other nickname. This cannot be undone.
+        - paragraph: There is no other nickname to merge into.
+        - button "Delete all tries of DotStudent02":
+          - text: Delete all tries of
+          - generic: DotStudent02
