@@ -1158,3 +1158,15 @@ button.concept-row:hover {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+
+.ranking-stars-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+.ranking-stars-rule span { white-space: nowrap; }
+.ranking-stars-rule b { color: var(--blue); letter-spacing: -.04em; }

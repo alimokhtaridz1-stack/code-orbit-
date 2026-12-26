@@ -2,11 +2,18 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useState } from 'preact/hooks';
 import type { Board } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
-import { ordinal, sharedPlaces, STAR_RULE, starsText, withMine, type Standing } from '../quiz/stars';
+import { ordinal, sharedPlaces, STAR_PERCENTS, STAR_RULE, starsText, withMine, type Standing } from '../quiz/stars';
 
-export const RANKING_EMPTY = 'Be the first to earn a star!';
 export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet, then load it again.';
-export const FIRST_STAR = 'Your first star puts you on the board.';
+export function StarKey() {
+  return (
+    <div class="ranking-stars-rule" role="img" aria-label={STAR_RULE}>
+      {[STAR_PERCENTS.one, STAR_PERCENTS.two, 100].map((threshold,i) => (
+        <span key={threshold}>{threshold}% <b>{String.fromCodePoint(9733).repeat(i+1)}</b></span>
+      ))}
+    </div>
+  );
+}
 /** The ranking shows on the left from this width; below it, folded above the results. */
 const WIDE = '(min-width: 1024px)';
 
@@ -87,7 +94,7 @@ function RankingList({ view, rule = STAR_RULE }: { view: RankingView; rule?: str
   return (
     <>
       {rows.length === 0 ? (
-        <p class="soft small">{RANKING_EMPTY}</p>
+        !rule && <p class="soft small">No stars yet.</p>
       ) : (
         <ol class="ranking-list">
           {rows.map((r, i) => {
@@ -105,15 +112,11 @@ function RankingList({ view, rule = STAR_RULE }: { view: RankingView; rule?: str
           })}
         </ol>
       )}
-      {rule && <p class="soft small ranking-stars-rule">{rule}</p>}
-      {rows.length > 0 && standing && mine < 0 && (
-        standing.place === null || standing.stars <= 0 ? (
-          <p class="ranking-me soft small">{FIRST_STAR}</p>
-        ) : (
+      {rule && <StarKey />}
+      {standing && mine < 0 && standing.place !== null && standing.stars > 0 && (
           <p class="ranking-me">
             You: {ordinal(standing.place)} of {players} · <StarCount n={standing.stars} />
           </p>
-        )
       )}
     </>
   );

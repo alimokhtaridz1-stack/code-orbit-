@@ -6,7 +6,6 @@ import { finishQuizNow, goToLastQuestion, fixedQuestion, readTries, seedPlayers,
 
 const RANKING_HINT = 'Your nickname may appear in the ranking.'; // removed from Start: no who-sees-what lines
 const NO_STAR = "Get half right to earn a star.";
-const FIRST_STAR = 'Your first star puts you on the board.';
 
 async function startQuiz(page: Page, id: string, nickname: string, total = 3) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
@@ -50,9 +49,9 @@ test.describe('blue stars', () => {
     await expect(aside).toBeVisible();
     await expect(aside.locator('.ranking-row')).toHaveCount(2);
     expect((await box(page, '.ranking')).x).toBeLessThan((await box(page, '.quiz-panel')).x);
-    await expect(aside.getByText(FIRST_STAR)).toBeVisible();
+    await expect(aside.locator('.ranking-me')).toHaveCount(0);
     // An exam-style link explains only the exam stars: the practice rule is for practice links.
-    await expect(aside.locator('.ranking-stars-rule')).toContainText('50% earns 1 star');
+    await expect(aside.locator('.ranking-stars-rule span')).toHaveText(['50% ★','75% ★★','100% ★★★']);
     await expect(aside.locator('.ranking-stars-rule')).not.toContainText('practice');
 
     await playAndFinish(page, 3);

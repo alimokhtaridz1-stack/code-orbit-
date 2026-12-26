@@ -64,7 +64,7 @@ test.describe('practice mode', () => {
     await startQuiz(page, id, 'Sam Streak');
     // A practice link explains the practice star rule beside the questions.
     const rule = page.getByRole('complementary', { name: 'Ranking' }).locator('.ranking-stars-rule');
-    if (await rule.count()) await expect(rule).toContainText('50% earns 1 star');
+    if (await rule.count()) await expect(rule).toHaveAccessibleName('50% earns 1 star, 75% earns 2, and 100% earns 3.');
     const live = page.locator('.celebration');
     await expect(live).toHaveAttribute('aria-live', 'polite');
     await answerAndCheck(page, '4');

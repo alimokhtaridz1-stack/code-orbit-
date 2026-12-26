@@ -16,7 +16,7 @@ import { choiceName } from '../ui/shownAnswer';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
 import { conceptTrends, entryPercent, recentEntries, type ProgressEntry } from './progress';
-import { StarCount, WithRanking, type RankingView } from './Ranking';
+import { StarKey, StarCount, WithRanking, type RankingView } from './Ranking';
 import { clock, type FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
@@ -227,7 +227,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               {best !== null && best >= 2 && <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>}
               <Celebration burst={burst} align="start" delayMs={REWARD_DELAY_MS} />
             </span>
-            {reply.stars && <StarsEarned earned={reply.stars.earned} standing={reply.stars.standing} ranking={quiz.ranking} practice={quiz.practiceMode} />}
+            {reply.stars && <StarsEarned earned={reply.stars.earned} standing={reply.stars.standing} ranking={quiz.ranking} />}
           </div>
         )}
         <div class="row">
@@ -415,7 +415,7 @@ function yourAnswerText(q: StudentQuestion, answer: Answer | undefined): string 
  * The blue stars of this try: "You earned ★★ 2 stars!" with a short pop once the score has shown (static with
  * reduced motion), or the encouraging line, and the total with the place.
  */
-function StarsEarned({ earned, standing, ranking, practice }: { earned: number; standing: Standing; ranking: boolean; practice: boolean }) {
+function StarsEarned({ earned, standing, ranking }: { earned: number; standing: Standing; ranking: boolean }) {
   return (
     <div class="stars-earned">
       {earned > 0 ? (
@@ -423,7 +423,7 @@ function StarsEarned({ earned, standing, ranking, practice }: { earned: number; 
           You earned <span class="star-signs" aria-hidden="true">{'★'.repeat(earned)}</span> {earned === 1 ? '1 star' : `${earned} stars`}!
         </p>
       ) : <p class="stars-none">{NO_STAR}</p>}
-      <p class="stars-rule">{practice ? STAR_RULE_PRACTICE : STAR_RULE_EXAM}</p>
+      <StarKey />
       {standing.stars > 0 ? (
         <p class="stars-total">
           Your stars on this link: <StarCount n={standing.stars} />
