@@ -195,6 +195,12 @@ test.describe('the new link form', () => {
     await create(page).click();
     await expect(form.getByText(COUNT_RANGE)).toBeVisible();
 
+    const before = await selected(page).count();
+    page.once('dialog', dialog => dialog.dismiss());
+    await chooseCourse(page, own.name);
+    await expect(selected(page)).toHaveCount(before);
+    await expect(form.getByLabel('Course', { exact: true })).toHaveValue('221');
+    page.once('dialog', dialog => dialog.accept());
     // 121 selected: too many.
     await chooseCourse(page, own.name);
     await form.getByRole('button', { name: 'Select all: Section A' }).click();

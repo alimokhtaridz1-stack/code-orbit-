@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { studentMessage, toAppError } from '../data/errors';
+import { recentEntries, type ProgressEntry } from './progress';
 import type { Nickname, PublicQuiz } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { availability } from '../quiz/settings';
@@ -35,6 +36,7 @@ export type RunningTry = { nickname: string; key: string; secondsLeft: () => num
 export type StartProps = {
   quiz: PublicQuiz;
   /** The last nickname used on this device for this quiz ('' if none). */
+  historyFor?: (key: string) => ProgressEntry[];
   savedNickname: string;
   storageOk: boolean;
   /** Something for this quiz is saved on this device, so Not you? Change can clear it. */
@@ -79,7 +81,7 @@ function deviceStorage(): Storage | null {
 }
 
 /** Quiz details, nickname, privacy notice, and Continue for a try saved on this device. */
-export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focusNickname, triesUsed, onStart, onContinue, onForget }: StartProps) {
+export function Start({ quiz, historyFor, savedNickname, storageOk, hasSaved, running, focusNickname, triesUsed, onStart, onContinue, onForget }: StartProps) {
   const id = useId();
   // The device memory for the optional student ID (the nickname arrives as a prop; the ID is read and
   // kept here, so the page that owns the try flow does not change). One store for this quiz.
@@ -123,6 +125,8 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
 
   const clean = cleanNickname(nickname);
   const limitReached = quiz.tryLimit > 0 && clean.ok && triesUsed(clean.key) >= quiz.tryLimit;
+  const last = limitReached && !running && savedNickname === nickname && historyFor
+    ? recentEntries(historyFor(clean.key), 1)[0] : undefined;
   const againAllowed = running !== null && !(quiz.tryLimit > 0 && triesUsed(running.key) >= quiz.tryLimit);
 
   const start = async (raw: string) => {
@@ -263,6 +267,7 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             }}
           >
             <div class="stack tight">
+              <p class="small">Choose a made-up nickname. On a shared device, check that the saved name is yours. Leave the student ID blank unless your teacher asks for it.</p>
               <label for={`${id}-nickname`}>Nickname</label>
               <input
                 id={`${id}-nickname`} type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck={false}
@@ -298,6 +303,9 @@ export function Start({ quiz, savedNickname, storageOk, hasSaved, running, focus
             {quiz.tryLimit > 0 && clean.ok && (
               <p class="tries-left">Tries left on this device: {Math.max(0, quiz.tryLimit - triesUsed(clean.key))}</p>
             )}
+            {last && <details><summary>View last score on this device</summary>
+              <p>You scored {last.score} of {last.total}.</p>
+            </details>}
             {limitReached && <p class="message" role="status">{TRY_LIMIT_REACHED}</p>}
             {error && <p id={`${id}-error`} class="message error" role="alert">{error}</p>}
             <div class="row">

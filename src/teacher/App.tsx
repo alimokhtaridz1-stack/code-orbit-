@@ -216,6 +216,12 @@ function TeacherPages({ person, access, page }: TeacherPageProps & { page: PageI
   const owner = access === 'owner';
   const group = GROUPS.find((g) => g.pages.some((p) => p.id === page))!;
   const allowed = !group.owner || owner;
+  useEffect(() => {
+    const original = document.title;
+    const label = group.pages.find(p => p.id === page)?.label;
+    document.title = (allowed ? label || group.label : 'Access denied') + ' - MyLogiBoard';
+    return () => { document.title = original; };
+  }, [group, page, allowed]);
   const menu: MenuItem[] = GROUPS.filter((g) => !g.owner || owner).map((g) => ({
     id: g.id, label: g.label, icon: g.icon, href: `#${g.pages[0]!.id}`, current: g === group,
   }));

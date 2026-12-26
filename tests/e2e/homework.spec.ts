@@ -20,7 +20,19 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   await enter(page,'Comet');
   await page.getByRole('combobox',{name:'Lesson',exact:true}).selectOption('2');
   await button('+ Add homework').click();
+  await expect(page).toHaveTitle(/Homework/);
+  await expect(page.getByText(/Approved trainers/)).toBeVisible();
+  await button('Preview PDF').click();
+  await expect(page.getByLabel('Homework title')).toBeFocused();
   await page.getByLabel('Homework title').fill(title);
+  if(info.project.name==='desktop'){
+    for(const [width,height] of [[1920,1080],[1366,768],[1024,600],[768,1024],[390,844],[360,800]] as const){
+      await page.setViewportSize({width,height});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await page.screenshot({path:info.outputPath('editor-'+width+'.png')});
+    }
+    await page.setViewportSize({width:1280,height:900});
+  }
   await page.getByLabel('Introduction text').fill('Make your game more fun.');
   await page.getByLabel('Task 1 text').fill('Add a new ball.');
   await page.locator('section').filter({has:page.getByLabel('Task 1 text')}).getByRole('button',{name:'Remove',exact:true}).click();
@@ -37,7 +49,16 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   await button('+ Important note').click();
   await page.getByLabel('Important note text').fill('Save your work.');
   await button('+ Link').click();
+  await page.getByLabel('Link text').fill('invalid');
+  await button('Preview PDF').click();
+  await expect(page.getByLabel('Link text')).toBeFocused();
   await page.getByLabel('Link text').fill('https://www.logiscool.com/');
+  await button('+ Code').click();
+  await page.getByLabel('Code text').fill([
+    'secret = 7', 'guess = int(input("Enter a number: "))', '', 'if guess == secret:',
+    '    print("Correct!")', 'elif guess < secret:', '    print("Too low!")', 'else:',
+    '    print("Too high!")', '', 'for i in range(5):', '    print(i)', 'print("C:\\temp")',
+  ].join('\n'));
   await button('+ Picture').click();
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=600;c.height=350;
@@ -51,6 +72,7 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   },png);
   await expect(page.getByLabel('Caption')).toHaveCount(1);
   await expect(button('Arrow')).toBeVisible();
+  await page.getByLabel('Print size').selectOption('75');
   await page.getByLabel('Caption').fill('The game screen');
   await page.getByLabel('Extra challenge text').fill('Speed up the game. '.repeat(100));
   await button('Preview PDF').click();
@@ -64,6 +86,9 @@ test('publish, preview, duplicate and restore homework',async({page,browser},inf
   expect(pdf.match(/\(HOMEWORK\)/g)).toHaveLength(1);
   expect(pdf).toContain('/Subtype /Link');
   expect(pdf).toContain('/ActualText');
+  expect(pdf).not.toContain('g.fillText');
+  expect(pdf).toContain('    print\\(i\\)');
+  expect(pdf).toContain('/Courier');
   expect(pdf).not.toContain('Comet');
   expect(pdf.slice(Number(pdf.split('startxref\n')[1]!.split('\n')[0]),Number(pdf.split('startxref\n')[1]!.split('\n')[0])+4)).toBe('xref');
   await page.screenshot({path:info.outputPath('preview.png'),fullPage:true});

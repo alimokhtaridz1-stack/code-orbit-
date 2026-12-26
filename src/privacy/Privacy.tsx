@@ -129,6 +129,7 @@ export function PrivacyPage({ details }: { details: PrivacyDetails | null }) {
         <p>{details ? <span dir="auto">{details.retention}</span> : <Missing />}</p>
         <p><strong>{AUTO_DELETE}</strong> {AUTO_DELETE_DELAY}</p>
         <p>Your class name / student ID is deleted together with the try it was saved with. On this device, your nickname and your class name / student ID stay until you clear them.</p>
+        <p>Saved homework, including pictures and the author’s display name, is shared with approved trainers. They can download a PDF or make a separate copy. PDFs are generated on your device. Only the author or site owner can edit or delete an assignment. Deleted homework can be restored for 30 days. Deleting it does not remove other trainers’ copies or downloads.</p>
         <p>Teachers can delete tries sooner, at any time. Closing a quiz link does not delete its results.</p>
       </Section>
 

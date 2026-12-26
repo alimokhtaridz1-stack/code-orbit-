@@ -4,9 +4,9 @@ import type { Board } from '../data/student';
 import { cleanNickname } from '../quiz/nickname';
 import { ordinal, sharedPlaces, STAR_RULE, starsText, withMine, type Standing } from '../quiz/stars';
 
-export const RANKING_EMPTY = 'No stars yet. Finish a try to earn the first one!';
+export const RANKING_EMPTY = 'Be the first to earn a star!';
 export const RANKING_FAILED = 'The ranking could not be loaded. Check your internet, then load it again.';
-export const FIRST_STAR = 'Earn your first star to join the ranking.';
+export const FIRST_STAR = 'Your first star puts you on the board.';
 /** The ranking shows on the left from this width; below it, folded above the results. */
 const WIDE = '(min-width: 1024px)';
 
@@ -106,7 +106,7 @@ function RankingList({ view, rule = STAR_RULE }: { view: RankingView; rule?: str
         </ol>
       )}
       {rule && <p class="soft small ranking-stars-rule">{rule}</p>}
-      {standing && mine < 0 && (
+      {rows.length > 0 && standing && mine < 0 && (
         standing.place === null || standing.stars <= 0 ? (
           <p class="ranking-me soft small">{FIRST_STAR}</p>
         ) : (

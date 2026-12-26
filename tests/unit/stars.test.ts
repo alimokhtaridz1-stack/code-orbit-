@@ -1,99 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boardOf, capStars, DAILY_STAR_LIMIT, ordinal, PRACTICE_STAR, rankingKeys, rankOrder, STAR_PERCENTS, STAR_RULE, withMine, sharedPlaces, standingOf, starsForTry, starsText, starsToday, totalFor,
-  utcDay, type RankEntry, type TryStars,
+  boardOf, ordinal, rankingKeys, rankOrder, STAR_PERCENTS, STAR_RULE, withMine, sharedPlaces, standingOf, starsForTry, starsText, totalFor,
+  type RankEntry, type TryStars,
 } from '../../src/quiz/stars';
 
-const DAY = 86_400_000;
-
 describe('stars for one try', () => {
-  const exam = (score: number, questionCount = 10) => starsForTry({ practice: false, score, questionCount, checked: 0 });
-  it('exam-style: 70% gives 1, 90% gives 2, 100% gives 3', () => {
-    expect(exam(6)).toBe(0);
-    expect(exam(7)).toBe(1);
-    expect(exam(8)).toBe(1);
-    expect(exam(9)).toBe(2);
-    expect(exam(10)).toBe(3);
-    expect(exam(0)).toBe(0);
-  });
-  it('uses exact fractions, not rounded percents', () => {
-    // 13 of 19 is 68.4%, 14 of 20 is exactly 70%, 9 of 10 is exactly 90%, 17 of 19 is 89.5%.
-    expect(exam(13, 19)).toBe(0);
-    expect(exam(14, 20)).toBe(1);
-    expect(exam(17, 19)).toBe(1);
-    expect(exam(18, 20)).toBe(2);
-    expect(exam(19, 20)).toBe(2);
-    expect(exam(3, 3)).toBe(3);
-    expect(exam(2, 3)).toBe(0);
-  });
-  it('a try with no questions or a bad score gives none', () => {
-    expect(exam(0, 0)).toBe(0);
-    expect(starsForTry({ practice: false, score: Number.NaN, questionCount: 10, checked: 0 })).toBe(0);
-    expect(starsForTry({ practice: false, score: 11, questionCount: 10, checked: 0 })).toBe(0);
-  });
-  it('practice: 1 star when every question is checked and at least half are right', () => {
-    const practice = (score: number, checked: number, questionCount = 10) => starsForTry({ practice: true, score, questionCount, checked });
-    expect(practice(5, 10)).toBe(1);
-    expect(practice(10, 10)).toBe(1); // never more than 1 in practice
-    expect(practice(4, 10)).toBe(0);
-    expect(practice(10, 9)).toBe(0); // one question not checked
-    expect(practice(2, 3, 3)).toBe(1);
-    expect(practice(1, 3, 3)).toBe(0);
-    expect(practice(1, 2, 2)).toBe(1); // exactly half
-  });
-});
-
-describe('the star rule words', () => {
-  it('states the same thresholds the marking uses', () => {
-    expect(STAR_RULE).toContain(`${STAR_PERCENTS.one}%`);
-    expect(STAR_RULE).toContain(`${STAR_PERCENTS.two}%`);
-    expect(STAR_RULE).toContain('every question right earns 3 stars');
-    expect(STAR_RULE).toContain('practice mode');
-    expect(STAR_RULE).toContain(`${DAILY_STAR_LIMIT} stars a day`);
-    // The words and the marking agree at the edges.
-    const exam = (score: number, questionCount = 10) => starsForTry({ practice: false, score, questionCount, checked: 0 });
-    expect(exam(STAR_PERCENTS.one / 10)).toBe(1);
-    expect(exam(STAR_PERCENTS.two / 10)).toBe(2);
-  });
-
-  it('the practice share in the words is the share the marking uses', () => {
-    // The sentence says "half" for a 1-in-2 share and would say the fraction otherwise.
-    const words = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2 ? 'half' : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
-    expect(STAR_RULE).toContain(`at least ${words} right earns 1 star`);
-    // At the exact share the star is given; one question fewer and it is not.
-    const practice = (score: number, questionCount: number) =>
-      starsForTry({ practice: true, score, questionCount, checked: questionCount });
-    expect(practice(PRACTICE_STAR.right, PRACTICE_STAR.of)).toBe(1);
-    expect(practice(PRACTICE_STAR.right * 3, PRACTICE_STAR.of * 3)).toBe(1);
-    expect(practice(PRACTICE_STAR.right * 3 - 1, PRACTICE_STAR.of * 3)).toBe(0);
-  });
-});
-
-describe('the daily star limit', () => {
-  it('is 6 a day', () => expect(DAILY_STAR_LIMIT).toBe(6));
-  it('gives what is left of the day, never less than 0', () => {
-    expect(capStars(3, 0)).toBe(3);
-    expect(capStars(3, 3)).toBe(3);
-    expect(capStars(3, 4)).toBe(2);
-    expect(capStars(2, 6)).toBe(0);
-    expect(capStars(1, 9)).toBe(0); // after a teacher merge a key can have more
-    expect(capStars(0, 0)).toBe(0);
-  });
-  it('days are UTC calendar days', () => {
-    const midnight = Date.UTC(2026, 11, 1);
-    expect(utcDay(midnight)).toBe(utcDay(midnight + DAY - 1));
-    expect(utcDay(midnight - 1)).toBe(utcDay(midnight) - 1);
-  });
-  it('counts the stars of a key finished on the same UTC day, except one try', () => {
-    const now = Date.UTC(2026, 11, 1, 12);
-    const tries: (TryStars & { id: string })[] = [
-      { id: 'a', nicknameKey: 'k', nickname: 'K', stars: 3, startedAt: now - 3_000, finishedAt: now - 2_000 },
-      { id: 'b', nicknameKey: 'k', nickname: 'K', stars: 2, startedAt: now - DAY, finishedAt: now - DAY }, // yesterday
-      { id: 'c', nicknameKey: 'k', nickname: 'K', stars: 1, startedAt: now - 1_000, finishedAt: now - 500 },
-      { id: 'd', nicknameKey: 'k', nickname: 'K', startedAt: now - 100 }, // unfinished
-    ];
-    expect(starsToday(tries, now)).toBe(4);
-    expect(starsToday(tries, now, 'c')).toBe(3);
+  for (const practice of [true,false]) {
+    it('awards exact score thresholds regardless of checks in ' + (practice ? 'practice' : 'quiz') + ' mode', () => {
+      const award = (score:number, questionCount=100, checked=0) => starsForTry({practice,score,questionCount,checked});
+      for(const [score,stars] of [[0,0],[49,0],[50,1],[74,1],[75,2],[99,2],[100,3]] as const){
+        expect(award(score)).toBe(stars);
+        expect(award(score,100,100)).toBe(stars);
+      }
+      expect(award(49,99)).toBe(0);
+      expect(award(74,99)).toBe(1);
+      expect(award(2,3)).toBe(1);
+      expect(award(3,4)).toBe(2);
+      expect(award(3,3)).toBe(3);
+      expect(award(0,0)).toBe(0);
+      expect(award(NaN)).toBe(0);
+      expect(award(101)).toBe(0);
+    });
+  }
+  it('explains all three tiers without a daily cap',()=>{
+    expect(STAR_RULE).toContain(STAR_PERCENTS.one+'%');
+    expect(STAR_RULE).toContain(STAR_PERCENTS.two+'%');
+    expect(STAR_RULE).toContain('100%');
+    expect(STAR_RULE).not.toMatch(/day|limit/);
   });
 });
 

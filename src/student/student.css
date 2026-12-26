@@ -717,8 +717,7 @@ button.concept-row:hover {
   font-size: 1.35em;
   letter-spacing: 0.04em;
 }
-.stars-none,
-.stars-limit {
+.stars-none {
   justify-self: start;
   padding: 8px 16px;
   border-inline-start: 5px solid var(--cyan);
@@ -1114,7 +1113,7 @@ button.concept-row:hover {
   display: grid;
   gap: var(--space-3);
 }
-@media (max-width: 768px) {
+@media (max-width: 768px) and (hover: none) {
   .quiz-bottom {
     position: sticky;
     z-index: 20;
@@ -1125,6 +1124,8 @@ button.concept-row:hover {
     background: var(--panel);
     box-shadow: 0 -6px 18px #2a3c8a1f;
   }
+}
+@media (max-width: 768px) {
   .plain .content > h1 {
     font-size: 1.3rem;
   }

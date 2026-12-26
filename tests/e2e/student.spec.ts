@@ -191,6 +191,17 @@ test.describe('Start', () => {
   test('Finish quiz shows from the last question on, and its check lists what is not answered yet', async ({ page }) => {
     const id = await seedQuiz();
     await startQuiz(page, id, 'Last Lou');
+    for (const [width,height] of [[1920,1080],[1366,768],[1024,600],[768,1024],[390,844],[360,800]] as const) {
+      await page.setViewportSize({width,height});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if(width===360){
+        const last = await page.getByRole('radio').last().boundingBox();
+        const bar = await page.locator('.quiz-bottom').boundingBox();
+        expect(last!.y + last!.height).toBeLessThanOrEqual(bar!.y);
+      }
+      await page.screenshot({path:test.info().outputPath('quiz-'+width+'.png')});
+    }
+    await page.setViewportSize(test.info().project.use.viewport!);
     const finish = page.getByRole('button', { name: 'Finish quiz' });
     // Finish is not shown until the student reaches the last question; then it stays.
     await expect(finish).toHaveCount(0);
@@ -232,7 +243,10 @@ test.describe('Start', () => {
     await expect(page.getByLabel('Nickname')).toHaveValue('Limit Lee');
     await expect(page.getByText('You have used all your tries for this quiz on this device.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeDisabled();
+    await page.getByText('View last score on this device').click();
+    await expect(page.getByText(/You scored [0-9]+ of [0-9]+/)).toBeVisible();
     await page.getByLabel('Nickname').fill('Other Name');
+    await expect(page.getByText('View last score on this device')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeEnabled();
     expect(await readTries(id)).toHaveLength(1);
   });

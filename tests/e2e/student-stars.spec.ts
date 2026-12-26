@@ -5,9 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { finishQuizNow, goToLastQuestion, fixedQuestion, readTries, seedPlayers, seedQuiz, waitForBoard } from './helpers';
 
 const RANKING_HINT = 'Your nickname may appear in the ranking.'; // removed from Start: no who-sees-what lines
-const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
-const FIRST_STAR = 'Earn your first star to join the ranking.';
-const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
+const NO_STAR = "Get half right to earn a star.";
+const FIRST_STAR = 'Your first star puts you on the board.';
 
 async function startQuiz(page: Page, id: string, nickname: string, total = 3) {
   await page.goto(`./?quiz=${encodeURIComponent(id)}`);
@@ -53,7 +52,7 @@ test.describe('blue stars', () => {
     expect((await box(page, '.ranking')).x).toBeLessThan((await box(page, '.quiz-panel')).x);
     await expect(aside.getByText(FIRST_STAR)).toBeVisible();
     // An exam-style link explains only the exam stars: the practice rule is for practice links.
-    await expect(aside.locator('.ranking-stars-rule')).toContainText('70% or more earns 1 star');
+    await expect(aside.locator('.ranking-stars-rule')).toContainText('50% earns 1 star');
     await expect(aside.locator('.ranking-stars-rule')).not.toContainText('practice');
 
     await playAndFinish(page, 3);
@@ -116,13 +115,13 @@ test.describe('blue stars', () => {
     await expect(aside.locator('.ranking-row').nth(3).locator('.medal')).toHaveCount(0);
   });
 
-  test('no star gives the encouraging line; the daily limit says so kindly', async ({ page }) => {
+  test('a new try keeps earning stars beyond six', async ({ page }) => {
     const id = await seedQuiz({ shuffle: false });
     await startQuiz(page, id, 'Sunny Sam');
     await playAndFinish(page, 1);
     await expect(page.locator('.stars-none')).toHaveText(NO_STAR);
     await expect(page.locator('.stars-won')).toHaveCount(0);
-    await expect(page.locator('.stars-total')).toHaveText(FIRST_STAR);
+    await expect(page.locator('.stars-total')).toHaveCount(0);
 
     for (let n = 0; n < 2; n++) {
       await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
@@ -133,8 +132,8 @@ test.describe('blue stars', () => {
     await page.getByRole('button', { name: 'Try the quiz again' }).first().click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible({ timeout: 30_000 });
     await playAndFinish(page, 3);
-    await expect(page.locator('.stars-limit')).toHaveText(STAR_LIMIT);
-    await expect(page.locator('.stars-won, .stars-none')).toHaveCount(0);
+    await expect(page.locator('.stars-total')).toContainText('9 stars');
+    await expect(page.locator('.stars-won')).toContainText('3 stars');
   });
 
   test('the stars pop after the score shows; with reduced motion they are static', async ({ page }) => {

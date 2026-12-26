@@ -60,6 +60,8 @@ export type QuizProps = {
   /** Called with the new marks whenever a question is marked or unmarked. */
   onMarkedChange?: (marked: string[]) => void;
   /** True when the student reached the last question before (a resumed try): Finish stays shown. */
+  initialIndex?: number;
+  onNavigate?: (index: number) => void;
   reachedLast?: boolean;
   /** Called once, when the student first reaches the last question. */
   onReachedLast?: () => void;
@@ -116,8 +118,8 @@ function keyInputOf(e: KeyboardEvent): KeyInput {
 }
 
 /** The question page. It has no main menu. Answers stay in page memory (and on the device, through onSave). */
-export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSave, marked: markedBefore, onMarkedChange, reachedLast: reachedBefore = false, onReachedLast, onFinish, practice, ranking }: QuizProps) {
-  const [index, setIndex] = useState(0);
+export function Quiz({ initialIndex = 0, onNavigate, quiz, nickname, questions, timer, answers: initial, onSave, marked: markedBefore, onMarkedChange, reachedLast: reachedBefore = false, onReachedLast, onFinish, practice, ranking }: QuizProps) {
+  const [index, setIndex] = useState(initialIndex);
   const [reachedLast, setReachedLast] = useState(reachedBefore);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...initial }));
   const [marked, setMarked] = useState<string[]>(() => [...(markedBefore ?? [])]);
@@ -129,7 +131,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
   const [guideChoice, setGuideChoice] = useState<{ qid: string; open: boolean } | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [navOpen, setNavOpen] = useState(false);
-  const [navFocus, setNavFocus] = useState(0);
+  const [navFocus, setNavFocus] = useState(initialIndex);
   const narrow = useNarrow();
   const navId = useId();
   const guideRegionId = useId();
@@ -295,6 +297,7 @@ export function Quiz({ quiz, nickname, questions, timer, answers: initial, onSav
       callbacks.current.onReachedLast?.();
     }
     setIndex(target);
+    onNavigate?.(target);
   };
   const toggleMark = () => {
     const next = toggleMarked(marked, q.questionId);

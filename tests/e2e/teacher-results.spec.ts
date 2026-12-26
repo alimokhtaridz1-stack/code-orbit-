@@ -514,7 +514,19 @@ test.describe('with the quiz server', () => {
     await expect(row.getByRole('cell').nth(7)).toHaveText(/^[0-3]$/);
     const review = async (name: string, values: string[]) => {
       const panel = details(page, name);
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/reviewTry', async route => {
+        await pending;
+        await route.continue();
+      }, { times: 1 });
       await panel.getByText('Try 1 questions').click();
+      try {
+        await expect(panel.getByText('Loading answers…')).toBeVisible();
+        await expect(panel.locator('.try-questions li')).toHaveCount(0);
+      } finally {
+        release();
+      }
       await expect(panel.locator('.student-answer')).toHaveText(values, { timeout: 30000 });
       await expect(panel.locator('.correct-answer')).toHaveText(['Correct answer4', 'Correct answer4']);
       await expect(panel.locator('.explanation')).toHaveText(['ExplanationAdd them.', 'ExplanationAdd them.']);

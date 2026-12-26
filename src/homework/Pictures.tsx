@@ -76,7 +76,7 @@ export function Annotate({src,onChange}:{src:string;onChange:(s:string)=>void}){
         const width=Number(input),height=Math.round(img.height*width/img.width);
         if(!Number.isInteger(width)||width<64||width>1600||height>3200||!height)return E('Choose a width of 64–1600 pixels and a height up to 3200.');
         const el=canvas(width,height);el.getContext('2d')!.drawImage(img,0,0,width,height);commit(el);
-      }}>Resize</button>
+      }}>Resize pixels</button>
     </div>
     <small>Drag on the picture to {tool==='Crop'?'keep the selected area':'add a mark'}.</small>
     <div class="hw-image"><Picture src={src} label="Homework picture"/>

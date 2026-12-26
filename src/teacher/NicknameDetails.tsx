@@ -41,7 +41,7 @@ function FinishedQuestions({ quizId, questions, record, number, indexes }: Finis
       <summary>Try {number} questions</summary>
       {review === 'loading' && <p role="status">Loading answers…</p>}
       {review === 'error' && <p role="alert">Could not load answers. <button type="button" class="btn alt small-btn" onClick={load}>Try again</button></p>}
-      <ul class="item-list">
+      {(rows || review === 'error') && <ul class="item-list">
         {(rows?.map(row => row.index) ?? indexes).map((qi, position) => {
           const q = questions[qi];
           if (!q) return null;
@@ -59,7 +59,7 @@ function FinishedQuestions({ quizId, questions, record, number, indexes }: Finis
             </li>
           );
         })}
-      </ul>
+      </ul>}
     </details>
   );
 }

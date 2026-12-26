@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { isAnswered } from './finishCheck';
 import type { Answer } from '../data/schema';
 import type { FinishReply, PublicQuiz, StudentQuestion } from '../data/student';
 import { withAnswerKey } from '../quiz/studentView';
@@ -15,7 +16,7 @@ import { choiceName } from '../ui/shownAnswer';
 import { Verdict } from '../ui/Verdict';
 import { Celebration, type Burst } from './Celebration';
 import { conceptTrends, entryPercent, recentEntries, type ProgressEntry } from './progress';
-import { FIRST_STAR, StarCount, WithRanking, type RankingView } from './Ranking';
+import { StarCount, WithRanking, type RankingView } from './Ranking';
 import { clock, type FinishReason } from './Quiz';
 import { SAVE_TEXT, type SaveState } from './saveState';
 import { SLOW_START, startError, studentMenu, TRY_LIMIT_REACHED } from './Start';
@@ -29,8 +30,7 @@ export const SCORE_PENDING = 'Getting your score…';
 export const QUESTIONS_PENDING = 'Your questions will appear here when your score is ready.';
 export const SCORE_MISSING = 'Your score cannot be shown on this page.';
 const SLOW_AFTER_MS = 15_000;
-export const NO_STAR = "No star this time, and that's OK. Practise the concepts above and try again!";
-export const STAR_LIMIT = "You reached today's star limit. Come back tomorrow for more stars!";
+export const NO_STAR = "Get half right to earn a star.";
 
 /** How stars are earned, in plain words (from the marking constants in src/quiz/stars.ts). */
 export { STAR_RULE_EXAM, STAR_RULE_PRACTICE };
@@ -149,6 +149,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
   const best = reply ? (checks && !weakFirst ? bestStreak(checks) : bestStreakFor(questions, right)) : null;
   const percent = reply ? scorePercent(reply.totalScore, reply.questionCount) : 0;
   const wrongCount = reply ? questions.filter((q) => right[q.questionId] !== true).length : 0;
+  const skipped = quiz.practiceMode ? questions.filter(q => !isAnswered(answers[q.questionId])).length : 0;
   const shownGroups = wrongOnly ? filterWrong(groups, right) : groups;
   // A concept row jumps to its questions. With Wrong only on, a concept with nothing wrong is hidden,
   // so the filter comes off first and the jump follows once its questions are back.
@@ -226,7 +227,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               {best !== null && best >= 2 && <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>}
               <Celebration burst={burst} align="start" delayMs={REWARD_DELAY_MS} />
             </span>
-            {reply.stars && <StarsEarned earned={reply.stars.earned} limitReached={reply.stars.limitReached} standing={reply.stars.standing} ranking={quiz.ranking} practice={quiz.practiceMode} />}
+            {reply.stars && <StarsEarned earned={reply.stars.earned} standing={reply.stars.standing} ranking={quiz.ranking} practice={quiz.practiceMode} />}
           </div>
         )}
         <div class="row">
@@ -287,10 +288,11 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
           <div class="row between">
             <h2 id={`${id}-questions`}>Questions</h2>
             <button type="button" class="btn alt small-btn" aria-pressed={wrongOnly} onClick={() => setWrongOnly((w) => !w)}>
-              Wrong only ({wrongCount})
+              {skipped ? 'Wrong or unanswered' : 'Wrong only'} ({wrongCount})
             </button>
           </div>
           {!shownAnswers && <p class="message">{ANSWERS_OFF}</p>}
+          {skipped > 0 && <p>{wrongCount - skipped} wrong · {skipped} unanswered</p>}
           {wrongOnly && shownGroups.length === 0 && <p class="message" role="status">No wrong answers. Every question was right.</p>}
           {shownGroups.map((g) => (
             <div key={g.id} class="stack result-section">
@@ -307,9 +309,10 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                       <h4 id={`${id}-q${number.get(q.questionId)}`}>Question {number.get(q.questionId)}</h4>
                       <Question
                         question={a ? withAnswerKey(q, a.correct, a.explanation) : q} answer={answers[q.questionId]} onAnswer={() => undefined}
-                        review={{ correct: right[q.questionId] === true }}
+                        review={{ correct: right[q.questionId] === true,
+                          ...(skipped && !isAnswered(answers[q.questionId]) ? { words: { good: 'Right', bad: 'Unanswered' } } : {}) }}
                       />
-                      {!a && <Verdict correct={right[q.questionId] === true} />}
+                      {!a && <Verdict correct={right[q.questionId] === true} words={{ good: 'Right', bad: skipped && !isAnswered(answers[q.questionId]) ? 'Unanswered' : 'Not right' }} />}
                     </article>
                   );
                 })
@@ -320,7 +323,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
                       <span class="result-name">Question {number.get(q.questionId)}</span>
                       <span class="soft" dir="auto">{plainText(q.prompt)}</span>
                       <span class="your-answer-line">Your answer: <span dir="auto">{yourAnswerText(q, answers[q.questionId])}</span></span>
-                      <Verdict correct={right[q.questionId] === true} />
+                      <Verdict correct={right[q.questionId] === true} words={{ good: 'Right', bad: skipped && !isAnswered(answers[q.questionId]) ? 'Unanswered' : 'Not right' }} />
                     </li>
                   ))}
                 </ol>
@@ -410,24 +413,23 @@ function yourAnswerText(q: StudentQuestion, answer: Answer | undefined): string 
 
 /**
  * The blue stars of this try: "You earned ★★ 2 stars!" with a short pop once the score has shown (static with
- * reduced motion), or the encouraging line, the daily limit line, and the total with the place.
+ * reduced motion), or the encouraging line, and the total with the place.
  */
-function StarsEarned({ earned, limitReached, standing, ranking, practice }: { earned: number; limitReached: boolean; standing: Standing; ranking: boolean; practice: boolean }) {
+function StarsEarned({ earned, standing, ranking, practice }: { earned: number; standing: Standing; ranking: boolean; practice: boolean }) {
   return (
     <div class="stars-earned">
       {earned > 0 ? (
         <p class="stars-won">
           You earned <span class="star-signs" aria-hidden="true">{'★'.repeat(earned)}</span> {earned === 1 ? '1 star' : `${earned} stars`}!
         </p>
-      ) : !limitReached && <p class="stars-none">{NO_STAR}</p>}
-      {limitReached && <p class="stars-limit">{STAR_LIMIT}</p>}
+      ) : <p class="stars-none">{NO_STAR}</p>}
       <p class="stars-rule">{practice ? STAR_RULE_PRACTICE : STAR_RULE_EXAM}</p>
       {standing.stars > 0 ? (
         <p class="stars-total">
           Your stars on this link: <StarCount n={standing.stars} />
           {ranking && standing.place !== null && <> · {ordinal(standing.place)} of {standing.players}</>}
         </p>
-      ) : ranking && <p class="stars-total soft">{FIRST_STAR}</p>}
+      ) : null}
     </div>
   );
 }

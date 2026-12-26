@@ -80,8 +80,8 @@ export type FinishReply = {
   stars?: TryStarsReply;
 };
 /**
- * The stars a try earned (after the daily limit), whether the limit held some back, and the nickname's total and
- * place on this link. With the ranking off, `place` is null and `players` 0.
+ * Stars for this try and the nickname's total and
+ * place on this link. The legacy limitReached field is always false for new replies. With the ranking off, `place` is null and `players` 0.
  */
 export type TryStarsReply = { earned: number; limitReached: boolean; standing: Standing };
 /** resumeTry's reply: the running try, or the result when it has finished (also when its time ran out). */

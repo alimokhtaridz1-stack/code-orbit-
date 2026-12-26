@@ -20,16 +20,7 @@ describe('encouragementFor', () => {
   });
 });
 
-describe('the star rules in plain words', () => {
-  it('states the exam thresholds and the daily limit', () => {
-    expect(STAR_RULE_EXAM).toContain('70% or more earns 1 star');
-    expect(STAR_RULE_EXAM).toContain('90% or more earns 2 stars');
-    expect(STAR_RULE_EXAM).toContain('every question right earns 3 stars');
-    expect(STAR_RULE_EXAM).toContain('6 stars a day');
-  });
-
-  it('states the practice rule', () => {
-    expect(STAR_RULE_PRACTICE).toContain('checking every question with at least half right earns 1 star');
-    expect(STAR_RULE_PRACTICE).toContain('6 stars a day');
-  });
+it('shows the same thresholds for practice and regular quizzes', () => {
+  expect(STAR_RULE_EXAM).toBe('50% earns 1 star, 75% earns 2, and 100% earns 3.');
+  expect(STAR_RULE_PRACTICE).toBe(STAR_RULE_EXAM);
 });

@@ -251,6 +251,11 @@ function EmailSignIn() {
       }
     });
   };
+  const clearField = (field: EmailField) => setFieldErrors(previous => {
+    const next = { ...previous };
+    delete next[field];
+    return next;
+  });
   const fieldError = (f: EmailField) => fieldErrors[f] && <p id={`email-${f}-error`} class="field-error small">{fieldErrors[f]}</p>;
   const described = (f: EmailField, hint?: string) => [hint, fieldErrors[f] ? `email-${f}-error` : undefined].filter(Boolean).join(' ') || undefined;
   const switcher = (m: EmailMode, label: string, cls = 'text-btn') => (
@@ -268,7 +273,7 @@ function EmailSignIn() {
               <label for="email-name">Your name</label>
               <input id="email-name" ref={nameField} type="text" dir="auto" autoComplete="name" maxLength={200} value={name}
                 aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={described('name')}
-                onInput={(e) => setName(e.currentTarget.value)} />
+                onInput={(e) => { setName(e.currentTarget.value); clearField('name'); }} />
               {fieldError('name')}
             </div>
           )}
@@ -276,7 +281,7 @@ function EmailSignIn() {
             <label for="email-address">Email</label>
             <input id="email-address" ref={emailField} type="email" dir="ltr" autoComplete={mode === 'signUp' ? 'email' : 'username'} spellcheck={false}
               autoCapitalize="off" value={email} aria-invalid={fieldErrors.email ? 'true' : undefined} aria-describedby={described('email')}
-              onInput={(e) => setEmail(e.currentTarget.value)} />
+              onInput={(e) => { setEmail(e.currentTarget.value); clearField('email'); }} />
             {fieldError('email')}
           </div>
           {mode !== 'reset' && (
@@ -287,7 +292,7 @@ function EmailSignIn() {
               </div>
               <PasswordInput id="email-password" value={password} autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
                 invalid={!!fieldErrors.password} inputRef={(el) => { passwordField.current = el; }}
-                describedBy={described('password')} onInput={setPassword} />
+                describedBy={described('password')} onInput={value => { setPassword(value); clearField('password'); }} />
               {fieldError('password')}
             </div>
           )}

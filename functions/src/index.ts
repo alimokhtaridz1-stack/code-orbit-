@@ -18,7 +18,7 @@ import { cleanNickname } from '../../src/quiz/nickname';
 import { expireAtMillis } from '../../src/quiz/retention';
 import { availability } from '../../src/quiz/settings';
 import {
-  boardOf, capStars, rankingKeys, standingOf, starsForTry, starsToday, totalFor, type RankEntry, type Standing, type TryStars,
+  boardOf, rankingKeys, standingOf, starsForTry, totalFor, type RankEntry, type Standing, type TryStars,
 } from '../../src/quiz/stars';
 import type { CheckReply, FinishReply, ResumeReply, StartReply, TryStarsReply } from '../../src/quiz/studentView';
 import type { TemplateId } from '../../src/quiz/types';
@@ -212,7 +212,7 @@ const runningReply = (tryId: string, t: LoadedTry, standing: Standing): Extract<
 };
 
 /**
- * Finishes a try once, inside the transaction, and awards its stars (up to the daily limit). A finished try gives
+ * Finishes a try once, inside the transaction, and awards its stars. A finished try gives
  * its stored result. Either way the reply has the nickname's stars and place, from its own saved tries (read in
  * the transaction, so exact) and `entries`, the ranking's totals for everyone else (read before the transaction,
  * for display only, so the ranking doc never holds up or retries a finish).
@@ -223,27 +223,26 @@ async function finishIn(
 ): Promise<FinishReply> {
   const key = String(t.attempt.nicknameKey ?? t.built.nicknameKey);
   const own = (await tx.get(triesOfKey(r.quizId, key))).docs.map((x) => tryStars(x.id, x.data()));
-  const starsReply = (earned: number, raw: number, tries: TryStars[]): TryStarsReply => ({
-    earned, limitReached: earned < raw, standing: standingFor(withKey(entries, key, tries), key, t.quiz.ranking),
+  const starsReply = (earned: number, tries: TryStars[]): TryStarsReply => ({
+    earned, limitReached: false, standing: standingFor(withKey(entries, key, tries), key, t.quiz.ranking),
   });
   if (t.attempt.status === 'finished') {
     const fields = storedFields(t.attempt);
     const reply = finishReply(r.tryId, t.built, fields, sectionCountsOf(t.attempt), t.quiz.showAnswers);
     const saved = Number.isInteger(t.attempt.stars) ? t.attempt.stars as number : null;
     // A try finished before stars existed has none, and no limit message.
-    reply.stars = starsReply(saved ?? 0, saved === null ? 0 : rawStars(t, fields.totalScore), own);
+    reply.stars = starsReply(saved ?? 0, own);
     return reply;
   }
   const sectionIds = [...new Set(t.built.attempt.questions.map((q) => q.sectionId))];
   const { fields, answers } = markTry(t.built, sent, { startedAt: t.startedAt, now, limitMinutes: t.quiz.timeLimitMinutes, endedBy, sectionIds });
-  const raw = rawStars(t, fields.totalScore);
-  const stars = capStars(raw, starsToday(own, now, r.tryId));
+  const stars = rawStars(t, fields.totalScore);
   tx.update(attemptRef(r.quizId, r.tryId), { status: 'finished', finishedAt: Timestamp.fromMillis(now), ...fields, stars });
   tx.update(builtRef(r.quizId, r.tryId), { finalAnswersJson: JSON.stringify(answers) });
   const mine = own.filter((x) => x.id !== r.tryId);
   mine.push({ id: r.tryId, nicknameKey: key, nickname: String(t.attempt.nickname ?? ''), stars, startedAt: t.startedAt, finishedAt: now });
   const reply = finishReply(r.tryId, { ...t.built, finalAnswers: answers }, fields, sectionCountsOf(t.attempt), t.quiz.showAnswers);
-  reply.stars = starsReply(stars, raw, mine);
+  reply.stars = starsReply(stars, mine);
   return reply;
 }
 

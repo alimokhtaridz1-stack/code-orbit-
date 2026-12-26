@@ -23,7 +23,7 @@ export const catalog:Course[] = [
 ];
 export const kinds=['Task','Text','Picture','Extra challenge','Link','Code','Hint','Important note','Expected result'] as const;
 export type Kind=typeof kinds[number];
-export type Block={kind:Kind;text:string;title?:string;image?:string};
+export type Block={kind:Kind;text:string;title?:string;image?:string;printSize?:number};
 export type Draft={title:string;course:string;lesson:number;blocks:Block[]};
 export type Summary=Omit<Draft,'blocks'>&{id:string;author:string;mine:boolean;version:string;deleted:number};
 export type Library={courses:Course[];revision:string;items:Summary[]};
@@ -47,7 +47,8 @@ export function validDraft(d:unknown,courses:Course[]):d is Draft{
   if(Object.keys(d).some(k=>!['title','course','lesson','blocks'].includes(k)))return false;
   return d.blocks.every((b:unknown)=>{
     if(!obj(b)||!kinds.some(k=>k===b.kind)||!str(b.text,3500)||(b.title!==undefined&&!str(b.title,110)))return false;
-    if(Object.keys(b).some(k=>!['kind','text','title','image'].includes(k)))return false;
+    if(Object.keys(b).some(k=>!['kind','text','title','image','printSize'].includes(k)))return false;
+    if(b.printSize!==undefined&&(b.kind!=='Picture'||!num(b.printSize)||![50,75,100].includes(b.printSize)))return false;
     if(b.kind==='Picture')return jpeg(b.image);
     if(b.image!==undefined)return false;
     if(!b.text.trim())return false;

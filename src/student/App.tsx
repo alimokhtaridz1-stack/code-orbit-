@@ -24,7 +24,7 @@ import './student.css';
 
 type Loaded = { quiz: PublicQuiz; store: DeviceStore };
 /** `resumed`: a try continued from this device, whose earlier practice checks need their details again. */
-type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean; reachedLast?: boolean; weakFirst?: boolean; marked?: string[] };
+type Running = { tryId: string; nickname: Nickname; questions: StudentQuestion[]; timer: QuizTimer; answers: Record<string, Answer>; resumed?: boolean; position?: number; reachedLast?: boolean; weakFirst?: boolean; marked?: string[] };
 export type { SaveState } from './saveState';
 /** A try shown on the results page. */
 type Finished = {
@@ -436,7 +436,7 @@ export function App({ quizId }: { quizId: string | null }) {
     checkLog.current.set(saved.tryId, checksInOrder(saved));
     setView({
       kind: 'quiz', loaded,
-      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true, ...(saved.reachedLast ? { reachedLast: true } : {}), ...(saved.weakFirst ? { weakFirst: true } : {}), ...(saved.marked ? { marked: saved.marked } : {}) },
+      run: { tryId: saved.tryId, nickname: savedName(record.nickname, saved.nicknameKey), questions: saved.questions, timer, answers: saved.answers, resumed: true, position: saved.position ?? 0, ...(saved.reachedLast ? { reachedLast: true } : {}), ...(saved.weakFirst ? { weakFirst: true } : {}), ...(saved.marked ? { marked: saved.marked } : {}) },
     });
     return true;
   };
@@ -472,6 +472,7 @@ export function App({ quizId }: { quizId: string | null }) {
         key={startKey}
         quiz={quiz}
         savedNickname={record.nickname}
+        historyFor={key => store.progressFor(key)}
         storageOk={store.available}
         hasSaved={record.nickname !== '' || current !== null}
         running={running}
@@ -502,6 +503,8 @@ export function App({ quizId }: { quizId: string | null }) {
         onSave={(answers) => loaded.store.saveAnswers(answers, Date.now())}
         marked={run.marked ?? []}
         onMarkedChange={(marked) => loaded.store.saveMarked(run.tryId, marked)}
+        initialIndex={run.position ?? 0}
+        onNavigate={index => loaded.store.savePosition(run.tryId, index)}
         reachedLast={run.reachedLast === true}
         onReachedLast={() => loaded.store.saveReachedLast(run.tryId)}
         onFinish={(answers, reason) => finish(loaded, run, answers, reason)}

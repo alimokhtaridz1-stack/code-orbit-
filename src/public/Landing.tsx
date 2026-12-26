@@ -1,5 +1,4 @@
 import { Icon } from '../ui/icons';
-import { GoogleLogo } from './GoogleLogo';
 
 // Keep the public page independent of Firebase.
 export function Landing() {
@@ -19,7 +18,7 @@ export function Landing() {
             <h3 id="landing-teachers">For teachers</h3>
             <p>Create a quiz and share it with your class.</p>
             <p class="landing-cta">
-              <a class="google-btn" href="teacher.html"><GoogleLogo /><span>Sign in with Google</span></a>
+              <a class="google-btn" href="teacher.html"><span>Sign in as a trainer</span></a>
             </p>
           </section>
           <section class="panel stack landing-card landing-card-student" aria-labelledby="landing-students">

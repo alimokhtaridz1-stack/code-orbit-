@@ -3,72 +3,29 @@
 
 /** Privacy copy (the privacy page and Start). */
 export const RANKING_PRIVACY = 'If your teacher turns on the ranking, other students using the same link can see your nickname and star count.';
-/** At most this many stars per nickname key, per quiz link, per calendar day (UTC). */
-export const DAILY_STAR_LIMIT = 6;
 /** The ranking shows this many nicknames. */
 export const BOARD_SIZE = 10;
-const DAY_MS = 86_400_000;
 
-/** One finished try, as the stars rules see it. `checked`: practice checks made (practice mode only). */
+/** Star awards depend only on the final score, regardless of quiz mode. */
 export type StarTry = { practice: boolean; score: number; questionCount: number; checked: number };
+export const STAR_PERCENTS = { one: 50, two: 75 } as const;
+export const STAR_RULE = STAR_PERCENTS.one + '% earns 1 star, ' + STAR_PERCENTS.two + '% earns 2, and 100% earns 3.';
+export const STAR_RULE_EXAM = STAR_RULE;
+export const STAR_RULE_PRACTICE = STAR_RULE;
 
-/** The score percents that earn 1 and 2 stars on an exam-style try; every question right earns 3. */
-export const STAR_PERCENTS = { one: 70, two: 90 } as const;
-
-/** The share of questions that must be right for a practice star: `right` of every `of` questions. */
-export const PRACTICE_STAR = { right: 1, of: 2 } as const;
-
-/** The practice share in words, from PRACTICE_STAR, so the sentence follows the marking. */
-const practiceShareWords = PRACTICE_STAR.right === 1 && PRACTICE_STAR.of === 2
-  ? 'half'
-  : `${PRACTICE_STAR.right} in ${PRACTICE_STAR.of}`;
-
-/**
- * The star rule in one sentence, built from the thresholds above so the words can never drift from the
- * marking. Shown wherever stars appear: teacher Results and student details, Home, and the ranking.
- */
-export const STAR_RULE =
-  `How stars work: ${STAR_PERCENTS.one}% or more earns 1 star, ${STAR_PERCENTS.two}% or more earns 2 stars, ` +
-  `and every question right earns 3 stars. In practice mode, checking every question with at least ${practiceShareWords} ` +
-  `right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
-
-/** The star rule of an exam-style link only (its quiz and results pages). */
-export const STAR_RULE_EXAM = `How stars work: ${STAR_PERCENTS.one}% or more earns 1 star, ${STAR_PERCENTS.two}% or more earns 2 stars, and every question right earns 3 stars. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
-/** The star rule of a practice link only (its quiz and results pages). */
-export const STAR_RULE_PRACTICE = `How stars work: in a practice quiz, checking every question with at least ${practiceShareWords} right earns 1 star. You can earn up to ${DAILY_STAR_LIMIT} stars a day on this link.`;
-
-/**
- * The stars a try earns before the daily limit.
- * - Exam-style: 70% or more gives 1, 90% or more gives 2, every question right gives 3.
- * - Practice: 1 when every question was checked and at least the PRACTICE_STAR share are right.
- * Exact fractions: 14 of 20 is 70%, 13 of 19 is not.
- */
 export function starsForTry(t: StarTry): 0 | 1 | 2 | 3 {
   const { score, questionCount: n } = t;
   if (!Number.isInteger(n) || n < 1 || !Number.isInteger(score) || score < 0 || score > n) return 0;
-  if (t.practice) return t.checked >= n && score * PRACTICE_STAR.of >= n * PRACTICE_STAR.right ? 1 : 0;
   if (score === n) return 3;
   if (score * 100 >= n * STAR_PERCENTS.two) return 2;
   if (score * 100 >= n * STAR_PERCENTS.one) return 1;
   return 0;
 }
 
-/** The stars actually given: what is left of today's limit, never less than 0. */
-export const capStars = (earned: number, alreadyToday: number): number => Math.max(0, Math.min(earned, DAILY_STAR_LIMIT - alreadyToday));
-
-/** The UTC calendar day of a time, as a day number. */
-export const utcDay = (ms: number): number => Math.floor(ms / DAY_MS);
-
 /** A saved try of one nickname key, as the ranking reads it. Times in milliseconds. */
 export type TryStars = { nicknameKey: string; nickname: string; stars?: unknown; startedAt: number; finishedAt?: number };
 
 const starsOf = (t: TryStars): number => (t.finishedAt !== undefined && Number.isInteger(t.stars) && (t.stars as number) >= 0 && (t.stars as number) <= 3 ? t.stars as number : 0);
-
-/** Stars the tries finished on the same UTC day as `now`, leaving out the try `except`. */
-export function starsToday(tries: readonly (TryStars & { id: string })[], now: number, except?: string): number {
-  const day = utcDay(now);
-  return tries.reduce((n, t) => n + (t.id !== except && t.finishedAt !== undefined && utcDay(t.finishedAt) === day ? starsOf(t) : 0), 0);
-}
 
 /**
  * One nickname key's total: the stars on its finished tries. `reachedAt` is when the last try that gave stars

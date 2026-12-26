@@ -53,7 +53,7 @@ test.describe('the landing page', () => {
     await expect(page.getByText(/Practise Visual Programming, Mix and Python\./)).toBeVisible();
 
     const teachers = page.getByRole('region', { name: 'For teachers' });
-    await expect(teachers.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', 'teacher.html');
+    await expect(teachers.getByRole('link', { name: 'Sign in as a trainer' })).toHaveAttribute('href', 'teacher.html');
     await expect(page.getByRole('link', { name: 'Teacher sign-in', exact: true })).toHaveAttribute('href', 'teacher.html');
 
     const students = page.getByRole('region', { name: "For students" });
@@ -95,9 +95,9 @@ test.describe('the landing page', () => {
   test('works at 360 px with full-size targets and no sideways scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('./');
-    await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in as a trainer' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const name of ['Sign in with Google', 'Teacher sign-in']) {
+    for (const name of ['Sign in as a trainer', 'Teacher sign-in']) {
       const box = (await page.getByRole('link', { name }).boundingBox())!;
       expect(box.height, name).toBeGreaterThanOrEqual(48);
     }
@@ -110,7 +110,7 @@ test.describe('the landing page', () => {
     await page.keyboard.press('Enter');
     expect(await page.evaluate(() => document.activeElement?.id)).toBe('content');
 
-    const cta = page.getByRole('link', { name: 'Sign in with Google' });
+    const cta = page.getByRole('link', { name: 'Sign in as a trainer' });
     for (let i = 0; i < 12 && !(await cta.evaluate((el) => el === document.activeElement)); i++) {
       await page.keyboard.press('Tab');
     }
@@ -127,7 +127,7 @@ test.describe('the landing page', () => {
     const heading = (await page.getByRole('heading', { name: 'For teachers' }).boundingBox())!;
     const card = (await page.getByRole('region', { name: 'For teachers' }).boundingBox())!;
     expect(heading.x + heading.width).toBeGreaterThan(card.x + card.width - 40); // text starts from the right
-    await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in as a trainer' })).toBeVisible();
   });
 
   test('a quiz link that cannot open shows its message, with the landing page below it', async ({ page }) => {
@@ -135,7 +135,7 @@ test.describe('the landing page', () => {
     await expect(page.getByRole('heading', { name: 'Quiz not available' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(NOT_AVAILABLE)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in as a trainer' })).toBeVisible();
     await expect(page.getByText('Open the quiz link from your teacher.')).toBeVisible();
   });
 

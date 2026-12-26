@@ -32,6 +32,8 @@ export type SavedTry = {
   checkOrder?: string[];
   /** Set once the student has reached the last question, so Finish stays shown after a reload. */
   reachedLast?: true;
+  /** Last question shown in this try, zero-based. */
+  position?: number;
   /** Questions marked for review, by question ID. Device only: marks are never sent to the quiz server. */
   marked?: string[];
   /** Set on a weak-first practice try, so its best streak still counts in the order shown after a reload. */
@@ -172,6 +174,7 @@ function toSavedTry(x: unknown): SavedTry | null {
   return {
     tryId: x.tryId, nicknameKey: x.nicknameKey, startedAt: x.startedAt, endsAt: x.endsAt, seenAt: x.seenAt,
     questions: x.questions, answers, checks, ...(isStrArr(x.checkOrder) ? { checkOrder: [...x.checkOrder] } : {}),
+    ...(typeof x.position === 'number' && Number.isInteger(x.position) && x.position >= 0 && x.position < x.questions.length ? { position: x.position } : {}),
     ...(x.reachedLast === true ? { reachedLast: true as const } : {}),
     ...(marked && marked.length > 0 ? { marked } : {}),
     ...(x.weakFirst === true ? { weakFirst: true as const } : {}),
@@ -331,6 +334,14 @@ export class DeviceStore {
     const clean = [...new Set(marked)].filter((id) => ids.has(id));
     const { marked: _old, ...rest } = rec.current;
     rec.current = { ...rest, ...(clean.length > 0 ? { marked: clean } : {}) };
+    this.write(rec);
+  }
+
+  savePosition(tryId: string, position: number): void {
+    const rec = this.read();
+    if (!rec.current || rec.current.tryId !== tryId || rec.current.finishing ||
+        !Number.isInteger(position) || position < 0 || position >= rec.current.questions.length) return;
+    rec.current = { ...rec.current, position };
     this.write(rec);
   }
 

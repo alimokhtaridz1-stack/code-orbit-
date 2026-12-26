@@ -4,7 +4,7 @@ import type {TeacherPageProps} from '../teacher/access';
 import {useReportDirty} from '../teacher/dirty';
 import {groups,numbers,lessonName,kinds,filename,jpeg,validDraft,validLibrary,type Draft,type Block,type Course,type Summary,type Library} from './model';
 import {Picture,Annotate,optimize} from './Pictures';
-import {renderPages,makePdf,type Sheet} from './pdf';
+import {codeColumns,renderPages,makePdf,type Sheet} from './pdf';
 import './homework.css';
 
 const call=(action:string,args:Record<string,unknown>={})=>teacherCall('homework',{action,...args});
@@ -135,7 +135,7 @@ export function Homework({access,person}:TeacherPageProps){
   }
   return <div class="hw stack">
     {error&&<p role="alert">{error} <button onClick={()=>run(refresh)}>Refresh</button></p>}
-    {busy&&<p role="status">Working…</p>}
+    {(busy||(!library&&!error))&&<p role="status">{library?'Working…':'Loading homework…'}</p>}
     {saved&&!edit&&!preview&&<p role="status" class="hw-saved">Homework saved.</p>}
     <fieldset disabled={busy} class="stack">
       {preview?<><div class="row between">
@@ -147,6 +147,7 @@ export function Homework({access,person}:TeacherPageProps){
         run={run} display={display} save={async draft=>{
           const {thumb}=await renderPages(courseOf(draft),draft);
           await call('save',{draft,thumb,...(edit.original?ref(edit.original):{})});
+          L(undefined);
           D(undefined);mark(false);setSaved(true);
           select(draft.course);
           if(lesson)filterLesson(draft.lesson);
@@ -254,13 +255,31 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
     if(i<0)insert({kind:'Picture',image:data,text:''});
     else put(i,{image:data},true);
   });
+  const root=useRef<HTMLDivElement>(null);
+  const [issue,report]=useState<{selector:string;message:string}>();
+  function invalid(selector:string,message:string){
+    const field=root.current!.querySelector<HTMLElement>(selector)!;
+    report({selector,message});
+    requestAnimationFrame(()=>{field.focus();field.scrollIntoView({block:'center'})});
+  }
   const action=(mode:string)=>run(async()=>{
+    report(undefined);
+    if(!d.title.trim())return invalid('[data-title]','Enter a homework title.');
+    if(!c?.lessons.includes(d.lesson))return invalid('[aria-label="Course"]','Choose a course and lesson.');
+    for(const [i,b] of blocks.entries()){
+      const selector='[data-block="'+i+'"] ';
+      if(b.kind==='Picture'&&!b.image)return invalid(selector+'input','Upload a picture or remove this block.');
+      if(b.kind==='Task'&&!b.text.trim())return invalid(selector+'textarea','Enter instructions or remove this task.');
+      if(b.kind==='Link'&&!validDraft({...d,blocks:[b]},courses))
+        return invalid(selector+'textarea','Enter a complete http:// or https:// link without spaces.');
+    }
     const draft={...d,title:d.title.trim(),blocks:blocks.filter(b=>b.image||b.text.trim()||b.title?.trim())};
-    if(!validDraft(draft,courses))throw Error('Add a title and content. Check pictures, task instructions and links beginning with https://.');
+    if(!draft.blocks.length)throw Error('Add some homework content.');
+    if(!validDraft(draft,courses))throw Error('Check picture sizes and use at most 60 blocks.');
     if(new Blob([JSON.stringify(draft)]).size>5500000)throw Error('Please resize pictures or split this homework into two files.');
     if(mode==='Save')await save(draft);else await display(draft,mode==='Download');
   });
-  return <div class="stack" onDragOver={e=>e.preventDefault()} onDrop={e=>{
+  return <div ref={root} class="stack" onInput={()=>report(undefined)} onDragOver={e=>e.preventDefault()} onDrop={e=>{
     e.preventDefault();const f=e.dataTransfer?.files[0];if(f)void image(f);
   }} onPaste={e=>{const f=e.clipboardData?.files[0];if(f){e.preventDefault();void image(f)}}}>
     <div class="row between"><h2>{edit.original?'Edit homework':edit.copy?'Duplicate homework':'New homework'}</h2><button onClick={close}>Cancel</button></div>
@@ -273,10 +292,12 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
         {c?.lessons.map(n=><option value={String(n)}>{lessonName(n)}</option>)}</select></label>
     </div>
     {edit.copy&&<p class="soft">You’re working on a copy. Saving creates a separate assignment.</p>}
-    <label>Homework title<input maxLength={85} value={d.title} onInput={e=>update({title:e.currentTarget.value})}/></label>
+    <p>Approved trainers can view, download and duplicate saved homework. Only you and the site owner can edit or delete it. Keep personal details out of text and pictures.</p>
+    {issue&&!issue.selector.startsWith('[data-block')&&<p role="alert">{issue.message}</p>}
+    <label>Homework title<input data-title="" maxLength={85} value={d.title} onInput={e=>update({title:e.currentTarget.value})}/></label>
     {blocks.map((b,i)=>{
       const name=b.kind==='Task'?'Task '+blocks.slice(0,i+1).filter(v=>v.kind==='Task').length:i===0&&b.kind==='Text'?'Introduction':b.kind;
-      return <section class="panel stack tight" key={key(b)}>
+      return <section data-block={i} class="panel stack tight" key={key(b)}>
         <div class="row between"><h3>{name}</h3><div class="row">
           <button disabled={!i} aria-label={'Move '+name+' up'} onClick={()=>move(i,i-1)}>↑</button>
           <button disabled={i===blocks.length-1} aria-label={'Move '+name+' down'} onClick={()=>move(i,i+1)}>↓</button>
@@ -290,11 +311,17 @@ function Editor({edit,courses,change,close,run,display,save}:EditorProps){
           <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload picture" onChange={e=>{
             const f=e.currentTarget.files?.[0];if(f)void image(f,i);
           }}/>
+          {b.image&&<label>Print size<select value={String(b.printSize??100)} onChange={e=>put(i,{printSize:Number(e.currentTarget.value)})}>
+            {[100,75,50].map(size=><option value={size}>{size}%</option>)}
+          </select></label>}
           {b.image&&<Annotate src={b.image} onChange={s=>put(i,{image:s})}/>}
         </>}
+        {issue?.selector.startsWith('[data-block="'+i+'"]')&&<p role="alert">{issue.message}</p>}
         <textarea aria-label={b.kind==='Picture'?'Caption':name+' text'} value={b.text} rows={b.kind==='Code'?6:2} maxLength={3500}
           class={b.kind==='Code'?'hw-code':''} placeholder={b.kind==='Picture'?'Caption (optional)':b.kind==='Link'?'https://…':b.kind==='Task'?'Instructions':name+' (optional)'}
           onInput={e=>put(i,{text:e.currentTarget.value})}/>
+        {b.kind==='Code'&&b.text.split('\n').some(line=>Array.from(line).length>codeColumns)&&
+          <p role="status">Long lines wrap in the PDF. Keep each line within {codeColumns} characters so students can copy the code correctly.</p>}
         <select class="hw-insert" aria-label={'Insert after '+name} value="" onChange={e=>{
           const kind=kinds.find(k=>k===e.currentTarget.value);
           e.currentTarget.value='';

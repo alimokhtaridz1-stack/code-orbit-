@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { bestStreakFor, scorePercent } from '../../src/quiz/score';
 
 describe('scorePercent', () => {
+  it('keeps a score below the star threshold it has not reached', () => {
+    expect(scorePercent(38,51)).toBe(74.5);
+    expect(scorePercent(50,101)).toBe(49.5);
+    expect(scorePercent(3,4)).toBe(75);
+  });
+
   it('is the rounded percent of the score', () => {
     expect(scorePercent(0, 10)).toBe(0);
     expect(scorePercent(10, 10)).toBe(100);

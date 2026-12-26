@@ -25,8 +25,7 @@ test('a mark survives a reload, and the finish check jumps back to marked and un
   // The mark is on this device only: a reload keeps it, and nothing about it is in the saved try on the server.
   await page.reload();
   await page.getByRole('button', { name: 'Continue your try' }).click();
-  await expect(page.getByRole('heading', { name: 'Question 1 of 3' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('heading', { name: 'Question 2 of 3' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Marked for review', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   // Finish quiz shows on the last question. The finish check lists the marked question and the unanswered ones, and jumps to them.

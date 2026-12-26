@@ -64,7 +64,7 @@ test.describe('practice mode', () => {
     await startQuiz(page, id, 'Sam Streak');
     // A practice link explains the practice star rule beside the questions.
     const rule = page.getByRole('complementary', { name: 'Ranking' }).locator('.ranking-stars-rule');
-    if (await rule.count()) await expect(rule).toContainText('in a practice quiz, checking every question');
+    if (await rule.count()) await expect(rule).toContainText('50% earns 1 star');
     const live = page.locator('.celebration');
     await expect(live).toHaveAttribute('aria-live', 'polite');
     await answerAndCheck(page, '4');
@@ -109,6 +109,8 @@ test.describe('practice mode', () => {
     await answerAndCheck(page, '4');
     await page.reload();
     await page.getByRole('button', { name: 'Continue your try' }).click();
+    await expect(page.getByRole('heading', { name: 'Question 2 of 5' })).toBeVisible();
+    await page.getByRole('button', { name: 'Previous' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 5' })).toBeVisible();
     await expect(page.locator('.quiz-panel .verdict')).toHaveText('Not right — see why below.');
     // The device keeps right or wrong only; the correct answer and explanation come back from the quiz server.
@@ -140,6 +142,8 @@ test.describe('practice mode', () => {
     }
     await finishQuiz(page);
     await expect(page.getByText('You scored 3 of 5.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/0 wrong .* 2 unanswered/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Wrong or unanswered (2)' })).toBeVisible();
     await expect(page.getByText('Best streak: 3 in a row')).toBeVisible();
     await expect(badge(page)).toHaveText('3 in a row!');
     await expect(page.getByRole('heading', { name: 'Practice quiz', level: 2 })).toBeFocused();

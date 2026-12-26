@@ -158,7 +158,13 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     }
     return { ...f, picked };
   });
-  const chooseCourse = (courseId: string) => {
+  const chooseCourse = (select: HTMLSelectElement) => {
+    const courseId = select.value;
+    if (courseId === form.courseId) return;
+    if ((pickedDirty || form.kept.size) && !confirm('Switch courses and replace your selected questions? Your quiz name and settings will stay the same.')) {
+      select.value = form.courseId;
+      return;
+    }
     setForm((f) => ({ ...f, courseId, picked: defaultPick(courseId), kept: new Map() }));
     setOpen(null);
   };
@@ -390,7 +396,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </div>
           <div class="stack tight">
             <label for={FIELD_IDS.courseId}>Course</label>
-            <select id={FIELD_IDS.courseId} value={form.courseId} {...described('courseId')} onChange={(e) => chooseCourse(e.currentTarget.value)}>
+            <select id={FIELD_IDS.courseId} value={form.courseId} {...described('courseId')} onChange={(e) => chooseCourse(e.currentTarget)}>
               {!course && <option value="">Choose a course</option>}
               {active.map((c) => <option key={c.id} value={c.id} dir="auto">{c.name}</option>)}
             </select>

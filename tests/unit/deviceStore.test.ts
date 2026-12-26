@@ -72,6 +72,12 @@ describe('deviceStore', () => {
   });
   it('saveReachedLast is kept for the try with that ID only, and survives a reload', () => {
     const b = fresh(); b.startTry(mkTry());
+    b.savePosition(T2, 1);
+    expect(b.load().current?.position).toBeUndefined();
+    b.savePosition(T1, 1);
+    b.savePosition(T1, -1);
+    b.savePosition(T1, 999);
+    expect(b.load().current?.position).toBe(1);
     b.saveReachedLast(T2);
     expect(b.load().current?.reachedLast).toBeUndefined();
     b.saveReachedLast(T1);
