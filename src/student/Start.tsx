@@ -22,11 +22,9 @@ export const NO_STORAGE = "This device can't remember your try. Don't close this
 export const TRY_LIMIT_REACHED = 'You have used all your tries for this quiz on this device.';
 export { START_PRIVACY } from '../privacy/copy';
 
-/** "20 questions, chosen from 74" when each try draws some of the questions, else the number of questions. */
+/** Show only the number of questions the student will answer. */
 export function questionsText(quiz: Pick<PublicQuiz, 'questionCount' | 'questionsPerTry'>): string {
-  return quiz.questionsPerTry < quiz.questionCount
-    ? `${quiz.questionsPerTry} questions, chosen from ${quiz.questionCount}`
-    : String(quiz.questionCount);
+  return String(Math.min(quiz.questionsPerTry, quiz.questionCount));
 }
 const SLOW_AFTER_MS = 15_000;
 

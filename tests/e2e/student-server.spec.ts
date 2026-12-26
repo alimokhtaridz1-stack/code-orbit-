@@ -90,7 +90,7 @@ test.describe('a bank of questions', () => {
   test('a 74-question quiz with 20 per try shows 20, and Start says so', async ({ page }) => {
     const id = await seedQuiz({ questions: builtInAll(), questionsPerTry: 20 });
     await open(page, id);
-    await expect(page.locator('.quiz-details div', { hasText: 'Questions' })).toContainText('20 questions, chosen from 74');
+    await expect(page.locator('.quiz-details div', { hasText: 'Questions' }).locator('dd')).toHaveText('20');
     await page.getByLabel('Nickname').fill('Bank Bo');
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(page.getByRole('heading', { name: 'Question 1 of 20' })).toBeVisible({ timeout: 30_000 });
