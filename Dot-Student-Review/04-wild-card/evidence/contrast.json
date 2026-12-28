@@ -1,0 +1,38 @@
+[
+  {
+    "role": "text",
+    "foreground": "#152c2b",
+    "background": "#faf8f1",
+    "ratio": 13.85
+  },
+  {
+    "role": "primary button",
+    "foreground": "#ffffff",
+    "background": "#1b5146",
+    "ratio": 9.08
+  },
+  {
+    "role": "selected button",
+    "foreground": "#173c35",
+    "background": "#d7f0da",
+    "ratio": 10.01
+  },
+  {
+    "role": "subdued copy",
+    "foreground": "#4d6258",
+    "background": "#faf8f1",
+    "ratio": 6.17
+  },
+  {
+    "role": "signal panel secondary",
+    "foreground": "#ddede3",
+    "background": "#173d36",
+    "ratio": 9.84
+  },
+  {
+    "role": "focus ring on white",
+    "foreground": "#b14e00",
+    "background": "#ffffff",
+    "ratio": 5.3
+  }
+]

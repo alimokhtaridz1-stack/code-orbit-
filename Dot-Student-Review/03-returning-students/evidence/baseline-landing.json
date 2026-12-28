@@ -1,0 +1,41 @@
+{
+  "renderedTitle": "MyLogiBoard - Free coding practice",
+  "heading": "Open your quiz link",
+  "studentInstructions": "For students\nOpen the quiz link from your teacher.\nType a nickname, not your real name.\nStart the quiz.\n\nNo account or password needed.",
+  "screens": [
+    {
+      "w": 360,
+      "h": 800,
+      "scrollWidth": 360,
+      "minVisibleLinkHeight": 20
+    },
+    {
+      "w": 390,
+      "h": 844,
+      "scrollWidth": 390,
+      "minVisibleLinkHeight": 20
+    },
+    {
+      "w": 768,
+      "h": 1024,
+      "scrollWidth": 768,
+      "minVisibleLinkHeight": 20
+    },
+    {
+      "w": 1024,
+      "h": 600,
+      "scrollWidth": 1024,
+      "minVisibleLinkHeight": 20
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "scrollWidth": 1366,
+      "minVisibleLinkHeight": 20
+    }
+  ],
+  "firstFocus": {
+    "name": "Skip to content",
+    "outline": "3px solid rgb(109, 40, 217)"
+  }
+}

@@ -1,0 +1,324 @@
+{
+  "noLink": {
+    "text": "Skip to content\nMyLogiBoard\nOpen your quiz link\n\nPractise Visual Programming, Mix and Python.\n\nTeacher sign-in\n\nTwo ways in\nFor teachers\n\nCreate a quiz and share it with your class.\n\nSign in as a trainer\n\nFor students\nOpen the quiz link from your teacher.\nType a nickname, not your real name.\nStart the quiz.\n\nNo account or password needed.\n\nPrivacy",
+    "links": [
+      "Skip to content",
+      "MyLogiBoard",
+      "Teacher sign-in",
+      "Sign in as a trainer",
+      "Privacy"
+    ],
+    "buttons": []
+  },
+  "pool": 74,
+  "start": {
+    "body": "Skip to content\nMyLogiBoard\nWelcome\nStudent\nStart\nResults\nStart\nCompass workshop\nCourse\n221 - Blox Advanced fast\nQuestions\n20\nTime limit\n10 minutes\nHow it works\nYou can skip a question and come back.\nYou can finish when you reach the last question.\nIf time runs out, the quiz finishes for you.\nYour try\n\nChoose a made-up nickname. On a shared device, check that the saved name is yours. Leave the student ID blank unless your teacher asks for it.\n\nNickname\n\nDon't use your real name. Use the same nickname each time.\n\nYour teacher can see your answers after you finish.\n\nClass name / student ID\n\nOptional.\n\nDo not enter your Logiscool password.\n\nStart quiz\n\nPrivacy",
+    "entryMs": 14602
+  },
+  "invalid": {
+    "headings": [
+      "Quiz not available",
+      "Two ways in",
+      "For teachers",
+      "For students"
+    ],
+    "body": "Skip to content\nMyLogiBoard\nQuiz not available\n\nThis quiz is not available. Ask your teacher for a new link.\n\nPractise Visual Programming, Mix and Python.\n\nTeacher sign-in\n\nTwo ways in\nFor teachers\n\nCreate a quiz and share it with your class.\n\nSign in as a trainer\n\nFor students\nOpen the quiz link from your teacher.\nType a nickname, not your real name.\nStart the quiz.\n\nNo account or password needed.\n\nPrivacy",
+    "enabledStarts": 0
+  },
+  "closed": {
+    "headings": [
+      "Quiz not available",
+      "Two ways in",
+      "For teachers",
+      "For students"
+    ],
+    "body": "Skip to content\nMyLogiBoard\nQuiz not available\n\nThis quiz is not available. Ask your teacher for a new link.\n\nPractise Visual Programming, Mix and Python.\n\nTeacher sign-in\n\nTwo ways in\nFor teachers\n\nCreate a quiz and share it with your class.\n\nSign in as a trainer\n\nFor students\nOpen the quiz link from your teacher.\nType a nickname, not your real name.\nStart the quiz.\n\nNo account or password needed.\n\nPrivacy",
+    "enabledStarts": 0
+  },
+  "expired": {
+    "headings": [
+      "Quiz not available",
+      "Two ways in",
+      "For teachers",
+      "For students"
+    ],
+    "body": "Skip to content\nMyLogiBoard\nQuiz not available\n\nThis quiz is not available. Ask your teacher for a new link.\n\nPractise Visual Programming, Mix and Python.\n\nTeacher sign-in\n\nTwo ways in\nFor teachers\n\nCreate a quiz and share it with your class.\n\nSign in as a trainer\n\nFor students\nOpen the quiz link from your teacher.\nType a nickname, not your real name.\nStart the quiz.\n\nNo account or password needed.\n\nPrivacy",
+    "enabledStarts": 0
+  },
+  "future": {
+    "headings": [
+      "Not open yet"
+    ],
+    "body": "Skip to content\nMyLogiBoard\nNot open yet\n\nThis quiz opens on Monday, December 28, 2026 at 11:04 AM.\n\nOpens in about 1 hour.\n\nTry again",
+    "enabledStarts": 0
+  },
+  "fullBank": "74",
+  "viewport360": {
+    "width": 360,
+    "overflow": false,
+    "targets": [
+      {
+        "name": "Skip to content",
+        "h": 42,
+        "w": 153
+      },
+      {
+        "name": "MyLogiBoard",
+        "h": 44,
+        "w": 156
+      },
+      {
+        "name": "Start",
+        "h": 44,
+        "w": 95
+      },
+      {
+        "name": "Results",
+        "h": 44,
+        "w": 135
+      },
+      {
+        "name": "P0-0-nickname",
+        "h": 50,
+        "w": 302
+      },
+      {
+        "name": "P0-0-student-id",
+        "h": 50,
+        "w": 302
+      },
+      {
+        "name": "Start quiz",
+        "h": 50,
+        "w": 180
+      },
+      {
+        "name": "Privacy",
+        "h": 20,
+        "w": 50
+      }
+    ]
+  },
+  "viewport390": {
+    "width": 390,
+    "overflow": false,
+    "targets": [
+      {
+        "name": "Skip to content",
+        "h": 42,
+        "w": 153
+      },
+      {
+        "name": "MyLogiBoard",
+        "h": 44,
+        "w": 156
+      },
+      {
+        "name": "Start",
+        "h": 44,
+        "w": 95
+      },
+      {
+        "name": "Results",
+        "h": 44,
+        "w": 135
+      },
+      {
+        "name": "P0-0-nickname",
+        "h": 50,
+        "w": 332
+      },
+      {
+        "name": "P0-0-student-id",
+        "h": 50,
+        "w": 332
+      },
+      {
+        "name": "Start quiz",
+        "h": 50,
+        "w": 180
+      },
+      {
+        "name": "Privacy",
+        "h": 20,
+        "w": 50
+      }
+    ]
+  },
+  "viewport768": {
+    "width": 768,
+    "overflow": false,
+    "targets": [
+      {
+        "name": "Skip to content",
+        "h": 42,
+        "w": 153
+      },
+      {
+        "name": "MyLogiBoard",
+        "h": 44,
+        "w": 156
+      },
+      {
+        "name": "Start",
+        "h": 44,
+        "w": 95
+      },
+      {
+        "name": "Results",
+        "h": 44,
+        "w": 135
+      },
+      {
+        "name": "P0-0-nickname",
+        "h": 50,
+        "w": 560
+      },
+      {
+        "name": "P0-0-student-id",
+        "h": 50,
+        "w": 560
+      },
+      {
+        "name": "Start quiz",
+        "h": 50,
+        "w": 180
+      },
+      {
+        "name": "Privacy",
+        "h": 20,
+        "w": 50
+      }
+    ]
+  },
+  "viewport1024": {
+    "width": 1024,
+    "overflow": false,
+    "targets": [
+      {
+        "name": "Skip to content",
+        "h": 42,
+        "w": 153
+      },
+      {
+        "name": "MyLogiBoard",
+        "h": 44,
+        "w": 203
+      },
+      {
+        "name": "Start",
+        "h": 48,
+        "w": 203
+      },
+      {
+        "name": "Results",
+        "h": 48,
+        "w": 203
+      },
+      {
+        "name": "P0-0-nickname",
+        "h": 50,
+        "w": 560
+      },
+      {
+        "name": "P0-0-student-id",
+        "h": 50,
+        "w": 560
+      },
+      {
+        "name": "Start quiz",
+        "h": 50,
+        "w": 180
+      },
+      {
+        "name": "Privacy",
+        "h": 20,
+        "w": 50
+      }
+    ]
+  },
+  "viewport1366": {
+    "width": 1366,
+    "overflow": false,
+    "targets": [
+      {
+        "name": "Skip to content",
+        "h": 42,
+        "w": 153
+      },
+      {
+        "name": "MyLogiBoard",
+        "h": 44,
+        "w": 203
+      },
+      {
+        "name": "Start",
+        "h": 48,
+        "w": 203
+      },
+      {
+        "name": "Results",
+        "h": 48,
+        "w": 203
+      },
+      {
+        "name": "P0-0-nickname",
+        "h": 50,
+        "w": 560
+      },
+      {
+        "name": "P0-0-student-id",
+        "h": 50,
+        "w": 560
+      },
+      {
+        "name": "Start quiz",
+        "h": 50,
+        "w": 180
+      },
+      {
+        "name": "Privacy",
+        "h": 20,
+        "w": 50
+      }
+    ]
+  },
+  "keyboard": [
+    {
+      "tag": "A",
+      "text": "Skip to content",
+      "name": "",
+      "outline": "solid"
+    },
+    {
+      "tag": "A",
+      "text": "MyLogiBoard",
+      "name": "",
+      "outline": "solid"
+    },
+    {
+      "tag": "A",
+      "text": "Start",
+      "name": "",
+      "outline": "solid"
+    },
+    {
+      "tag": "BUTTON",
+      "text": "Results",
+      "name": "",
+      "outline": "solid"
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "name": "P0-0-nickname",
+      "outline": "solid"
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "name": "P0-0-student-id",
+      "outline": "solid"
+    }
+  ]
+}

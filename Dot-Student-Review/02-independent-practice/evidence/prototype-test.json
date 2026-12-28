@@ -1,0 +1,263 @@
+{
+  "browser": "159.0.8154.112",
+  "checked": "5 viewport profiles × 3 tracks; no external HTTP requests; keyboard focus after feedback; return-card refresh; linked class limit simulated in tab; wrong, skip, first question right; localhost not required",
+  "rows": [
+    {
+      "width": 360,
+      "height": 800,
+      "screen": "home",
+      "w": 360,
+      "content": 360,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "screen": "setup",
+      "w": 360,
+      "content": 360,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "screen": "question",
+      "w": 360,
+      "content": 360,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "screen": "incorrect feedback",
+      "w": 360,
+      "content": 360,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "screen": "result",
+      "w": 360,
+      "content": 360,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "focusedAfterTab": "▣BloxBuild with visual blocks.↗",
+      "widgetControlCounts": 5
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "screen": "home",
+      "w": 390,
+      "content": 390,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "screen": "setup",
+      "w": 390,
+      "content": 390,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "screen": "question",
+      "w": 390,
+      "content": 390,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "screen": "incorrect feedback",
+      "w": 390,
+      "content": 390,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "screen": "result",
+      "w": 390,
+      "content": 390,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "focusedAfterTab": "▣BloxBuild with visual blocks.↗",
+      "widgetControlCounts": 5
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "screen": "home",
+      "w": 768,
+      "content": 768,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "screen": "setup",
+      "w": 768,
+      "content": 768,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "screen": "question",
+      "w": 768,
+      "content": 768,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "screen": "incorrect feedback",
+      "w": 768,
+      "content": 768,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "screen": "result",
+      "w": 768,
+      "content": 768,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "focusedAfterTab": "▣BloxBuild with visual blocks.↗",
+      "widgetControlCounts": 5
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "screen": "home",
+      "w": 1024,
+      "content": 1024,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "screen": "setup",
+      "w": 1024,
+      "content": 1024,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "screen": "question",
+      "w": 1024,
+      "content": 1024,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "screen": "incorrect feedback",
+      "w": 1024,
+      "content": 1024,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "screen": "result",
+      "w": 1024,
+      "content": 1024,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "focusedAfterTab": "▣BloxBuild with visual blocks.↗",
+      "widgetControlCounts": 5
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "screen": "home",
+      "w": 1366,
+      "content": 1366,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "screen": "setup",
+      "w": 1366,
+      "content": 1366,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "screen": "question",
+      "w": 1366,
+      "content": 1366,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "screen": "incorrect feedback",
+      "w": 1366,
+      "content": 1366,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "screen": "result",
+      "w": 1366,
+      "content": 1366,
+      "clipped": [],
+      "minButton": 46
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "focusedAfterTab": "▣BloxBuild with visual blocks.",
+      "widgetControlCounts": 5
+    }
+  ],
+  "pageErrors": [],
+  "externalRequests": []
+}

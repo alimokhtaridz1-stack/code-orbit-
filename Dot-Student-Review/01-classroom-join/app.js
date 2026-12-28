@@ -1,0 +1,53 @@
+'use strict';
+const $=s=>document.querySelector(s),main=$('#main'),code='K7M4P8',legacy='compass-class-demo-link',limit=3;
+let state='entry',condition='open',via='code',expires=Date.now()+15*60000,alias='',attempts=0,totalStars=0,answer='',right=false,awarded=false;
+const escapeHtml=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const art='<svg class="mark" viewBox="0 0 280 150" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 125h240M38 118l30-36 23 22 31-44 22 20 34-62 66 100"/><circle cx="180" cy="18" r="11"/><path d="M160 16q-8 10-3 20m45-20q8 10 3 20" opacity=".55"/></g></svg>';
+const makeHeading=(step,title,desc)=>'<div class="eyebrow">'+step+'</div><h1 tabindex="-1">'+title+'</h1><p class="lead">'+desc+'</p>';
+const btn=(id,name,style='')=>'<button type="button" id="'+id+'" class="'+style+'">'+name+'</button>';
+const panel=(head,copy,showArt=true)=>'<aside class="panel">'+(showArt?'<div class="guide-art">'+art+'</div>':'')+'<div class="eyebrow">Room signal</div><h2>'+head+'</h2><p>'+copy+'</p><div class="ribbon">◉ &nbsp; COMPASS STUDIO · DEMO</div></aside>';
+const facts=(pairs)=>'<dl class="facts">'+pairs.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>';
+const wrap=(a,b,cls='')=>'<section class="columns '+cls+'"><div>'+a+'</div>'+b+'</section>';
+const roomUnavailable=()=>condition==='closed'?'closed':condition==='future'?'future':(via!=='link'&&(condition==='expired'||Date.now()>=expires))?'expired':null;
+const minLeft=()=>Math.max(0,Math.ceil((expires-Date.now())/60000));
+function action(id,fn){const b=document.getElementById(id);if(b)b.onclick=fn;}
+function transition(next){state=next;render();const h=main.querySelector('h1');if(h)h.focus({preventScroll:true});window.scrollTo(0,0);}
+function openClass(channel){via=channel;const gate=roomUnavailable();transition(gate||'confirm');}
+function normalize(s){return s.replace(/[\s-]/g,'').toUpperCase();}
+function error(msg,field){const out=$('#error');if(out)out.textContent=msg;if(field){field.setAttribute('aria-invalid','true');field.focus();}}
+function render(){
+ switch(state){
+ case 'entry':
+ main.innerHTML=wrap(makeHeading('01 / Class entry','Join your class.','Look at the classroom screen. Type the six characters under “Class code”.')+
+ '<form class="card" id="join" novalidate><label for="code">Class code</label><input class="code" id="code" placeholder="ABC 234" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" aria-describedby="codehint error"><div id="codehint" class="slim">Spaces and lower-case letters both work.</div><div id="error" class="alert" role="alert"></div><button class="primary full">Find class</button><details class="help"><summary>No code, or using a phone?</summary><p>Ask your trainer to show the class signal. A trainer link also works. The optional QR shows the code; typing it works on any device.</p><p>Trying this demo alone? Use <kbd>K7M 4P8</kbd>.</p></details></form>',panel('One room. One signal.','Match the mountain symbol on your screen to the one on the projector before you start.'),'entry');
+ $('#join').onsubmit=e=>{e.preventDefault();const f=$('#code');const v=normalize(f.value);f.removeAttribute('aria-invalid');if(!v||v.length!==6)return error('Enter all six characters from the classroom screen.',f);if(v!==code)return error('Code not recognised. Check the characters or ask for the trainer link.',f);openClass('code');};break;
+ case 'trainer':{
+ const expired=condition==='expired'||Date.now()>=expires;const available=!expired&&condition!=='closed'&&condition!=='future';
+ const title=available?'Your class signal.':'Class signal paused.';
+ main.innerHTML=wrap(makeHeading('TRAINER / PROJECTOR',title,'Project this screen only. Children do not need to send you their details.')+
+ '<div class="panel"><div class="eyebrow">Compass studio · mountain symbol</div><h2>Compass patterns</h2><p>Blox · Studio A</p>'+
+ (available?'<div class="poster-flex"><div><div class="meta">CLASS CODE</div><div class="big-code">K7M 4P8</div></div><img class="qr" src="code.svg" alt="Optional QR containing K7M4P8"></div><p>Open the class site and type the code. QR readers show the same code, not a website.</p><div class="ribbon">CODE EXPIRES IN '+minLeft()+' MIN · FICTIONAL CLASS</div>':'<p>No new code joins. '+(expired?'The trainer link can still work if the quiz itself is open.':'The quiz schedule still applies to direct links.')+'</p>')+
+ '</div>','<aside class="card"><span class="pill">Trainer controls · simulated</span><h2>Run the room</h2><p>Confirm the right quiz, show this signal, then wait for children to match the class title.</p>'+btn('child','Try the student view','primary full')+btn('renew','Renew demo code window','full')+btn('close','Close this demo quiz','full')+'<p class="slim">Renewing resets the demo clock, not a closed quiz. Production would issue a fresh code.</p></aside>');
+ action('child',()=>transition('entry'));action('renew',()=>{expires=Date.now()+15*60000;if(condition==='expired'){condition='open';$('#condition').value='open';}transition('trainer');});action('close',()=>{condition='closed';$('#condition').value=condition;transition('trainer');});break;}
+ case 'confirm':
+ main.innerHTML=wrap(makeHeading('02 / Room check','Right classroom?','Look up at the projector. The class title and mountain symbol should match.')+
+ '<div class="card"><span class="pill">▲ Mountain · Studio A</span><h2>Compass patterns</h2>'+facts([['Course','Blox'],['Today’s activity','1 demo question'],['Mode','Quiz'],['Try limit',String(limit)]])+
+ '<form id="begin" novalidate><label for="alias">Your class nickname</label><input id="alias" maxlength="20" autocomplete="off" spellcheck="false" placeholder="e.g. Comet9" value="'+escapeHtml(alias)+'" aria-describedby="aliashelp error"><div class="slim" id="aliashelp">Use the nickname your trainer recognises, not your real name.</div><div id="error" role="alert" class="alert"></div><button class="primary full">Match confirmed · start</button></form>'+btn('wrong','Not my class','full')+'</div>',panel('Check before you start.','No try is used until you confirm this class and start.',''));
+ $('#begin').onsubmit=e=>{e.preventDefault();const gate=roomUnavailable();if(gate)return transition(gate);const f=$('#alias');if(f.value.trim().length<2)return error('Enter a nickname of 2–20 characters.',f);alias=f.value.trim();if(attempts>=limit)return transition('limit');answer='';awarded=false;transition('question');};action('wrong',()=>transition('entry'));break;
+ case 'question':
+ main.innerHTML=wrap(makeHeading('03 / Your try','Which way now?','Compass patterns · Question 1 of 1')+'<form class="card" id="respond"><p>A rover faces <strong>north</strong>. It makes one quarter turn clockwise.</p><fieldset class="choices"><legend class="label">Which direction will it face?</legend>'+['West','East','South'].map(v=>'<label><input type="radio" name="dir" value="'+v+'"> '+v+'</label>').join('')+'</fieldset><div id="error" role="alert" class="alert"></div><button class="primary full">Finish this try</button></form>',panel('Think it through.','Picture a clock. Start at twelve and move in the same direction as its hands.',false));$('#respond').onsubmit=e=>{e.preventDefault();const a=$('input[name="dir"]:checked');if(!a)return error('Choose one direction before finishing.', $('input[name="dir"]'));answer=a.value;right=answer==='East';if(!awarded){attempts++;totalStars+=right?3:0;awarded=true;}transition('feedback');};break;
+ case 'feedback':{
+ const hidden=condition==='hidden';
+ main.innerHTML=wrap(makeHeading('04 / Feedback',hidden?'Try submitted.':right?'You found east.':'Trace the turn.',hidden?'Your trainer has hidden the answer and explanation for this quiz.':right?'A quarter turn clockwise from north points east.':'Point up, then turn your finger one quarter turn clockwise. It now points right, or east.')+
+ '<div class="card"><h2>Your next step</h2><p>'+ (hidden?'Check your score, then ask your trainer what to practise.':'Try it with a different starting direction before your next quiz.')+'</p>'+btn('result','See my result','primary full')+'</div>',panel('Try recorded.','The result belongs to this fictional attempt only. A second press cannot award stars again.',false));action('result',()=>transition('result'));break;}
+ case 'result':
+ main.innerHTML=wrap(makeHeading('05 / Result','Checkpoint reached.',escapeHtml(alias)+' · Compass patterns')+'<div class="card">'+facts([['Score',right?'1 / 1':'0 / 1'],['Stars this try',right?'3':'0'],['Stars this session',String(totalStars)],['Tries remaining',String(Math.max(0,limit-attempts))]])+
+ btn('return','Return to class check','primary full')+btn('done','Leave this screen','full')+'</div>',panel('Keep practising.','A new allowed try can earn more stars. A repeat submission of the same try cannot.',false));action('return',()=>{if(attempts>=limit)return transition('limit');openClass(via);});action('done',()=>{alias='';transition('entry');});break;
+ case 'expired':case 'closed':case 'future':case 'limit':case 'invalidlink':{
+ const messages={expired:['That code expired.','Ask your trainer to display a fresh code. If the quiz is still open, the original trainer link works too.'],closed:['This quiz is closed.','Ask your trainer what to do next. A new code won’t reopen this quiz.'],future:['Not open yet.','Your trainer has set a later opening time. Wait for their signal before trying again.'],limit:['All tries used.','Only your trainer can change the try limit. Returning to the class does not add another try.'],invalidlink:['Check that link.','This local prototype recognises only its fictional sample link. Ask the trainer to resend the right one.']};
+ const [a,b]=messages[state];main.innerHTML=wrap(makeHeading('ROOM STATUS',a,b)+'<div class="actions">'+btn('back','Back to class entry','primary')+'</div>',panel('No new try started.','You haven’t lost a try while checking access.',false));action('back',()=>transition('entry'));break;}
+ }
+}
+function reset(){condition='open';$('#condition').value=condition;alias='';answer='';right=false;attempts=0;totalStars=0;awarded=false;expires=Date.now()+15*60000;via='code';transition('entry');}
+action('trainer',()=>transition('trainer'));action('scan',()=>openClass('scan'));action('legacy',()=>openClass('link'));action('reset',reset);$('#condition').onchange=e=>{condition=e.target.value;transition(state==='trainer'?'trainer':'entry');};
+const id=new URLSearchParams(location.search).get('quiz');if(id===legacy)openClass('link');else if(id!==null)transition('invalidlink');else render();

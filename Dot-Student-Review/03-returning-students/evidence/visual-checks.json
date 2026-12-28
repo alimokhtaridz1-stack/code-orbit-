@@ -1,0 +1,18 @@
+{
+  "focus": {
+    "text": "Open my work",
+    "outline": "3px solid rgb(255, 200, 91)"
+  },
+  "normal": "17px",
+  "enlarged": "34px",
+  "documentWidth": 360,
+  "viewport": 360,
+  "contrast": {
+    "body": "11.88",
+    "secondary": "6.89",
+    "dark card body": "10.23",
+    "dark card eyebrow": "8.01",
+    "focus on dark card": "7.99",
+    "focus on cream": "5.34"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "method": "Computed CSS colour pairs using relative luminance; CSS 200% page zoom in desktop Chrome is an approximation, not browser menu magnification, AT or physical device testing.",
+  "contrast": {
+    "152a29 on f4f2e9": 13.42,
+    "415953 on f4f2e9": 6.74,
+    "ffffff on 163b37": 12.25,
+    "823624 on f4f2e9": 7.48
+  },
+  "zoom200": {
+    "viewport": 1366,
+    "scrollWidth": 1366,
+    "bodyWidth": 1366,
+    "mainButtonWidth": 462.96875
+  },
+  "focusedLabel": {
+    "focused": true,
+    "outline": "solid",
+    "outlineWidth": "3px"
+  }
+}

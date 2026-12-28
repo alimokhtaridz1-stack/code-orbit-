@@ -1,0 +1,24 @@
+scope,test,outcome,evidence,qualification
+Current public landing,Open root with no link,PASS observation,evidence/live-entry.json,No student action; actual first question unreachable on this route
+Current public landing,360px horizontal overflow,PASS,evidence/baseline-public-mobile.png,Emulated viewport; not a real device
+Prototype,Responsive entry on 360/390/768/1024/1366 and extra 320,PASS,evidence/prototype-checks.json,No horizontal overflow; labelled class code and skip link
+Prototype,Privacy at idle,PASS code review,app.js,No backend; in-memory fictional fixtures; reset clears progress; this is not authorization in production
+Prototype,Real camera QR or 15-child trial,NOT TESTED,REPORT.md,QR encodes literal demo code; simulated navigation is not device-camera validation
+Prototype,Real TalkBack or VoiceOver,NOT TESTED,REPORT.md,Keyboard/focus/label checks are not screen-reader tests
+Production,Quiz submissions or records,NOT RUN,REPORT.md,Deliberately excluded by user
+Prototype,Wrong alias correction and focus,PASS,evidence/prototype-invalid.png,Native keyboard field invalid indication and corrective message
+Prototype,Typed code confirmation and nickname to Q1,PASS,evidence/prototype-confirm.png,Two submissions; 1654ms automated including screenshot; no child timing
+Prototype,Three perfect attempts and fourth attempt limit,PASS,evidence/prototype-checks.json,1-question demo only; total 9; not backend validation
+Prototype,Invalid closed expired future and legacy path,PASS,evidence/prototype-expired.png,Closed quiz blocks direct entrance; expired alias permits underlying open link
+Prototype,Hidden and wrong feedback no solution,PASS,evidence/prototype-checks.json,Wrong response 0; trainer-hidden solution omitted from feedback
+Prototype,Reduced motion and no network requests,PASS,evidence/prototype-checks.json,File-scheme only; no build credentials or external requests
+Current emulator 20-of-74,Start screen shows Questions 20,PASS independent cloud plus lead Windows,evidence/start-20.png,Verified Blox 221 seed length 74; student start showed Questions 20 only
+Current emulator,First cloud application attempt,ENVIRONMENT BLOCKED,REPORT.md,Function discovery timed out; no inferred product defect
+Current emulator regular Blox,Open link to start screen,PASS,evidence/local-observations.json,14.602s cold automated harness; not Q1 time
+Current emulator regular Blox,Start and continue to question,ENVIRONMENT BLOCKED,evidence/start-20.png,Escalated local-only demo Functions worker cannot bind IPC socket; resume/finish/result not inferred
+Current emulator,Open invalid link,OBSERVED,evidence/invalid.png,no enabled Start
+Current emulator,Open closed link,OBSERVED,evidence/closed.png,no enabled Start
+Current emulator,Open expired link,OBSERVED,evidence/expired.png,no enabled Start
+Current emulator,Open future link,OBSERVED,evidence/future.png,no enabled Start
+Current emulator,Full-bank start shows actual try size,PASS,evidence/local-observations.json,74 on full-bank try with 74 selected
+Current emulator,Full-bank start viewport checks,PASS,evidence/local-observations.json,Five specified sizes no horizontal overflow; fields and Start 50 CSS px; footer Privacy link 20 CSS px

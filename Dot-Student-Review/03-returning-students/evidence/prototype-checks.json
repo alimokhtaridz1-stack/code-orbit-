@@ -1,0 +1,145 @@
+[
+  {
+    "check": "Shelf 360×800",
+    "passed": true,
+    "viewport": 360,
+    "doc": 360,
+    "minButton": 46,
+    "clipped": 0
+  },
+  {
+    "check": "Shelf 390×844",
+    "passed": true,
+    "viewport": 390,
+    "doc": 390,
+    "minButton": 46,
+    "clipped": 0
+  },
+  {
+    "check": "Shelf 768×1024",
+    "passed": true,
+    "viewport": 768,
+    "doc": 768,
+    "minButton": 46,
+    "clipped": 0
+  },
+  {
+    "check": "Shelf 1024×600",
+    "passed": true,
+    "viewport": 1024,
+    "doc": 1024,
+    "minButton": 46,
+    "clipped": 0
+  },
+  {
+    "check": "Shelf 1366×768",
+    "passed": true,
+    "viewport": 1366,
+    "doc": 1366,
+    "minButton": 46,
+    "clipped": 0
+  },
+  {
+    "check": "Tab after keyboard activation focuses labelled slip",
+    "passed": true
+  },
+  {
+    "check": "Invalid pass is generic",
+    "passed": true
+  },
+  {
+    "check": "No identity recovery by guess",
+    "passed": true
+  },
+  {
+    "check": "Valid pass input to first question (script timing)",
+    "passed": true,
+    "ms": 8456
+  },
+  {
+    "check": "Blank answer explains action",
+    "passed": true
+  },
+  {
+    "check": "Second slip does not see first draft",
+    "passed": true
+  },
+  {
+    "check": "Own choice survives switch",
+    "passed": true
+  },
+  {
+    "check": "Reload returns neutral",
+    "passed": true
+  },
+  {
+    "check": "Own choice survives reload",
+    "passed": true
+  },
+  {
+    "check": "Completed result from fictional question",
+    "passed": true
+  },
+  {
+    "check": "Completed final attempt locks retry",
+    "passed": true
+  },
+  {
+    "check": "Reopen does not add stars",
+    "passed": true
+  },
+  {
+    "check": "Closed blocks start",
+    "passed": true
+  },
+  {
+    "check": "Scheduled blocks start",
+    "passed": true
+  },
+  {
+    "check": "Valid direct link maps to exact activity",
+    "passed": true
+  },
+  {
+    "check": "Invalid direct link does not silently switch assignments",
+    "passed": true
+  },
+  {
+    "check": "Reset empties fictional attempt",
+    "passed": true
+  },
+  {
+    "check": "200% CSS text at 360w; not OS zoom",
+    "passed": true,
+    "viewport": 360,
+    "doc": 360,
+    "minButton": 47.5,
+    "clipped": 0
+  },
+  {
+    "check": "Distinct permitted perfect attempt 1",
+    "passed": true
+  },
+  {
+    "check": "Distinct permitted perfect attempt 2",
+    "passed": true
+  },
+  {
+    "check": "Distinct permitted perfect attempt 3",
+    "passed": true
+  },
+  {
+    "check": "No fourth attempt",
+    "passed": true
+  },
+  {
+    "check": "No external requests",
+    "passed": true,
+    "count": 0
+  },
+  {
+    "check": "Browser version",
+    "passed": true,
+    "version": "159.0.8154.112"
+  }
+]

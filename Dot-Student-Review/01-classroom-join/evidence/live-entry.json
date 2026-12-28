@@ -1,0 +1,31 @@
+{
+  "source": "https://mylogiboard.web.app/",
+  "method": "Public homepage independently visited in cloud Chrome. These screenshots are its unchanged same-origin GET assets retrieved via curl and rendered in isolated Chrome. No quiz query or sign-in.",
+  "assets_retrieved": [
+    "/",
+    "/assets/index-DNeOCyQZ.js",
+    "/assets/Layout-BQOleGzY.js",
+    "/assets/preload-helper-D5k2BcGr.js",
+    "/assets/Layout-Cl-ZqSbz.css",
+    "/assets/preload-helper-BZnSi_Jb.css",
+    "/fonts/poppins-latin-400-normal.woff2",
+    "/fonts/poppins-latin-600-normal.woff2",
+    "/fonts/poppins-latin-700-normal.woff2"
+  ],
+  "title": "MyLogiBoard - Free coding practice",
+  "headings": [
+    "Open your quiz link",
+    "Two ways in",
+    "For teachers",
+    "For students"
+  ],
+  "links": [
+    "Skip to content",
+    "MyLogiBoard",
+    "Teacher sign-in",
+    "Sign in as a trainer",
+    "Privacy"
+  ],
+  "buttons": [],
+  "horizontal_overflow_360": false
+}

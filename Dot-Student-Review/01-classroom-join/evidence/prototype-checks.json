@@ -1,0 +1,66 @@
+{
+  "scope": "Independent headless browser; fictional one-question offline simulation only. No human usability or device-camera study.",
+  "scenarios": [
+    "Unknown code keeps focus and announces a corrective message",
+    "Typed case-insensitive hyphenated code: Find class \u2192 nickname + confirm \u2192 Q1 (two submissions)",
+    "Three completed perfect tries earn 3, 6, 9 cumulative stars; a fourth is blocked by the fictional try limit",
+    "Expired alias is recoverable; original trainer link can still enter the open quiz",
+    "Trainer closure and future opening gate direct link and QR route respectively",
+    "Scan simulation confirms class; wrong-class exit uses no attempt",
+    "Wrong answer earns zero; hidden-answer scenario withholds the solution",
+    "Standalone legacy direct entry succeeds with fixture and rejects unknown link",
+    "Flow works with reduced-motion preference"
+  ],
+  "viewports": [
+    {
+      "width": 360,
+      "height": 800,
+      "horizontal_overflow": false,
+      "first_tab": "Skip to activity",
+      "second_tab": "code",
+      "main_button_height_css_px": 46.796875
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "horizontal_overflow": false,
+      "first_tab": "Skip to activity",
+      "second_tab": "code",
+      "main_button_height_css_px": 46.796875
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "horizontal_overflow": false,
+      "first_tab": "Skip to activity",
+      "second_tab": "code",
+      "main_button_height_css_px": 46.796875
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "horizontal_overflow": false,
+      "first_tab": "Skip to activity",
+      "second_tab": "code",
+      "main_button_height_css_px": 46.796875
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "horizontal_overflow": false,
+      "first_tab": "Skip to activity",
+      "second_tab": "code",
+      "main_button_height_css_px": 46.796875
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "horizontal_overflow": false,
+      "first_tab": "Skip to activity",
+      "second_tab": "code",
+      "main_button_height_css_px": 46.796875
+    }
+  ],
+  "automated_ms_to_first_question_including_confirmation_screenshot": 1654,
+  "non_file_scheme_requests": []
+}

@@ -1,0 +1,358 @@
+{
+  "browser": "159.0.8154.112",
+  "testMethod": "Real Chromium file URL, five viewport emulations. Functional routes use native DOM click events on rendered controls, not a human timed study. Screenshots from the rendered page. No device or screen-reader test.",
+  "scenarios": [
+    {
+      "w": 360,
+      "h": 800,
+      "checks": [
+        "worked formats displayed",
+        "incorrect feedback moves focus",
+        "skip explained",
+        "0/2 result",
+        "topic-only return card",
+        "weak retry uses changed values",
+        "blox correct and skip",
+        "mix correct and skip",
+        "python correct and skip",
+        "separate unsent class receipt",
+        "same-tab class simulation enforces one try"
+      ],
+      "measurements": [
+        {
+          "screen": "home",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "track adviser",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "workshop setup",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "question",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "check",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "results",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "return",
+          "width": 360,
+          "scrollWidth": 360,
+          "minButton": 46,
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "w": 390,
+      "h": 844,
+      "checks": [
+        "worked formats displayed",
+        "incorrect feedback moves focus",
+        "skip explained",
+        "0/2 result",
+        "topic-only return card",
+        "weak retry uses changed values",
+        "blox correct and skip",
+        "mix correct and skip",
+        "python correct and skip",
+        "separate unsent class receipt",
+        "same-tab class simulation enforces one try"
+      ],
+      "measurements": [
+        {
+          "screen": "home",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "track adviser",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "workshop setup",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "question",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "check",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "results",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "return",
+          "width": 390,
+          "scrollWidth": 390,
+          "minButton": 46,
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "w": 768,
+      "h": 1024,
+      "checks": [
+        "worked formats displayed",
+        "incorrect feedback moves focus",
+        "skip explained",
+        "0/2 result",
+        "topic-only return card",
+        "weak retry uses changed values",
+        "blox correct and skip",
+        "mix correct and skip",
+        "python correct and skip",
+        "separate unsent class receipt",
+        "same-tab class simulation enforces one try"
+      ],
+      "measurements": [
+        {
+          "screen": "home",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "track adviser",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "workshop setup",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "question",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "check",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "results",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "return",
+          "width": 768,
+          "scrollWidth": 768,
+          "minButton": 46,
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "w": 1024,
+      "h": 600,
+      "checks": [
+        "worked formats displayed",
+        "incorrect feedback moves focus",
+        "skip explained",
+        "0/2 result",
+        "topic-only return card",
+        "weak retry uses changed values",
+        "blox correct and skip",
+        "mix correct and skip",
+        "python correct and skip",
+        "separate unsent class receipt",
+        "same-tab class simulation enforces one try"
+      ],
+      "measurements": [
+        {
+          "screen": "home",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "track adviser",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "workshop setup",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "question",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "check",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "results",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "return",
+          "width": 1024,
+          "scrollWidth": 1024,
+          "minButton": 46,
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "checks": [
+        "worked formats displayed",
+        "incorrect feedback moves focus",
+        "skip explained",
+        "0/2 result",
+        "topic-only return card",
+        "weak retry uses changed values",
+        "blox correct and skip",
+        "mix correct and skip",
+        "python correct and skip",
+        "separate unsent class receipt",
+        "same-tab class simulation enforces one try"
+      ],
+      "measurements": [
+        {
+          "screen": "home",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "track adviser",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "workshop setup",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "question",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "check",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "results",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        },
+        {
+          "screen": "return",
+          "width": 1366,
+          "scrollWidth": 1366,
+          "minButton": 46,
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "freshReturn": "Python workshop",
+      "persistedKeys": 0
+    },
+    {
+      "unknownClass": "Class try unavailable."
+    },
+    {
+      "invalidTopic": "That card is not available."
+    }
+  ],
+  "errors": [],
+  "nonlocalRequests": []
+}

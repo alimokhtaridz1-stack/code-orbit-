@@ -1,0 +1,70 @@
+{
+  "browser": "local headless Google Chrome",
+  "cases": [
+    "keyboard skip/focus",
+    "single tap station entry",
+    "empty answer validation",
+    "disconnect / prevented submit",
+    "closed round/renewal",
+    "incorrect feedback",
+    "minimum aggregate and count on clear",
+    "correct feedback/return",
+    "unpair and pair",
+    "existing-link simulation, finish and attempts exhausted",
+    "reset",
+    "no network",
+    "200% text size reflow"
+  ],
+  "checks": [
+    {
+      "width": 360,
+      "height": 800,
+      "result": "all assertions passed",
+      "entryMsWithScreenshot": 1047,
+      "pageErrors": [],
+      "externalRequests": 0,
+      "minimumTargetHeight": 49,
+      "zoom200TextWidth": 360
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "result": "all assertions passed",
+      "entryMsWithScreenshot": 537,
+      "pageErrors": [],
+      "externalRequests": 0,
+      "minimumTargetHeight": 49,
+      "zoom200TextWidth": 390
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "result": "all assertions passed",
+      "entryMsWithScreenshot": 715,
+      "pageErrors": [],
+      "externalRequests": 0,
+      "minimumTargetHeight": 49,
+      "zoom200TextWidth": 768
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "result": "all assertions passed",
+      "entryMsWithScreenshot": 454,
+      "pageErrors": [],
+      "externalRequests": 0,
+      "minimumTargetHeight": 49,
+      "zoom200TextWidth": 1024
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "result": "all assertions passed",
+      "entryMsWithScreenshot": 636,
+      "pageErrors": [],
+      "externalRequests": 0,
+      "minimumTargetHeight": 49,
+      "zoom200TextWidth": 1366
+    }
+  ]
+}
