@@ -6,7 +6,7 @@ import {
 import type { AppError } from '../data/errors';
 import { tryStatus } from '../data/results';
 import { getQuiz, loadDashboard } from '../data/teacher';
-import type { HardestQuiz as HardestQuizType, QuizDetail as QuizDetailType, QuizFacts } from './HomePanels';
+import { HardestQuiz as Hardest, QuizDetail as Detail, type QuizFacts } from './HomePanels';
 import { STAR_RULE } from '../quiz/stars';
 import { Icon } from '../ui/icons';
 import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './access';
@@ -15,14 +15,6 @@ import { COPIED, copyLink, ShowLink } from './QuizActions';
 import { handOffResults } from './resultsHandoff';
 
 export const INCOMPLETE = 'Some results could not be loaded. Press Refresh to load them again.';
-
-/** A lazy part of the page failed to load: say so, with a way to try again. */
-const LoadFailed = ({ text, onRetry }: { text: string; onRetry: () => void }) => (
-  <div class="stack tight">
-    <p role="alert" class="message error"><Icon name="alert" /><span>{text}</span></p>
-    <div class="row"><button type="button" class="btn" onClick={onRetry}>Try again</button></div>
-  </div>
-);
 
 type Loaded = { stats: DashboardStats; quizzes: DashboardQuiz[]; loadedAt: Date };
 type State = { kind: 'loading' } | { kind: 'error'; error: AppError } | { kind: 'ready'; data: Loaded; refreshError?: AppError };
@@ -37,17 +29,6 @@ export function Home({ person }: TeacherPageProps) {
   const [linkSearch, setLinkSearch] = useState('');
   const [linkStatus, setLinkStatus] = useState<LinkStatusFilter>('open');
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [Detail, setDetail] = useState<typeof QuizDetailType | null>(null);
-  const [Hardest, setHardest] = useState<typeof HardestQuizType | null>(null);
-  const [panelsFailed, setPanelsFailed] = useState(false);
-  const loadPanels = () => {
-    setPanelsFailed(false);
-    import('./HomePanels').then((m) => {
-      setDetail(() => m.QuizDetail);
-      setHardest(() => m.HardestQuiz);
-    }, () => setPanelsFailed(true));
-  };
-  useEffect(loadPanels, []);
   const detailBtns = useRef(new Map<string, HTMLButtonElement>());
   const showBtns = useRef(new Map<string, HTMLButtonElement>());
   const run = useRef(0);
@@ -236,17 +217,13 @@ export function Home({ person }: TeacherPageProps) {
         )}
       </section>
 
-      {detail && (Detail === null ? (panelsFailed ? (
-        <section class="panel stack"><LoadFailed text="The link details could not be loaded. Check your internet, then try again." onRetry={loadPanels} /></section>
-      ) : (
-        <section class="panel stack"><p class="soft" role="status">Loading the link details…</p></section>
-      )) : (
+      {detail && (
         <Detail
           key={detail.id} quiz={detail} card={cardById.get(detail.id)}
           copied={copied?.id === detail.id ? copied.ok : null}
           onCopy={() => void copy(detail)} onClose={closeDetail}
         />
-      ))}
+      )}
 
       <section class="panel stack" aria-labelledby="home-open-links">
         <h2 id="home-open-links">Your open quiz links</h2>
@@ -409,11 +386,7 @@ export function Home({ person }: TeacherPageProps) {
         <h2 id="home-hardest">Hardest questions</h2>
         {hardest.length === 0 ? (
           <p class="soft">None yet.</p>
-        ) : Hardest === null ? (panelsFailed ? (
-          <LoadFailed text="The hardest questions could not be loaded. Check your internet, then try again." onRetry={loadPanels} />
-        ) : (
-          <p class="soft" role="status">Loading the hardest questions…</p>
-        )) : hardest.map((h) => (
+        ) : hardest.map((h) => (
           <Hardest
             key={h.quizId} quizId={h.quizId} name={names.get(h.quizId) ?? ''} questions={h.questions}
             quiz={quizzes.find((q) => q.id === h.quizId)} facts={facts.get(h.quizId)}
