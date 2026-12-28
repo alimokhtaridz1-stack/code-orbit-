@@ -1,3 +1,5 @@
+import { remember,tabStore,type Session } from './classSession';
+import type {ClassInfo} from '../quiz/classes';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AppError, studentMessage, toAppError } from '../data/errors';
 import type { Answer } from '../data/schema';
@@ -106,7 +108,10 @@ export function quizIdFromAddress(search: string): string | null {
 }
 
 /** The student page: loads the quiz link, then shows Start, the quiz and the finished try. */
-export function App({ quizId }: { quizId: string | null }) {
+export function App({ quizId,classroom }: { quizId: string | null;classroom?:Session }) {
+  const [mayRetry,allow]=useState(!classroom);
+  const [classError,failClass]=useState(false);
+  const starting=useRef(false);
   const [view, setView] = useState<View>(quizId === null ? { kind: 'noLink' } : { kind: 'loading' });
   const [saves, setSaves] = useState<Record<string, Save>>({});
   const [replies, setReplies] = useState<Record<string, FinishReply>>({});
@@ -185,6 +190,7 @@ export function App({ quizId }: { quizId: string | null }) {
         const entry = entryFromResult(s.tryId, Date.now(), reply.totalScore, reply.questionCount, conceptScores(s.questions, right));
         if (entry) loaded.store.saveProgress(s.nicknameKey, entry);
         doneOnDevice(loaded, s.tryId);
+        if(classroom&&!loaded.store.load().current)loaded.store.forget();
         setReplies((all) => ({ ...all, [s.tryId]: reply }));
         keepStanding(s.nicknameKey, reply.stars?.standing);
         refreshBoard(loaded.quiz);
@@ -310,7 +316,7 @@ export function App({ quizId }: { quizId: string | null }) {
       const quiz = await (prefetched ?? data().then((m) => m.loadQuiz(id)));
       // The quiz server wakes up while the student reads the Start page (see warmQuizServer).
       void data().then((m) => m.warmQuizServer());
-      const store = new DeviceStore(quiz.id, deviceStorage());
+      const store = new DeviceStore(quiz.id, classroom?tabStore():deviceStorage());
       const loaded: Loaded = { quiz, store };
       refreshBoard(quiz);
       const current = store.load().current;
@@ -345,7 +351,7 @@ export function App({ quizId }: { quizId: string | null }) {
   // an error loads afresh through load().
   const boot = useRef<{ id: string; promise: Promise<PublicQuiz> } | null>(null);
   if (quizId !== null && boot.current?.id !== quizId) {
-    const promise = data().then((m) => m.loadQuiz(quizId));
+    const promise = data().then((m) => classroom?m.loadClassQuiz(quizId):m.loadQuiz(quizId));
     promise.catch(() => undefined); // the load below reports the failure; this only stops a stray warning
     boot.current = { id: quizId, promise };
   }
@@ -375,7 +381,7 @@ export function App({ quizId }: { quizId: string | null }) {
     // belongs to this nickname.
     const previousTryId = [before.current, lastTry.current, store.load().previous]
       .find((t) => t && t.nicknameKey === nickname.key)?.tryId;
-    const reply = await (await data()).startTry(quiz.id, nickname, previousTryId);
+    const reply = await (await data()).startTry(quiz.id, nickname, previousTryId,classroom);
     // A weak-first practice try: the same try the server drew, shown with the weak-concept questions first.
     // The server is told nothing new; only the order on this device changes.
     const questions = weakIds && weakIds.length > 0 ? orderWeakFirst(reply.questions, weakIds) : reply.questions;
@@ -387,6 +393,7 @@ export function App({ quizId }: { quizId: string | null }) {
       tryId: reply.tryId, nicknameKey: nickname.key, startedAt, endsAt: startedAt + durationMs, seenAt: startedAt,
       questions, answers: {}, checks: {}, ...(weakIds && weakIds.length > 0 ? { weakFirst: true as const } : {}),
     });
+    if(classroom){allow(false);remember({...classroom,details:quiz})}
     sessionTries.current.set(nickname.key, (sessionTries.current.get(nickname.key) ?? 0) + 1);
     lastTry.current = { tryId: reply.tryId, nicknameKey: nickname.key };
     keepStanding(nickname.key, reply.standing);
@@ -441,6 +448,28 @@ export function App({ quizId }: { quizId: string | null }) {
     return true;
   };
 
+  useEffect(()=>{
+    if(!classroom)return;
+    if(view.kind==='start'&&!starting.current){
+      starting.current=true;
+      const n=cleanNickname(classroom.nickname);
+      if(n.ok&&view.loaded.store.load().current?.nicknameKey===n.key&&resume(view.loaded))return;
+      if(n.ok)void begin(view.loaded,n).catch(()=>failClass(true));
+    }
+    if(view.kind==='finished'){
+      remember();
+      let valid=true;
+      const check=()=>data().then(m=>m.classes<ClassInfo>('join',{code:classroom.code,username:classroom.username}))
+        .then(r=>{if(valid)allow(r.quizzes.some(q=>q.id===quizId))}).catch(()=>{if(valid)allow(false)});
+      void check();
+      window.addEventListener('focus',check);
+      return ()=>{valid=false;window.removeEventListener('focus',check)};
+    }
+  },[view.kind]);
+  if(classroom&&(classError||view.kind==='error'))return <Layout area="plain" title="My class"><section class="panel stack">
+    <p>This quiz is unavailable. Check with your trainer.</p><a class="btn" href="/?class=">Exit</a>
+  </section></Layout>;
+  if(classroom&&view.kind==='start')return <LoadingQuiz/>;
   if (view.kind === 'noLink') {
     return (
       <Layout area="plain" title="Open your quiz link">
@@ -530,7 +559,8 @@ export function App({ quizId }: { quizId: string | null }) {
       saveState={save.state}
       progress={loaded.store.progressFor(result.nickname.key)}
       onClearProgress={() => loaded.store.clearProgress(result.nickname.key)}
-      limitReached={loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}
+      classExit={classroom?()=>{remember();loaded.store.forget();location.replace("/?class=")}:undefined}
+      limitReached={!mayRetry||loaded.quiz.tryLimit > 0 && triesUsed(loaded, result.nickname.key) >= loaded.quiz.tryLimit}
       {...(ranking ? { ranking } : {})}
       onRetry={() => retry(loaded, result.nickname)}
       onPractiseWeak={(ids) => retry(loaded, result.nickname, ids)}

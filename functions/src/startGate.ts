@@ -59,9 +59,14 @@ export async function checkStartLimit(db: Firestore, s: Starter, now: number): P
     .count().get();
   if (recent.data().count >= NICKNAME_START_LIMIT) throw new StartLimited('nickname');
 
-  if (!countsNetwork(s.network)) return nothing;
+  return checkNetworkLimit(db,s.network,now);
+}
+
+/** Keep class entry traffic separate from quiz starts while reusing the hashed network counter. */
+export async function checkNetworkLimit(db:Firestore,network:string,now:number,scope:'class'|'quiz'='quiz'):Promise<CountStart>{
+  if (!countsNetwork(network)) return nothing;
   const w = windowOf(now);
-  const refs = shardIds(s.network, w, await startKey(db)).map((id) => db.collection(START_LIMITS).doc(id));
+  const refs = shardIds(scope==='class'?'class:'+network:network, w, await startKey(db)).map((id) => db.collection(START_LIMITS).doc(id));
   const shards = await db.getAll(...refs);
   const used = sumShards(shards.map((x) => {
     const d = x.data();

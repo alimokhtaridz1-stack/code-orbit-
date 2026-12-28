@@ -8,7 +8,12 @@ const quizId = new URLSearchParams(window.location.search).get('quiz');
 
 const root = document.getElementById('app')!;
 
-if (quizId === null) {
+if(new URLSearchParams(location.search).has('class')){
+  import('./Classroom').then(({Classroom})=>{
+    root.replaceChildren();
+    render(<Classroom/>,root);
+  });
+} else if (quizId === null) {
   // No quiz link: the public landing page. It needs no Firebase code, so it renders at once
   // and the heavy quiz code is never downloaded.
   root.replaceChildren();

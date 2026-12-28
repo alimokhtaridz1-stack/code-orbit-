@@ -1,3 +1,5 @@
+import { classes,type Group } from '../data/classes';
+import { buildContent,encodeContent } from '../quiz/content';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { bankAuthor, type UnsupportedQuestion } from '../data/bank';
 import type { AppError } from '../data/errors';
@@ -75,7 +77,7 @@ export function handOffDuplicate(quiz: Quiz): void {
  * Quizzes > Create link: the form for a new quiz link (name, course, label, questions from the shared bank,
  * settings), the link once it is saved, and the teacher's quiz links with their actions.
  */
-export function CreateQuiz({ person }: TeacherPageProps) {
+export function CreateQuiz({ person,group,published }: TeacherPageProps & {group?:Group;published?:()=>void}) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [form, setForm] = useState<Form>(() => newForm(''));
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -109,7 +111,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
       const [courses, bank] = await Promise.all([listCourses(), loadBank()]);
       if (n !== run.current) return;
       setLoad({ kind: 'ready', data: { courses, bank: bank.questions, unsupported: bank.unsupported } });
-      setForm((f) => (f.courseId !== '' && courses.some((c) => c.active && c.id === f.courseId) ? f : newForm(courses.find((c) => c.active)?.id ?? '')));
+      setForm((f) => (f.courseId !== '' && courses.some((c) => c.active && c.id === f.courseId) ? f : newForm(group?.course ?? courses.find((c) => c.active)?.id ?? '')));
     } catch (e) {
       if (n === run.current) setLoad({ kind: 'error', error: checkError(e) });
     }
@@ -219,6 +221,14 @@ export function CreateQuiz({ person }: TeacherPageProps) {
     if (!idRef.current || idRef.current.label !== label) idRef.current = { id: newQuizId(label), label };
     const settings = settingsOf();
     try {
+      if(group){
+        await classes('publish',{id:group.id,quizId:idRef.current.id,name,
+          contentJson:encodeContent(buildContent(course,chosen)),minutes:settings.timeLimitMinutes,
+          count:settings.questionsPerTry,practice:form.practiceMode,
+          shuffle:form.shuffle,showAnswers:form.showAnswers});
+        published?.();
+        return;
+      }
       const { id, alreadySaved } = await createOnce(idRef.current.id, () => newQuizId(label), async (id) => {
         idRef.current = { id, label };
         await createQuiz(id, person.uid, name, label, course, chosen, settings);
@@ -288,7 +298,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
   duplicateRef.current = duplicate;
   const [duplicateLatest] = useState(() => (quiz: Quiz) => duplicateRef.current(quiz));
   useEffect(() => {
-    if (load.kind !== 'ready' || !handedOver) return;
+    if (group || load.kind !== 'ready' || !handedOver) return;
     const quiz = handedOver;
     handedOver = null;
     duplicate(quiz);
@@ -396,13 +406,13 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </div>
           <div class="stack tight">
             <label for={FIELD_IDS.courseId}>Course</label>
-            <select id={FIELD_IDS.courseId} value={form.courseId} {...described('courseId')} onChange={(e) => chooseCourse(e.currentTarget)}>
+            <select disabled={!!group} id={FIELD_IDS.courseId} value={form.courseId} {...described('courseId')} onChange={(e) => chooseCourse(e.currentTarget)}>
               {!course && <option value="">Choose a course</option>}
               {active.map((c) => <option key={c.id} value={c.id} dir="auto">{c.name}</option>)}
             </select>
             {err('courseId')}
           </div>
-          <div class="stack tight">
+{!group&&<>          <div class="stack tight">
             <div class="row">
               <label for={FIELD_IDS.label}>Link label</label>
               {form.label === null && <span class="chip">Suggested</span>}
@@ -411,7 +421,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
               onInput={(e) => set({ label: e.currentTarget.value })} />
             <p id={`${u}-label-hint`} class="small soft">{LABEL_HINT}</p>
             {err('label')}
-          </div>
+          </div></>}
         </div>
 
         <fieldset id={FIELD_IDS.questions} class="stack picker" aria-describedby={errors.questions ? `${FIELD_IDS.questions}-error` : `${u}-picker-hint`}>
@@ -473,7 +483,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
             <p id={`${u}-time-hint`} class="small soft">5 to 120 minutes, in steps of 5.</p>
             {err('time')}
           </div>
-          <div class="stack tight">
+{!group&&<>          <div class="stack tight">
             <label for={`${u}-tries`}>Try limit</label>
             <select id={`${u}-tries`} value={String(form.tryLimit)}
               onChange={(e) => set({ tryLimit: Number(e.currentTarget.value) as QuizSettings['tryLimit'] })}>
@@ -492,19 +502,19 @@ export function CreateQuiz({ person }: TeacherPageProps) {
               onInput={(e) => set({ closes: e.currentTarget.value })} />
             <p id={`${u}-dates-hint`} class="small soft">Leave empty to open now and keep it open.</p>
             {err('closes')}
-          </div>
+          </div></>}
         </div>
         <div class="form-grid">
           {toggle(`${u}-shuffle`, 'Shuffle questions and choices', form.shuffle, (v) => set({ shuffle: v }))}
           {toggle(`${u}-answers`, 'Show answers after finishing', form.showAnswers, (v) => set({ showAnswers: v }))}
           {toggle(`${u}-practice`, 'Practice mode (students check each answer)', form.practiceMode, (v) => set({ practiceMode: v }))}
-          {toggle(`${u}-ranking`, 'Show the top 10 ranking', form.ranking, (v) => set({ ranking: v }))}
+          {!group&&toggle(`${u}-ranking`, 'Show the top 10 ranking', form.ranking, (v) => set({ ranking: v }))}
         </div>
         <div class="row between sticky-bar">
           <span>{count} chosen</span>
           <span class="row">
-            {saving && <span class="soft" role="status">Creating the link…</span>}
-            <button type="submit" class="btn">Create link</button>
+            {saving && <span class="soft" role="status">{group?'Creating quiz…':'Creating the link…'}</span>}
+            <button type="submit" class="btn">{group?'Create quiz':'Create link'}</button>
           </span>
         </div>
       </fieldset>
@@ -513,13 +523,13 @@ export function CreateQuiz({ person }: TeacherPageProps) {
 
   return (
     <div class="stack">
-      <div class="row">
+{!group&&<>      <div class="row">
         <button type="button" class="btn alt small-btn" onClick={() => document.getElementById('quiz-links')?.scrollIntoView({ block: 'start' })}>
           Your quiz links{listCount === null ? '' : ` (${listCount})`}
         </button>
-      </div>
+      </div></>}
       <section class="panel stack" aria-labelledby={`${u}-new`} ref={formTop}>
-        <h2 id={`${u}-new`}>New quiz link</h2>
+        <h2 id={`${u}-new`}>{group?'New quiz':'New quiz link'}</h2>
         <LiveMessages note={note} focusRef={noteRef} />
         {load.kind === 'loading' && <p class="soft">Loading courses and questions…</p>}
         {load.kind === 'error' && (
@@ -555,7 +565,7 @@ export function CreateQuiz({ person }: TeacherPageProps) {
           </div>
         )}
       </section>
-      <QuizList person={person} version={listVersion} onDuplicate={duplicateLatest} onCount={setListCount} />
+{!group&&<>      <QuizList person={person} version={listVersion} onDuplicate={duplicateLatest} onCount={setListCount} /></>}
     </div>
   );
 }

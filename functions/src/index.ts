@@ -1,6 +1,7 @@
 // Code Orbit quiz server: builds, checks and marks students' tries, so answer keys never reach a student's
 // browser. Callable functions (2nd gen), no sign-in. Every input is checked by shape and size first
 // (payload.ts); every error is a plain sentence the page can show.
+import { classroomRequest, classStart, awardBranch } from './classes';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
@@ -29,7 +30,7 @@ import { deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
 import { CodeRefusal, redeemCode } from './teacherCode';
 import { addMissingStarterCourses, mayAddStarters } from './starterCourses';
-import { checkStartLimit, StartLimited, type CountStart } from './startGate';
+import { checkNetworkLimit, checkStartLimit, StartLimited, type CountStart } from './startGate';
 import {
   parseCheckInput, parseFinishInput, parseResumeInput, parseReviewInput, parseStartInput, PayloadError, type TryRef,
 } from './payload';
@@ -47,6 +48,29 @@ setGlobalOptions({
 });
 import { homeworkRequest, cleanHomework } from './homework';
 initializeApp();
+function parseClassroom(data:unknown){
+  if(!data||typeof data!=='object'||Array.isArray(data))throw new PayloadError('Check the class details.');
+  const fields=data as Record<string,unknown>;
+  const keys=Object.keys(fields);
+  if(typeof fields.action!=='string'||keys.length>12||keys.some(key=>{
+    const value=fields[key];
+    return key.length>24||(typeof value==='string'?value.length>(key==='contentJson'&&fields.action==='publish'?900000:120):
+      typeof value!=='number'&&typeof value!=='boolean');
+  }))throw new PayloadError('Check the class details.');
+  return fields;
+}
+export const classroom = callable(parseClassroom,async (input,now,req)=>{
+  if(input.action==='lookup'||input.action==='join'){
+    try{
+      const count=await checkNetworkLimit(db,networkOfRequest(req),now,'class');
+      await count();
+    }catch(err){
+      if(err instanceof StartLimited)throw new HttpsError('resource-exhausted','Please wait a few minutes and try again.');
+      throw err;
+    }
+  }
+  return classroomRequest(req);
+});
 export const homework = onCall({ cors:true, maxInstances:4 },homeworkRequest);
 export const purgeHomework = onSchedule({ schedule:'30 3 * * *', timeZone:'Asia/Dubai', region:SCHEDULE_REGION, maxInstances: 1, timeoutSeconds:540 },cleanHomework);
 const db = getFirestore();
@@ -237,6 +261,7 @@ async function finishIn(
   const sectionIds = [...new Set(t.built.attempt.questions.map((q) => q.sectionId))];
   const { fields, answers } = markTry(t.built, sent, { startedAt: t.startedAt, now, limitMinutes: t.quiz.timeLimitMinutes, endedBy, sectionIds });
   const stars = rawStars(t, fields.totalScore);
+  await awardBranch(tx,t.attempt,stars);
   tx.update(attemptRef(r.quizId, r.tryId), { status: 'finished', finishedAt: Timestamp.fromMillis(now), ...fields, stars });
   tx.update(builtRef(r.quizId, r.tryId), { finalAnswersJson: JSON.stringify(answers) });
   const mine = own.filter((x) => x.id !== r.tryId);
@@ -439,8 +464,12 @@ export const startTry = callable(parseStartInput, async (input, now, req): Promi
   const tryId = newTryId();
   // cleanupOldTries (daily) and the Firestore TTL backstop delete the try and its built questions after expireAt.
   const expireAt = Timestamp.fromMillis(expireAtMillis(now));
-  const batch = db.batch();
+  await db.runTransaction(async batch=>{
+  const current=q.get('classId')?(await batch.get(q.ref)).data():undefined;
+  if(q.get('classId')&&!current)throw fail('not-found',MESSAGES.notAvailable);
+  const scope=current?await classStart(batch,current,input.classCode,input.studentId,nick.nickname):{};
   batch.create(attemptRef(input.quizId, tryId), {
+    ...scope,
     nickname: nick.nickname,
     nicknameKey: nick.key,
     status: 'started',
@@ -460,7 +489,7 @@ export const startTry = callable(parseStartInput, async (input, now, req): Promi
   if (input.studentId !== undefined) {
     batch.create(identityRef(input.quizId, tryId), { studentId: input.studentId, createdAt: Timestamp.fromMillis(now), expireAt });
   }
-  await batch.commit();
+  });
   // Counted for the network only now that the try is saved. A failed count must not fail the start.
   await countStart().catch((e: unknown) => logger.warn('start limit count failed', { error: e instanceof Error ? e.message : String(e) }));
   const reply: StartReply = {

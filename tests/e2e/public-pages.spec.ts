@@ -57,6 +57,7 @@ test.describe('the landing page', () => {
     await expect(page.getByRole('link', { name: 'Teacher sign-in', exact: true })).toHaveAttribute('href', 'teacher.html');
 
     const students = page.getByRole('region', { name: "For students" });
+    await expect(students.getByRole('link',{name:'Join a class'})).toHaveAttribute('href','/?class=');
     await expect(students.getByText('Open the quiz link from your teacher.')).toBeVisible();
     await expect(students.getByText('No account or password needed.')).toBeVisible();
 

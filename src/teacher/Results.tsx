@@ -98,7 +98,7 @@ function HeatCellView({ cell, title }: { cell: HeatCell | null; title: string })
  * Quizzes > Student results: one of the teacher's quizzes, its tries grouped by nickname, per-question percent
  * correct, every try of a nickname, CSV downloads, merging and deleting. Loads when opened and with Refresh, not live.
  */
-export function Results({ person }: TeacherPageProps) {
+export function Results({ person, classQuiz }: TeacherPageProps & {classQuiz?:string}) {
   const [list, setList] = useState<ListState>({ kind: 'loading' });
   const [chosen, setChosen] = useState<string | null>(null);
   const [state, setState] = useState<ResultsState>({ kind: 'none' });
@@ -228,7 +228,7 @@ export function Results({ person }: TeacherPageProps) {
     const n = ++listRun.current;
     if (!quiet) setList({ kind: 'loading' });
     try {
-      const quizzes = await listQuizzes(person.uid);
+      const quizzes = classQuiz?[await getQuiz(classQuiz)]:await listQuizzes(person.uid);
       if (n !== listRun.current) return;
       setList({ kind: 'ready', quizzes });
       const keep = quizzes.some((q) => q.id === chosenRef.current);
@@ -491,7 +491,7 @@ export function Results({ person }: TeacherPageProps) {
                 {list.quizzes.map((q) => <option key={q.id} value={q.id}>{q.status === 'closed' ? `${q.name} (closed)` : q.name}</option>)}
               </select>
             </div>
-            {current && <QuizActions key={current.id} quiz={current} onChanged={quizChanged} onDuplicate={handOffDuplicate} locked={busy} />}
+            {!classQuiz && current && <QuizActions key={current.id} quiz={current} onChanged={quizChanged} onDuplicate={handOffDuplicate} locked={busy} />}
             {toolbar}
           </>
         )}
@@ -810,7 +810,7 @@ export function Results({ person }: TeacherPageProps) {
                   <p class="soft" role="status">Loading the tries…</p>
                 )) : (
                   <Details
-                    group={group} groups={summary.groups} sections={sections} questions={content} studentIds={data.studentIds}
+                    group={group} groups={classQuiz?[group]:summary.groups} sections={sections} questions={content} studentIds={data.studentIds}
                     limitMinutes={data.quiz.timeLimitMinutes} now={data.loadedAt} busy={busy}
                     teacherUid={person.uid} quizId={data.quizId} onOpenQuiz={choose}
                     onDeleteTry={(record, number) => setConfirm({ kind: 'deleteTry', group, record, number })}

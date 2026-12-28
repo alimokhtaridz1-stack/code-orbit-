@@ -23,6 +23,7 @@ export function Landing() {
           </section>
           <section class="panel stack landing-card landing-card-student" aria-labelledby="landing-students">
             <h3 id="landing-students"><span class="card-icon"><Icon name="start" /></span>For students</h3>
+            <a class="btn" href="/?class=">Join a class</a>
             <ol class="landing-steps">
               <li>Open the quiz link from your teacher.</li>
               <li>Type a nickname, not your real name.</li>

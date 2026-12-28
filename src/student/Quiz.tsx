@@ -387,7 +387,7 @@ export function Quiz({ initialIndex = 0, onNavigate, quiz, nickname, questions, 
   };
 
   return (
-    <Layout area="plain" title={quiz.name} homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
+    <Layout area="plain" title={quiz.name} homeHref={new URLSearchParams(location.search).has('class')?'/?class=':`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: `You: ${nickname.nickname}` }}>
       <p class="visually-hidden" aria-live="polite">{announce}</p>
       <GuideAnnounce signal={guideLatch.current.auto ? q.questionId : null} name={guideName} />
       <WithRanking narrow="hide" rule={practice ? STAR_RULE_PRACTICE : STAR_RULE_EXAM} {...(ranking ? { view: ranking } : {})}>

@@ -49,7 +49,7 @@ export async function redeemCode(code: string): Promise<CodeReply> {
   return reply;
 }
 
-export async function teacherCall(name: 'redeemTeacherCode' | 'reviewTry' | 'homework', data: Record<string, unknown>): Promise<unknown> {
+export async function teacherCall(name: 'redeemTeacherCode' | 'reviewTry' | 'homework' | 'classroom', data: Record<string, unknown>): Promise<unknown> {
   const token = await idToken();
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), CALL_TIMEOUT_MS);

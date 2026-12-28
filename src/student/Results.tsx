@@ -75,7 +75,7 @@ export type ResultsProps = {
   /** Clears this nickname's progress history on this device. */
   onClearProgress?: () => void;
   /** The soft try limit is used up on this device, so there is no Retry. */
-  limitReached: boolean;
+  limitReached: boolean; classExit?:()=>void;
   /** The link's ranking, when the quiz has it on. */
   ranking?: RankingView;
 };
@@ -85,7 +85,7 @@ export type ResultsProps = {
  * Everything about the score comes from the quiz server's reply; the correct answers and explanations only
  * when the reply has them (the quiz shows answers).
  */
-export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onPractiseWeak, weakFirst, onSaveAgain, progress, onClearProgress, limitReached, ranking }: ResultsProps) {
+export function Results({ quiz, nickname, reason, questions, answers, checks, reply, saveState, onRetry, onPractiseWeak, weakFirst, onSaveAgain, progress, onClearProgress, limitReached, ranking,classExit }: ResultsProps) {
   const id = useId();
   const [confirming, setConfirming] = useState<null | 'retry' | 'weak'>(null);
   const [progressCleared, setProgressCleared] = useState(false);
@@ -105,7 +105,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
   // Leaving loses this page: an unsaved result, or the shown results (a reload starts again at Start). The
   // listener is added before the page is painted and reads the state of the latest render.
   const unsaved = useRef(false);
-  unsaved.current = reply !== undefined || saveState === 'saving' || saveState === 'failed';
+  unsaved.current = (!classExit && reply !== undefined) || saveState === 'saving' || saveState === 'failed';
   useLayoutEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (!unsaved.current) return;
@@ -176,9 +176,10 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
   }, [best]);
 
   return (
-    <Layout area="student" title="Quiz finished" homeHref={`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: nickname, detail: 'Student' }} menu={menu}>
+    <Layout area="student" title="Quiz finished" homeHref={classExit?'/?class=':`?quiz=${encodeURIComponent(quiz.id)}`} user={{ name: nickname, detail: 'Student' }} menu={classExit?menu.slice(1):menu}>
       <WithRanking rule={false} {...(ranking ? { view: ranking } : {})}>
       <section class="panel stack results-score" aria-labelledby={`${id}-name`}>
+        {classExit&&<div><button class="btn alt" disabled={saveState==="saving"} onClick={classExit}>Exit</button></div>}
         {endedBy === 'timer' && <p class="message">Time is up.</p>}
         <h2 id={`${id}-name`} class="results-top" dir="auto" tabIndex={-1} ref={top}>{quiz.name}</h2>
         {reply ? (
@@ -227,7 +228,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
               {best !== null && best >= 2 && <p class="best-streak"><Icon name="star" />Best streak: {best} in a row</p>}
               <Celebration burst={burst} align="start" delayMs={REWARD_DELAY_MS} />
             </span>
-            {reply.stars && <StarsEarned earned={reply.stars.earned} standing={reply.stars.standing} ranking={quiz.ranking} />}
+            {reply.stars && <StarsEarned earned={reply.stars.earned} standing={classExit?{...reply.stars.standing,stars:0}:reply.stars.standing} ranking={quiz.ranking} />}
           </div>
         )}
         <div class="row">
@@ -238,7 +239,7 @@ export function Results({ quiz, nickname, reason, questions, answers, checks, re
         </div>
         {!limitReached && <p class="small">If you try again, your teacher can see your answers after you finish.</p>}
         <div class="row quiz-actions">
-          {limitReached ? (
+          {limitReached ? classExit?null:(
             <p class="message" role="status">{TRY_LIMIT_REACHED}</p>
           ) : (
             <>

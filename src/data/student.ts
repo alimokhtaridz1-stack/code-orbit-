@@ -6,7 +6,8 @@
 // Firebase SDKs stay out of the page's first load. The page starts that import during its first render, and
 // `warmQuizServer` wakes the quiz server while the student reads the Start page, so pressing Start does not
 // pay for a cold start.
-import { doc, getDocFromServer } from 'firebase/firestore';
+import {storageKey,tabStore} from '../student/classSession';
+import { Timestamp,doc, getDocFromServer } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { emulatorHosts, functionsRegion } from '../config';
 import { cleanNickname } from '../quiz/nickname';
@@ -81,6 +82,8 @@ export function warmQuizServer(): void {
 }
 
 /** Calls one quiz server function. Its refusals become AppErrors with the server's plain sentence. */
+export async function classes<T>(action:string,fields:Record<string,unknown>={}){return call<T>('classroom',{action,...fields})}
+
 async function call<O>(name: string, data: Record<string, unknown>): Promise<O> {
   // A plain copy: the Firebase client needs ordinary objects, and the device store keeps maps without a prototype.
   const plain = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
@@ -97,6 +100,18 @@ async function call<O>(name: string, data: Record<string, unknown>): Promise<O> 
  * `unavailable` error. Saved data that is not valid gives `invalid`. Opens and Closes are returned for the page
  * to check (see availability in settings.ts).
  */
+// A closed quiz is no longer public. Resume only an existing tab attempt with its validated public metadata.
+export async function loadClassQuiz(id:string):Promise<PublicQuiz>{
+  const store=tabStore();
+  try{
+    const saved=JSON.parse(store?.getItem(storageKey)??'null');
+    if(saved?.quiz===id&&new DeviceStore(id,store).load().current&&saved.details){
+      return parsePublicQuiz(id,{...saved.details,contentVersion:1,createdAt:Timestamp.fromDate(new Date(saved.details.createdAt))});
+    }
+  }catch{/* Invalid local metadata is never trusted. */}
+  return loadQuiz(id);
+}
+
 export async function loadQuiz(id: string): Promise<PublicQuiz> {
   if (typeof id !== 'string' || !QUIZ_ID_PATTERN.test(id)) throw unavailable();
   let snap;
@@ -140,13 +155,13 @@ function startStudentId(quizId: string, key: string, given: string | null | unde
  * new values first. The reply's questions have no answers. The optional class name / student ID goes with
  * the start only when one was given; the quiz server keeps it where only the quiz's teacher can read it.
  */
-export async function startTry(quizId: string, nickname: Nickname, previousTryId?: string): Promise<StartReply> {
+export async function startTry(quizId: string, nickname: Nickname, previousTryId?: string, classroom?:{code:string;username:string}): Promise<StartReply> {
   const clean = cleanNickname(nickname.nickname);
   if (!clean.ok) throw new AppError('invalid', clean.message);
   if (clean.nickname !== nickname.nickname || clean.key !== nickname.key) throw new AppError('invalid', 'The nickname is not valid.');
-  const studentId = startStudentId(quizId, clean.key, nickname.studentId);
+  const studentId = classroom?.username ?? startStudentId(quizId, clean.key, nickname.studentId);
   const reply = await call<StartReply>('startTry', {
-    quizId, nickname: clean.nickname, reviewNotice: true, ...(previousTryId ? { previousTryId } : {}), ...(studentId ? { studentId } : {}),
+    quizId, ...(classroom?{classCode:classroom.code}:{}), nickname: clean.nickname, reviewNotice: true, ...(previousTryId ? { previousTryId } : {}), ...(studentId ? { studentId } : {}),
   });
   if (!reply || !Array.isArray(reply.questions) || reply.questions.length === 0) throw new AppError('unknown');
   return reply;

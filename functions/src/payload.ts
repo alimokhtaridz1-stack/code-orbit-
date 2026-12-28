@@ -26,7 +26,7 @@ export class PayloadError extends Error {
   }
 }
 
-export type StartInput = { quizId: string; nickname: string; previousTryId?: string; studentId?: string; reviewNotice?: true };
+export type StartInput = { classCode?:string; quizId: string; nickname: string; previousTryId?: string; studentId?: string; reviewNotice?: true };
 export type TryRef = { quizId: string; tryId: string; nicknameKey: string };
 export type ResumeInput = TryRef & { answers: Record<string, Answer> };
 export type CheckInput = TryRef & { questionId: string; answer: Answer };
@@ -124,7 +124,7 @@ export function parseReviewInput(data: unknown) {
 }
 
 export function parseStartInput(data: unknown): StartInput {
-  const d = object(data, ['quizId', 'nickname'], ['previousTryId', 'studentId', 'reviewNotice']);
+  const d = object(data, ['quizId', 'nickname'], ['previousTryId', 'studentId', 'reviewNotice','classCode']);
   if (typeof d.nickname !== 'string' || chars(d.nickname) > MAX_NICKNAME_INPUT) throw bad('the nickname is not valid');
   const out: StartInput = { quizId: quizId(d.quizId), nickname: d.nickname };
   if (d.reviewNotice !== undefined) {
@@ -134,6 +134,7 @@ export function parseStartInput(data: unknown): StartInput {
   if (d.previousTryId !== undefined) out.previousTryId = tryId(d.previousTryId);
   // The optional class name / student ID (teacher only). An invalid one is refused with the
   // friendly message the start page shows, never silently dropped. Empty means not provided.
+  if(typeof d.classCode==="string"&&/^[A-Z0-9]{6}$/.test(d.classCode))out.classCode=d.classCode;
   const sid = cleanStudentId(d.studentId);
   if (!sid.ok) throw new PayloadError(sid.message);
   if (sid.studentId !== undefined) out.studentId = sid.studentId;

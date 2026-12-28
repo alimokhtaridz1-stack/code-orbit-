@@ -181,7 +181,7 @@ test.describe('owner', () => {
 
   test('teachers do not see Settings and cannot use its links', async ({ page }, info) => {
     await signInTeacher(page, info, 'tom', 'Tom Teacher');
-    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions', 'Homework']);
+    await expect(menu(page).getByRole('link')).toHaveText(['Home', 'Quiz links', 'Questions', 'My classes', 'Homework']);
     for (const hash of ['#teachers', '#courses']) {
       await page.goto(`teacher.html${hash}`);
       await expect(page.getByText(OWNER_ONLY)).toBeVisible();
