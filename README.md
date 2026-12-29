@@ -1,104 +1,38 @@
-# Code Orbit
+# MyLogiBoard
 
-**Unofficial practice quiz. Not made or approved by Logiscool.**
-
-Code Orbit is free coding practice for Logiscool students (Visual
-Programming, Mix and Python). Teachers make a quiz link and share it
-with a class. Students open the link, type a nickname and answer exam-style
-questions. Every retry gets new numbers, so students practise the idea, not
-the answer.
+[MyLogiBoard](https://mylogiboard.web.app) provides coding practice, class quizzes and a shared homework library. The repository and Firebase project keep the historical Code Orbit name.
 
 ## What it does
 
-**For students**
-
-- Open one shared link, type a nickname, start. No account, no email, no real name.
-- 28 question types: pen drawings, calculations, lists, signals, clones, text
-  handling and more, shown in LEGO-style and Scratch-style blocks.
-- Every retry changes the values, so the answers change too.
-- Each try draws a set number of questions (default 20) from the teacher's
-  list. They are spread across sections, and unseen questions come first.
-- **Practice mode** shows right or wrong after each question, with the
-  correct answer and the explanation. Streak bursts appear at 3, 5 and 10.
-- **Results** show the score per concept, highlight the weak concepts, and
-  show the best streak.
-- **Blue stars** are earned by good tries (see below).
-- A **ranking** per link shows the top 10 nicknames and "your place".
-- If the page is closed by mistake, the try continues on the same device.
-  The timer keeps running, and changing the computer clock never adds time.
-
-**For teachers**
-
-- Sign in with Google. A site owner approves new teachers.
-- Build quizzes from ready-made courses or from the shared question bank.
-- The **shared question bank** is sorted by course and section. Each
-  question shows "Added by <name>". Only the author can edit a question.
-- Each quiz gets a readable link, for example `sam-221-week3-k7m2x9hq4rtz8bnc`:
-  a name part plus 16 random characters, so links are practically impossible
-  to guess. Anyone who is given the link can open the quiz while it is open.
-- Per link, the teacher picks up to 60 questions and sets how many each try
-  draws (default 20).
-- Other settings per link: opening and closing dates, a soft try limit,
-  shuffling, showing answers, practice mode, the time limit, and the ranking.
-  Teachers can turn the ranking off.
-- A home dashboard and a **Student results** page with per-question results
-  and CSV downloads.
+- Students can [join a class](https://mylogiboard.web.app/?class=) with a six-character code or a class link. They enter a Logiscool username and choose a unique nickname once per branch. Usernames are self-reported.
+- Standalone quiz links still work with a nickname and an optional class name or student ID.
+- [Trainers](https://mylogiboard.web.app/teacher) use Google or verified email and password. Access requires approval or a valid teacher code. They create quizzes, manage their own classes, review results and share homework. PDFs are generated locally.
+- The owner manages trainer approvals, courses, branches, ranking resets and semesters. Starting a new semester retires prior codes and clears the branch ranking.
+- The built-in bank has 293 types across Blox (74 for courses 212 and 221), Mix (114 for 312) and Python (105 for 431). Trainers can also create fixed questions.
 
 ## Marking, stars and ranking
 
-**Server marking.** The project uses the Firebase Blaze plan. Cloud Functions
-mark every try. Correct answers never reach the student's browser before the
-results. In practice mode, the answer is shown after each check.
+Cloud Functions generates questions and grades attempts. The student question payload excludes answer keys. Practice allows a check after each question. Quiz results show the feedback the trainer enables.
 
-**Blue stars** are set by the server, never by the browser:
+Both modes award one star at 50%, two at 75% and three at 100%. There is no daily star cap. Class quizzes allow unlimited retries while open. Branch rankings combine class attempts across levels and display nicknames and stars. Earlier achievement breaks ties. Standalone quizzes retain separate settings and rankings.
 
-- Exam-style tries: 70% earns 1 star, 90% earns 2 stars, 100% earns 3 stars.
-- Practice tries: 1 star when every question is checked and at least 50% are right.
-- A link gives at most 6 stars per day.
+## Privacy and retention
 
-**Ranking.** Each link has its own ranking. It shows the top 10 nicknames and
-"your place". Teachers can turn it off.
+See the [privacy page](https://mylogiboard.web.app/privacy). Quiz attempts, their private questions and linked student IDs expire after 30 days. Daily cleanup marks prior semesters as archived and removes class rosters 30 days after archiving. Branch nickname reservations persist across semesters. A username alone is not proof of identity. Never request a student's Logiscool password.
 
-## Privacy by design
-
-- Students never sign in. Only a nickname, the scores, the stars and
-  right/wrong per question are saved in the database.
-- No class lists, no real names, no personal links, no analytics, and no
-  cookies set by Code Orbit. Teacher sign-in uses Google's own sign-in pages.
-- For each quiz, the student page keeps one item in the browser: the nickname,
-  the running try and the last finished try, so it can resume and apply the
-  retry rules. The Firebase library may keep its own small technical data in
-  the browser. Nothing else is stored.
-- A browser test checks that the student page talks only to this site, the
-  database and the quiz server, and keeps nothing else in the browser.
-- Tries are deleted automatically 30 days after they start. Deletion runs
-  once a day, so it can take up to one more day (SETUP.md section 13).
-- The full privacy text is on the privacy page (`/privacy`).
-
-Results are for practice, not official grades.
-
-## Tech
-
-| Part | Choice |
-|---|---|
-| Pages | [Preact](https://preactjs.com/) + TypeScript (strict), built with [Vite](https://vite.dev/) |
-| Database and sign-in | Firebase (Firestore + Google sign-in) |
-| Quiz server | Firebase Cloud Functions on the Blaze plan (very likely $0 a month at this size) |
-| Hosting | Firebase Hosting (static files only), site `code-practice-uae-2027`, with a Content-Security-Policy per page |
-| Unit tests | [Vitest](https://vitest.dev/) |
-| Browser tests | [Playwright](https://playwright.dev/) |
-| Database rule tests | Firebase Emulator Suite with `@firebase/rules-unit-testing` |
+The frontend uses Preact and Vite. Firestore and Storage rules keep class administration, branch scores and homework records behind server functions. Only test with the local Firebase emulators and demo-code-orbit.
 
 ## Run it on your computer
 
 You need:
 
 - **Node.js 22.12 or newer** (22 LTS or 24 LTS) and **npm**
-- **Java 21 or newer**, only for the database rule tests
+- **Java 21 or newer** for the Firebase emulators
 - **Google Chrome**, only for the browser tests (or see `PW_CHROMIUM_PATH` below)
 
 ```bash
-npm install          # install exact versions from package-lock.json
+npm ci
+npm ci --prefix functions
 npm run dev          # start the site at http://localhost:5173 (or the next free port Vite prints)
 ```
 
@@ -145,36 +79,9 @@ Good to know:
 
 ## Publish it
 
-The site is on **Firebase Hosting**: https://code-practice-uae-2027.web.app
-(site `code-practice-uae-2027`). Follow [SETUP.md](SETUP.md). In short: create
-a Firebase project on the Blaze plan with a $1 budget alert, put the public
-settings and privacy details in `.env.production.local` on your own computer,
-then deploy from that computer:
+The production Hosting site is **mylogiboard**. An owner-authorized push to main runs [Tests](.github/workflows/tests.yml), then [Deploy](.github/workflows/deploy.yml) publishes Functions, Firestore rules and indexes, Storage rules and Hosting. Pull requests run checks only. Verify the live student, trainer and privacy pages in the deployment job. See [SETUP.md](SETUP.md) for configuration, manual recovery and authentication.
 
-```bash
-npx firebase deploy --only functions,firestore --project your-project  # rules, indexes, quiz server first
-npx firebase deploy --only hosting --project your-project              # then the website
-```
-
-- The hosting deploy first runs the type checks, the unit tests, the
-  production build, `npm run check:build` and `npm run check:hosting` (the
-  `predeploy` in `firebase.json`). It stops at the first failure.
-- GitHub only runs the tests. It never publishes and holds no Firebase key or
-  build value.
-- The website needs build values such as `VITE_FUNCTIONS_REGION`. They are
-  listed in [SETUP.md](SETUP.md#7-build-values). A production build stops if
-  one is missing.
-- `firebase.json` gives every page its security headers, including a
-  Content-Security-Policy (SETUP.md, section 9.1). The pages are served
-  without `.html`: `/teacher`, `/privacy`.
-
-To look at a build as Hosting serves it, with the same headers:
-
-```bash
-npm run build
-node scripts/serve-hosting.mjs
-# then open http://127.0.0.1:4173/
-```
+For local build checks, use the fictional values in the Tests workflow. The separate hosting check requires public origins matching firebase.json. Keep release secrets outside the repository.
 
 ## Project layout
 
@@ -185,6 +92,7 @@ src/data/       saved data types, results, stars and ranking, CSV export, dashbo
 src/student/    student page, including the on-device resume store
 src/teacher/    teacher pages
 src/privacy/    privacy page
+src/homework/   homework library, editor and PDF generation
 src/ui/         shared look and parts (questions, code blocks, drawings, dialogs)
 src/review/     question review page (development only)
 tests/unit/     unit tests

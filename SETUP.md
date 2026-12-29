@@ -1,4 +1,8 @@
-# Setting up Code Orbit
+# Setting up MyLogiBoard
+
+The production site is [mylogiboard.web.app](https://mylogiboard.web.app). For an approved release, push to main and follow the Tests workflow through deployment and live verification. The manual publishing steps below cover initial provisioning and recovery. Use only demo-code-orbit for local tests.
+
+Class membership lasts through the active class. The daily cleanup job removes class lists 30 days after archiving, separately from the 30-day lifetime of quiz attempts. Branch nicknames persist between semesters. Only the owner can reset the ranking or start a semester. Homework images use private Storage. PDFs are generated locally.
 
 **Unofficial practice quiz. Not made or approved by Logiscool.**
 
@@ -62,7 +66,7 @@ Create them and accept their terms yourself. Turn on two-step sign-in for both.
 ## 3. Firebase project and the Blaze plan
 
 1. Open the [Firebase console](https://console.firebase.google.com/) and
-   create a project. Turn **off** Google Analytics. Code Orbit does not use it.
+   create a project. Turn **off** Google Analytics. MyLogiBoard does not use it.
 2. **Switch to Blaze.** The quiz server (Cloud Functions) marks tries on the
    server, so students never receive the answers. Cloud Functions need the Blaze
    (pay as you go) plan. In the console, open **Upgrade**, choose **Blaze** and
@@ -115,15 +119,15 @@ server uses `europe-west1` if `FUNCTIONS_REGION` is missing, so set both.
 1. Open **Build > Authentication > Get started > Sign-in method**.
 2. Turn on **Google**. Choose a support email that is safe to show.
 3. Open **Authentication > Settings > Authorized domains**. Allow only:
-   - the site's two Hosting addresses (section 9): `code-practice-uae-2027.web.app`
-     and `code-practice-uae-2027.firebaseapp.com`;
+   - the site's two Hosting addresses (section 9): `mylogiboard.web.app`
+     and `mylogiboard.firebaseapp.com`;
    - `your-project.firebaseapp.com` (the Google sign-in window uses it).
 
    Remove `localhost` and anything else.
 4. Recommended: in [Google Cloud > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials),
    open the **Browser key**, choose **Websites**, and allow only:
-   - `https://code-practice-uae-2027.web.app/*`
-   - `https://code-practice-uae-2027.firebaseapp.com/*`
+   - `https://mylogiboard.web.app/*`
+   - `https://mylogiboard.firebaseapp.com/*`
    - `https://your-project.firebaseapp.com/*` (the Google sign-in window)
 
    The site sends only its address (`Referrer-Policy: strict-origin`, never the
@@ -147,7 +151,7 @@ site owner must use Google.
 4. Optional: in **Authentication > Settings > Password policy**, require at
    least 10 characters. The site asks for 10 already.
 5. In **Authentication > Templates**, edit the **Email address verification**
-   and **Password reset** emails: set a sender name such as "Code Orbit" and
+   and **Password reset** emails: set a sender name such as "MyLogiBoard" and
    plain wording. Do not change the action link.
 6. Keep **Email enumeration protection** on (Authentication > Settings > User
    actions). It is on by default for new projects.
@@ -178,7 +182,7 @@ The website needs these values when it is built:
 | Value | What to put |
 |---|---|
 | `VITE_FIREBASE_API_KEY` | `apiKey` from section 6 |
-| `VITE_FIREBASE_AUTH_DOMAIN` | the site's own address, `code-practice-uae-2027.web.app` (not `your-project.firebaseapp.com`). Safari and Firefox block Google sign-in that goes across two different sites. See "Google sign-in on the site's own address" below. |
+| `VITE_FIREBASE_AUTH_DOMAIN` | the site's own address, `mylogiboard.web.app` (not `your-project.firebaseapp.com`). Safari and Firefox block Google sign-in that goes across two different sites. See "Google sign-in on the site's own address" below. |
 | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
 | `VITE_FIREBASE_APP_ID` | `appId` |
 | `VITE_FUNCTIONS_REGION` | the region from section 4 |
@@ -200,7 +204,7 @@ deploy from that computer.
 
   ```
   VITE_FIREBASE_API_KEY=...
-  VITE_FIREBASE_AUTH_DOMAIN=code-practice-uae-2027.web.app
+  VITE_FIREBASE_AUTH_DOMAIN=mylogiboard.web.app
   VITE_FIREBASE_PROJECT_ID=your-project
   VITE_FIREBASE_APP_ID=...
   VITE_FUNCTIONS_REGION=me-central1
@@ -221,9 +225,9 @@ site's own address, so only two changes are needed, once:
    [Google Cloud > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials),
    open the **OAuth 2.0 Client ID** named **Web client (auto created by Google
    Service)**, and under **Authorized redirect URIs** click **Add URI** and add
-   `https://code-practice-uae-2027.web.app/__/auth/handler`. Click **Save**.
+   `https://mylogiboard.web.app/__/auth/handler`. Click **Save**.
    It can take a few minutes to work.
-2. Set `VITE_FIREBASE_AUTH_DOMAIN=code-practice-uae-2027.web.app` in two places:
+2. Set `VITE_FIREBASE_AUTH_DOMAIN=mylogiboard.web.app` in two places:
    - `.env.production.local` in Cloud Shell;
    - the copy auto-publish uses (Secret Manager secret
      `CODE_ORBIT_ENV_PRODUCTION`, section 9.2): after editing the file, run the
@@ -233,7 +237,7 @@ site's own address, so only two changes are needed, once:
    Then publish again (push, or re-run the latest Tests run). Do step 1 first:
    without it, Google refuses the sign-in with "redirect_uri_mismatch".
 
-`code-practice-uae-2027.web.app` is already in **Authorized domains**
+`mylogiboard.web.app` is already in **Authorized domains**
 (section 5). Keep `your-project.firebaseapp.com` there and in the Browser key
 list: it does no harm.
 
@@ -264,7 +268,7 @@ a push to `main` also publishes everything, without a key.)
 
    ```bash
    npx firebase login
-   npx firebase deploy --only functions,firestore --project your-project
+   npx firebase deploy --only functions,firestore,storage --project your-project
    ```
 
    This is `firebase deploy --only functions,firestore`. It publishes the
@@ -334,11 +338,11 @@ needs them. Publish them again whenever `firestore.rules`,
 
 ## 9. Publish the website (Firebase Hosting)
 
-The site is on Firebase Hosting, in the site **`code-practice-uae-2027`** of
+The site is on Firebase Hosting, in the site **`mylogiboard`** of
 your project:
 
-- https://code-practice-uae-2027.web.app
-- https://code-practice-uae-2027.firebaseapp.com (the same site)
+- https://mylogiboard.web.app
+- https://mylogiboard.firebaseapp.com (the same site)
 
 `firebase.json` names the site, publishes the `dist/` folder and gives every
 page its security headers (section 9.1). You can publish from your own computer
@@ -346,7 +350,7 @@ or Cloud Shell as below. After the one-time setup in section 9.2, GitHub
 publishes too, after the tests pass. It never holds a deploy key.
 
 1. Once: create the site in **Hosting** (Add another site:
-   `code-practice-uae-2027`), and add both addresses to **Authorized domains**
+   `mylogiboard`), and add both addresses to **Authorized domains**
    (section 5).
 2. Check `.env.production.local` (section 7).
 3. Publish the rules, indexes and quiz server first (section 8).
@@ -385,7 +389,7 @@ it, and run the command again.
   own files and contact only Firestore and the quiz server in `me-central1`.
   The privacy page contacts nothing. Only the teacher page may also use Google
   sign-in (`apis.google.com`, the sign-in window on the site's own address
-  `code-practice-uae-2027.web.app` or on `your-project.firebaseapp.com`,
+  `mylogiboard.web.app` or on `your-project.firebaseapp.com`,
   `identitytoolkit` and `securetoken`) and reCAPTCHA (`www.google.com/recaptcha`,
   `www.gstatic.com/recaptcha`). No page allows inline scripts; only the teacher
   page allows inline styles, because Google's sign-in helper and the reCAPTCHA
@@ -425,7 +429,7 @@ How it works (`.github/workflows/deploy.yml`):
   the code, and the workflow never reads or sets `TEACHER_INVITE_CODE`. Change
   it only in Cloud Shell (section 8.1).
 - It publishes the commit the tests passed on, with
-  `firebase deploy --only functions,firestore,hosting --force`, after the
+  `firebase deploy --only functions,firestore,storage,hosting --force`, after the
   same checks as above. `--force` means: functions, Firestore indexes and
   field settings that are no longer in the code are deleted. The code is the
   truth.
@@ -462,7 +466,7 @@ every test passed.
 
 ## 10. The first owner
 
-1. Open https://code-practice-uae-2027.web.app/teacher and sign in with Google.
+1. Open https://mylogiboard.web.app/teacher and sign in with Google.
 2. The page shows **Ask for access** and your **user ID**. Copy it.
 3. In the Firebase console, open **Firestore > Data**. Start a collection
    called `owners`. Use your user ID as the **document ID**. Add one field:
@@ -583,13 +587,13 @@ the old site stays. Read the message, fix it, and run it again.
 To undo a published website, go back to the previous release. Either:
 
 - in the Firebase console, open **Hosting**, choose the site
-  `code-practice-uae-2027`, open **Release history**, and choose **Roll back**
+  `mylogiboard`, open **Release history**, and choose **Roll back**
   on the last good release; or
 - copy the last good version back to the live site. Its version ID is in
   **Release history** (the part after `versions/`):
 
   ```bash
-  npx firebase hosting:clone code-practice-uae-2027@<version-id> code-practice-uae-2027:live --project your-project
+  npx firebase hosting:clone mylogiboard@<version-id> mylogiboard:live --project your-project
   ```
 
   (The Firebase CLI this project uses has no `hosting:rollback` command, so use
@@ -605,7 +609,7 @@ the last good commit and deploy from it:
 
 ```bash
 git switch --detach <last-good-commit>
-npx firebase deploy --only functions,firestore --project your-project
+npx firebase deploy --only functions,firestore,storage --project your-project
 git switch -
 ```
 

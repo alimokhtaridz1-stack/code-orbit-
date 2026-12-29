@@ -102,3 +102,38 @@ export async function deleteExpiredTries(db: Firestore, now: number, pageSize = 
 
   return { tries, orphans: builtOrphans + identityOrphans };
 }
+
+/** Retain retired rosters for 30 days. No active class or branch nickname is deleted. */
+export async function cleanRosters(db: Firestore, now: number): Promise<void> {
+  const config = db.doc('classConfig/branches');
+  const terms = new Map<string, number>();
+  const items: unknown = (await config.get()).get('items');
+  if (Array.isArray(items)) {
+    for (const b of items) {
+      if (typeof b?.id === 'string' && Number.isInteger(b.semester)) terms.set(b.id, b.semester);
+    }
+  }
+  const cutoff = now - 30 * 86_400_000;
+  // Archives are permanent. Legacy archives get a full grace period from first detection.
+  const records = await db.collection('classes').select('branch','semester','archived','archivedAt','rosterCleared').get();
+  for (const row of records.docs) {
+    const term = terms.get(row.get('branch'));
+    if (row.get('rosterCleared') === true) continue;
+    if (row.get('archived') !== true && !(term && row.get('semester') < term)) continue;
+    const retired: unknown = row.get('archivedAt');
+    if (retired === undefined) {
+      await row.ref.update({archived:true, archivedAt:Timestamp.fromMillis(now)});
+      continue;
+    }
+    if (!(retired instanceof Timestamp) || retired.toMillis() > cutoff) continue;
+    for (let page = 0; page < CLEANUP_MAX_PAGES; page++) {
+      const members = await row.ref.collection('members').limit(CLEANUP_PAGE).get();
+      const batch = db.batch();
+      for (const member of members.docs) batch.delete(member.ref);
+      const done = members.size < CLEANUP_PAGE;
+      if (done) batch.update(row.ref,{count:0,rosterCleared:true});
+      await batch.commit();
+      if (done) break;
+    }
+  }
+}

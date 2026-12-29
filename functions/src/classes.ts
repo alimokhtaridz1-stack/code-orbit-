@@ -115,7 +115,8 @@ export async function classroomRequest(req:CallableRequest<unknown>){
       return true;
     }
     if(user&&op==='archive'){
-      tx.update(ref,{archived:true});
+      if(safe.archived)return true;
+      tx.update(ref,{archived:true,archivedAt:FieldValue.serverTimestamp()});
       return true;
     }
     if(user&&op==='rotate'&&!safe.archived){

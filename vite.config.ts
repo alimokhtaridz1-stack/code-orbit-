@@ -39,6 +39,7 @@ export default defineConfig({
   base: './',
   plugins: [preact(), appNameInTitle(), requireFirebaseSettings()],
   build: {
+    modulePreload: false,
     rollupOptions: {
       // review.html is served by the dev server only.
       input: {

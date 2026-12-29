@@ -2,7 +2,7 @@
 // page at / for a visitor with no quiz link, the teacher welcome above the sign-in form, fast first load
 // (the landing never downloads the quiz or Firebase code), and same-tab Google sign-in.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { seedTeacher, uidOfEmail } from './helpers';
+import { seedQuiz, seedTeacher, uidOfEmail } from './helpers';
 
 const NOTICE = 'Unofficial practice quiz. Not made or approved by Logiscool.';
 const NOT_AVAILABLE = 'This quiz is not available. Ask your teacher for a new link.';
@@ -241,4 +241,19 @@ test.describe('the teacher sign-in page', () => {
     await expect(googleButton(page)).toHaveText(/Sign in with Google/);
     await expect(page.getByText('Signing in…')).toHaveCount(0);
   });
+});
+
+test('class privacy and quiz startup',async({page})=>{
+  await page.goto('/privacy.html');
+  await expect(page.getByText(/Logiscool username/i).first()).toBeVisible();
+  await expect(page.getByText(/branch ranking/i).first()).toBeVisible();
+  await expect(page.getByText(/30 days after.*archiv/i).first()).toBeVisible();
+  const methods:string[]=[];
+  page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/startTry'))methods.push(r.method())});
+  await page.goto('/?quiz='+await seedQuiz());
+  await page.getByLabel('Nickname').fill('River');
+  await page.getByRole('button',{name:'Start quiz'}).click();
+  await expect(page.getByRole('heading',{name:'Question 1 of 3'})).toBeVisible({timeout:60000});
+  expect(methods).not.toContain('GET');
+  expect(methods).toContain('POST');
 });

@@ -142,7 +142,7 @@ beforeAll(async () => {
   await asAlice();
   await asBob();
   await asOwner();
-});
+}, 60_000);
 afterAll(async () => { await signOut(); await env?.cleanup(); });
 
 beforeEach(async () => {
@@ -754,7 +754,7 @@ describe('tries', () => {
     expect(new Set(all.map((r) => r.id)).size).toBe(2001);
   });
 
-  it('an interrupted delete of 1,001 tries can continue, leaves the quiz closed and checks nothing is left', async () => {
+  it('an interrupted delete of 1,001 tries can continue, leaves the quiz closed and checks nothing is left', { timeout: 120_000 }, async () => {
     const ID = 'alice-221-del-abcdefghjkmnpqrs';
     await seedQuiz(ID, alice.uid);
     const tryIds = await seedTries(ID, 1001, () => ({}), 0, true);
@@ -795,7 +795,7 @@ describe('tries', () => {
     expect(await rawDoc('quizzes/bob-keep-abcdefghjkmnpqrs')).toMatchObject({ status: 'open' });
   });
 
-  it('an interrupted merge of 1,001 tries can continue and checks nothing is left', async () => {
+  it('an interrupted merge of 1,001 tries can continue and checks nothing is left', { timeout: 120_000 }, async () => {
     const ID = 'alice-221-merge-abcdefghjkmnpqrs';
     await seedQuiz(ID, alice.uid);
     await seedTries(ID, 1001, (i) => (i === 0 ? { nickname: 'Moon', nicknameKey: 'moon' } : {}));

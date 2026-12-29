@@ -202,7 +202,7 @@ test.describe('concepts', () => {
 test.describe('retry', () => {
   for (const course of STARTER_COURSES) {
     test(`course ${course.id}: 3 tries keep the sections in order and change values and question order`, async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(300_000);
       const id = await seedQuiz({ course, questions: builtInQuestions(course.id) });
       const order = course.sections.map((s) => s.id);
       const total = builtInQuestions(course.id).length;

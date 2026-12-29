@@ -1494,3 +1494,21 @@ describe('rules file', () => {
     expect(readFileSync('firestore.rules').length).toBeLessThan(256 * 1024);
   });
 });
+
+describe('server-only class and homework data',()=>{
+  for(const path of ['classes/a','classes/a/members/m','classCodes/ABC123','classConfig/branches',
+    'branchScores/b','branchProfiles/b','branchProfiles/b/names/m','branchProfiles/b/claims/n',
+    'homework/h','homeworkSettings/library']){
+    it('refuses direct client access to '+path,async()=>{
+      await seed(d=>setDoc(doc(d,path),{uid:'alice',teacherId:'alice'}));
+      for(const who of ['student','alice','bob','owner'] as const){
+        const ref=doc(db(who),path);
+        await assertFails(getDoc(ref));
+        await assertFails(getDocs(ref.parent));
+        await assertFails(setDoc(doc(ref.parent,'new'),{uid:'alice'}));
+        await assertFails(updateDoc(ref,{uid:'bob'}));
+        await assertFails(deleteDoc(ref));
+      }
+    });
+  }
+});

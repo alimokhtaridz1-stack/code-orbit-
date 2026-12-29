@@ -23,7 +23,8 @@ import { useErrorCheck, when, whenWithSeconds, type TeacherPageProps } from './a
 import { stoppedChange } from './changeNotes';
 import { handOffDuplicate } from './CreateQuiz';
 import { LiveMessages, type Note } from './LiveMessages';
-import type { NicknameDetails as NicknameDetailsType } from './NicknameDetails';
+import * as report from './printReport';
+import { NicknameDetails as Details } from './NicknameDetails';
 import { DELETED, QuizActions, type QuizChange } from './QuizActions';
 import { takeResultsHandoff } from './resultsHandoff';
 
@@ -112,19 +113,6 @@ export function Results({ person, classQuiz }: TeacherPageProps & {classQuiz?:st
   const [sort, setSort] = useState<GroupSort>('lastActive');
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'concepts' | 'students' | 'hardest'>('concepts');
-  // Student details and the class report load on first use, keeping the teacher page's first load small.
-  const [Details, setDetails] = useState<typeof NicknameDetailsType | null>(null);
-  const [detailsFailed, setDetailsFailed] = useState(false);
-  const [detailsTry, setDetailsTry] = useState(0);
-  useEffect(() => {
-    if (open === null || Details !== null) return;
-    let live = true;
-    import('./NicknameDetails').then(
-      (m) => { if (live) setDetails(() => m.NicknameDetails); },
-      () => { if (live) setDetailsFailed(true); },
-    );
-    return () => { live = false; };
-  }, [open, Details, detailsTry]);
   const [highlight, setHighlight] = useState<GroupId | null>(null);
   const tabBtns = useRef(new Map<string, HTMLButtonElement>());
   const [loadedCount, setLoadedCount] = useState<number | null>(null);
@@ -367,7 +355,6 @@ export function Results({ person, classQuiz }: TeacherPageProps & {classQuiz?:st
             aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => void (async () => {
               if (!data || !snapshot || !heat || !hardest) return;
               try {
-                const report = await import('./printReport');
                 const html = report.buildClassReportHtml({
                   quizName: data.quiz.name, courseName: data.quiz.courseName, generatedAt: new Date(),
                   snapshot, teachNext: classConcepts, heat, hardest,
@@ -384,7 +371,6 @@ export function Results({ person, classQuiz }: TeacherPageProps & {classQuiz?:st
             aria-describedby={noTries ? 'results-csv-hint' : undefined} onClick={() => void (async () => {
               if (!data || !snapshot || !heat || !hardest) return;
               try {
-                const report = await import('./printReport');
                 download(report.classReportFileName(data.quiz.name, new Date()), report.buildClassReportHtml({
                   quizName: data.quiz.name, courseName: data.quiz.courseName, generatedAt: new Date(),
                   snapshot, teachNext: classConcepts, heat, hardest,
@@ -801,15 +787,7 @@ export function Results({ person, classQuiz }: TeacherPageProps & {classQuiz?:st
                   </div>
                 )}
 
-                {group && visibleGroups.some((g) => g.key === group.key) && (Details === null ? (detailsFailed ? (
-                  <div class="stack tight">
-                    <p role="alert" class="message error"><Icon name="alert" /><span>The tries could not be loaded. Check your internet, then try again.</span></p>
-                    <div class="row"><button type="button" class="btn" onClick={() => { setDetailsFailed(false); setDetailsTry((t) => t + 1); }}>Try again</button></div>
-                  </div>
-                ) : (
-                  <p class="soft" role="status">Loading the tries…</p>
-                )) : (
-                  <Details
+                {group && visibleGroups.some((g) => g.key === group.key) && (<Details
                     group={group} groups={classQuiz?[group]:summary.groups} sections={sections} questions={content} studentIds={data.studentIds}
                     limitMinutes={data.quiz.timeLimitMinutes} now={data.loadedAt} busy={busy}
                     teacherUid={person.uid} quizId={data.quizId} onOpenQuiz={choose}
@@ -817,8 +795,7 @@ export function Results({ person, classQuiz }: TeacherPageProps & {classQuiz?:st
                     onDeleteAll={() => setConfirm({ kind: 'deleteNickname', group })}
                     onMerge={(into) => setConfirm({ kind: 'merge', from: group, into })}
                     onClose={closeDetails}
-                  />
-                ))}
+                  />)}
               </div>
             )}
 

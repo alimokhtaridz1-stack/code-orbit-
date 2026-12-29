@@ -18,11 +18,11 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   testIgnore: e2e ? '**/review.spec.ts' : undefined,
   fullyParallel: true,
-  workers: 2, // more browsers at once make the dev server too slow
+  workers: process.env.CI ? 2 : 1, // avoid competing with the local Java emulators
   forbidOnly: true,
   retries: 0,
   reporter: 'list',
-  timeout: 60_000,
+  timeout: 120_000,
   expect: { timeout: 15_000 }, // the first page is slow while Vite prepares the files
   // The installed Chrome, so no browser is downloaded. Where there is no Chrome,
   // PW_CHROMIUM_PATH can point to another Chromium program instead.

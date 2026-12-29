@@ -1,4 +1,4 @@
-# Code Orbit: rules for Claude
+# MyLogiBoard project rules
 
 This repo is PUBLIC. Keep it free of secrets and personal data.
 
@@ -7,9 +7,9 @@ This repo is PUBLIC. Keep it free of secrets and personal data.
 - Tests use the fake project `demo-code-orbit` and the emulators only. Never touch the real Firebase project.
 - A push to `main` publishes the site after the tests pass. Only the main build thread pushes `main`.
 - `npm run check` runs everything. `npm run check:hosting` checks the hosting config.
-- Deploys are done by the site owner from Google Cloud Shell, never by Claude. Hooks in `.claude/hooks` block `firebase deploy`, `firebase hosting:channel:deploy`, `functions:secrets:set` and edits to `.env*` and `.secret.local`.
+- The owner authorizes releases. GitHub Actions deploys from main after the Tests workflow passes. Keep secrets out of source control.
 - Never loosen `firestore.rules` without the owner's decision.
-- Keep "Unofficial practice quiz. Not made or approved by Logiscool." exactly as written.
+- Keep student pages free of the former unofficial footer notice.
 - Do not commit `docs/superpowers/` or `.superpowers/`.
 
 ## Tools in this folder

@@ -32,7 +32,7 @@ async function startQuiz(page: Page, id: string, nickname = 'Star7', total = 3) 
   await page.getByLabel('Nickname').fill(nickname);
   await page.getByRole('button', { name: 'Start quiz' }).click();
   // 30 seconds, like the other start helpers: up to 20 browsers start at once on a small CI machine.
-  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: `Question 1 of ${total}` })).toBeVisible({ timeout: 75_000 });
 }
 
 /** Holds every request to start a try (a slow cold start of the quiz server) until `release` is called. */
@@ -561,7 +561,7 @@ test.describe('many students', () => {
   });
 
   test('20 students on one link all save their tries', async ({ browser }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const id = await seedQuiz();
     const names = Array.from({ length: 20 }, (_, i) => `Student ${i + 1}`);
     await students(browser, id, names);

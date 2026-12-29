@@ -314,8 +314,6 @@ export function App({ quizId,classroom }: { quizId: string | null;classroom?:Ses
       const fault = testLoadFault();
       if (fault) throw fault;
       const quiz = await (prefetched ?? data().then((m) => m.loadQuiz(id)));
-      // The quiz server wakes up while the student reads the Start page (see warmQuizServer).
-      void data().then((m) => m.warmQuizServer());
       const store = new DeviceStore(quiz.id, classroom?tabStore():deviceStorage());
       const loaded: Loaded = { quiz, store };
       refreshBoard(quiz);

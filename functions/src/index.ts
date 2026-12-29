@@ -26,7 +26,7 @@ import type { TemplateId } from '../../src/quiz/types';
 import {
   BAD_QUIZ, buildForClient, buildTry, checkReply, finishReply, markTry, newTryId, serverRng, studentQuestions, teacherReview, type BuiltTry, type FinishFields,
 } from './core';
-import { deleteExpiredTries } from './cleanup';
+import { cleanRosters, deleteExpiredTries } from './cleanup';
 import { clientAddress, networkOf, parseCode } from './codeLock';
 import { CodeRefusal, redeemCode } from './teacherCode';
 import { addMissingStarterCourses, mayAddStarters } from './starterCourses';
@@ -405,6 +405,7 @@ export const cleanupOldTries = onSchedule({
 }, async () => {
   const cleaned = await deleteExpiredTries(db, Date.now());
   logger.info('cleanupOldTries', cleaned);
+  await cleanRosters(db, Date.now());
   // Also a daily backstop for starter courses that are new in the code (see starterCourses.ts).
   try {
     const r = await addMissingStarterCourses(db, { report: true });

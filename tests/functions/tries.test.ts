@@ -793,6 +793,29 @@ describe('daily cleanup: tries older than 30 days are really deleted', () => {
     adminDb = getFirestore(initializeApp({ projectId: PROJECT }, 'cleanup-test'));
   });
 
+  it('purges only retired class rosters after 30 days and keeps branch nicknames',async()=>{
+    const {cleanRosters}=await import('../../functions/src/cleanup');
+    const now=Date.now();
+    await adminDb.doc('classConfig/branches').set({items:[{id:'test',semester:2}]});
+    const profile=adminDb.doc('branchProfiles/test/names/one');
+    await profile.set({nickname:'Fox'});
+    for(const [id,semester,archived] of [['live',2,false],['old',1,false],['manual',2,true]] as const){
+      const ref=adminDb.doc('classes/'+id);
+      await ref.set({branch:'test',semester,archived,count:1});
+      await ref.collection('members').doc('one').set({username:'fox',nickname:'Fox'});
+    }
+    await cleanRosters(adminDb,now);
+    await cleanRosters(adminDb,now+29*DAY);
+    expect((await adminDb.doc('classes/old/members/one').get()).exists).toBe(true);
+    await cleanRosters(adminDb,now+31*DAY);
+    for(const id of ['old','manual']){
+      expect((await adminDb.doc('classes/'+id+'/members/one').get()).exists).toBe(false);
+      expect((await adminDb.doc('classes/'+id).get()).get('count')).toBe(0);
+    }
+    expect((await adminDb.doc('classes/live/members/one').get()).exists).toBe(true);
+    expect((await profile.get()).exists).toBe(true);
+  });
+
   /** As if the try had started `days` days ago: its start and expireAt (start + 30 days) move back together. */
   const age = (quizId: string, tryId: string, days: number) => admin(async (d) => {
     const started = Date.now() - days * DAY;
